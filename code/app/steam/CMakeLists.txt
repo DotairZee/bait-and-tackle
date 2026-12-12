@@ -3,6 +3,8 @@ add_library(wh-app-steam STATIC
     include/wh/steam/app_folders.hh
     include/wh/steam/install_folders.hh
     src/app_folders.cc
+    src/bottles.cc
+    src/bottles.hh
     src/install_folders.cc
     src/vdf.cc
     src/vdf.hh

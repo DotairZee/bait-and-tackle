@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/steam/install_folders.hh>
 
+#include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -10,6 +12,10 @@
 #include <wh/windows/registry.hh>
 #else
 #include <wh/sdl/files/folders.hh>
+#endif
+
+#ifdef __APPLE__
+#include <bottles.hh>
 #endif
 
 namespace wh::steam {
@@ -24,6 +30,27 @@ std::vector<std::filesystem::path> install_folders() {
     }
 
     return {std::filesystem::path(std::move(*folder))};
+}
+
+#elif defined(__APPLE__)
+
+std::vector<std::filesystem::path> install_folders() {
+    const auto home = sdl::home_folder();
+    if (!home) {
+        return {};
+    }
+
+    // The original game is for Windows alone, so on a Mac it is in Steam for
+    // Windows inside a CrossOver or Whisky bottle, or in a copy of Steam for
+    // macOS told to fetch Windows games.
+    const std::filesystem::path& root = *home;
+    std::vector<std::filesystem::path> found{root / "Library/Application Support/Steam"};
+    for (const std::filesystem::path& bottles : {root / "Library/Application Support/CrossOver/Bottles",
+                                                 root / "Library/Containers/com.isaacmarovitz.Whisky/Bottles"}) {
+        std::ranges::move(bottle_install_folders(bottles), std::back_inserter(found));
+    }
+
+    return found;
 }
 
 #else
