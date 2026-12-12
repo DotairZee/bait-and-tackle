@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds the libraries, the app and their tests in Release on Apple Silicon
+# (arm64), warnings as errors, and runs the tests. Two compilers: Apple's
+# Clang from Xcode with the SDK's libc++, and Homebrew's LLVM with its own
+# libc++. The tests that need the installed game or its recordings skip, and
+# the GPU tests skip where the runner gives them no Metal device.
+name: macOS
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, macos]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  macos:
+    name: macOS arm64 ${{ matrix.compiler }} Release
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [apple-clang, homebrew-llvm]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install Ninja and the compiler
+        run: |
+          brew install ninja
+          if [ "${{ matrix.compiler }}" = homebrew-llvm ]; then
+            brew install llvm
+            llvm=$(brew --prefix llvm)
+            {
+              echo "CC=$llvm/bin/clang"
+              echo "CXX=$llvm/bin/clang++"
+              echo "WH_EXTRA_CONFIGURE=-DCMAKE_EXE_LINKER_FLAGS=-L$llvm/lib/c++ -Wl,-rpath,$llvm/lib/c++"
+            } >> "$GITHUB_ENV"
+          else
+            echo "CC=$(xcrun -f clang)" >> "$GITHUB_ENV"
+            echo "CXX=$(xcrun -f clang++)" >> "$GITHUB_ENV"
+          fi
+      - name: Show the tools
+        run: |
+          sw_vers
+          xcode-select -p
+          "$CXX" --version
+          cmake --version | head -1
+      - name: Configure
+        run: cmake --preset macos "$WH_EXTRA_CONFIGURE"
+      - name: Build
+        id: build
+        run: cmake --build --preset macos-release -- -k 0 2>&1 | tee build.log
+      - name: List the build's errors
+        if: ${{ !cancelled() }}
+        run: grep -E 'error:|FAILED' build.log | sort | uniq | head -300 || true
+      - name: Test
+        run: ctest --preset macos-release --parallel "$(sysctl -n hw.ncpu)"
+      - name: Upload the app
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: wormhead-macos-arm64-${{ matrix.compiler }}
+          path: |
+            build.log
+            build/macos/code/app/core/Release/
+          if-no-files-found: ignore

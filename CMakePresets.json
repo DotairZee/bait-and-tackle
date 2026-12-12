@@ -38,6 +38,11 @@
     {"name": "linux-clang", "inherits": "linux", "displayName": "Clang from CXX with libc++, Ninja Multi-Config",
      "binaryDir": "${sourceDir}/build/linux-clang",
      "cacheVariables": {"CMAKE_CXX_FLAGS": "-stdlib=libc++", "CMAKE_EXE_LINKER_FLAGS": "-stdlib=libc++"}},
+    {"name": "macos", "displayName": "Clang from CXX on macOS, arm64, Ninja Multi-Config (ccache when installed)",
+     "generator": "Ninja Multi-Config", "binaryDir": "${sourceDir}/build/macos",
+     "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"},
+     "cacheVariables": {"CMAKE_CONFIGURATION_TYPES": "Debug;Release", "CMAKE_OSX_ARCHITECTURES": "arm64",
+                        "CMAKE_OSX_DEPLOYMENT_TARGET": "14.0"}},
     {"name": "linux-gate-base", "hidden": true, "generator": "Ninja",
      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
      "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "CMAKE_CXX_FLAGS": "-stdlib=libc++",
@@ -66,6 +71,8 @@
     {"name": "linux-release", "configurePreset": "linux", "configuration": "Release"},
     {"name": "linux-clang-debug", "configurePreset": "linux-clang", "configuration": "Debug"},
     {"name": "linux-clang-release", "configurePreset": "linux-clang", "configuration": "Release"},
+    {"name": "macos-debug", "configurePreset": "macos", "configuration": "Debug"},
+    {"name": "macos-release", "configurePreset": "macos", "configuration": "Release"},
     {"name": "linux-coverage", "configurePreset": "linux-coverage"},
     {"name": "linux-sanitize", "configurePreset": "linux-sanitize"},
     {"name": "linux-fuzz", "configurePreset": "linux-fuzz"}
@@ -85,6 +92,10 @@
      "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
     {"name": "linux-clang-release", "configurePreset": "linux-clang", "configuration": "Release",
      "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error"}},
+    {"name": "macos-debug", "configurePreset": "macos", "configuration": "Debug", "output": {"outputOnFailure": true},
+     "execution": {"noTestsAction": "error"}},
+    {"name": "macos-release", "configurePreset": "macos", "configuration": "Release", "output": {"outputOnFailure": true},
+     "execution": {"noTestsAction": "error"}},
     {"name": "linux-coverage", "configurePreset": "linux-coverage", "output": {"outputOnFailure": true}},
     {"name": "linux-sanitize", "configurePreset": "linux-sanitize", "output": {"outputOnFailure": true}}
   ]
