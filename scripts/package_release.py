@@ -4,8 +4,9 @@
 The archive holds one folder, named as the archive is:
 
     wormhead-<version>-<platform>/
-        wormhead or wormhead.exe
+        wormhead or wormhead.exe, or the macOS app bundle WORMHEAD.app
         fonts/ and pages/, as the build copied them beside the executable
+            (in WORMHEAD.app's Contents/Resources on macOS)
         LICENSE, NOTICE.md, TRADEMARK.md
         third-party/, the licence of each library built into the executable
 
@@ -18,8 +19,10 @@ target:
 The version in the archive's name is the one the executable was built with,
 as `wormhead --version` prints it. --tag v1.2.3 also checks that the tag
 names that version, and stops before packing anything if it doesn't. The
-archive is a .zip for a Windows platform and a .tar.gz for the others. It
-prints the archive's path.
+archive is a .zip for a Windows or macOS platform and a .tar.gz for the
+others. On macOS the bundle is signed ad hoc, as Apple Silicon needs every
+program to be, and the .zip is made by ditto, which keeps the bundle's links
+and permissions. It prints the archive's path.
 """
 
 import argparse
@@ -40,6 +43,12 @@ NOTICES = ("LICENSE", "NOTICE.md", "TRADEMARK.md")
 # What the build copies beside the executable (code/app/core/CMakeLists.txt,
 # wh_app_files).
 APP_FOLDERS = ("fonts", "pages")
+
+# The macOS app bundle, and where in it the executable and the app's folders
+# are.
+BUNDLE = "WORMHEAD.app"
+BUNDLE_PROGRAM = "Contents/MacOS/WORMHEAD"
+BUNDLE_RESOURCES = "Contents/Resources"
 
 # Each library built into the executable: its folder under the dependencies'
 # folder (CPM's <name>-src), the licence files in it, and the name each is
@@ -91,19 +100,22 @@ def stb_licence(header: pathlib.Path) -> str:
 
 
 def executable(app_dir: pathlib.Path) -> pathlib.Path:
-    for name in ("wormhead.exe", "wormhead"):
+    for name in ("wormhead.exe", "wormhead", f"{BUNDLE}/{BUNDLE_PROGRAM}"):
         if (app_dir / name).is_file():
             return app_dir / name
     sys.exit(f"{app_dir} has no wormhead executable")
 
 
 def fill(folder: pathlib.Path, app_dir: pathlib.Path, deps_dir: pathlib.Path) -> None:
-    program = executable(app_dir)
-    shutil.copy2(program, folder / program.name)
-    for name in APP_FOLDERS:
-        if not (app_dir / name).is_dir():
-            sys.exit(f"{app_dir} has no {name}/: build the wormhead target first")
-        shutil.copytree(app_dir / name, folder / name)
+    if (app_dir / BUNDLE).is_dir():
+        fill_bundle(folder, app_dir / BUNDLE)
+    else:
+        program = executable(app_dir)
+        shutil.copy2(program, folder / program.name)
+        for name in APP_FOLDERS:
+            if not (app_dir / name).is_dir():
+                sys.exit(f"{app_dir} has no {name}/: build the wormhead target first")
+            shutil.copytree(app_dir / name, folder / name)
     for name in NOTICES:
         shutil.copy2(ROOT / name, folder / name)
 
@@ -118,10 +130,24 @@ def fill(folder: pathlib.Path, app_dir: pathlib.Path, deps_dir: pathlib.Path) ->
     (third_party / packed).write_text(stb_licence(deps_dir / source / file), encoding="utf-8", newline="\n")
 
 
-def pack(folder: pathlib.Path, out: pathlib.Path, windows: bool) -> pathlib.Path:
+def fill_bundle(folder: pathlib.Path, bundle: pathlib.Path) -> None:
+    """Copies the macOS app bundle and signs the copy ad hoc, its fonts and pages sealed in."""
+    for name in APP_FOLDERS:
+        if not (bundle / BUNDLE_RESOURCES / name).is_dir():
+            sys.exit(f"{bundle} has no {name}/: build the wormhead target first")
+    shutil.copytree(bundle, folder / BUNDLE, symlinks=True)
+    subprocess.run(["codesign", "--force", "--sign", "-", folder / BUNDLE], check=True, timeout=300)
+
+
+def pack(folder: pathlib.Path, out: pathlib.Path, platform: str) -> pathlib.Path:
     out.mkdir(parents=True, exist_ok=True)
+    if platform.startswith("macos"):
+        archive = out / f"{folder.name}.zip"
+        subprocess.run(["ditto", "-c", "-k", "--keepParent", folder, archive], check=True, timeout=300)
+        return archive
+
     files = sorted(path for path in folder.rglob("*") if path.is_file())
-    if windows:
+    if platform.startswith("windows"):
         archive = out / f"{folder.name}.zip"
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as packed:
             for path in files:
@@ -147,7 +173,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--app-dir", type=pathlib.Path, required=True, help="the folder the executable is in")
     parser.add_argument("--deps-dir", type=pathlib.Path, required=True, help="CPM's folder of <name>-src folders")
-    parser.add_argument("--platform", required=True, help="windows-x64, windows-x86, linux-x64, ...")
+    parser.add_argument("--platform", required=True, help="windows-x64, windows-x86, linux-x64, macos-arm64, ...")
     parser.add_argument("--out", type=pathlib.Path, required=True, help="where the archive goes")
     parser.add_argument("--tag", help="the release's tag, v<version>, checked against the built version")
     arguments = parser.parse_args()
@@ -161,7 +187,7 @@ def main() -> None:
         folder = pathlib.Path(temporary) / name
         folder.mkdir()
         fill(folder, arguments.app_dir, arguments.deps_dir)
-        print(pack(folder, arguments.out, arguments.platform.startswith("windows")))
+        print(pack(folder, arguments.out, arguments.platform))
 
 
 if __name__ == "__main__":

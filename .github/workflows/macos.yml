@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the libraries, the app and their tests in Release on Apple Silicon
-# (arm64), warnings as errors, and runs the tests. Two compilers: Apple's
-# Clang from Xcode with the SDK's libc++, and Homebrew's LLVM with its own
-# libc++. The tests that need the installed game or its recordings skip, and
-# the GPU tests skip where the runner gives them no Metal device.
+# (arm64), warnings as errors, runs the tests, and packs the app bundle. The
+# compiler is Homebrew's LLVM, Clang with its own libc++: the libc++ in
+# Xcode's SDK lacks parts of C++23 the code uses (std::jthread,
+# std::ranges::iota). libc++ is linked in statically, so the app needs only
+# what macOS has. The tests that need the installed game or its recordings
+# skip, and the GPU tests skip where the runner gives them no Metal device.
 name: macOS
 
 on:
@@ -26,54 +28,60 @@ defaults:
 
 jobs:
   macos:
-    name: macOS arm64 ${{ matrix.compiler }} Release
+    name: macOS arm64 Clang Release
     runs-on: macos-15
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        compiler: [apple-clang, homebrew-llvm]
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install Ninja and the compiler
+      - name: Install Ninja and LLVM
         run: |
-          brew install ninja
-          if [ "${{ matrix.compiler }}" = homebrew-llvm ]; then
-            brew install llvm
-            llvm=$(brew --prefix llvm)
-            {
-              echo "CC=$llvm/bin/clang"
-              echo "CXX=$llvm/bin/clang++"
-              echo "WH_EXTRA_CONFIGURE=-DCMAKE_EXE_LINKER_FLAGS=-L$llvm/lib/c++ -Wl,-rpath,$llvm/lib/c++"
-            } >> "$GITHUB_ENV"
-          else
-            echo "CC=$(xcrun -f clang)" >> "$GITHUB_ENV"
-            echo "CXX=$(xcrun -f clang++)" >> "$GITHUB_ENV"
-          fi
+          brew install ninja llvm
+          llvm=$(brew --prefix llvm)
+          {
+            echo "LLVM=$llvm"
+            echo "CC=$llvm/bin/clang"
+            echo "CXX=$llvm/bin/clang++"
+          } >> "$GITHUB_ENV"
       - name: Show the tools
         run: |
           sw_vers
-          xcode-select -p
           "$CXX" --version
           cmake --version | head -1
       - name: Configure
-        run: cmake --preset macos "$WH_EXTRA_CONFIGURE"
+        run: |
+          cmake --preset macos -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ \
+            "-DCMAKE_CXX_STANDARD_LIBRARIES=$LLVM/lib/c++/libc++.a $LLVM/lib/c++/libc++abi.a"
       - name: Build
         id: build
-        run: cmake --build --preset macos-release -- -k 0 2>&1 | tee build.log
+        run: |
+          set -o pipefail
+          cmake --build --preset macos-release -- -k 0 2>&1 | tee build.log
       - name: List the build's errors
         if: ${{ !cancelled() }}
         run: grep -E 'error:|FAILED' build.log | sort | uniq | head -300 || true
       - name: Test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ctest --preset macos-release --parallel "$(sysctl -n hw.ncpu)"
+      - name: Pack the app
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          python3 scripts/package_release.py --app-dir build/macos/code/app/core/Release \
+            --deps-dir build/macos/_deps --platform macos-arm64 --out dist
+      - name: Show what the app links
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          otool -L build/macos/code/app/core/Release/WORMHEAD.app/Contents/MacOS/WORMHEAD
+          if otool -L build/macos/code/app/core/Release/WORMHEAD.app/Contents/MacOS/WORMHEAD | grep -E 'homebrew|libc\+\+'; then
+            echo "The app links a library macOS doesn't have"; exit 1
+          fi
       - name: Upload the app
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5
         with:
-          name: wormhead-macos-arm64-${{ matrix.compiler }}
+          name: wormhead-macos-arm64
           path: |
             build.log
-            build/macos/code/app/core/Release/
+            dist/
           if-no-files-found: ignore
