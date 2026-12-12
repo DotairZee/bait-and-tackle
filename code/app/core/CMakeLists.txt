@@ -187,6 +187,48 @@ target_link_libraries(wormhead PRIVATE wh-app-core wh-app-game wh-app-network wh
                                        spdlog::spdlog)
 wh_warnings(wormhead)
 wh_source_groups(wormhead)
+# On macOS the app is a bundle, WORMHEAD.app, with its icon and description
+# (Info.plist.in). The icon is made from branding/png/icon by macOS's
+# iconutil, so no .icns file is kept in the repository. It is made before
+# wh_app_files, which puts the fonts and pages in the bundle's Resources.
+if(APPLE)
+    cmake_path(SET icons NORMALIZE ${CMAKE_CURRENT_SOURCE_DIR}/../../../branding/png/icon)
+    set(iconset ${CMAKE_CURRENT_BINARY_DIR}/wormhead.iconset)
+    set(icon_file ${CMAKE_CURRENT_BINARY_DIR}/wormhead.icns)
+    # Each size of the set, and the picture of twice its size for a Retina
+    # screen.
+    set(icon_copies)
+    set(icon_sources)
+    foreach(size 16 32 128 256 512)
+        math(EXPR double "${size} * 2")
+        list(APPEND icon_copies
+             COMMAND ${CMAKE_COMMAND} -E copy ${icons}/wormhead-icon-${size}.png ${iconset}/icon_${size}x${size}.png
+             COMMAND ${CMAKE_COMMAND} -E copy ${icons}/wormhead-icon-${double}.png
+                     ${iconset}/icon_${size}x${size}@2x.png)
+        list(APPEND icon_sources ${icons}/wormhead-icon-${size}.png ${icons}/wormhead-icon-${double}.png)
+    endforeach()
+    list(REMOVE_DUPLICATES icon_sources)
+    add_custom_command(OUTPUT ${icon_file}
+        COMMAND ${CMAKE_COMMAND} -E rm -rf ${iconset}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${iconset}
+        ${icon_copies}
+        COMMAND iconutil --convert icns --output ${icon_file} ${iconset}
+        DEPENDS ${icon_sources}
+        COMMENT "Making WORMHEAD's macOS icon"
+        VERBATIM)
+    target_sources(wormhead PRIVATE ${icon_file})
+    set_source_files_properties(${icon_file} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(wormhead PROPERTIES
+        MACOSX_BUNDLE TRUE
+        OUTPUT_NAME WORMHEAD
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
+        MACOSX_BUNDLE_EXECUTABLE_NAME WORMHEAD
+        MACOSX_BUNDLE_ICON_FILE wormhead.icns
+        MACOSX_BUNDLE_GUI_IDENTIFIER dev.wormhead.wormhead
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${WH_VERSION}
+        MACOSX_BUNDLE_BUNDLE_VERSION ${WH_VERSION}
+        MACOSX_BUNDLE_COPYRIGHT "Copyright (C) 2026 the WORMHEAD authors. GPL-3.0-or-later.")
+endif()
 wh_app_files(wormhead)
 # On Windows the executable carries the icon and the version (wormhead.rc.in). The resource
 # file is made in the build folder, with the icon's full path written in. It

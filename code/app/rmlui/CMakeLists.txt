@@ -35,9 +35,17 @@ wh_source_groups(wh-app-rmlui)
 # A stamp for each configuration records the last copy.
 function(wh_rmlui_copy target folder)
     set(stamp ${CMAKE_CURRENT_BINARY_DIR}/${target}-${folder}-$<CONFIG>.stamp)
+    # A macOS app bundle keeps them in its Resources folder, which is where
+    # SDL's base path points in a bundle.
+    get_target_property(bundle ${target} MACOSX_BUNDLE)
+    if(APPLE AND bundle)
+        set(destination $<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources/${folder})
+    else()
+        set(destination $<TARGET_FILE_DIR:${target}>/${folder})
+    endif()
     add_custom_command(OUTPUT ${stamp}
-        COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${target}>/${folder}
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARGN} $<TARGET_FILE_DIR:${target}>/${folder}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${destination}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ARGN} ${destination}
         COMMAND ${CMAKE_COMMAND} -E touch ${stamp}
         DEPENDS ${ARGN}
         COMMENT "Copying ${target}'s ${folder}"
