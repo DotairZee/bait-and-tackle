@@ -261,8 +261,9 @@ TEST_CASE("a team file that can't be written says why, and the store and the fil
     CHECK_FALSE(store.stale());
     std::filesystem::remove_all(saving);
 
-#if !defined(_WIN32)
-    // A disk that fills up.
+#if defined(__linux__)
+    // A disk that fills up. /dev/full, a device that is always full, is
+    // Linux's alone.
     std::filesystem::create_symlink("/dev/full", saving);
     CHECK(store.save(0, named("2-UP")).error() == "the disk User\\Teams\\WG.WGT is on is full");
     CHECK(saved.read() == saved.file);

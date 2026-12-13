@@ -262,7 +262,8 @@ TEST_CASE("a scheme that can't be saved says why, and the file before stays", "[
               .starts_with("User\\Schemes\\Mine.wsc can't be written: "));
 }
 
-#if !defined(_WIN32)
+// /dev/full, a device that is always full, is Linux's alone.
+#if defined(__linux__)
 TEST_CASE("a new scheme file that can't be finished is no file, and says why", "[user-schemes]") {
     const SchemesFolder game;
     // A disk that fills up: the bytes never all land.

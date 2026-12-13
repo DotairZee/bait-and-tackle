@@ -142,7 +142,10 @@ TEST_CASE("a connection whose answer and end come in one update still knows its 
     Listening listening = listen();
     TcpStream client("127.0.0.1", listening.port);
     client.send(bytes_of("question"));
-    client.update();
+    // The question goes out in the update that opens the connection, which
+    // on macOS is not the first even on this machine: a question still on
+    // its way when the server closes would reset the connection.
+    REQUIRE(until([&] { return client.update() == StreamState::OPEN; }));
     std::optional<TcpStream> server;
     REQUIRE(until([&] {
         server = listening.listener.accept();

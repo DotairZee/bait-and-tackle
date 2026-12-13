@@ -540,10 +540,25 @@ TEST_CASE(
     ewa.send(framed(lobby::join_request("Ewa", "", old_block)));
     ewa.send(framed(lobby::player_info(
         {.nick = "Ewa", .blob = lobby::encode_version_info({}), .flag = 1, .league = "", .league_byte = 0})));
+    // The host seats the players in the order their joins reach it. On macOS
+    // a connection opens a moment after it is made, even on this machine, so
+    // each player is seated before the next one connects.
+    REQUIRE(game.run([&] {
+        ewa.update();
+        std::ignore = ewa.take_received();
+        return game.hosted.players().size() == 2;
+    }));
     auto zoe = std::make_unique<TcpStream>(std::string(THIS_MACHINE), game.port);
     zoe->send(framed(lobby::join_request("Zoe", wh::protocol::lan::GAME_ID, lobby::join_block(random))));
     zoe->send(framed(lobby::player_info(
         {.nick = "Zoe", .blob = lobby::encode_version_info({}), .flag = 1, .league = "", .league_byte = 0})));
+    REQUIRE(game.run([&] {
+        ewa.update();
+        std::ignore = ewa.take_received();
+        zoe->update();
+        std::ignore = zoe->take_received();
+        return game.hosted.players().size() == 3;
+    }));
     TcpStream iga(std::string(THIS_MACHINE), game.port);
     iga.send(framed(lobby::join_request("Iga", wh::protocol::lan::GAME_ID, lobby::join_block(random))));
     iga.send(framed(lobby::player_info(

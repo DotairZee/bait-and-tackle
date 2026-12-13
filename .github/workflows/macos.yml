@@ -36,15 +36,34 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install Ninja and LLVM
+      - name: Install Ninja, ccache and LLVM
         run: |
-          brew install ninja llvm
+          brew install ninja ccache llvm
           llvm=$(brew --prefix llvm)
           {
             echo "LLVM=$llvm"
             echo "CC=$llvm/bin/clang"
             echo "CXX=$llvm/bin/clang++"
           } >> "$GITHUB_ENV"
+      # Every build compiles through ccache, its store kept between runs:
+      # restored before the build and saved after it, failed builds included.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: build/ccache
+          key: macos-ccache-${{ github.run_id }}
+          restore-keys: macos-ccache-
+      - name: Point ccache and CPM at build/
+        run: |
+          {
+            echo "CCACHE_DIR=$GITHUB_WORKSPACE/build/ccache"
+            echo "CCACHE_MAXSIZE=2G"
+          } >> "$GITHUB_ENV"
+      # Some tests reach this machine at 127.0.0.2 as well as 127.0.0.1, as
+      # Linux and Windows answer every 127.x.x.x address; macOS answers
+      # 127.0.0.1 alone until another is added.
+      - name: Answer 127.0.0.2 on this machine
+        run: sudo ifconfig lo0 alias 127.0.0.2 up
       - name: Show the tools
         run: |
           sw_vers
@@ -52,7 +71,7 @@ jobs:
           cmake --version | head -1
       - name: Configure
         run: |
-          cmake --preset macos -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+          cmake --preset macos -DWH_CCACHE=ON -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
             "-DCMAKE_EXE_LINKER_FLAGS=-L$LLVM/lib/c++ -L$LLVM/lib/unwind -lunwind"
       - name: Build
         id: build
@@ -84,6 +103,12 @@ jobs:
           fi
           codesign --verify --deep --strict --verbose=2 "$app"
           "$app/Contents/MacOS/WORMHEAD" --version
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: build/ccache
+          key: macos-ccache-${{ github.run_id }}
       - name: Upload the app
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5

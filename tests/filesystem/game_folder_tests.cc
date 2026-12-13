@@ -286,7 +286,11 @@ TEST_CASE("a save that can't finish leaves no file of its own, and says why", "[
     REQUIRE_FALSE(looped.has_value());
     CHECK(looped.error() == std::errc::too_many_symbolic_link_levels);
 
+#endif
+
+#if defined(__linux__)
     // A disk that fills up: the bytes never all land, and nothing is left.
+    // /dev/full, a device that is always full, is Linux's alone.
     std::filesystem::remove(temp.root() / "User" / "Schemes" / "Mine.wsc.new");
     std::filesystem::create_symlink("/dev/full", temp.root() / "User" / "Schemes" / "Mine.wsc.new");
     const auto full = folder.save("User\\Schemes\\Mine.wsc", BYTES);
@@ -378,8 +382,9 @@ TEST_CASE("a replace that can't finish leaves the file as it was, and nothing of
     CHECK(folder.read("User\\Teams\\Old\\a.bin") == BYTES);
     CHECK(folder.entries("User\\Teams", EntryKind::FILES) == std::vector<std::string>{"WG.WGT"});
 
-#if !defined(_WIN32)
-    // A disk that fills up: the bytes never all land.
+#if defined(__linux__)
+    // A disk that fills up: the bytes never all land. /dev/full, a device
+    // that is always full, is Linux's alone.
     std::filesystem::create_symlink("/dev/full", temp.root() / "User" / "Teams" / "WG.WGT.new");
     const auto full = folder.replace("User\\Teams\\WG.WGT", OTHER_BYTES);
     REQUIRE_FALSE(full.has_value());
