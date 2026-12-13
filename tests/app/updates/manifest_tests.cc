@@ -33,9 +33,8 @@ TEST_CASE("a release's manifest names its version, what it is based on, its comm
     REQUIRE(manifest->files.size() == 2);
     CHECK(manifest->file("BaitAndTackle-Setup.exe") ==
           ManifestFile{.name = "BaitAndTackle-Setup.exe", .size = 31456789, .sha256 = SHA_A});
-    const auto disk_image = manifest->file("BaitAndTackle-macOS.dmg");
-    REQUIRE(disk_image.has_value());
-    CHECK(disk_image->size == 12);
+    CHECK(manifest->file("BaitAndTackle-macOS.dmg") ==
+          ManifestFile{.name = "BaitAndTackle-macOS.dmg", .size = 12, .sha256 = SHA_B});
     CHECK_FALSE(manifest->file("BaitAndTackle-x86_64.AppImage").has_value());
 }
 
