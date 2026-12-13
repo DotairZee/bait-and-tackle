@@ -13,16 +13,16 @@ WA.exe whose version reads, the mark names Bait & Tackle alone. The commit is
 left out: it would stretch the mark towards the top centre, where WA's
 messages are, and the log and --version carry it. WA.exe draws no version
 in a match, so a match the CPU draws, as WA.exe does, has no mark. Under
-the mark, smaller, is the website's address, for a new player
+the mark, smaller, is the GitHub repository's name, for a new player
 to find where Bait & Tackle lives; it is only text, not a link. The mark takes
 no input.
 For translators: "Bait & Tackle" and "WA" are names and stay as they are; the
-numbers are versions; the address stays as it is.
+numbers are versions; the repository's name stays as it is.
 -->
 <body class="match-mark-page" data-model="version">
 <div id="mark-corner">
 <div id="match-mark">Bait &amp; Tackle {{ version_number }}<span data-if="wa_known"> · WA {{ wa_version }}</span></div>
-<div id="match-website">github.com/DotairZee/wormhead</div>
+<div id="match-website">DotairZee/bait-and-tackle</div>
 </div>
 </body>
 </rml>

@@ -126,7 +126,7 @@ TEST_CASE(
 
     // The website's address, smaller, under the mark and lined up with its
     // right edge. Each line's box is as wide as its words.
-    CHECK(wh::rmlui::test::shown_words(shown.ui, "match-mark", "match-website") == "github.com/DotairZee/wormhead");
+    CHECK(wh::rmlui::test::shown_words(shown.ui, "match-mark", "match-website") == "DotairZee/bait-and-tackle");
     const auto found = shown.ui.box("match-mark", "match-mark");
     const auto website_found = shown.ui.box("match-mark", "match-website");
     REQUIRE(found.has_value());
