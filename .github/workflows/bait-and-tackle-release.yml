@@ -32,6 +32,10 @@ name: Bait & Tackle release
 
 on:
   workflow_dispatch:
+  # Only while the workflow is being written: GitHub dispatches a workflow
+  # only once it is on the default branch.
+  push:
+    branches: [release-workflow]
 
 permissions:
   contents: read
