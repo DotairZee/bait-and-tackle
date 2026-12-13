@@ -53,7 +53,7 @@ jobs:
           path: build/ccache
           key: macos-ccache-${{ github.run_id }}
           restore-keys: macos-ccache-
-      - name: Point ccache and CPM at build/
+      - name: Point ccache at build/
         run: |
           {
             echo "CCACHE_DIR=$GITHUB_WORKSPACE/build/ccache"

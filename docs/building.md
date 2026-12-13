@@ -144,8 +144,13 @@ export CC="$(brew --prefix llvm)/bin/clang" CXX="$(brew --prefix llvm)/bin/clang
 cmake --preset macos -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
     "-DCMAKE_EXE_LINKER_FLAGS=-L$(brew --prefix llvm)/lib/c++ -L$(brew --prefix llvm)/lib/unwind -lunwind"
 cmake --build --preset macos-release
+sudo ifconfig lo0 alias 127.0.0.2 up
 ctest --preset macos-release --parallel "$(sysctl -n hw.ncpu)"
 ```
+
+Some tests reach the machine at 127.0.0.2 as well as 127.0.0.1. Linux and
+Windows answer every 127.x.x.x address; macOS answers 127.0.0.2 only once
+the `ifconfig` line adds it, until the Mac restarts.
 
 The app links Homebrew's libc++, libc++abi and libunwind as shared
 libraries; linked in statically, libc++ crashes on macOS. The app is a
