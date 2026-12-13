@@ -2,6 +2,7 @@
 add_executable(wh-app-windows-tests
     monitors_tests.cc
     registry_tests.cc
+    single_run_tests.cc
     sockets_tests.cc
 )
 target_link_libraries(wh-app-windows-tests PRIVATE wh-app-windows wh-test-support)

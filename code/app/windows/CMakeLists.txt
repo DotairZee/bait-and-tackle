@@ -4,13 +4,15 @@
 add_library(wh-app-windows STATIC
     include/wh/windows/monitors.hh
     include/wh/windows/registry.hh
+    include/wh/windows/single_run.hh
     include/wh/windows/sockets.hh
     src/monitors.cc
     src/registry.cc
+    src/single_run.cc
     src/sockets.cc
 )
 target_include_directories(wh-app-windows PUBLIC include)
 target_compile_features(wh-app-windows PUBLIC cxx_std_23)
-target_link_libraries(wh-app-windows PRIVATE user32 ws2_32)
+target_link_libraries(wh-app-windows PRIVATE shell32 user32 ws2_32)
 wh_warnings(wh-app-windows)
 wh_source_groups(wh-app-windows)
