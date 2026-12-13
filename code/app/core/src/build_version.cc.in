@@ -5,6 +5,6 @@
 
 namespace wh::app {
 
-Version build_version() { return {.number = "@VERSION@", .commit = "@commit@"}; }
+Version build_version() { return {.number = "@VERSION@", .based_on = "@BASED_ON@", .commit = "@commit@"}; }
 
 }  // namespace wh::app

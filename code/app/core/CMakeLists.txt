@@ -231,8 +231,8 @@ if(APPLE)
         MACOSX_BUNDLE_EXECUTABLE_NAME bait-and-tackle
         MACOSX_BUNDLE_ICON_FILE bait-and-tackle.icns
         MACOSX_BUNDLE_GUI_IDENTIFIER io.github.dotairzee.bait-and-tackle
-        MACOSX_BUNDLE_SHORT_VERSION_STRING ${WH_VERSION}
-        MACOSX_BUNDLE_BUNDLE_VERSION ${WH_VERSION}
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${BT_VERSION}
+        MACOSX_BUNDLE_BUNDLE_VERSION ${BT_VERSION}
         MACOSX_BUNDLE_COPYRIGHT "Based on WORMHEAD. Copyright (C) 2026 the WORMHEAD authors. GPL-3.0-or-later.")
 endif()
 wh_app_files(wormhead)
@@ -242,7 +242,7 @@ wh_app_files(wormhead)
 if(WIN32)
     set(WH_APP_ICON ${WH_APP_BRANDING}/bait-and-tackle.ico)
     # The file's version is four numbers, the last always 0.
-    string(REPLACE "." "," WH_APP_FILE_VERSION "${WH_VERSION},0")
+    string(REPLACE "." "," WH_APP_FILE_VERSION "${BT_VERSION},0")
     set(resource_file ${CMAKE_CURRENT_BINARY_DIR}/wormhead.rc)
     configure_file(wormhead.rc.in ${resource_file} @ONLY)
     target_sources(wormhead PRIVATE ${resource_file})

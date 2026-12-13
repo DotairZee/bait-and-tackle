@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Writes OUTPUT from TEMPLATE (code/app/core/src/build_version.cc.in) with
-# VERSION and the commit checked out in SOURCE_DIR, read with GIT. Run with
+# VERSION (Bait & Tackle's), BASED_ON (WORMHEAD's) and the commit checked out
+# in SOURCE_DIR, read with GIT. Run with
 # cmake -P on every build (cmake/Version.cmake). configure_file leaves OUTPUT
 # alone when nothing in it changed, so nothing is compiled again.
 # Script mode sets no policies, so the script asks for the project's own.

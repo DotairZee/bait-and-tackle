@@ -71,7 +71,7 @@ target_link_libraries(wh-app-core-tests
 # write, and the version the configure step read, which build_version() names.
 target_compile_definitions(wh-app-core-tests
     PRIVATE WH_PROTOCOL_DATASET_DIR="${PROJECT_SOURCE_DIR}/tests/protocol/dataset"
-            WH_CONFIGURED_VERSION="${WH_VERSION}")
+            WH_CONFIGURED_VERSION="${BT_VERSION}" WH_CONFIGURED_BASE="${WH_VERSION}")
 wh_warnings(wh-app-core-tests)
 wh_source_groups(wh-app-core-tests)
 # The app opens its fonts and its pages from beside the executable.
@@ -96,5 +96,5 @@ endif()
 # Building the tests builds the app too, so this run never finds it missing.
 add_dependencies(wh-app-core-tests wormhead)
 add_test(NAME "app-core: wormhead --version prints the version and stops"
-         COMMAND ${CMAKE_COMMAND} -DAPP=$<TARGET_FILE:wormhead> -DVERSION=${WH_VERSION}
+         COMMAND ${CMAKE_COMMAND} -DAPP=$<TARGET_FILE:wormhead> -DVERSION=${BT_VERSION}
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/app_version_test.cmake)

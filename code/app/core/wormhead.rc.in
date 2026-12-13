@@ -22,12 +22,12 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "Bait & Tackle"
-            VALUE "FileVersion", "@WH_VERSION@"
+            VALUE "FileVersion", "@BT_VERSION@"
             VALUE "InternalName", "bait-and-tackle"
             VALUE "LegalCopyright", "Bait & Tackle, based on WORMHEAD. Copyright (C) 2026 the WORMHEAD authors. GPL-3.0-or-later."
             VALUE "OriginalFilename", "bait-and-tackle.exe"
             VALUE "ProductName", "Bait & Tackle"
-            VALUE "ProductVersion", "@WH_VERSION@"
+            VALUE "ProductVersion", "@BT_VERSION@"
         END
     END
     BLOCK "VarFileInfo"

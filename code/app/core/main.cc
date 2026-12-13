@@ -158,7 +158,7 @@ int main(int argc, char* argv[]) {
         spdlog::warn("no user folder: {}", folder.error());
     }
 
-    spdlog::info("{} {}", APP_NAME, version);
+    spdlog::info("{} {}, based on WORMHEAD {}", APP_NAME, version, wh::app::build_version().based_on);
     spdlog::cfg::load_env_levels();
     wh::sdl::forward_logs_to_spdlog();
     // Before SDL starts, which logs them.

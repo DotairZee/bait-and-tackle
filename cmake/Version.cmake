@@ -6,8 +6,14 @@
 # Nothing in the repository writes the number down: a release is its tag
 # (docs/building.md, "Versions").
 #
+# Bait & Tackle, this fork, has a version of its own, BT_VERSION, read from
+# BAIT_AND_TACKLE_VERSION at the repository's root: it is what the app names,
+# and what its updater compares (code/app/core/src/updates). Each release
+# raises it in that file.
+#
 # wh_build_version(target) adds build_version.cc to `target`: build_version()
-# (wh/app/version.hh), with WH_VERSION and the commit the build is made from.
+# (wh/app/version.hh), with BT_VERSION, WH_VERSION and the commit the build is
+# made from.
 # The commit is read on every build, not at configure time, so a build after
 # a new commit names that one. Without git, or outside a git checkout, the
 # version has no commit.
@@ -36,13 +42,19 @@ if(WH_VERSION STREQUAL "")
 elseif(NOT WH_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
     message(FATAL_ERROR "WH_VERSION is \"${WH_VERSION}\", not MAJOR.MINOR.PATCH")
 endif()
-message(STATUS "WORMHEAD ${WH_VERSION}")
+set(bt_version_file ${CMAKE_CURRENT_LIST_DIR}/../BAIT_AND_TACKLE_VERSION)
+file(STRINGS ${bt_version_file} BT_VERSION LIMIT_COUNT 1)
+if(NOT BT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "BAIT_AND_TACKLE_VERSION holds \"${BT_VERSION}\", not MAJOR.MINOR.PATCH")
+endif()
+set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${bt_version_file})
+message(STATUS "Bait & Tackle ${BT_VERSION}, based on WORMHEAD ${WH_VERSION}")
 
 function(wh_build_version target)
     set(output ${CMAKE_CURRENT_BINARY_DIR}/build_version.cc)
     set(template ${CMAKE_CURRENT_SOURCE_DIR}/src/build_version.cc.in)
     add_custom_target(${target}-version
-        COMMAND ${CMAKE_COMMAND} -DVERSION=${WH_VERSION} -DGIT=${GIT_EXECUTABLE}
+        COMMAND ${CMAKE_COMMAND} -DVERSION=${BT_VERSION} -DBASED_ON=${WH_VERSION} -DGIT=${GIT_EXECUTABLE}
                 -DSOURCE_DIR=${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.. -DTEMPLATE=${template} -DOUTPUT=${output}
                 -P ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WriteVersion.cmake
         BYPRODUCTS ${output}
