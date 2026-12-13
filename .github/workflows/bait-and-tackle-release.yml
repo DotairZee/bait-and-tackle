@@ -220,8 +220,11 @@ jobs:
           $folder = "$env:RUNNER_TEMP\Bait and Tackle"
           $log = "$env:RUNNER_TEMP\setup.log"
           $started = Get-Date
-          $setup = Start-Process dist\BaitAndTackle-Setup.exe -PassThru -Wait -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', `
+          # Setup alone is waited for: Start-Process -Wait waits for every
+          # process it starts too, and the game it starts again runs on.
+          $setup = Start-Process dist\BaitAndTackle-Setup.exe -PassThru -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', `
             '/NORESTART', '/NOCANCEL', '/CURRENTUSER', '/RELAUNCH=1', "/DIR=`"$folder`"", "/LOG=`"$log`""
+          if (-not $setup.WaitForExit(180000)) { throw "setup didn't finish in three minutes" }
           $waited = ((Get-Date) - $started).TotalSeconds
           Get-Content $log
           Get-Process bait-and-tackle -ErrorAction SilentlyContinue | Stop-Process -Force
