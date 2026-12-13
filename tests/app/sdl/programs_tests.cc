@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <SDL3/SDL_stdinc.h>
+
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -40,7 +42,9 @@ TEST_CASE("a program started runs on its own", "[app]") {
     const wh::testing::TempFolder temp("wh-programs");
     const std::filesystem::path made = temp.root() / "made";
 #ifdef _WIN32
-    const std::string line = "type nul > \"" + made.string() + "\"";
+    // Without quotes: SDL escapes those inside an argument, which cmd.exe
+    // doesn't read. A temporary folder's path has no spaces on CI.
+    const std::string line = "type nul > " + made.string();
 #else
     const std::string line = "touch '" + made.string() + "'";
 #endif
@@ -53,6 +57,9 @@ TEST_CASE("a program started runs on its own", "[app]") {
 }
 
 TEST_CASE("an environment variable's text is read, and one not set is none", "[app]") {
-    CHECK(wh::sdl::environment_text("PATH").has_value());
+    // Windows keeps a variable's name as it was set, PATH as Path, and SDL
+    // looks a name up exactly: the test sets its own.
+    REQUIRE(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "BAIT_AND_TACKLE_TEST", "set", true));
+    CHECK(wh::sdl::environment_text("BAIT_AND_TACKLE_TEST") == "set");
     CHECK_FALSE(wh::sdl::environment_text("BAIT_AND_TACKLE_NOT_SET_ANYWHERE").has_value());
 }
