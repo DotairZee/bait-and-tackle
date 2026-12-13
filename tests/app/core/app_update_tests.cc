@@ -8,6 +8,7 @@
 
 #include <wh/app/app.hh>
 #include <wh/app/settings.hh>
+#include <wh/sdl/gpu/gpu.hh>
 #include <wh/sdl/window/window.hh>
 #include <wh/updates/install.hh>
 #include <wh/updates/sha256.hh>
@@ -39,6 +40,7 @@ using wh::app::App;
 using wh::app::Settings;
 using wh::app::test::AppAccess;
 using wh::rmlui::test::shown_words;
+using wh::sdl::gpu_available;
 
 namespace {
 
@@ -122,6 +124,10 @@ bool button_says(App& app, std::string_view word) {
 
 TEST_CASE("the General section looks for a new version when asked, downloads it, and the app installs it as it ends",
           "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
     const Release release;
     Settings settings;
     // Only when asked: no check is due at the test's moment 0 anyway.
@@ -163,6 +169,10 @@ TEST_CASE("the General section looks for a new version when asked, downloads it,
 }
 
 TEST_CASE("the General section's steppers switch looking for updates and installing them automatically", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
     const Release release;
     App app = release.app({});
     app.handle_events();
