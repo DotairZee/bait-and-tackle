@@ -32,9 +32,6 @@ name: Bait & Tackle release
 
 on:
   workflow_dispatch:
-  # Only while the workflow is being tried, until it is on main.
-  push:
-    branches: [release-workflow]
 
 permissions:
   contents: read
