@@ -112,9 +112,10 @@ on the offscreen driver.
 
 ### A build for other machines
 
-The releases have no Linux archive yet. A Linux build to hand out needs two
-things a local one doesn't. First, libc++ linked in, so a player needs only
-the system's C library (Ubuntu 24.04's or newer for a build on 24.04).
+A Linux build to hand out needs two things a local one doesn't. First,
+libc++ linked in, so a player needs only the system's C library (Ubuntu
+24.04's or newer for a build on 24.04; Bait & Tackle's releases are built
+on 22.04, "Bait & Tackle's releases" below).
 Second, SDL with every backend it can load. Install the packages above,
 then, with Clang:
 
@@ -313,6 +314,58 @@ to the repository. Each archive holds
 the app, its `fonts/` and `pages/`, `LICENSE`, `NOTICE.md`, `TRADEMARK.md` and
 a `third-party/` folder with the licence of every library built into the app.
 `scripts/package_release.py` packs one from a local build the same way.
+
+## Bait & Tackle's releases
+
+This fork's releases are made by `.github/workflows/bait-and-tackle-release.yml`,
+started by hand from the Actions tab or by the release script after each
+versioned push to `main`. Run on any branch it builds everything; only a run
+on `main`, while `main` is still the commit it built, publishes. It replaces
+the release tagged `nightly`, marked the latest, with these files, whose
+names stay the same from one version to the next:
+
+| File | What it is |
+|---|---|
+| `BaitAndTackle-Setup.exe` | The Windows installer, with the x64 and x86 builds (`packaging/windows/bait-and-tackle.iss`, Inno Setup) |
+| `BaitAndTackle-macOS.dmg` | One universal app, Apple Silicon and Intel (`packaging/macos/`) |
+| `BaitAndTackle-x86_64.AppImage` | Linux, built on Ubuntu 22.04 (`packaging/linux/make-appimage.sh`) |
+| `BaitAndTackle-i686.AppImage` | 32-bit Linux, when its build succeeds |
+| `bait-and-tackle-windows-x64.zip`, `-windows-x86.zip`, `-linux-x86_64.tar.gz`, `-linux-i686.tar.gz`, `-macos-universal.zip` | The same programs unpacked (`scripts/package_release.py --archive-name`) |
+| `bait-and-tackle-update.txt` | What the game's updater reads: the version, the WORMHEAD version it is based on, the commit, and each installer and AppImage built in that run with its size and SHA-256 |
+
+A file whose build failed is carried over from the previous release, so no
+system drops out; the release notes name it, and the updater's list leaves
+it out, since it is an older version.
+
+How each is built:
+
+- **Windows**: the `msvc` preset for x64 and x86, as CI builds them, then
+  one Inno Setup installer. It installs for the current user unless the
+  player chooses all users. The game updates itself by running it with
+  `/SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /CURRENTUSER` (or
+  `/ALLUSERS`) and, to be started again afterwards, `/RELAUNCH=1`. Such a run
+  waits up to a minute for the game to let go of its `BaitAndTackleRunning`
+  mutex, and stops with exit code 1, having changed nothing, if it doesn't.
+- **macOS**: arm64 on an Apple Silicon runner and x86_64 on an Intel one,
+  each with its own Homebrew LLVM, packed as in "macOS" above. The two
+  bundles are joined by `packaging/macos/make-universal.sh` (`lipo` on the
+  program and on each library in `Contents/Frameworks`), signed ad hoc
+  again and checked by `packaging/macos/check-app.sh`. If one architecture
+  fails, the disk image holds the other alone, the notes say which Macs it
+  is for, and the updater's list leaves it out. Homebrew builds its
+  libraries for the macOS of the runner, so `package_release.py` raises the
+  bundle's `LSMinimumSystemVersion` to the newest macOS any library in it
+  needs.
+- **Linux**: on Ubuntu 22.04, so the program runs with glibc 2.35 or newer,
+  with Clang 23 and libc++ from apt.llvm.org and libc++ linked in, as in "A
+  build for other machines" above. `packaging/linux/check-build.sh` checks
+  SDL's backends, that libc++ is not loaded and the newest glibc needed. The
+  i686 build uses the same Clang with libc++ built for i686 from LLVM's
+  source, since apt.llvm.org has no i386 packages, and Ubuntu's i386
+  libraries.
+
+Every build compiles only the `wormhead` target and runs no tests: CI and
+the macOS workflow test each commit.
 
 ## Shaders
 

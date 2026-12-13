@@ -1,0 +1,7 @@
+Bait & Tackle
+
+Bait & Tackle is a fork of WORMHEAD, an independent engine that plays Worms Armageddon 3.8.1. It is not made or endorsed by the WORMHEAD project or by Team17.
+
+You need your own copy of Worms Armageddon 3.8.1. Bait & Tackle holds none of the game's files. On its first run it asks for the game's folder, and finds a Steam copy by itself.
+
+Bait & Tackle is free software under the GNU General Public License, version 3 or later. The licence, the notices and the licences of the libraries built into it are installed beside the program.

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Packs a built Bait & Tackle into a release archive (.github/workflows/release.yml).
+"""Packs a built Bait & Tackle into a release archive (.github/workflows/release.yml,
+.github/workflows/bait-and-tackle-release.yml).
 
 The archive holds one folder, named as the archive is:
 
@@ -18,18 +19,24 @@ target:
         --deps-dir build/linux-clang/_deps --platform linux-x64 --out dist
 
 The version in the archive's name is the one the executable was built with,
-as `bait-and-tackle --version` prints it. --tag v1.2.3 also checks that the tag
-names that version, and stops before packing anything if it doesn't. The
-archive is a .zip for a Windows or macOS platform and a .tar.gz for the
-others. On macOS the libraries the app links from outside macOS, such as
-Homebrew's libc++, are copied into the bundle's Contents/Frameworks and the
-app is pointed at them there; the bundle is signed ad hoc, as Apple Silicon
-needs every program to be, and the .zip is made by ditto, which keeps the
-bundle's links and permissions. It prints the archive's path.
+as `bait-and-tackle --version` prints it. --archive-name names the archive
+and its folder instead (without the extension), for a release whose files
+keep the same names from one version to the next. --tag v1.2.3 also checks
+that the tag names that version, and stops before packing anything if it
+doesn't. The archive is a .zip for a Windows or macOS platform and a .tar.gz
+for the others. On macOS the libraries the app links from outside macOS,
+such as Homebrew's libc++, are copied into the bundle's Contents/Frameworks
+and the app is pointed at them there. A library built for a newer macOS
+than the app raises the bundle's LSMinimumSystemVersion to that one, so the
+bundle never claims to run where a library it carries cannot load. The
+bundle is signed ad hoc, as Apple Silicon needs every program to be, and the
+.zip is made by ditto, which keeps the bundle's links and permissions. It
+prints the archive's path.
 """
 
 import argparse
 import pathlib
+import plistlib
 import re
 import shutil
 import subprocess
@@ -55,6 +62,7 @@ BUNDLE_PROGRAM = "Contents/MacOS/bait-and-tackle"
 PACKED_BUNDLE = "Bait & Tackle.app"
 BUNDLE_RESOURCES = "Contents/Resources"
 BUNDLE_FRAMEWORKS = "Contents/Frameworks"
+BUNDLE_INFO = "Contents/Info.plist"
 
 # Where macOS keeps its own libraries, which every Mac has.
 SYSTEM_LIBRARIES = ("/usr/lib/", "/System/")
@@ -146,6 +154,7 @@ def fill_bundle(folder: pathlib.Path, bundle: pathlib.Path) -> None:
             sys.exit(f"{bundle} has no {name}/: build the wormhead target first")
     shutil.copytree(bundle, folder / PACKED_BUNDLE, symlinks=True)
     take_in_libraries(folder / PACKED_BUNDLE)
+    raise_minimum_macos(folder / PACKED_BUNDLE)
     subprocess.run(["codesign", "--force", "--sign", "-", folder / PACKED_BUNDLE], check=True, timeout=300)
 
 
@@ -198,6 +207,41 @@ def take_in_libraries(bundle: pathlib.Path) -> None:
         subprocess.run(["codesign", "--force", "--sign", "-", copy], check=True, timeout=60)
 
 
+def minimum_macos(binary: pathlib.Path) -> tuple[int, ...]:
+    """The newest macOS any architecture of `binary` was built for: the minos otool -l lists."""
+    run = subprocess.run(["otool", "-arch", "all", "-l", binary], capture_output=True, text=True, timeout=60,
+                         check=True)
+    found: list[tuple[int, ...]] = []
+    command = ""
+    for line in run.stdout.splitlines():
+        words = line.split()
+        if len(words) == 2 and words[0] == "cmd":
+            command = words[1]
+        elif len(words) == 2 and ((command == "LC_BUILD_VERSION" and words[0] == "minos") or
+                                  (command == "LC_VERSION_MIN_MACOSX" and words[0] == "version")):
+            found.append(tuple(int(number) for number in words[1].split(".")))
+    if not found:
+        sys.exit(f"otool -l names no minimum macOS for {binary}")
+    return max(found)
+
+
+def raise_minimum_macos(bundle: pathlib.Path) -> None:
+    """Raises the bundle's LSMinimumSystemVersion to the newest macOS its program or its libraries were built for."""
+    binaries = [bundle / BUNDLE_PROGRAM]
+    if (bundle / BUNDLE_FRAMEWORKS).is_dir():
+        binaries += sorted((bundle / BUNDLE_FRAMEWORKS).iterdir())
+    newest = max(minimum_macos(binary) for binary in binaries)
+    info_file = bundle / BUNDLE_INFO
+    info = plistlib.loads(info_file.read_bytes())
+    stated = tuple(int(number) for number in str(info.get("LSMinimumSystemVersion", "0")).split("."))
+    if newest > stated:
+        info["LSMinimumSystemVersion"] = ".".join(str(number) for number in newest)
+        info_file.write_bytes(plistlib.dumps(info))
+        print(f"LSMinimumSystemVersion raised from {'.'.join(map(str, stated))} to "
+              f"{info['LSMinimumSystemVersion']}, the newest macOS a library in the bundle was built for",
+              file=sys.stderr)
+
+
 def pack(folder: pathlib.Path, out: pathlib.Path, platform: str) -> pathlib.Path:
     out.mkdir(parents=True, exist_ok=True)
     if platform.startswith("macos"):
@@ -235,13 +279,15 @@ def main() -> None:
     parser.add_argument("--platform", required=True, help="windows-x64, windows-x86, linux-x64, macos-arm64, ...")
     parser.add_argument("--out", type=pathlib.Path, required=True, help="where the archive goes")
     parser.add_argument("--tag", help="the release's tag, v<version>, checked against the built version")
+    parser.add_argument("--archive-name",
+                        help="the archive's name without its extension, for bait-and-tackle-<version>-<platform>")
     arguments = parser.parse_args()
 
     version = built_version(executable(arguments.app_dir))
     if arguments.tag is not None and arguments.tag != f"v{version}":
         sys.exit(f"the tag {arguments.tag} isn't v{version}, the version bait-and-tackle was built with")
 
-    name = f"bait-and-tackle-{version}-{arguments.platform}"
+    name = arguments.archive_name or f"bait-and-tackle-{version}-{arguments.platform}"
     with tempfile.TemporaryDirectory() as temporary:
         folder = pathlib.Path(temporary) / name
         folder.mkdir()

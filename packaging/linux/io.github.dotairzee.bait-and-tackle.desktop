@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Bait & Tackle
+GenericName=Artillery strategy game
+Comment=Plays Worms Armageddon 3.8.1 from your own copy of the game
+Exec=bait-and-tackle %f
+Icon=io.github.dotairzee.bait-and-tackle
+Terminal=false
+Categories=Game;StrategyGame;
+StartupWMClass=bait-and-tackle

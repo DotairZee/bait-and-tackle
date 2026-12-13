@@ -1,0 +1,768 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Builds Bait & Tackle, this fork, for every system and, run on main,
+# replaces the GitHub release "nightly" with the new build, marked the
+# latest release. Started by hand (Actions, "Bait & Tackle release", Run
+# workflow) or by the release script after each versioned push to main. Run
+# on another branch, it builds everything and publishes nothing; the files
+# it would publish are kept as the run's "release" artifact.
+#
+# The files (docs/building.md, "Bait & Tackle's releases"), whose names stay
+# the same from one release to the next:
+#   BaitAndTackle-Setup.exe        Windows installer, x64 and x86 (packaging/windows)
+#   BaitAndTackle-macOS.dmg        one universal app, Apple Silicon and Intel (packaging/macos)
+#   BaitAndTackle-x86_64.AppImage  Linux, built on Ubuntu 22.04 (packaging/linux)
+#   BaitAndTackle-i686.AppImage    32-bit Linux, when its build succeeds
+#   bait-and-tackle-windows-x64.zip, -windows-x86.zip, -linux-x86_64.tar.gz,
+#   -linux-i686.tar.gz, -macos-universal.zip: the same programs unpacked
+#   bait-and-tackle-update.txt     what the game's updater reads
+#
+# bait-and-tackle-update.txt holds one item a line: "version <Bait & Tackle's
+# version>", "based-on <WORMHEAD's version>", "commit <the full commit>",
+# then "file <name> <size in bytes> <SHA-256>" for each installer and
+# AppImage this run built. A file whose build failed in this run is carried
+# over from the previous release, so no system drops out, but it is not in
+# that list: it is an older version.
+#
+# The builds compile the wormhead target alone, in Release, and run no tests
+# (CI and the macOS workflow test every commit). They compile through ccache,
+# their stores kept apart from CI's. They get a read-only token, keep it out
+# of .git/config, and hand their files on as artifacts. Only the last job can
+# write to the repository.
+name: Bait & Tackle release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A second run waits for the first. The first publishes nothing if main has
+# moved on by its end, so the newest commit is the one released.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CCACHE_MAXSIZE: 2G
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Read the versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.versions.outputs.version }}
+      based-on: ${{ steps.versions.outputs.based-on }}
+      previous: ${{ steps.versions.outputs.previous }}
+    steps:
+      # The whole history and its tags: WORMHEAD's version is its greatest
+      # release tag, and the notes list the commits since the last release.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # WORMHEAD's version as cmake/ReadVersion.cmake reads it: the greatest
+      # tag of three plain numbers merged into the commit. The builds are
+      # configured with it (WH_VERSION), since they check out no tags.
+      - name: Read Bait & Tackle's version and WORMHEAD's
+        id: versions
+        run: |
+          number='(0|[1-9][0-9]*)'
+          version=$(head -n 1 BAIT_AND_TACKLE_VERSION)
+          if ! [[ "$version" =~ ^$number\.$number\.$number$ ]]; then
+            echo "::error::BAIT_AND_TACKLE_VERSION holds \"$version\", not MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          based_on=$(git tag --list 'v*' --merged "$GITHUB_SHA" | grep -E "^v$number\.$number\.$number$" |
+            sed 's/^v//' | sort -V | tail -n 1)
+          previous=$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)
+          {
+            echo "version=$version"
+            echo "based-on=${based_on:-0.0.0}"
+            echo "previous=$previous"
+          } >> "$GITHUB_OUTPUT"
+          echo "Bait & Tackle $version, based on WORMHEAD ${based_on:-0.0.0}; the last release is of ${previous:-no commit}"
+
+  # The msvc preset, as CI builds it. The runtime is linked in statically
+  # (CMakePresets.json), so a player needs no Visual C++ redistributable.
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: check
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            vcvars: x64
+          - arch: x86
+            vcvars: x64_x86
+    env:
+      CCACHE_VERSION: 4.14.2
+      CCACHE_SHA256: 6993ce645e53192cec592ee23186200b574ac4c59097ecde8d9cfd681b47ae84
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Put MSVC's ${{ matrix.vcvars }} environment on the path
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "no Visual Studio with the C++ tools" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" ${{ matrix.vcvars }} >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV }
+          }
+          if ($LASTEXITCODE -ne 0) { throw "vcvarsall.bat ${{ matrix.vcvars }} failed" }
+      - name: Install ccache ${{ env.CCACHE_VERSION }}
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\ccache.zip"
+          Invoke-WebRequest -OutFile $zip `
+            "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/ccache-$env:CCACHE_VERSION-windows-x86_64.zip"
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:CCACHE_SHA256) { throw "ccache's zip has another SHA-256" }
+          Expand-Archive $zip "$env:RUNNER_TEMP\ccache"
+          (Get-ChildItem "$env:RUNNER_TEMP\ccache" -Recurse -Filter ccache.exe).DirectoryName >> $env:GITHUB_PATH
+      - uses: ./.github/actions/restore-caches
+        with:
+          key: release-msvc-${{ matrix.arch }}-${{ env.VCToolsVersion }}
+      # The argument is quoted: PowerShell splits an unquoted -DNAME=1.2.3 at
+      # its first dot, and CMake then takes ".2.3" as the source folder.
+      - name: Configure
+        id: configure
+        shell: pwsh
+        env:
+          BASED_ON: ${{ needs.check.outputs.based-on }}
+        run: cmake --preset msvc -DWH_CCACHE=ON "-DWH_VERSION=$env:BASED_ON"
+      - name: Build
+        id: build
+        run: cmake --build --preset msvc-release --target wormhead
+      - name: Check the version
+        run: packaging/check-version.sh build/msvc-${{ matrix.arch }}/code/app/core/Release/bait-and-tackle.exe
+      - name: Pack
+        run: |
+          python scripts/package_release.py --app-dir build/msvc-${{ matrix.arch }}/code/app/core/Release \
+            --deps-dir build/msvc-${{ matrix.arch }}/_deps --platform windows-${{ matrix.arch }} --out dist \
+            --archive-name bait-and-tackle-windows-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/bait-and-tackle-windows-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          retention-days: 7
+      - uses: ./.github/actions/save-caches
+        if: ${{ !cancelled() }}
+        with:
+          configured: ${{ steps.configure.outcome == 'success' }}
+          built: ${{ steps.build.outcome == 'success' }}
+
+  # Both Windows builds in one installer, or the one that built. It is tried
+  # as the game's updater runs it: silently, while the game's mutex is held,
+  # and with /RELAUNCH=1.
+  windows-installer:
+    name: Windows installer
+    needs: [check, windows]
+    if: ${{ !cancelled() }}
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: windows-x*
+          path: built
+          merge-multiple: true
+      - name: Make the installer
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          $iscc_args = @("/DAppVersion=$env:VERSION", "/DOutDir=$PWD\dist")
+          foreach ($arch in "x64", "x86") {
+            $zip = "built\bait-and-tackle-windows-$arch.zip"
+            if (Test-Path $zip) {
+              Expand-Archive $zip unpacked
+              $iscc_args += "/D$($arch.ToUpper())Dir=$PWD\unpacked\bait-and-tackle-windows-$arch"
+            } else {
+              Write-Output "::warning::no Windows $arch build: the installer holds only the other"
+            }
+          }
+          if (-not (Test-Path unpacked)) { throw "no Windows build to install" }
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" `
+            -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" `
+              -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          & $iscc.FullName @iscc_args packaging\windows\bait-and-tackle.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+      # Another process holds the game's mutex for 15 seconds, as the game
+      # does while it closes. The silent update must wait for it, install
+      # the program with its uninstaller beside it, and start the program
+      # again (the [Run] entry in its log; the runner has no screen to show
+      # the game on, so the started program is stopped).
+      - name: Try the installer as the game's updater runs it
+        shell: pwsh
+        run: |
+          $holder = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', `
+            '$m = [System.Threading.Mutex]::new($true, "BaitAndTackleRunning"); Start-Sleep 15; $m.ReleaseMutex()'
+          $held = $null
+          while (-not [System.Threading.Mutex]::TryOpenExisting("BaitAndTackleRunning", [ref]$held)) { Start-Sleep -Milliseconds 100 }
+          $held.Dispose()
+          $folder = "$env:RUNNER_TEMP\Bait and Tackle"
+          $log = "$env:RUNNER_TEMP\setup.log"
+          $started = Get-Date
+          $setup = Start-Process dist\BaitAndTackle-Setup.exe -PassThru -Wait -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', `
+            '/NORESTART', '/NOCANCEL', '/CURRENTUSER', '/RELAUNCH=1', "/DIR=`"$folder`"", "/LOG=`"$log`""
+          $waited = ((Get-Date) - $started).TotalSeconds
+          Get-Content $log
+          Get-Process bait-and-tackle -ErrorAction SilentlyContinue | Stop-Process -Force
+          $holder.WaitForExit()
+          if ($setup.ExitCode -ne 0) { throw "setup returned $($setup.ExitCode)" }
+          if ($waited -lt 12) { throw "setup finished after $waited seconds, before the game's mutex was let go" }
+          foreach ($file in "bait-and-tackle.exe", "unins000.exe", "fonts", "pages", "LICENSE") {
+            if (-not (Test-Path "$folder\$file")) { throw "the install has no $file" }
+          }
+          if (-not (Select-String -Path $log -Pattern 'bait-and-tackle\.exe' | Where-Object { $_.Line -match 'Filename' })) {
+            throw "setup did not start the game again"
+          }
+          & "$folder\bait-and-tackle.exe" --version | Write-Output
+          $uninstall = Start-Process "$folder\unins000.exe" -PassThru -Wait -ArgumentList '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($uninstall.ExitCode -ne 0) { throw "the uninstaller returned $($uninstall.ExitCode)" }
+          # The uninstaller runs from a copy of itself in the temporary
+          # folder, so it is still working when unins000.exe returns.
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Test-Path "$folder\bait-and-tackle.exe") -and ((Get-Date) -lt $deadline)) { Start-Sleep 1 }
+          if (Test-Path "$folder\bait-and-tackle.exe") { throw "the uninstaller left the program" }
+          Write-Output "Waited $waited seconds for the game to close, installed, started it again, uninstalled."
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: dist/BaitAndTackle-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # Built on Ubuntu 22.04, so it runs on systems as old as that (glibc
+  # 2.35), with Clang 23 and libc++ from apt.llvm.org's packages for 22.04,
+  # libc++ linked in (docs/building.md, "A build for other machines").
+  linux-x86_64:
+    name: Linux x86_64
+    needs: check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Clang 23, libc++, Ninja, ccache and SDL's system libraries
+        id: tools
+        run: |
+          curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-23 libc++-23-dev libc++abi-23-dev ninja-build ccache \
+            pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \
+            libxtst-dev libxkbcommon-dev libwayland-dev libegl-dev libdecor-0-dev libasound2-dev libpulse-dev \
+            libpipewire-0.3-dev libudev-dev libdbus-1-dev
+          {
+            echo "CC=clang-23"
+            echo "CXX=clang++-23"
+          } >> "$GITHUB_ENV"
+          echo "clang=$(dpkg-query -W -f='${Version}' clang-23)" >> "$GITHUB_OUTPUT"
+          clang++-23 --version
+      - uses: ./.github/actions/restore-caches
+        with:
+          key: release-linux-x86_64-${{ steps.tools.outputs.clang }}
+          compiler-check: string:${{ steps.tools.outputs.clang }}
+      - name: Configure
+        id: configure
+        env:
+          BASED_ON: ${{ needs.check.outputs.based-on }}
+        run: |
+          cmake --preset linux-clang -DWH_CCACHE=ON "-DWH_VERSION=$BASED_ON" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ "-DCMAKE_CXX_STANDARD_LIBRARIES=-Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic"
+      - name: Build
+        id: build
+        run: cmake --build --preset linux-clang-release --target wormhead
+      - name: Check SDL's backends, the libraries and the version
+        run: packaging/linux/check-build.sh build/linux-clang build/linux-clang/code/app/core/Release/bait-and-tackle
+      - name: Pack the archive and the AppImage
+        run: |
+          python3 scripts/package_release.py --app-dir build/linux-clang/code/app/core/Release \
+            --deps-dir build/linux-clang/_deps --platform linux-x86_64 --out dist \
+            --archive-name bait-and-tackle-linux-x86_64
+          mkdir unpacked
+          tar -xzf dist/bait-and-tackle-linux-x86_64.tar.gz -C unpacked
+          packaging/linux/make-appimage.sh unpacked/bait-and-tackle-linux-x86_64 x86_64 dist/BaitAndTackle-x86_64.AppImage
+          packaging/check-version.sh dist/BaitAndTackle-x86_64.AppImage --appimage-extract-and-run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-x86_64
+          path: |
+            dist/bait-and-tackle-linux-x86_64.tar.gz
+            dist/BaitAndTackle-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 7
+      - uses: ./.github/actions/save-caches
+        if: ${{ !cancelled() }}
+        with:
+          configured: ${{ steps.configure.outcome == 'success' }}
+          built: ${{ steps.build.outcome == 'success' }}
+
+  # 32-bit Linux, built on the same 64-bit Ubuntu 22.04 with the same Clang
+  # for i686, against Ubuntu's i386 libraries. apt.llvm.org has no i386
+  # libc++, so libc++ and libc++abi are built here for i686 from LLVM's
+  # source, once, and cached. A failed build here leaves the release
+  # without a 32-bit Linux download of this version.
+  linux-i686:
+    name: Linux i686
+    needs: check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    continue-on-error: true
+    env:
+      LLVM_SOURCE_VERSION: 23.1.7
+      LLVM_SOURCE_SHA256: dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c
+      LIBCXX: ${{ github.workspace }}/../libcxx-i686
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Clang 23, Ninja, ccache and SDL's i386 system libraries
+        id: tools
+        run: |
+          curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-23 ninja-build ccache pkg-config \
+            libc6-dev:i386 libgcc-12-dev:i386 \
+            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxfixes-dev:i386 libxi-dev:i386 \
+            libxss-dev:i386 libxtst-dev:i386 libxkbcommon-dev:i386 libwayland-dev:i386 libegl-dev:i386 \
+            libdecor-0-dev:i386 libasound2-dev:i386 libpulse-dev:i386 libpipewire-0.3-dev:i386 libudev-dev:i386 \
+            libdbus-1-dev:i386
+          {
+            echo "CC=clang-23"
+            echo "CXX=clang++-23"
+            echo "PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+          } >> "$GITHUB_ENV"
+          echo "clang=$(dpkg-query -W -f='${Version}' clang-23)" >> "$GITHUB_OUTPUT"
+      - name: Restore libc++ for i686
+        id: libcxx
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.LIBCXX }}
+          key: libcxx-i686-${{ env.LLVM_SOURCE_VERSION }}-${{ steps.tools.outputs.clang }}
+      - name: Build libc++ for i686
+        if: steps.libcxx.outputs.cache-hit != 'true'
+        run: |
+          name=llvm-project-$LLVM_SOURCE_VERSION.src
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/llvm.tar.xz" \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_SOURCE_VERSION/$name.tar.xz"
+          echo "$LLVM_SOURCE_SHA256  $RUNNER_TEMP/llvm.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/llvm"
+          tar -xJf "$RUNNER_TEMP/llvm.tar.xz" -C "$RUNNER_TEMP/llvm" --strip-components=1 \
+            "$name/runtimes" "$name/libcxx" "$name/libcxxabi" "$name/libunwind" "$name/libc" "$name/cmake" \
+            "$name/llvm/cmake" "$name/llvm/utils" "$name/third-party"
+          target=--target=i686-linux-gnu
+          cmake -G Ninja -S "$RUNNER_TEMP/llvm/runtimes" -B "$RUNNER_TEMP/libcxx-build" \
+            -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$LIBCXX" \
+            "-DCMAKE_C_FLAGS=$target" "-DCMAKE_CXX_FLAGS=$target" \
+            "-DCMAKE_EXE_LINKER_FLAGS=$target" "-DCMAKE_SHARED_LINKER_FLAGS=$target" \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON "-DLLVM_ENABLE_RUNTIMES=libcxx;libcxxabi" \
+            -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF -DLLVM_INCLUDE_TESTS=OFF \
+            -DLIBCXX_ENABLE_SHARED=OFF -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXX_INCLUDE_BENCHMARKS=OFF \
+            -DLIBCXXABI_ENABLE_SHARED=OFF -DLIBCXXABI_INCLUDE_TESTS=OFF -DLIBCXXABI_USE_LLVM_UNWINDER=OFF
+          cmake --build "$RUNNER_TEMP/libcxx-build"
+          cmake --install "$RUNNER_TEMP/libcxx-build"
+          ls -l "$LIBCXX/lib"
+      - name: Save libc++ for i686
+        if: steps.libcxx.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.LIBCXX }}
+          key: ${{ steps.libcxx.outputs.cache-primary-key }}
+      - uses: ./.github/actions/restore-caches
+        with:
+          key: release-linux-i686-${{ steps.tools.outputs.clang }}
+          compiler-check: string:${{ steps.tools.outputs.clang }}
+      # Clang for i686 with the libc++ built above in place of the system's
+      # C++ library, linked in as on x86_64. CMake reads the i386 libraries
+      # from their multiarch folder, and pkg-config only the i386 ones.
+      - name: Configure
+        id: configure
+        env:
+          BASED_ON: ${{ needs.check.outputs.based-on }}
+        run: |
+          target=--target=i686-linux-gnu
+          cmake --preset linux-clang -DWH_CCACHE=ON "-DWH_VERSION=$BASED_ON" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DCMAKE_LIBRARY_ARCHITECTURE=i386-linux-gnu "-DCMAKE_C_FLAGS=$target" \
+            "-DCMAKE_CXX_FLAGS=$target -nostdinc++ -isystem $LIBCXX/include/c++/v1" \
+            "-DCMAKE_EXE_LINKER_FLAGS=$target -nostdlib++ -L$LIBCXX/lib" \
+            "-DCMAKE_SHARED_LINKER_FLAGS=$target" "-DCMAKE_MODULE_LINKER_FLAGS=$target" \
+            "-DCMAKE_CXX_STANDARD_LIBRARIES=-Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic"
+      - name: Build
+        id: build
+        run: cmake --build --preset linux-clang-release --target wormhead
+      - name: Check SDL's backends, the libraries and the version
+        run: |
+          file build/linux-clang/code/app/core/Release/bait-and-tackle | tee /dev/stderr | grep -q 'ELF 32-bit.*Intel 80386'
+          packaging/linux/check-build.sh build/linux-clang build/linux-clang/code/app/core/Release/bait-and-tackle
+      - name: Pack the archive and the AppImage
+        run: |
+          python3 scripts/package_release.py --app-dir build/linux-clang/code/app/core/Release \
+            --deps-dir build/linux-clang/_deps --platform linux-i686 --out dist --archive-name bait-and-tackle-linux-i686
+          mkdir unpacked
+          tar -xzf dist/bait-and-tackle-linux-i686.tar.gz -C unpacked
+          packaging/linux/make-appimage.sh unpacked/bait-and-tackle-linux-i686 i686 dist/BaitAndTackle-i686.AppImage
+          packaging/check-version.sh dist/BaitAndTackle-i686.AppImage --appimage-extract-and-run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-i686
+          path: |
+            dist/bait-and-tackle-linux-i686.tar.gz
+            dist/BaitAndTackle-i686.AppImage
+          if-no-files-found: error
+          retention-days: 7
+      - uses: ./.github/actions/save-caches
+        if: ${{ !cancelled() }}
+        with:
+          configured: ${{ steps.configure.outcome == 'success' }}
+          built: ${{ steps.build.outcome == 'success' }}
+
+  # Each Mac architecture on its own kind of runner, with that runner's
+  # Homebrew LLVM (under /opt/homebrew on Apple Silicon, /usr/local on
+  # Intel), as macos.yml builds it. Each also makes a disk image of its own,
+  # released only when the other architecture's build fails.
+  macos:
+    name: macOS ${{ matrix.arch }}
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Ninja, ccache and LLVM
+        run: |
+          brew install ninja ccache llvm
+          llvm=$(brew --prefix llvm)
+          {
+            echo "LLVM=$llvm"
+            echo "CC=$llvm/bin/clang"
+            echo "CXX=$llvm/bin/clang++"
+            echo "CCACHE_DIR=$GITHUB_WORKSPACE/build/ccache"
+          } >> "$GITHUB_ENV"
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: build/ccache
+          key: release-macos-${{ matrix.arch }}-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: release-macos-${{ matrix.arch }}-ccache-
+      - name: Show the tools, and the macOS Homebrew's libc++ was built for
+        run: |
+          sw_vers
+          "$CXX" --version
+          cmake --version | head -1
+          for library in "$LLVM"/lib/c++/libc++.1.dylib "$LLVM"/lib/c++/libc++abi.1.dylib "$LLVM"/lib/unwind/libunwind.1.dylib; do
+            echo "$library: macOS $(otool -l "$library" | awk '$1 == "minos" {print $2}')"
+          done
+      - name: Configure
+        id: configure
+        env:
+          BASED_ON: ${{ needs.check.outputs.based-on }}
+        run: |
+          cmake --preset macos -DWH_CCACHE=ON "-DWH_VERSION=$BASED_ON" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            "-DCMAKE_EXE_LINKER_FLAGS=-L$LLVM/lib/c++ -L$LLVM/lib/unwind -lunwind"
+      - name: Build
+        id: build
+        run: cmake --build --preset macos-release --target wormhead
+      - name: Pack, check and make its disk image
+        run: |
+          python3 scripts/package_release.py --app-dir build/macos/code/app/core/Release \
+            --deps-dir build/macos/_deps --platform macos-${{ matrix.arch }} --out dist \
+            --archive-name bait-and-tackle-macos-${{ matrix.arch }}
+          mkdir unpacked
+          ditto -x -k dist/bait-and-tackle-macos-${{ matrix.arch }}.zip unpacked
+          folder=unpacked/bait-and-tackle-macos-${{ matrix.arch }}
+          packaging/macos/check-app.sh "$folder/Bait & Tackle.app" ${{ matrix.arch }}
+          packaging/check-version.sh "$folder/Bait & Tackle.app/Contents/MacOS/bait-and-tackle"
+          packaging/macos/make-dmg.sh "$folder" dist/BaitAndTackle-macOS-${{ matrix.arch }}.dmg
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: build/ccache
+          key: release-macos-${{ matrix.arch }}-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            dist/bait-and-tackle-macos-${{ matrix.arch }}.zip
+            dist/BaitAndTackle-macOS-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  # The two Mac builds joined into one universal app (make-universal.sh),
+  # its archive and its disk image, which is checked as a player gets it.
+  macos-universal:
+    name: macOS universal
+    needs: [check, macos]
+    if: ${{ !cancelled() }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: macos-*
+          path: built
+          merge-multiple: true
+      - name: Join the two builds
+        id: join
+        run: |
+          if [ ! -f built/bait-and-tackle-macos-arm64.zip ] || [ ! -f built/bait-and-tackle-macos-x86_64.zip ]; then
+            echo "::warning::one Mac build is missing, so there is no universal app this time"
+            exit 0
+          fi
+          mkdir unpacked out dist
+          ditto -x -k built/bait-and-tackle-macos-arm64.zip unpacked
+          ditto -x -k built/bait-and-tackle-macos-x86_64.zip unpacked
+          packaging/macos/make-universal.sh unpacked/bait-and-tackle-macos-arm64 unpacked/bait-and-tackle-macos-x86_64 \
+            out/bait-and-tackle-macos-universal
+          packaging/check-version.sh "out/bait-and-tackle-macos-universal/Bait & Tackle.app/Contents/MacOS/bait-and-tackle"
+          ditto -c -k --keepParent out/bait-and-tackle-macos-universal dist/bait-and-tackle-macos-universal.zip
+          packaging/macos/make-dmg.sh out/bait-and-tackle-macos-universal dist/BaitAndTackle-macOS.dmg
+          echo "joined=true" >> "$GITHUB_OUTPUT"
+      - name: Check the disk image
+        if: steps.join.outputs.joined == 'true'
+        run: |
+          mount=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" dist/BaitAndTackle-macOS.dmg
+          ls -la "$mount"
+          test -L "$mount/Applications"
+          packaging/macos/check-app.sh "$mount/Bait & Tackle.app" arm64 x86_64
+          hdiutil detach "$mount"
+      - uses: actions/upload-artifact@v7
+        if: steps.join.outputs.joined == 'true'
+        with:
+          name: macos-universal
+          path: |
+            dist/bait-and-tackle-macos-universal.zip
+            dist/BaitAndTackle-macOS.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  # Gathers the files, carries over from the previous release any whose
+  # build failed, writes the updater's list and the notes, and keeps them as
+  # the run's "release" artifact. On main, and only while main is still the
+  # commit this run built, it replaces the "nightly" release with them.
+  release:
+    name: Release
+    needs: [check, windows, windows-installer, linux-x86_64, linux-i686, macos, macos-universal]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+          merge-multiple: true
+      - name: Gather the files and write the updater's list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          BASED_ON: ${{ needs.check.outputs.based-on }}
+        run: |
+          mkdir files
+          for name in BaitAndTackle-Setup.exe BaitAndTackle-x86_64.AppImage BaitAndTackle-i686.AppImage \
+              bait-and-tackle-windows-x64.zip bait-and-tackle-windows-x86.zip bait-and-tackle-linux-x86_64.tar.gz \
+              bait-and-tackle-linux-i686.tar.gz BaitAndTackle-macOS.dmg bait-and-tackle-macos-universal.zip; do
+            if [ -f "built/$name" ]; then cp "built/$name" files/; fi
+          done
+          # Without a universal app, the one Mac build there is, for its own
+          # kind of Mac only. The updater is not offered it: it would put an
+          # Intel Mac's app on Apple Silicon, or the other way round.
+          : > mac-only.txt
+          if [ ! -f files/BaitAndTackle-macOS.dmg ]; then
+            for arch in arm64 x86_64; do
+              if [ -f "built/BaitAndTackle-macOS-$arch.dmg" ]; then
+                cp "built/BaitAndTackle-macOS-$arch.dmg" files/BaitAndTackle-macOS.dmg
+                cp "built/bait-and-tackle-macos-$arch.zip" files/
+                echo "$arch" > mac-only.txt
+                break
+              fi
+            done
+          fi
+          installers=(BaitAndTackle-Setup.exe BaitAndTackle-macOS.dmg BaitAndTackle-x86_64.AppImage
+            BaitAndTackle-i686.AppImage)
+          built_installers=0
+          for name in "${installers[@]}"; do
+            if [ -f "files/$name" ] && { [ "$name" != BaitAndTackle-macOS.dmg ] || [ ! -s mac-only.txt ]; }; then
+              built_installers=$((built_installers + 1))
+            fi
+          done
+          echo "built_installers=$built_installers" >> "$GITHUB_ENV"
+
+          # A file this run did not build, kept from the previous release.
+          : > carried.txt
+          gh release view nightly --json name --jq .name > previous-title.txt 2> /dev/null || true
+          if [ -s previous-title.txt ]; then
+            gh release download nightly --dir previous
+            for name in "${installers[@]}" bait-and-tackle-windows-x64.zip bait-and-tackle-windows-x86.zip \
+                bait-and-tackle-linux-x86_64.tar.gz bait-and-tackle-linux-i686.tar.gz \
+                bait-and-tackle-macos-universal.zip; do
+              if [ "$name" = bait-and-tackle-macos-universal.zip ] && [ -s mac-only.txt ]; then
+                continue
+              fi
+              if [ ! -f "files/$name" ] && [ -f "previous/$name" ]; then
+                cp "previous/$name" files/
+                echo "$name" >> carried.txt
+              fi
+            done
+          fi
+
+          {
+            echo "version $VERSION"
+            echo "based-on $BASED_ON"
+            echo "commit $GITHUB_SHA"
+            for name in "${installers[@]}"; do
+              if [ -f "files/$name" ] && ! grep -qx "$name" carried.txt &&
+                  { [ "$name" != BaitAndTackle-macOS.dmg ] || [ ! -s mac-only.txt ]; }; then
+                echo "file $name $(stat -c %s "files/$name") $(sha256sum "files/$name" | cut -d ' ' -f 1)"
+              fi
+            done
+          } > files/bait-and-tackle-update.txt
+          cat files/bait-and-tackle-update.txt
+          ls -l files
+      - name: Write the release notes
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          BASED_ON: ${{ needs.check.outputs.based-on }}
+          PREVIOUS: ${{ needs.check.outputs.previous }}
+        run: |
+          mac_only=$(cat mac-only.txt)
+          {
+            echo "Bait & Tackle $VERSION, based on [WORMHEAD](https://github.com/wormhead-dev/wormhead) $BASED_ON, from commit ${GITHUB_SHA:0:12}. Bait & Tackle is a fork of WORMHEAD; it is not made or endorsed by the WORMHEAD project or by Team17."
+            echo
+            echo "You need your own copy of Worms Armageddon 3.8.1. On its first run the app asks for the game's folder, and finds a Steam copy by itself."
+            echo
+            echo "**Which file**"
+            echo
+            echo "- **Windows**: \`BaitAndTackle-Setup.exe\`, for 64-bit and 32-bit Windows. It is not signed, so the first time SmartScreen warns: choose **More info**, then **Run anyway**."
+            if [ "$mac_only" = arm64 ]; then
+              echo "- **Mac**: \`BaitAndTackle-macOS.dmg\`, this time for Apple Silicon Macs only: the Intel build did not finish. Open it and drag Bait & Tackle to Applications. macOS refuses an app Apple has not notarised the first time: open **System Settings**, **Privacy & Security**, and choose **Open Anyway**."
+            elif [ "$mac_only" = x86_64 ]; then
+              echo "- **Mac**: \`BaitAndTackle-macOS.dmg\`, this time for Intel Macs only: the Apple Silicon build did not finish. Open it and drag Bait & Tackle to Applications. macOS refuses an app Apple has not notarised the first time: open **System Settings**, **Privacy & Security**, and choose **Open Anyway**."
+            else
+              echo "- **Mac** (Apple Silicon or Intel): \`BaitAndTackle-macOS.dmg\`. Open it and drag Bait & Tackle to Applications. macOS refuses an app Apple has not notarised the first time: open **System Settings**, **Privacy & Security**, and choose **Open Anyway**."
+            fi
+            echo "- **Linux**: \`BaitAndTackle-x86_64.AppImage\` (\`BaitAndTackle-i686.AppImage\` on 32-bit, when there is one). Make it executable once (in its Properties, or \`chmod +x BaitAndTackle-x86_64.AppImage\`), then start it."
+            echo
+            echo "The .zip and .tar.gz files hold the same programs unpacked, for those who prefer them."
+            echo
+            if [ -s carried.txt ]; then
+              echo "**Kept from the previous release** ($(cat previous-title.txt)), because this run's build of it did not finish, so without this version's changes: $(sed 's/.*/`&`/' carried.txt | paste -sd ',' - | sed 's/,/, /g')."
+              echo
+            fi
+            if [ -n "$PREVIOUS" ] && git merge-base --is-ancestor "$PREVIOUS" "$GITHUB_SHA" && [ "$PREVIOUS" != "$GITHUB_SHA" ]; then
+              echo "**Changes since the previous release**"
+              echo
+              git log --format='- %s' "$PREVIOUS..$GITHUB_SHA"
+            else
+              echo "**Latest changes**"
+              echo
+              git log --format='- %s' -n 30 "$GITHUB_SHA"
+            fi
+          } > notes.md
+          cat notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            files/
+            notes.md
+          retention-days: 7
+      # The tag goes on main's newest commit only: GitHub refuses this token
+      # a tag on a commit whose workflow files differ from main's, and a
+      # newer run publishes the newer commit anyway.
+      - name: Replace the nightly release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          main=$(git ls-remote origin refs/heads/main | cut -f 1)
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::warning::main moved on to $main during the run: the release is left as it was"
+            exit 0
+          fi
+          if [ "$built_installers" -eq 0 ]; then
+            echo "::error::no installer or AppImage was built: the release is left as it was"
+            exit 1
+          fi
+          gh release delete nightly --cleanup-tag --yes || true
+          git push origin :refs/tags/nightly 2> /dev/null || true
+          gh release create nightly files/* --target "$GITHUB_SHA" --latest \
+            --title "Bait & Tackle $VERSION ($(date -u +%Y-%m-%d), ${GITHUB_SHA:0:12})" --notes-file notes.md
+      # GitHub can finish deleting the old tag after the new release is made
+      # and turn the release into a draft, which only the owner sees. It is
+      # published again if so, until both of the updater's addresses give
+      # this run's list twice in a row.
+      - name: Wait until the downloads are public
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main=$(git ls-remote origin refs/heads/main | cut -f 1)
+          if [ "$main" != "$GITHUB_SHA" ]; then exit 0; fi
+          base="https://github.com/$GITHUB_REPOSITORY/releases"
+          good=0
+          for attempt in $(seq 1 20); do
+            sleep 15
+            if [ "$(gh release view nightly --json isDraft --jq .isDraft)" = true ]; then
+              echo "The release is a draft: publishing it again."
+              gh release edit nightly --draft=false --latest
+              good=0
+              continue
+            fi
+            if curl -fsSL "$base/download/nightly/bait-and-tackle-update.txt" | cmp -s - files/bait-and-tackle-update.txt &&
+                curl -fsSL "$base/latest/download/bait-and-tackle-update.txt" | cmp -s - files/bait-and-tackle-update.txt; then
+              good=$((good + 1))
+              echo "Attempt $attempt: both addresses give this run's list"
+              if [ "$good" -ge 2 ]; then exit 0; fi
+            else
+              good=0
+              echo "Attempt $attempt: not public yet"
+            fi
+          done
+          echo "::error::the release's downloads are not public"
+          exit 1
