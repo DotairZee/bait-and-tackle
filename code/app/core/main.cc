@@ -40,10 +40,10 @@
 
 namespace {
 
-constexpr const char* ORGANISATION_NAME = "wormlab";
-constexpr const char* USER_FOLDER_NAME = "wormhead";
+constexpr const char* ORGANISATION_NAME = "bait-and-tackle";
+constexpr const char* USER_FOLDER_NAME = "bait-and-tackle";
 constexpr const char* SETTINGS_FILE_NAME = "settings.toml";
-constexpr const char* APP_NAME = "WORMHEAD";
+constexpr const char* APP_NAME = "Bait & Tackle";
 
 // Without a log file the app still runs, logging to the console alone.
 void start_log_file(const std::filesystem::path& folder) {
@@ -145,7 +145,7 @@ int main(int argc, char* argv[]) {
     // refused is logged once the log has started.
     const auto command_line = wh::app::CommandLine::parse(argc, argv);
     if (command_line && command_line->version) {
-        std::println("wormhead {}", version);
+        std::println("bait-and-tackle {}", version);
         return 0;
     }
 

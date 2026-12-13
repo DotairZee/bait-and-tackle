@@ -56,7 +56,7 @@ folder's button.
 <div class="eyebrow">GENERAL</div>
 <div data-if="about == 'game-folder'">
 <div class="about-title">Game folder</div>
-<div class="about-text">WORMHEAD plays with Worms Armageddon's own files: its pictures, its sounds and its maps. Change picks the folder WA is in.</div>
+<div class="about-text">Bait &amp; Tackle plays with Worms Armageddon's own files: its pictures, its sounds and its maps. Change picks the folder WA is in.</div>
 </div>
 <div data-if="about == 'player-name'">
 <div class="about-title">Name</div>

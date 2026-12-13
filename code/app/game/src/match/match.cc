@@ -993,7 +993,7 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
     auto request = match_setup::live_request(live, builtins);
     if (!request) {
         spdlog::warn("the match isn't set up: {}", request.error().detail);
-        return std::unexpected("WORMHEAD doesn't play a match set up like this yet");
+        return std::unexpected("Bait & Tackle doesn't play a match set up like this yet");
     }
 
     if (before != nullptr) {
@@ -1044,7 +1044,7 @@ std::expected<Match, std::string> Match::start_online(const OnlineRound& round,
 
     if (!launch) {
         spdlog::warn("the round isn't set up: {}", launch.error().detail);
-        return std::unexpected("WORMHEAD doesn't play a round set up like this yet");
+        return std::unexpected("Bait & Tackle doesn't play a round set up like this yet");
     }
 
     const filesystem::GameFolder folder(game_folder);

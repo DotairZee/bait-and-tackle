@@ -25,7 +25,7 @@ namespace test {
 struct AppAccess;
 }  // namespace test
 
-inline constexpr const char* WINDOW_TITLE = "WORMHEAD";
+inline constexpr const char* WINDOW_TITLE = "Bait & Tackle";
 
 // A run with no folder of the game's set yet, which opens on the Welcome
 // page with the folder `found` in Steam, when there is one.

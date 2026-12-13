@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Packs a built wormhead into a release archive (.github/workflows/release.yml).
+"""Packs a built Bait & Tackle into a release archive (.github/workflows/release.yml).
 
 The archive holds one folder, named as the archive is:
 
-    wormhead-<version>-<platform>/
-        wormhead or wormhead.exe, or the macOS app bundle WORMHEAD.app
+    bait-and-tackle-<version>-<platform>/
+        bait-and-tackle or bait-and-tackle.exe, or the macOS app bundle
+            "Bait & Tackle.app" (built as bait-and-tackle.app)
         fonts/ and pages/, as the build copied them beside the executable
-            (in WORMHEAD.app's Contents/Resources on macOS)
+            (in the bundle's Contents/Resources on macOS)
         LICENSE, NOTICE.md, TRADEMARK.md
         third-party/, the licence of each library built into the executable
 
@@ -17,7 +18,7 @@ target:
         --deps-dir build/linux-clang/_deps --platform linux-x64 --out dist
 
 The version in the archive's name is the one the executable was built with,
-as `wormhead --version` prints it. --tag v1.2.3 also checks that the tag
+as `bait-and-tackle --version` prints it. --tag v1.2.3 also checks that the tag
 names that version, and stops before packing anything if it doesn't. The
 archive is a .zip for a Windows or macOS platform and a .tar.gz for the
 others. On macOS the libraries the app links from outside macOS, such as
@@ -48,8 +49,10 @@ APP_FOLDERS = ("fonts", "pages")
 
 # The macOS app bundle, and where in it the executable and the app's folders
 # are.
-BUNDLE = "WORMHEAD.app"
-BUNDLE_PROGRAM = "Contents/MacOS/WORMHEAD"
+BUNDLE = "bait-and-tackle.app"
+BUNDLE_PROGRAM = "Contents/MacOS/bait-and-tackle"
+# The name the bundle is packed under, which Finder and the Dock show.
+PACKED_BUNDLE = "Bait & Tackle.app"
 BUNDLE_RESOURCES = "Contents/Resources"
 BUNDLE_FRAMEWORKS = "Contents/Frameworks"
 
@@ -86,9 +89,9 @@ STB_LICENCE_END = "-" * 78
 
 
 def built_version(program: pathlib.Path) -> str:
-    """The version `program` was built with, as its --version prints it: "wormhead 1.2.3 (1a2b3c4d5e6f)"."""
+    """The version `program` was built with, as its --version prints it: "bait-and-tackle 1.2.3 (1a2b3c4d5e6f)"."""
     run = subprocess.run([program, "--version"], capture_output=True, text=True, timeout=60, check=False)
-    found = re.fullmatch(r"wormhead (\d+\.\d+\.\d+)( \(\S+\))?\s*", run.stdout)
+    found = re.fullmatch(r"bait-and-tackle (\d+\.\d+\.\d+)( \(\S+\))?\s*", run.stdout)
     if run.returncode != 0 or not found:
         sys.exit(f"{program} --version printed {run.stdout!r} and returned {run.returncode}")
     return found.group(1)
@@ -106,10 +109,10 @@ def stb_licence(header: pathlib.Path) -> str:
 
 
 def executable(app_dir: pathlib.Path) -> pathlib.Path:
-    for name in ("wormhead.exe", "wormhead", f"{BUNDLE}/{BUNDLE_PROGRAM}"):
+    for name in ("bait-and-tackle.exe", "bait-and-tackle", f"{BUNDLE}/{BUNDLE_PROGRAM}"):
         if (app_dir / name).is_file():
             return app_dir / name
-    sys.exit(f"{app_dir} has no wormhead executable")
+    sys.exit(f"{app_dir} has no bait-and-tackle executable")
 
 
 def fill(folder: pathlib.Path, app_dir: pathlib.Path, deps_dir: pathlib.Path) -> None:
@@ -141,9 +144,9 @@ def fill_bundle(folder: pathlib.Path, bundle: pathlib.Path) -> None:
     for name in APP_FOLDERS:
         if not (bundle / BUNDLE_RESOURCES / name).is_dir():
             sys.exit(f"{bundle} has no {name}/: build the wormhead target first")
-    shutil.copytree(bundle, folder / BUNDLE, symlinks=True)
-    take_in_libraries(folder / BUNDLE)
-    subprocess.run(["codesign", "--force", "--sign", "-", folder / BUNDLE], check=True, timeout=300)
+    shutil.copytree(bundle, folder / PACKED_BUNDLE, symlinks=True)
+    take_in_libraries(folder / PACKED_BUNDLE)
+    subprocess.run(["codesign", "--force", "--sign", "-", folder / PACKED_BUNDLE], check=True, timeout=300)
 
 
 def linked_libraries(binary: pathlib.Path) -> list[str]:
@@ -236,9 +239,9 @@ def main() -> None:
 
     version = built_version(executable(arguments.app_dir))
     if arguments.tag is not None and arguments.tag != f"v{version}":
-        sys.exit(f"the tag {arguments.tag} isn't v{version}, the version wormhead was built with")
+        sys.exit(f"the tag {arguments.tag} isn't v{version}, the version bait-and-tackle was built with")
 
-    name = f"wormhead-{version}-{arguments.platform}"
+    name = f"bait-and-tackle-{version}-{arguments.platform}"
     with tempfile.TemporaryDirectory() as temporary:
         folder = pathlib.Path(temporary) / name
         folder.mkdir()

@@ -89,11 +89,13 @@ TEST_CASE("why a folder's built-in schemes don't read is said in the player's wo
     CHECK(unread_schemes_text({.error = BuiltinSchemesError::NO_PROGRAM}) ==
           "The game folder has no WA.exe, which holds the game's built-in schemes.");
     CHECK(unread_schemes_text({.error = BuiltinSchemesError::NOT_SCHEME, .index = 7}) ==
-          "Built-in scheme 7 in the game folder's WA.exe isn't one WORMHEAD reads: it needs Worms Armageddon 3.8.1's "
+          "Built-in scheme 7 in the game folder's WA.exe isn't one Bait & Tackle reads: it needs Worms Armageddon "
+          "3.8.1's "
           "WA.exe.");
     for (const ProgramError none : {ProgramError::NO_RESOURCES, ProgramError::NO_SUCH_RESOURCE}) {
-        CHECK(unread_schemes_text({.error = BuiltinSchemesError::PROGRAM, .program = none}) ==
-              "The game folder's WA.exe holds no built-in schemes: WORMHEAD needs Worms Armageddon 3.8.1's WA.exe.");
+        CHECK(
+            unread_schemes_text({.error = BuiltinSchemesError::PROGRAM, .program = none}) ==
+            "The game folder's WA.exe holds no built-in schemes: Bait & Tackle needs Worms Armageddon 3.8.1's WA.exe.");
     }
 
     CHECK(unread_schemes_text({.error = BuiltinSchemesError::PROGRAM, .program = ProgramError::NOT_PROGRAM}) ==

@@ -46,9 +46,9 @@ std::string contents(const std::filesystem::path& file) {
 
 }  // namespace
 
-TEST_CASE("a run logs to wormhead.log, and the next moves it to wormhead.1.log", "[app]") {
+TEST_CASE("a run logs to bait-and-tackle.log, and the next moves it to bait-and-tackle.1.log", "[app]") {
     const TempFolder temp("wh-app-core-tests");
-    const std::filesystem::path log = temp.root() / "wormhead.log";
+    const std::filesystem::path log = temp.root() / "bait-and-tackle.log";
     {
         const DefaultLoggerKept first_run;
         CHECK(start_logging(temp.root()).value() == log);
@@ -65,7 +65,7 @@ TEST_CASE("a run logs to wormhead.log, and the next moves it to wormhead.1.log",
     const std::string latest = contents(log);
     CHECK(latest.contains("the second run"));
     CHECK_FALSE(latest.contains("the first run"));
-    CHECK(contents(temp.root() / "wormhead.1.log").contains("the first run"));
+    CHECK(contents(temp.root() / "bait-and-tackle.1.log").contains("the first run"));
 }
 
 TEST_CASE("the two runs before are kept, and the one before them goes", "[app]") {
@@ -76,9 +76,9 @@ TEST_CASE("the two runs before are kept, and the one before them goes", "[app]")
         spdlog::info(run);
     }
 
-    CHECK(contents(temp.root() / "wormhead.log").contains("run D"));
-    CHECK(contents(temp.root() / "wormhead.1.log").contains("run C"));
-    CHECK(contents(temp.root() / "wormhead.2.log").contains("run B"));
+    CHECK(contents(temp.root() / "bait-and-tackle.log").contains("run D"));
+    CHECK(contents(temp.root() / "bait-and-tackle.1.log").contains("run C"));
+    CHECK(contents(temp.root() / "bait-and-tackle.2.log").contains("run B"));
     for (const auto& entry : std::filesystem::directory_iterator(temp.root())) {
         CHECK_FALSE(contents(entry.path()).contains("run A"));
     }
@@ -97,9 +97,9 @@ TEST_CASE("a run that logged nothing is no run kept", "[app]") {
         REQUIRE(start_logging(temp.root()).has_value());
     }
 
-    CHECK(contents(temp.root() / "wormhead.log").empty());
-    CHECK(contents(temp.root() / "wormhead.1.log").contains("the run with lines"));
-    CHECK_FALSE(std::filesystem::exists(temp.root() / "wormhead.2.log"));
+    CHECK(contents(temp.root() / "bait-and-tackle.log").empty());
+    CHECK(contents(temp.root() / "bait-and-tackle.1.log").contains("the run with lines"));
+    CHECK_FALSE(std::filesystem::exists(temp.root() / "bait-and-tackle.2.log"));
 }
 
 // Another run of the app, still writing its log. Windows won't move a file
@@ -107,7 +107,7 @@ TEST_CASE("a run that logged nothing is no run kept", "[app]") {
 // on in it.
 TEST_CASE("a log another run still writes keeps its lines", "[app]") {
     const TempFolder temp("wh-app-core-tests");
-    const std::filesystem::path log = temp.root() / "wormhead.log";
+    const std::filesystem::path log = temp.root() / "bait-and-tackle.log";
     std::ofstream other_run(log, std::ios::binary);
     other_run << "the other run\n" << std::flush;
 
@@ -121,7 +121,7 @@ TEST_CASE("a log another run still writes keeps its lines", "[app]") {
 #else
     REQUIRE(started.has_value());
     spdlog::info("this run");
-    CHECK(contents(temp.root() / "wormhead.1.log") == "the other run\n");
+    CHECK(contents(temp.root() / "bait-and-tackle.1.log") == "the other run\n");
     CHECK(contents(log).contains("this run"));
 #endif
 }
@@ -136,17 +136,17 @@ TEST_CASE("a last run's log that can't move out is left with the runs before it"
         spdlog::info(run);
     }
 
-    const std::filesystem::path blocked = temp.root() / "wormhead.log.moving";
+    const std::filesystem::path blocked = temp.root() / "bait-and-tackle.log.moving";
     std::filesystem::create_directory(blocked);
     std::ofstream(blocked / "in the way").put('x');
 
     const DefaultLoggerKept kept;
-    const std::filesystem::path log = temp.root() / "wormhead.log";
+    const std::filesystem::path log = temp.root() / "bait-and-tackle.log";
     const auto started = start_logging(temp.root());
     REQUIRE_FALSE(started.has_value());
     CHECK(started.error().starts_with(wh::utils::utf8_text(log) + ":"));
     CHECK(contents(log).contains("the last run"));
-    CHECK(contents(temp.root() / "wormhead.1.log").contains("the run before last"));
+    CHECK(contents(temp.root() / "bait-and-tackle.1.log").contains("the run before last"));
     CHECK(spdlog::default_logger() == kept.previous());
 }
 
@@ -158,17 +158,17 @@ TEST_CASE("a log of the runs before that can't move up puts the last run's log b
         spdlog::info(run);
     }
 
-    const std::filesystem::path blocked = temp.root() / "wormhead.2.log";
+    const std::filesystem::path blocked = temp.root() / "bait-and-tackle.2.log";
     std::filesystem::create_directory(blocked);
     std::ofstream(blocked / "in the way").put('x');
 
     const DefaultLoggerKept kept;
     const auto started = start_logging(temp.root());
     REQUIRE_FALSE(started.has_value());
-    CHECK(started.error().starts_with(wh::utils::utf8_text(temp.root() / "wormhead.1.log") + ":"));
-    CHECK(contents(temp.root() / "wormhead.log").contains("the last run"));
-    CHECK(contents(temp.root() / "wormhead.1.log").contains("the run before last"));
-    CHECK_FALSE(std::filesystem::exists(temp.root() / "wormhead.log.moving"));
+    CHECK(started.error().starts_with(wh::utils::utf8_text(temp.root() / "bait-and-tackle.1.log") + ":"));
+    CHECK(contents(temp.root() / "bait-and-tackle.log").contains("the last run"));
+    CHECK(contents(temp.root() / "bait-and-tackle.1.log").contains("the run before last"));
+    CHECK_FALSE(std::filesystem::exists(temp.root() / "bait-and-tackle.log.moving"));
     CHECK(spdlog::default_logger() == kept.previous());
 }
 

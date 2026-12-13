@@ -1258,7 +1258,7 @@ TEST_CASE("a recording from the Replays page goes back to the page once it has p
     CHECK(std::holds_alternative<MatchScreen>(AppAccess::screen(app)));
 }
 
-TEST_CASE("a recording SDL draws has WORMHEAD's mark over it, which goes as the menu comes back", "[app]") {
+TEST_CASE("a recording SDL draws has Bait & Tackle's mark over it, which goes as the menu comes back", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
@@ -4446,7 +4446,7 @@ TEST_CASE("a game folder whose WA.exe holds no built-in schemes starts no match,
     const GameWithRecordings game;
     game.game.write("WA.exe", wh::assets::test::weapon_icons_program());
     const std::string why =
-        "The game folder's WA.exe holds no built-in schemes: WORMHEAD needs Worms Armageddon 3.8.1's WA.exe.";
+        "The game folder's WA.exe holds no built-in schemes: Bait & Tackle needs Worms Armageddon 3.8.1's WA.exe.";
     const wh::testing::CapturedLogs logs;
     App app = hidden_app(game.settings());
     to_match_setup(app);
@@ -7648,7 +7648,7 @@ TEST_CASE("a round of a game joined that reaches a step the sim doesn't do ends 
     }));
     CHECK(logged(joined.hosting.logs, "a round of the game Garden didn't end") == 1);
     CHECK(logged(joined.hosting.logs,
-                 "out of the game Garden: Something happened in it that WORMHEAD doesn't play yet.") == 1);
+                 "out of the game Garden: Something happened in it that Bait & Tackle doesn't play yet.") == 1);
     CHECK(AppAccess::toast(joined.hosting.app).shown());
 }
 

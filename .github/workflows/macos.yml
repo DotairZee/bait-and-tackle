@@ -94,15 +94,16 @@ jobs:
         run: |
           mkdir unpacked
           ditto -x -k dist/*.zip unpacked
-          app=$(echo unpacked/*/WORMHEAD.app)
-          for binary in "$app/Contents/MacOS/WORMHEAD" "$app"/Contents/Frameworks/*; do
+          apps=(unpacked/*/"Bait & Tackle.app")
+          app=${apps[0]}
+          for binary in "$app/Contents/MacOS/bait-and-tackle" "$app"/Contents/Frameworks/*; do
             otool -L "$binary"
           done
-          if otool -L "$app/Contents/MacOS/WORMHEAD" "$app"/Contents/Frameworks/* | grep -E '/opt/homebrew|/usr/local'; then
+          if otool -L "$app/Contents/MacOS/bait-and-tackle" "$app"/Contents/Frameworks/* | grep -E '/opt/homebrew|/usr/local'; then
             echo "The packed app links a library outside the bundle and macOS"; exit 1
           fi
           codesign --verify --deep --strict --verbose=2 "$app"
-          "$app/Contents/MacOS/WORMHEAD" --version
+          "$app/Contents/MacOS/bait-and-tackle" --version
       - name: Save the compiler cache
         if: ${{ !cancelled() }}
         uses: actions/cache/save@v6
@@ -113,7 +114,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5
         with:
-          name: wormhead-macos-arm64
+          name: bait-and-tackle-macos-arm64
           path: |
             build.log
             dist/

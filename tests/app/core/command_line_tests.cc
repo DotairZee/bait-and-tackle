@@ -17,7 +17,7 @@ namespace {
 
 // What main gets: the program's name, then the arguments.
 std::expected<CommandLine, std::string> parse(std::initializer_list<const char*> arguments) {
-    std::vector<const char*> argv{"wormhead"};
+    std::vector<const char*> argv{"bait-and-tackle"};
     argv.insert(argv.end(), arguments.begin(), arguments.end());
     return CommandLine::parse(static_cast<int>(argv.size()), argv.data());
 }
@@ -109,6 +109,7 @@ TEST_CASE("a server with no host, a port that isn't 1 to 65535, or named twice i
 TEST_CASE("a refusal says what the command line is", "[app]") {
     CHECK(parse({"--game"})
               .error()
-              .contains("wormhead [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame]"));
+              .contains(
+                  "bait-and-tackle [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame]"));
     CHECK(parse({"a.WAgame", "b.WAgame"}).error().contains("unknown argument b.WAgame"));
 }

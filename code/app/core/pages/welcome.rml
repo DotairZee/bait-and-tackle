@@ -18,7 +18,7 @@ to type, not which keys use or choose a folder.
 <body template="menu" class="on-welcome">
 <div id="welcome" data-model="welcome">
 <div class="welcome-title">Where is Worms Armageddon?</div>
-<div class="welcome-text">WORMHEAD plays with the files of your own copy of Worms Armageddon 3.8.1. Choose the folder you installed it in, the one that holds WA.exe.</div>
+<div class="welcome-text">Bait &amp; Tackle plays with the files of your own copy of Worms Armageddon 3.8.1. Choose the folder you installed it in, the one that holds WA.exe.</div>
 <div class="window-drop welcome-drop">
 <div class="window-face">
 <div class="window-head"><div class="window-title">{{ card_title }}</div><div class="note caps" data-if="has_folder">{{ source }}</div></div>

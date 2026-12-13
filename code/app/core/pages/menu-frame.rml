@@ -30,7 +30,7 @@ On a tab with more than one page, its sections, from the data model
 </div>
 <div id="tab-bar">
 <div id="brand">
-<div id="wordmark">WORMHEAD</div>
+<div id="wordmark">Bait &amp; Tackle</div>
 <div id="build-version" data-model="version">{{ version }}</div>
 </div>
 <div id="tabs">

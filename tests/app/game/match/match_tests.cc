@@ -1874,7 +1874,7 @@ TEST_CASE("a match that doesn't start says why in the player's words, and the lo
     const wh::testing::CapturedLogs logs;
     CHECK(Match::start(choices(0), game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
                        wh::controls::default_bindings())
-              .error() == "WORMHEAD doesn't play a match set up like this yet");
+              .error() == "Bait & Tackle doesn't play a match set up like this yet");
     // A folder with only WA.exe has none of the files the match is set up on.
     CHECK(Match::start(choices(2), wh::assets::test::builtin_schemes_folder(), wh::assets::test::made_builtin_schemes(),
                        wh::controls::default_bindings())

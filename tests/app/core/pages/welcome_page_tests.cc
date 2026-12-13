@@ -80,8 +80,9 @@ TEST_CASE("a folder chosen says whether it is the game's, and is usable with the
           "[app]") {
     const auto [check, title, usable] = GENERATE(
         std::tuple(FolderCheck{.program = true, .graphics = true, .schemes = {}}, "The folder you chose", true),
-        std::tuple(FolderCheck{.program = true, .graphics = true}, "WORMHEAD can't use the folder you chose", false),
-        std::tuple(FolderCheck{.graphics = true}, "WORMHEAD can't use the folder you chose", false),
+        std::tuple(FolderCheck{.program = true, .graphics = true}, "Bait & Tackle can't use the folder you chose",
+                   false),
+        std::tuple(FolderCheck{.graphics = true}, "Bait & Tackle can't use the folder you chose", false),
         std::tuple(FolderCheck{.program = true, .schemes = {}}, "The folder you chose has no game files", false),
         std::tuple(FolderCheck{}, "The folder you chose has no game files", false));
     CAPTURE(title);
@@ -149,7 +150,7 @@ TEST_CASE(
     const WelcomeAnswer alone = welcome_answer(WelcomeShown{}, temp.root());
     CHECK_FALSE(alone.leave);
     CHECK(welcome_values(alone.shown).at("card_title") ==
-          PageValue{std::string("WORMHEAD can't use the folder you chose")});
+          PageValue{std::string("Bait & Tackle can't use the folder you chose")});
 }
 
 TEST_CASE("a folder chosen without the game doesn't take a usable folder's place, and the page says it missed",

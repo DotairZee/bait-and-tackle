@@ -97,7 +97,7 @@ std::optional<std::string> mark_words(const UI& ui) {
     return wh::rmlui::test::shown_words(ui, "match-mark", "match-mark");
 }
 
-const std::string WORMHEAD_WORDS = "WORMHEAD " + std::string(wh::app::build_version().number);
+const std::string NAME_WORDS = "Bait & Tackle " + std::string(wh::app::build_version().number);
 
 }  // namespace
 
@@ -121,12 +121,12 @@ TEST_CASE(
     CHECK(mark.shown());
     CHECK(shown.ui.shows(PageLayer::OVERLAY));
     CHECK_FALSE(shown.ui.holds_input());
-    const std::string words = WORMHEAD_WORDS + " · WA 3.8.1";
+    const std::string words = NAME_WORDS + " · WA 3.8.1";
     CHECK(mark_words(shown.ui) == words);
 
     // The website's address, smaller, under the mark and lined up with its
     // right edge. Each line's box is as wide as its words.
-    CHECK(wh::rmlui::test::shown_words(shown.ui, "match-mark", "match-website") == "wormhead-dev.github.io");
+    CHECK(wh::rmlui::test::shown_words(shown.ui, "match-mark", "match-website") == "github.com/DotairZee/wormhead");
     const auto found = shown.ui.box("match-mark", "match-mark");
     const auto website_found = shown.ui.box("match-mark", "match-website");
     REQUIRE(found.has_value());
@@ -184,7 +184,7 @@ TEST_CASE("a match mark whose page doesn't open says so and stays away", "[app]"
     CHECK_FALSE(logs.warnings().empty());
 }
 
-TEST_CASE("the match mark reads WA.exe's version once a folder, and names WORMHEAD alone without one", "[app]") {
+TEST_CASE("the match mark reads WA.exe's version once a folder, and names Bait & Tackle alone without one", "[app]") {
     if (!wh::sdl::gpu_available()) {
         SKIP("no video driver or GPU device");
     }
@@ -202,22 +202,22 @@ TEST_CASE("the match mark reads WA.exe's version once a folder, and names WORMHE
     // A fourth number shows only when it isn't 0.
     const wh::testing::TempFolder older("wh-match-mark-older");
     put_program(older.root(), program_of_version(3, 7, 2, 1));
-    CHECK(show(older.root()) == WORMHEAD_WORDS + " · WA 3.7.2.1");
+    CHECK(show(older.root()) == NAME_WORDS + " · WA 3.7.2.1");
 
     // Read once a folder: another WA.exe put in its place shows from the
     // next folder on.
     put_program(older.root(), program_of_version(3, 8, 0, 0));
-    CHECK(show(older.root()) == WORMHEAD_WORDS + " · WA 3.7.2.1");
+    CHECK(show(older.root()) == NAME_WORDS + " · WA 3.7.2.1");
 
     // A folder without WA.exe, and one whose WA.exe has no version.
     const wh::testing::TempFolder empty("wh-match-mark-empty");
-    CHECK(show(empty.root()) == WORMHEAD_WORDS);
+    CHECK(show(empty.root()) == NAME_WORDS);
     const wh::testing::TempFolder unversioned("wh-match-mark-unversioned");
     const std::vector<wh::assets::test::ProgramBitmap> bitmap{{.id = 1, .bytes = {1, 2, 3, 4}}};
     put_program(unversioned.root(), wh::assets::test::program_file(bitmap));
-    CHECK(show(unversioned.root()) == WORMHEAD_WORDS);
+    CHECK(show(unversioned.root()) == NAME_WORDS);
 
-    CHECK(show(older.root()) == WORMHEAD_WORDS + " · WA 3.8.0");
+    CHECK(show(older.root()) == NAME_WORDS + " · WA 3.8.0");
 
     // Nothing is read while the mark is hidden: a folder named then is read
     // as the mark shows, with the WA.exe it has by then.
@@ -227,6 +227,6 @@ TEST_CASE("the match mark reads WA.exe's version once a folder, and names WORMHE
     put_program(later.root(), program_of_version(3, 8, 1, 0));
     mark.follow(shown.ui, true, later.root());
     shown.ui.update({.width = WIDTH, .height = HEIGHT});
-    CHECK(mark_words(shown.ui) == WORMHEAD_WORDS + " · WA 3.8.1");
+    CHECK(mark_words(shown.ui) == NAME_WORDS + " · WA 3.8.1");
     CHECK(logs.warnings().empty());
 }

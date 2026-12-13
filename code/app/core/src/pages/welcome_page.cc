@@ -26,7 +26,7 @@ std::string card_title(const WelcomeShown& shown) {
             return "The folder you chose has no game files";
         }
 
-        return shown.check.usable() ? "The folder you chose" : "WORMHEAD can't use the folder you chose";
+        return shown.check.usable() ? "The folder you chose" : "Bait & Tackle can't use the folder you chose";
     }
 
     return "Found on this PC";

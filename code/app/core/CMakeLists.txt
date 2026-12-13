@@ -187,14 +187,21 @@ target_link_libraries(wormhead PRIVATE wh-app-core wh-app-game wh-app-network wh
                                        spdlog::spdlog)
 wh_warnings(wormhead)
 wh_source_groups(wormhead)
-# On macOS the app is a bundle, WORMHEAD.app, with its icon and description
-# (Info.plist.in). The icon is made from branding/png/icon by macOS's
-# iconutil, so no .icns file is kept in the repository. It is made before
-# wh_app_files, which puts the fonts and pages in the bundle's Resources.
+# This fork plays as Bait & Tackle: the WORMHEAD name and logo are kept for
+# WORMHEAD's own builds (TRADEMARK.md). The program is bait-and-tackle on
+# every system, its icon is in branding/bait-and-tackle.
+set_target_properties(wormhead PROPERTIES OUTPUT_NAME bait-and-tackle)
+cmake_path(SET WH_APP_BRANDING NORMALIZE ${CMAKE_CURRENT_SOURCE_DIR}/../../../branding/bait-and-tackle)
+# On macOS the app is a bundle, bait-and-tackle.app, with its icon and
+# description (Info.plist.in); scripts/package_release.py names the bundle it
+# packs "Bait & Tackle.app". The icon is made from the PNG pictures by
+# macOS's iconutil, so no .icns file is kept in the repository. It is made
+# before wh_app_files, which puts the fonts and pages in the bundle's
+# Resources.
 if(APPLE)
-    cmake_path(SET icons NORMALIZE ${CMAKE_CURRENT_SOURCE_DIR}/../../../branding/png/icon)
-    set(iconset ${CMAKE_CURRENT_BINARY_DIR}/wormhead.iconset)
-    set(icon_file ${CMAKE_CURRENT_BINARY_DIR}/wormhead.icns)
+    set(icons ${WH_APP_BRANDING})
+    set(iconset ${CMAKE_CURRENT_BINARY_DIR}/bait-and-tackle.iconset)
+    set(icon_file ${CMAKE_CURRENT_BINARY_DIR}/bait-and-tackle.icns)
     # Each size of the set, and the picture of twice its size for a Retina
     # screen.
     set(icon_copies)
@@ -202,10 +209,10 @@ if(APPLE)
     foreach(size 16 32 128 256 512)
         math(EXPR double "${size} * 2")
         list(APPEND icon_copies
-             COMMAND ${CMAKE_COMMAND} -E copy ${icons}/wormhead-icon-${size}.png ${iconset}/icon_${size}x${size}.png
-             COMMAND ${CMAKE_COMMAND} -E copy ${icons}/wormhead-icon-${double}.png
+             COMMAND ${CMAKE_COMMAND} -E copy ${icons}/icon-${size}.png ${iconset}/icon_${size}x${size}.png
+             COMMAND ${CMAKE_COMMAND} -E copy ${icons}/icon-${double}.png
                      ${iconset}/icon_${size}x${size}@2x.png)
-        list(APPEND icon_sources ${icons}/wormhead-icon-${size}.png ${icons}/wormhead-icon-${double}.png)
+        list(APPEND icon_sources ${icons}/icon-${size}.png ${icons}/icon-${double}.png)
     endforeach()
     list(REMOVE_DUPLICATES icon_sources)
     add_custom_command(OUTPUT ${icon_file}
@@ -214,27 +221,26 @@ if(APPLE)
         ${icon_copies}
         COMMAND iconutil --convert icns --output ${icon_file} ${iconset}
         DEPENDS ${icon_sources}
-        COMMENT "Making WORMHEAD's macOS icon"
+        COMMENT "Making the macOS icon"
         VERBATIM)
     target_sources(wormhead PRIVATE ${icon_file})
     set_source_files_properties(${icon_file} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(wormhead PROPERTIES
         MACOSX_BUNDLE TRUE
-        OUTPUT_NAME WORMHEAD
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
-        MACOSX_BUNDLE_EXECUTABLE_NAME WORMHEAD
-        MACOSX_BUNDLE_ICON_FILE wormhead.icns
-        MACOSX_BUNDLE_GUI_IDENTIFIER dev.wormhead.wormhead
+        MACOSX_BUNDLE_EXECUTABLE_NAME bait-and-tackle
+        MACOSX_BUNDLE_ICON_FILE bait-and-tackle.icns
+        MACOSX_BUNDLE_GUI_IDENTIFIER io.github.dotairzee.bait-and-tackle
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${WH_VERSION}
         MACOSX_BUNDLE_BUNDLE_VERSION ${WH_VERSION}
-        MACOSX_BUNDLE_COPYRIGHT "Copyright (C) 2026 the WORMHEAD authors. GPL-3.0-or-later.")
+        MACOSX_BUNDLE_COPYRIGHT "Based on WORMHEAD. Copyright (C) 2026 the WORMHEAD authors. GPL-3.0-or-later.")
 endif()
 wh_app_files(wormhead)
 # On Windows the executable carries the icon and the version (wormhead.rc.in). The resource
 # file is made in the build folder, with the icon's full path written in. It
 # is added after wh_source_groups, whose tree holds only the source folder.
 if(WIN32)
-    cmake_path(SET WH_APP_ICON NORMALIZE ${CMAKE_CURRENT_SOURCE_DIR}/../../../branding/wormhead.ico)
+    set(WH_APP_ICON ${WH_APP_BRANDING}/bait-and-tackle.ico)
     # The file's version is four numbers, the last always 0.
     string(REPLACE "." "," WH_APP_FILE_VERSION "${WH_VERSION},0")
     set(resource_file ${CMAKE_CURRENT_BINARY_DIR}/wormhead.rc)

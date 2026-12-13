@@ -59,7 +59,7 @@ std::string unread_schemes_text(const assets::BuiltinSchemesFailure& failure) {
         return "The game folder has no WA.exe, which holds the game's built-in schemes.";
     case assets::BuiltinSchemesError::NOT_SCHEME:
         return std::format(
-            "Built-in scheme {} in the game folder's WA.exe isn't one WORMHEAD reads: it needs "
+            "Built-in scheme {} in the game folder's WA.exe isn't one Bait & Tackle reads: it needs "
             "Worms Armageddon 3.8.1's WA.exe.",
             failure.index);
     case assets::BuiltinSchemesError::PROGRAM:
@@ -68,7 +68,8 @@ std::string unread_schemes_text(const assets::BuiltinSchemesFailure& failure) {
 
     if (failure.program == assets::ProgramError::NO_RESOURCES ||
         failure.program == assets::ProgramError::NO_SUCH_RESOURCE) {
-        return "The game folder's WA.exe holds no built-in schemes: WORMHEAD needs Worms Armageddon 3.8.1's WA.exe.";
+        return "The game folder's WA.exe holds no built-in schemes: Bait & Tackle needs Worms Armageddon 3.8.1's "
+               "WA.exe.";
     }
 
     return "The game folder's WA.exe doesn't read as a program, so its built-in schemes don't either.";

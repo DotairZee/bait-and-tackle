@@ -25,7 +25,8 @@ constexpr const char* VERSION = "version";
 // The file to play, which cxxopts takes as its positional argument.
 constexpr const char* REPLAY = "replay";
 constexpr const char* USAGE =
-    "wormhead [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame], or wormhead --version";
+    "bait-and-tackle [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame], or "
+    "bait-and-tackle --version";
 
 std::unexpected<std::string> refusal(const std::string& reason) {
     return std::unexpected(std::format("{}; the command line is {}", reason, USAGE));
@@ -57,7 +58,7 @@ std::optional<CommandLine::Server> server(std::string_view text) {
 }  // namespace
 
 std::expected<CommandLine, std::string> CommandLine::parse(int argc, const char* const argv[]) {
-    cxxopts::Options options("wormhead");
+    cxxopts::Options options("bait-and-tackle");
     options.add_options()(GAME_DIR, "The game's folder, for this run", cxxopts::value<std::string>(), "DIR")(
         WORMNET, "WormNET's server, for this run", cxxopts::value<std::string>(), "HOST[:PORT]")(
         WORMNAT, "The WormNAT2 proxy, for this run", cxxopts::value<std::string>(), "HOST[:PORT]")(

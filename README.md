@@ -1,8 +1,16 @@
 <p align="center">
-  <img alt="WORMHEAD" src="branding/png/logo/wormhead-social-1280x640.png" width="640">
+  <img alt="Bait & Tackle" src="branding/bait-and-tackle/icon-256.png" width="200">
 </p>
 
-<h3 align="center">A free, open-source game engine compatible with Worms Armageddon.</h3>
+<h1 align="center">Bait &amp; Tackle</h1>
+
+<h3 align="center">A free, open-source game engine compatible with Worms Armageddon, based on WORMHEAD.</h3>
+
+> **This is a fork.** Bait & Tackle is [WORMHEAD](https://github.com/wormhead-dev/wormhead)
+> with a native macOS build for Apple Silicon, played under a name of its own, as
+> WORMHEAD's [TRADEMARK.md](TRADEMARK.md) asks of forks. It is not made or endorsed by
+> the WORMHEAD project, nor by Team17. You need your own copy of Worms Armageddon 3.8.1.
+> The rest of this page is WORMHEAD's own README.
 
 <p align="center">
   <a href="../../releases">Download</a> ·

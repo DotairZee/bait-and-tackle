@@ -743,7 +743,7 @@ TEST_CASE("an online round that doesn't start says why in the player's words", "
 
     SECTION("no team") {
         choices.teams = {};
-        CHECK(machines.start(choices).error() == "WORMHEAD doesn't play a round set up like this yet");
+        CHECK(machines.start(choices).error() == "Bait & Tackle doesn't play a round set up like this yet");
     }
 
     SECTION("no game files") {

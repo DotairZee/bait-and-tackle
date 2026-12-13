@@ -121,7 +121,7 @@ constexpr const char* LOADING_SPINNER_PAGE = "pages/loading-spinner.rml";
 // A match on this machine needs two teams, as the Game page says.
 constexpr std::size_t MATCH_LEAST_TEAMS = 2;
 // Why a match stopped where the sim did a step it doesn't do yet.
-constexpr std::string_view UNPORTED_REASON = "Something happened in it that WORMHEAD doesn't play yet.";
+constexpr std::string_view UNPORTED_REASON = "Something happened in it that Bait & Tackle doesn't play yet.";
 
 // `reason` as a sentence, from a capital letter.
 std::string sentence(std::string_view reason) {
@@ -355,7 +355,7 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
         return std::unexpected(sdl::last_error());
     }
 
-    spdlog::info("WORMHEAD on SDL {}, video driver {}", sdl::version(), sdl::video_driver());
+    spdlog::info("Bait & Tackle on SDL {}, video driver {}", sdl::version(), sdl::video_driver());
 
     // Without the gamepads the app still runs on the keyboard and the mouse.
     sdl::Gamepads gamepads;

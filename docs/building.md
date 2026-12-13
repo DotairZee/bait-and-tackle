@@ -130,7 +130,7 @@ must define `SDL_VIDEO_DRIVER_X11`, `SDL_VIDEO_DRIVER_WAYLAND`,
 `SDL_AUDIO_DRIVER_ALSA`, `SDL_AUDIO_DRIVER_PULSEAUDIO`,
 `SDL_AUDIO_DRIVER_PIPEWIRE` and `HAVE_LIBUDEV_H` as 1, since SDL leaves out
 a backend it didn't find without a word. And `ldd` on
-`build/linux-clang/code/app/core/Release/wormhead` must not list libc++.
+`build/linux-clang/code/app/core/Release/bait-and-tackle` must not list libc++.
 `scripts/package_release.py --platform linux-x64` then packs it.
 
 ## macOS
@@ -154,8 +154,9 @@ the `ifconfig` line adds it, until the Mac restarts.
 
 The app links Homebrew's libc++, libc++abi and libunwind as shared
 libraries; linked in statically, libc++ crashes on macOS. The app is a
-bundle, `build/macos/code/app/core/Release/WORMHEAD.app`, with its fonts and
-pages in `Contents/Resources`. SDL draws with Metal, from the shaders' MSL
+bundle, `build/macos/code/app/core/Release/bait-and-tackle.app`, with its
+fonts and pages in `Contents/Resources`. The packer names it
+`Bait & Tackle.app`. SDL draws with Metal, from the shaders' MSL
 code.
 
 To hand it out, pack it with
@@ -217,7 +218,7 @@ you can also skip the scan with `-DCMAKE_CXX_SCAN_FOR_MODULES=OFF`.
 
 ## Running the app
 
-The executable is `wormhead`, built in `build/<preset>/code/app/core/`
+The executable is `bait-and-tackle`, built in `build/<preset>/code/app/core/`
 (`build/msvc-x64/...` or `build/msvc-x86/...` for the `msvc` preset). The
 `msvc`, `vs-x64`, `vs-x86`, `linux` and `linux-clang` presets build several
 configurations, so there it is in a `Debug` or `Release` folder under that.
@@ -232,9 +233,9 @@ The app opens its fonts and pages from `fonts/` and `pages/` beside the
 executable. The build copies them there.
 
 ```
-wormhead --game-dir "C:\Games\Worms Armageddon"
-wormhead --game-dir <folder> some-match.WAgame
-wormhead --wormnet 192.168.1.20:8080 --wormnat 192.168.1.20
+bait-and-tackle --game-dir "C:\Games\Worms Armageddon"
+bait-and-tackle --game-dir <folder> some-match.WAgame
+bait-and-tackle --wormnet 192.168.1.20:8080 --wormnat 192.168.1.20
 ```
 
 `--game-dir` names the game's folder for one run. Without it the app uses the
@@ -253,9 +254,9 @@ Name a WormNET on your own machine by the machine's network address, not
 the server from, and a game at 127.0.0.1 is never listed, as in WA.exe.
 
 The app keeps its settings and its log in the user's folder for
-`wormlab/wormhead`: `%APPDATA%\wormlab\wormhead` on Windows,
-`~/Library/Application Support/wormlab/wormhead` on macOS, and
-`~/.local/share/wormlab/wormhead` on Linux (under `$XDG_DATA_HOME` when that is
+`bait-and-tackle/bait-and-tackle`: `%APPDATA%\bait-and-tackle\bait-and-tackle`
+on Windows, `~/Library/Application Support/bait-and-tackle/bait-and-tackle` on
+macOS, and `~/.local/share/bait-and-tackle/bait-and-tackle` on Linux (under `$XDG_DATA_HOME` when that is
 set).
 
 ### After editing a page
@@ -289,7 +290,7 @@ A build names the version with the commit it was built from, as
 changes not committed. The commit is read on every build, so it never names an
 older one. A build outside a git checkout names only the version.
 
-`wormhead --version` prints it and stops. Each run writes it at the top of
+`bait-and-tackle --version` prints it and stops. Each run writes it at the top of
 its log, SDL's log names it, and on Windows the executable's Properties show
 it.
 

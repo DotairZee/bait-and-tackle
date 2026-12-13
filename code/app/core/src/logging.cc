@@ -19,11 +19,11 @@ namespace wh::app {
 
 namespace {
 
-constexpr const char* LOG_FILE_NAME = "wormhead.log";
+constexpr const char* LOG_FILE_NAME = "bait-and-tackle.log";
 // The runs before, the newest first.
-constexpr std::array<const char*, 2> EARLIER_LOG_FILE_NAMES{"wormhead.1.log", "wormhead.2.log"};
+constexpr std::array<const char*, 2> EARLIER_LOG_FILE_NAMES{"bait-and-tackle.1.log", "bait-and-tackle.2.log"};
 // Where the last run's log waits while the earlier ones move up.
-constexpr const char* MOVING_LOG_FILE_NAME = "wormhead.log.moving";
+constexpr const char* MOVING_LOG_FILE_NAME = "bait-and-tackle.log.moving";
 constexpr std::size_t MAX_LOG_FILE_BYTES = std::size_t{5} * 1024 * 1024;
 // The sink's own rotation at MAX_LOG_FILE_BYTES keeps as many.
 constexpr std::size_t KEPT_EARLIER_FILES = EARLIER_LOG_FILE_NAMES.size();

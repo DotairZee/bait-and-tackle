@@ -21,12 +21,12 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "WORMHEAD"
+            VALUE "FileDescription", "Bait & Tackle"
             VALUE "FileVersion", "@WH_VERSION@"
-            VALUE "InternalName", "wormhead"
-            VALUE "LegalCopyright", "Copyright (C) 2026 the WORMHEAD authors. GPL-3.0-or-later."
-            VALUE "OriginalFilename", "wormhead.exe"
-            VALUE "ProductName", "WORMHEAD"
+            VALUE "InternalName", "bait-and-tackle"
+            VALUE "LegalCopyright", "Bait & Tackle, based on WORMHEAD. Copyright (C) 2026 the WORMHEAD authors. GPL-3.0-or-later."
+            VALUE "OriginalFilename", "bait-and-tackle.exe"
+            VALUE "ProductName", "Bait & Tackle"
             VALUE "ProductVersion", "@WH_VERSION@"
         END
     END
