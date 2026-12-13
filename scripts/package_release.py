@@ -18,6 +18,10 @@ target:
     python3 scripts/package_release.py --app-dir build/linux-clang/code/app/core/Release \\
         --deps-dir build/linux-clang/_deps --platform linux-x64 --out dist
 
+A dependency's source is its <name>-src folder in --deps-dir or, when CPM
+fetched it into its source cache (CPM_SOURCE_CACHE), the folder the build's
+CMakeCache.txt, beside --deps-dir, names for it.
+
 The version in the archive's name is the one the executable was built with,
 as `bait-and-tackle --version` prints it. --archive-name names the archive
 and its folder instead (without the extension), for a release whose files
@@ -123,6 +127,25 @@ def executable(app_dir: pathlib.Path) -> pathlib.Path:
     sys.exit(f"{app_dir} has no bait-and-tackle executable")
 
 
+def dependency_source(deps_dir: pathlib.Path, source: str) -> pathlib.Path:
+    """The folder of the dependency whose CPM folder is `source` (<name>-src).
+
+    CPM fetches into --deps-dir, or into its source cache, and then records
+    the folder in the build's cache as CPM_PACKAGE_<Name>_SOURCE_DIR.
+    """
+    if (deps_dir / source).is_dir():
+        return deps_dir / source
+    cache = deps_dir.parent / "CMakeCache.txt"
+    name = source.removesuffix("-src")
+    if cache.is_file():
+        for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+            key, _, value = line.partition("=")
+            found = re.fullmatch(r"CPM_PACKAGE_(\w+)_SOURCE_DIR:INTERNAL", key)
+            if found and found.group(1).lower() == name and pathlib.Path(value).is_dir():
+                return pathlib.Path(value)
+    sys.exit(f"no {deps_dir / source}, and {cache} names no folder for {name}")
+
+
 def fill(folder: pathlib.Path, app_dir: pathlib.Path, deps_dir: pathlib.Path) -> None:
     if (app_dir / BUNDLE).is_dir():
         fill_bundle(folder, app_dir / BUNDLE)
@@ -139,12 +162,13 @@ def fill(folder: pathlib.Path, app_dir: pathlib.Path, deps_dir: pathlib.Path) ->
     third_party = folder / "third-party"
     third_party.mkdir()
     for source, file, packed in LICENCES:
-        path = deps_dir / source / file
+        path = dependency_source(deps_dir, source) / file
         if not path.is_file():
             sys.exit(f"no {path}")
         shutil.copy2(path, third_party / packed)
     source, file, packed = STB_IMAGE
-    (third_party / packed).write_text(stb_licence(deps_dir / source / file), encoding="utf-8", newline="\n")
+    licence = stb_licence(dependency_source(deps_dir, source) / file)
+    (third_party / packed).write_text(licence, encoding="utf-8", newline="\n")
 
 
 def fill_bundle(folder: pathlib.Path, bundle: pathlib.Path) -> None:
@@ -275,7 +299,8 @@ def owned_by_nobody(member: tarfile.TarInfo) -> tarfile.TarInfo:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--app-dir", type=pathlib.Path, required=True, help="the folder the executable is in")
-    parser.add_argument("--deps-dir", type=pathlib.Path, required=True, help="CPM's folder of <name>-src folders")
+    parser.add_argument("--deps-dir", type=pathlib.Path, required=True,
+                        help="CPM's folder of <name>-src folders, in the build folder")
     parser.add_argument("--platform", required=True, help="windows-x64, windows-x86, linux-x64, macos-arm64, ...")
     parser.add_argument("--out", type=pathlib.Path, required=True, help="where the archive goes")
     parser.add_argument("--tag", help="the release's tag, v<version>, checked against the built version")
