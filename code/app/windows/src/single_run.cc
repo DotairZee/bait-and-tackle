@@ -36,7 +36,10 @@ std::expected<void, std::string> shell_start(const std::filesystem::path& progra
     const std::wstring arguments(parameters);
     SHELLEXECUTEINFOW start{};
     start.cbSize = sizeof(start);
-    start.fMask = SEE_MASK_NOASYNC;
+    // No message box of the shell's own when it fails: the app ends as it
+    // starts the installer, and the failure is logged. The administrator's
+    // consent is asked all the same.
+    start.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
     start.lpVerb = L"open";
     start.lpFile = file.c_str();
     start.lpParameters = arguments.c_str();
