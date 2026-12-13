@@ -326,7 +326,9 @@ jobs:
   # 32-bit Linux, built on the same 64-bit Ubuntu 22.04 with the same Clang
   # for i686, against Ubuntu's i386 libraries. apt.llvm.org has no i386
   # libc++, so libc++ and libc++abi are built here for i686 from LLVM's
-  # source, once, and cached. A failed build here leaves the release
+  # source, once, and cached. libstdc++'s i386 files are there only for
+  # CMake's first check of the compiler, which links a program with the
+  # system's C++ library. A failed build here leaves the release
   # without a 32-bit Linux download of this version.
   linux-i686:
     name: Linux i686
@@ -352,7 +354,7 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-23 ninja-build ccache pkg-config \
-            libc6-dev:i386 libgcc-12-dev:i386 \
+            libc6-dev:i386 libgcc-12-dev:i386 libstdc++-12-dev:i386 \
             libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxfixes-dev:i386 libxi-dev:i386 \
             libxss-dev:i386 libxtst-dev:i386 libxkbcommon-dev:i386 libwayland-dev:i386 libegl-dev:i386 \
             libdecor-0-dev:i386 libasound2-dev:i386 libpulse-dev:i386 libpipewire-0.3-dev:i386 libudev-dev:i386 \
