@@ -36,8 +36,10 @@ for binary in "${binaries[@]}"; do
         echo "$binary holds $archs, not $wanted" >&2
         failed=1
     fi
-    # Only macOS's own libraries, by path, and the bundle's, by @rpath.
-    outside=$(otool -L "$binary" | tail -n +2 | awk '{print $1}' |
+    # Only macOS's own libraries, by path, and the bundle's, by @rpath. The
+    # libraries are otool's indented lines: a universal file has a heading
+    # line for each architecture, which names the file, spaces and all.
+    outside=$(otool -L "$binary" | awk '/^\t/ {print $1}' |
         grep -vE '^(/usr/lib/|/System/|@rpath/|@executable_path/|@loader_path/)' || true)
     if [ -n "$outside" ]; then
         echo "$binary links a library outside the bundle and macOS: $outside" >&2
