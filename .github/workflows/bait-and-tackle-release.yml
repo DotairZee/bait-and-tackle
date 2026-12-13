@@ -215,10 +215,17 @@ jobs:
       - name: Try the installer as the game's updater runs it
         shell: pwsh
         run: |
+          # Another process holds the game's mutex for 15 seconds, as the
+          # game does while it runs. Its command is in single quotes:
+          # Windows' command line takes double quotes away.
           $holder = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', `
-            '$m = [System.Threading.Mutex]::new($true, "BaitAndTackleRunning"); Start-Sleep 15; $m.ReleaseMutex()'
+            "`$m = [System.Threading.Mutex]::new(`$true, 'BaitAndTackleRunning'); Start-Sleep 15; `$m.ReleaseMutex()"
           $held = $null
-          while (-not [System.Threading.Mutex]::TryOpenExisting("BaitAndTackleRunning", [ref]$held)) { Start-Sleep -Milliseconds 100 }
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not [System.Threading.Mutex]::TryOpenExisting("BaitAndTackleRunning", [ref]$held)) {
+            if ((Get-Date) -gt $deadline) { throw "the mutex holder never held it" }
+            Start-Sleep -Milliseconds 100
+          }
           $held.Dispose()
           $folder = "$env:RUNNER_TEMP\Bait and Tackle"
           $log = "$env:RUNNER_TEMP\setup.log"
@@ -231,7 +238,7 @@ jobs:
           $waited = ((Get-Date) - $started).TotalSeconds
           Get-Content $log
           Get-Process bait-and-tackle -ErrorAction SilentlyContinue | Stop-Process -Force
-          $holder.WaitForExit()
+          if (-not $holder.WaitForExit(60000)) { throw "the mutex holder didn't end" }
           if ($setup.ExitCode -ne 0) { throw "setup returned $($setup.ExitCode)" }
           if ($waited -lt 12) { throw "setup finished after $waited seconds, before the game's mutex was let go" }
           foreach ($file in "bait-and-tackle.exe", "unins000.exe", "fonts", "pages", "LICENSE") {
