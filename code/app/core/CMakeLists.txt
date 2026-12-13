@@ -103,6 +103,8 @@ add_library(wh-app-core STATIC
     src/pages/sections_page.hh
     src/pages/settings_page.cc
     src/pages/settings_page.hh
+    src/pages/update_page.cc
+    src/pages/update_page.hh
     src/pages/team_editor_page.cc
     src/pages/team_editor_page.hh
     src/pages/team_steps.cc
@@ -148,7 +150,8 @@ add_library(wh-app-core STATIC
 target_include_directories(wh-app-core PUBLIC include PRIVATE src)
 target_compile_features(wh-app-core PUBLIC cxx_std_23)
 target_link_libraries(wh-app-core
-    PUBLIC wh-app-game wh-app-network wh-app-sdl wh-app-sound wh-app-wormnet wh-assets wh-controls wh-protocol
+    PUBLIC wh-app-game wh-app-network wh-app-sdl wh-app-sound wh-app-updates wh-app-wormnet wh-assets wh-controls
+           wh-protocol
     PRIVATE wh-app-menu wh-app-gpu wh-app-rmlui wh-app-steam wh-app-ui wh-app-utils wh-audio
             wh-filesystem wh-match-setup wh-renderer wh-renderer-gpu wh-sim cxxopts::cxxopts spdlog::spdlog
             tomlplusplus::tomlplusplus)
@@ -184,7 +187,11 @@ endfunction()
 add_executable(wormhead main.cc)
 target_link_libraries(wormhead PRIVATE wh-app-core wh-app-game wh-app-network wh-app-sdl wh-app-steam wh-app-utils
                                        wh-app-wormnet wh-controls wh-filesystem wh-match-setup wh-protocol
-                                       spdlog::spdlog)
+                                       wh-app-updates spdlog::spdlog)
+if(WIN32)
+    # The mark the installer of an update waits on.
+    target_link_libraries(wormhead PRIVATE wh-app-windows)
+endif()
 wh_warnings(wormhead)
 wh_source_groups(wormhead)
 # This fork plays as Bait & Tackle: the WORMHEAD name and logo are kept for

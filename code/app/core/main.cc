@@ -21,21 +21,30 @@
 #include <wh/sdl/app_metadata.hh>
 #include <wh/sdl/clock.hh>
 #include <wh/sdl/files/folders.hh>
+#include <wh/sdl/files/programs.hh>
 #include <wh/sdl/log.hh>
 #include <wh/sdl/messages.hh>
 #include <wh/steam/install_folders.hh>
+#include <wh/updates/install.hh>
+#include <wh/updates/updater.hh>
 #include <wh/utils/utf8.hh>
 #include <wh/wormnet/game_list.hh>
+
+#ifdef _WIN32
+#include <wh/windows/single_run.hh>
+#endif
 
 #include <spdlog/cfg/env.h>
 #include <spdlog/spdlog.h>
 
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <print>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -44,6 +53,17 @@ constexpr const char* ORGANISATION_NAME = "bait-and-tackle";
 constexpr const char* USER_FOLDER_NAME = "bait-and-tackle";
 constexpr const char* SETTINGS_FILE_NAME = "settings.toml";
 constexpr const char* APP_NAME = "Bait & Tackle";
+// In the user folder: a new version downloaded waits here to be installed.
+constexpr const char* UPDATES_FOLDER_NAME = "Updates";
+
+#if defined(_WIN32)
+constexpr wh::updates::System SYSTEM = wh::updates::System::WINDOWS;
+#elif defined(__APPLE__)
+constexpr wh::updates::System SYSTEM = wh::updates::System::MAC;
+#else
+constexpr wh::updates::System SYSTEM = wh::updates::System::LINUX;
+#endif
+constexpr bool WIDE_POINTERS = sizeof(void*) == sizeof(std::uint64_t);
 
 // Without a log file the app still runs, logging to the console alone.
 void start_log_file(const std::filesystem::path& folder) {
@@ -131,6 +151,37 @@ void log_servers(const wh::app::CommandLine::Server& wormnet, const wh::app::Com
                  named(wormnat, wh::protocol::wormnat::CONTROL_PORT));
 }
 
+// Where the app looks for a new version, and how this copy installs one:
+// none without a user folder, which a download is kept in.
+std::optional<wh::updates::UpdaterOptions> update_options(
+    const std::expected<std::filesystem::path, std::string>& folder, std::string_view version) {
+    if (!folder) {
+        return std::nullopt;
+    }
+
+    wh::updates::InstallClues clues{
+        .system = SYSTEM, .wide = WIDE_POINTERS, .program_folder = {}, .appimage = {}, .program_files = {}};
+    if (const auto base = wh::sdl::base_folder()) {
+        clues.program_folder = *base;
+    }
+    if (const auto appimage = wh::sdl::environment_text("APPIMAGE")) {
+        clues.appimage = wh::utils::utf8_path(*appimage);
+    }
+    if (const auto program_files = wh::sdl::environment_text("ProgramFiles")) {
+        clues.program_files = wh::utils::utf8_path(*program_files);
+    }
+    wh::updates::Install install = wh::updates::find_install(clues);
+    if (install.kind == wh::updates::InstallKind::NONE) {
+        spdlog::info("updates: this copy can't install them itself");
+    } else {
+        spdlog::info("updates: installed from {} at {}", install.file, wh::utils::utf8_text(install.where));
+    }
+    return wh::updates::UpdaterOptions{.version = std::string(version),
+                                       .base_url = std::string(wh::updates::RELEASE_DOWNLOADS),
+                                       .folder = *folder / UPDATES_FOLDER_NAME,
+                                       .install = std::move(install)};
+}
+
 int fail(const std::string& error) {
     spdlog::error("{}", error);
     wh::sdl::show_error(wh::app::WINDOW_TITLE, error);
@@ -159,6 +210,10 @@ int main(int argc, char* argv[]) {
     }
 
     spdlog::info("{} {}, based on WORMHEAD {}", APP_NAME, version, wh::app::build_version().based_on);
+#ifdef _WIN32
+    // Held while the app runs: the installer of an update waits for it to go.
+    const wh::windows::RunningMark running_mark(wh::updates::RUNNING_MUTEX);
+#endif
     spdlog::cfg::load_env_levels();
     wh::sdl::forward_logs_to_spdlog();
     // Before SDL starts, which logs them.
@@ -223,7 +278,8 @@ int main(int argc, char* argv[]) {
                                      .match = load_match(command_line->replay, game_folder, settings.controls.bindings),
                                      .first_run = first,
                                      .wormnet = std::move(wormnet_options),
-                                     .hosting = std::move(hosting)});
+                                     .hosting = std::move(hosting),
+                                     .updates = update_options(folder, wh::app::build_version().number)});
     if (!app) {
         return fail(app.error());
     }
@@ -246,6 +302,10 @@ int main(int argc, char* argv[]) {
 
     if (settings_file) {
         save_settings(app->settings(), *settings_file);
+    }
+
+    if (const auto installed = app->install_update(); !installed) {
+        spdlog::warn("the update isn't installed: {}", installed.error());
     }
 
     if (const auto& failure = app->failure()) {

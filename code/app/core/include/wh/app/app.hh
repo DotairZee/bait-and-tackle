@@ -8,6 +8,7 @@
 #include <wh/app/settings.hh>
 #include <wh/game/match/match.hh>
 #include <wh/sdl/window/window.hh>
+#include <wh/updates/updater.hh>
 #include <wh/wormnet/game_list.hh>
 
 #include <cstdint>
@@ -52,6 +53,10 @@ struct AppOptions {
     // addresses for a game hosted directly, all named by the run, and where
     // its players connect. Left as it is, nobody is reached.
     HostingOptions hosting{};
+    // Where the app looks for a new version of itself, where it keeps a
+    // download and how this copy installs one. None, as a test's app has,
+    // looks nowhere.
+    std::optional<updates::UpdaterOptions> updates{};
 };
 
 class App {
@@ -95,6 +100,11 @@ public:
     // down or a name typed changes them many times a second, and the file is
     // written once for them.
     [[nodiscard]] bool take_settings_changed();
+
+    // As the app ends, once its window has gone: installs a new version
+    // downloaded, when the player asked for it or installing automatically
+    // is on. Nothing to install is no failure.
+    [[nodiscard]] std::expected<void, std::string> install_update();
     static constexpr std::uint64_t SAVE_DELAY_MS = 1000;
 
 private:

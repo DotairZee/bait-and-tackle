@@ -3,8 +3,10 @@
 
 #include <pages/controls_page.hh>
 #include <pages/field_text.hh>
+#include <pages/update_page.hh>
 
 #include <wh/app/game_files.hh>
+#include <wh/app/version.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/protocol/wormnet/irc.hh>
 #include <wh/utils/utf8.hh>
@@ -213,6 +215,8 @@ rmlui::PageValues settings_values(const Settings& settings) {
     values.emplace("detail_more", most ? std::string() : detail_action(detail + 1));
     values.emplace("detail_next", detail_action(most ? 0 : detail + 1));
     values.emplace("in_background", settings.sound.in_background);
+    values.emplace("update_check", settings.updates.check);
+    values.emplace("update_automatic", settings.updates.automatic);
     values.emplace("see_through_tags", settings.match.see_through_tags);
     values.emplace("replay_info", settings.match.replay_info);
     values.emplace("drop_shadow", settings.match.drop_shadow);
@@ -272,6 +276,7 @@ std::expected<void, std::string> add_settings_model(rmlui::UI& ui, const Setting
     values.emplace(UI_SCALE_NOW, ui_scale_now(ui.scale()));
     values.emplace(RESET_STEP, std::string());
     values.emplace(UNREAD_SCHEMES, std::string());
+    values.merge(update_values({}, build_version().number));
     return ui.add_model(SETTINGS_MODEL, values);
 }
 

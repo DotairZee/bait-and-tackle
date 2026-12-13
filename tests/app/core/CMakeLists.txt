@@ -3,6 +3,7 @@ add_executable(wh-app-core-tests
     app_access.hh
     app_sound_tests.cc
     app_tests.cc
+    app_update_tests.cc
     command_line_tests.cc
     controls/control_question_tests.cc
     controls/control_rows_tests.cc
@@ -46,6 +47,7 @@ add_executable(wh-app-core-tests
     pages/team_editor_page_tests.cc
     pages/team_steps_tests.cc
     pages/team_texts_tests.cc
+    pages/update_page_tests.cc
     pages/weapon_names_tests.cc
     pages/welcome_page_tests.cc
     screens/match_exit_tests.cc
