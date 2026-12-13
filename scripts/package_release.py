@@ -20,9 +20,11 @@ The version in the archive's name is the one the executable was built with,
 as `wormhead --version` prints it. --tag v1.2.3 also checks that the tag
 names that version, and stops before packing anything if it doesn't. The
 archive is a .zip for a Windows or macOS platform and a .tar.gz for the
-others. On macOS the bundle is signed ad hoc, as Apple Silicon needs every
-program to be, and the .zip is made by ditto, which keeps the bundle's links
-and permissions. It prints the archive's path.
+others. On macOS the libraries the app links from outside macOS, such as
+Homebrew's libc++, are copied into the bundle's Contents/Frameworks and the
+app is pointed at them there; the bundle is signed ad hoc, as Apple Silicon
+needs every program to be, and the .zip is made by ditto, which keeps the
+bundle's links and permissions. It prints the archive's path.
 """
 
 import argparse
@@ -49,6 +51,10 @@ APP_FOLDERS = ("fonts", "pages")
 BUNDLE = "WORMHEAD.app"
 BUNDLE_PROGRAM = "Contents/MacOS/WORMHEAD"
 BUNDLE_RESOURCES = "Contents/Resources"
+BUNDLE_FRAMEWORKS = "Contents/Frameworks"
+
+# Where macOS keeps its own libraries, which every Mac has.
+SYSTEM_LIBRARIES = ("/usr/lib/", "/System/")
 
 # Each library built into the executable: its folder under the dependencies'
 # folder (CPM's <name>-src), the licence files in it, and the name each is
@@ -136,7 +142,57 @@ def fill_bundle(folder: pathlib.Path, bundle: pathlib.Path) -> None:
         if not (bundle / BUNDLE_RESOURCES / name).is_dir():
             sys.exit(f"{bundle} has no {name}/: build the wormhead target first")
     shutil.copytree(bundle, folder / BUNDLE, symlinks=True)
+    take_in_libraries(folder / BUNDLE)
     subprocess.run(["codesign", "--force", "--sign", "-", folder / BUNDLE], check=True, timeout=300)
+
+
+def linked_libraries(binary: pathlib.Path) -> list[str]:
+    """The install names of the libraries `binary` links, as otool -L lists them, its own id left out."""
+    run = subprocess.run(["otool", "-L", binary], capture_output=True, text=True, timeout=60, check=True)
+    names = [line.strip().split(" (")[0] for line in run.stdout.splitlines()[1:]]
+    own = subprocess.run(["otool", "-D", binary], capture_output=True, text=True, timeout=60, check=True)
+    ids = own.stdout.splitlines()[1:]
+    return [name for name in names if name not in ids]
+
+
+def take_in_libraries(bundle: pathlib.Path) -> None:
+    """Copies each library the app needs from outside macOS into Contents/Frameworks, and links it there."""
+    program = bundle / BUNDLE_PROGRAM
+    frameworks = bundle / BUNDLE_FRAMEWORKS
+    # Each copy, by its file name, and the folder its original is in, where a
+    # library it names by @rpath or @loader_path is found.
+    copied: dict[str, pathlib.Path] = {}
+    waiting = [(program, program.parent)]
+    while waiting:
+        binary, origin = waiting.pop()
+        for name in linked_libraries(binary):
+            if name.startswith(SYSTEM_LIBRARIES):
+                continue
+            file_name = pathlib.Path(name).name
+            source = pathlib.Path(name)
+            if name.startswith(("@rpath/", "@loader_path/")):
+                source = origin / file_name
+            elif name.startswith("@"):
+                sys.exit(f"{binary} links {name}, which isn't a path the packer can follow")
+            if file_name not in copied:
+                if not source.is_file():
+                    sys.exit(f"{binary} links {name}, and {source} isn't there")
+                frameworks.mkdir(exist_ok=True)
+                copy = frameworks / file_name
+                shutil.copy2(source.resolve(), copy)
+                copy.chmod(0o755)
+                subprocess.run(["install_name_tool", "-id", f"@rpath/{file_name}", copy], check=True, timeout=60)
+                copied[file_name] = copy
+                waiting.append((copy, source.resolve().parent))
+            if name != f"@rpath/{file_name}":
+                subprocess.run(["install_name_tool", "-change", name, f"@rpath/{file_name}", binary], check=True,
+                               timeout=60)
+    if copied:
+        subprocess.run(["install_name_tool", "-add_rpath", "@executable_path/../Frameworks", program], check=True,
+                       timeout=60)
+    # Each library is signed on its own before the bundle that seals it in.
+    for copy in copied.values():
+        subprocess.run(["codesign", "--force", "--sign", "-", copy], check=True, timeout=60)
 
 
 def pack(folder: pathlib.Path, out: pathlib.Path, platform: str) -> pathlib.Path:

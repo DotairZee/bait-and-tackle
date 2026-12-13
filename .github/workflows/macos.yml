@@ -3,8 +3,9 @@
 # (arm64), warnings as errors, runs the tests, and packs the app bundle. The
 # compiler is Homebrew's LLVM, Clang with its own libc++: the libc++ in
 # Xcode's SDK lacks parts of C++23 the code uses (std::jthread,
-# std::ranges::iota). libc++ is linked in statically, so the app needs only
-# what macOS has. The tests that need the installed game or its recordings
+# std::ranges::iota). The app links Homebrew's libc++ as a shared library
+# (linked in statically, it crashes on macOS), and package_release.py copies
+# it into the bundle, so the app needs only what macOS has. The tests that need the installed game or its recordings
 # skip, and the GPU tests skip where the runner gives them no Metal device.
 name: macOS
 
@@ -51,8 +52,8 @@ jobs:
           cmake --version | head -1
       - name: Configure
         run: |
-          cmake --preset macos -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ \
-            "-DCMAKE_CXX_STANDARD_LIBRARIES=$LLVM/lib/c++/libc++.a $LLVM/lib/c++/libc++abi.a"
+          cmake --preset macos -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            "-DCMAKE_EXE_LINKER_FLAGS=-L$LLVM/lib/c++ -L$LLVM/lib/unwind -lunwind"
       - name: Build
         id: build
         run: |
@@ -69,13 +70,20 @@ jobs:
         run: |
           python3 scripts/package_release.py --app-dir build/macos/code/app/core/Release \
             --deps-dir build/macos/_deps --platform macos-arm64 --out dist
-      - name: Show what the app links
+      - name: Check the packed app needs nothing outside macOS
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          otool -L build/macos/code/app/core/Release/WORMHEAD.app/Contents/MacOS/WORMHEAD
-          if otool -L build/macos/code/app/core/Release/WORMHEAD.app/Contents/MacOS/WORMHEAD | grep -E 'homebrew|libc\+\+'; then
-            echo "The app links a library macOS doesn't have"; exit 1
+          mkdir unpacked
+          ditto -x -k dist/*.zip unpacked
+          app=$(echo unpacked/*/WORMHEAD.app)
+          for binary in "$app/Contents/MacOS/WORMHEAD" "$app"/Contents/Frameworks/*; do
+            otool -L "$binary"
+          done
+          if otool -L "$app/Contents/MacOS/WORMHEAD" "$app"/Contents/Frameworks/* | grep -E '/opt/homebrew|/usr/local'; then
+            echo "The packed app links a library outside the bundle and macOS"; exit 1
           fi
+          codesign --verify --deep --strict --verbose=2 "$app"
+          "$app/Contents/MacOS/WORMHEAD" --version
       - name: Upload the app
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5

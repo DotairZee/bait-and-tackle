@@ -1,7 +1,7 @@
 # Building
 
-WORMHEAD builds on Windows and Linux with CMake presets. There is no macOS
-preset yet.
+WORMHEAD builds on Windows, Linux and macOS on Apple Silicon with CMake
+presets.
 
 ## What you need
 
@@ -10,7 +10,9 @@ preset yet.
 - A C++23 compiler. CI builds with these, and older ones may not work:
   - Visual Studio 2026 (MSVC), for x64 and x86;
   - GCC 16;
-  - Clang 23 with libc++.
+  - Clang 23 with libc++;
+  - on macOS, Homebrew's LLVM (Clang and its libc++). The libc++ in Xcode's
+    SDK lacks parts of C++23 the code uses, such as `std::jthread`.
 - Git and a network connection for the first configure: the dependencies
   (Catch2, zlib, SDL3, SDL_image, RmlUi, FreeType, spdlog, toml++, cxxopts) are
   fetched by CPM.cmake at pinned versions. Set the `CPM_SOURCE_CACHE`
@@ -39,6 +41,7 @@ preset's folder also carries the architecture: `build/msvc-x64` or
 | `vs-x64`, `vs-x86` | `vs-x64`, `vs-x86` | | A Visual Studio 2026 solution to open in the IDE |
 | `linux` | `linux-debug`, `linux-release` | `linux-debug`, `linux-release` | GCC or Clang, whichever `CXX` names |
 | `linux-clang` | `linux-clang-debug`, `linux-clang-release` | `linux-clang-debug`, `linux-clang-release` | Clang with libc++ |
+| `macos` | `macos-debug`, `macos-release` | `macos-debug`, `macos-release` | Clang from `CXX`, arm64, macOS 14 or newer |
 | `coverage`, `linux-coverage` | same name | same name | Clang with llvm-cov coverage |
 | `sanitize`, `linux-sanitize` | same name | same name | Clang with AddressSanitizer and UndefinedBehaviorSanitizer |
 | `fuzz`, `linux-fuzz` | same name | | Clang, the libFuzzer targets in place of the tests |
@@ -130,6 +133,39 @@ a backend it didn't find without a word. And `ldd` on
 `build/linux-clang/code/app/core/Release/wormhead` must not list libc++.
 `scripts/package_release.py --platform linux-x64` then packs it.
 
+## macOS
+
+On a Mac with Apple Silicon, with Xcode's command line tools
+(`xcode-select --install`) and [Homebrew](https://brew.sh):
+
+```
+brew install cmake ninja llvm
+export CC="$(brew --prefix llvm)/bin/clang" CXX="$(brew --prefix llvm)/bin/clang++"
+cmake --preset macos -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+    "-DCMAKE_EXE_LINKER_FLAGS=-L$(brew --prefix llvm)/lib/c++ -L$(brew --prefix llvm)/lib/unwind -lunwind"
+cmake --build --preset macos-release
+ctest --preset macos-release --parallel "$(sysctl -n hw.ncpu)"
+```
+
+The app links Homebrew's libc++, libc++abi and libunwind as shared
+libraries; linked in statically, libc++ crashes on macOS. The app is a
+bundle, `build/macos/code/app/core/Release/WORMHEAD.app`, with its fonts and
+pages in `Contents/Resources`. SDL draws with Metal, from the shaders' MSL
+code.
+
+To hand it out, pack it with
+`scripts/package_release.py --platform macos-arm64`. It copies the libraries
+from Homebrew into the bundle's `Contents/Frameworks`, so the app runs on a
+Mac without Homebrew, signs the bundle ad hoc and zips it with `ditto`. A
+bundle that Apple has not notarised opens the first time only through System
+Settings, Privacy & Security, "Open Anyway". `.github/workflows/macos.yml`
+builds, tests and packs it on every push.
+
+The original game is for Windows only, so a Mac has it in one of three
+ways: Steam for Windows in a CrossOver or Whisky bottle, which the app finds
+by itself; Steam for macOS told to fetch the Windows version, also found; or
+the game's folder copied from a PC, which the Welcome page asks for.
+
 ## Building part of the project
 
 A full build takes a while. To work on one library, build and run only its
@@ -212,7 +248,8 @@ Name a WormNET on your own machine by the machine's network address, not
 the server from, and a game at 127.0.0.1 is never listed, as in WA.exe.
 
 The app keeps its settings and its log in the user's folder for
-`wormlab/wormhead`: `%APPDATA%\wormlab\wormhead` on Windows, and
+`wormlab/wormhead`: `%APPDATA%\wormlab\wormhead` on Windows,
+`~/Library/Application Support/wormlab/wormhead` on macOS, and
 `~/.local/share/wormlab/wormhead` on Linux (under `$XDG_DATA_HOME` when that is
 set).
 
