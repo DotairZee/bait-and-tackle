@@ -448,28 +448,28 @@ jobs:
           configured: ${{ steps.configure.outcome == 'success' }}
           built: ${{ steps.build.outcome == 'success' }}
 
-  # Each Mac architecture on its own kind of runner, with that runner's
-  # Homebrew LLVM (under /opt/homebrew on Apple Silicon, /usr/local on
-  # Intel), as macos.yml builds it. Each also makes a disk image of its own,
-  # released only when the other architecture's build fails.
+  # Both Mac architectures are built on Apple Silicon with Homebrew's LLVM,
+  # as macos.yml builds it. Homebrew has no Intel bottle of LLVM, so on an
+  # Intel runner it would build LLVM from source for hours; the x86_64 app is
+  # cross-compiled instead, against libc++, libc++abi and libunwind built
+  # here for x86_64 from the source of the same LLVM release, once, and
+  # cached. Its checks run it under Rosetta. Each architecture also makes a
+  # disk image of its own, released only when the other one's build fails.
   macos:
     name: macOS ${{ matrix.arch }}
     needs: check
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
+        arch: [arm64, x86_64]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install Ninja, ccache and LLVM
+        id: tools
         run: |
           brew install ninja ccache llvm
           llvm=$(brew --prefix llvm)
@@ -479,6 +479,14 @@ jobs:
             echo "CXX=$llvm/bin/clang++"
             echo "CCACHE_DIR=$GITHUB_WORKSPACE/build/ccache"
           } >> "$GITHUB_ENV"
+          echo "llvm=$(brew list --versions llvm | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Install Rosetta, which runs the x86_64 app here
+        if: matrix.arch == 'x86_64'
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2> /dev/null; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+          fi
+          arch -x86_64 /usr/bin/true
       - name: Restore the compiler cache
         uses: actions/cache/restore@v6
         with:
@@ -493,14 +501,81 @@ jobs:
           for library in "$LLVM"/lib/c++/libc++.1.dylib "$LLVM"/lib/c++/libc++abi.1.dylib "$LLVM"/lib/unwind/libunwind.1.dylib; do
             echo "$library: macOS $(otool -l "$library" | awk '$1 == "minos" {print $2}')"
           done
+      - name: Restore libc++ for x86_64
+        id: libcxx
+        if: matrix.arch == 'x86_64'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}/../libcxx-x86_64
+          key: libcxx-macos-x86_64-${{ steps.tools.outputs.llvm }}
+      # The libraries name themselves by their full path, as Homebrew's do,
+      # so package_release.py finds and copies them into the bundle. They
+      # are built for the app's oldest macOS, the preset's 14.0.
+      - name: Build libc++ for x86_64
+        if: matrix.arch == 'x86_64' && steps.libcxx.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LLVM_RELEASE: ${{ steps.tools.outputs.llvm }}
+        run: |
+          prefix=$(cd "$GITHUB_WORKSPACE/.." && pwd)/libcxx-x86_64
+          version=${LLVM_RELEASE%%_*}
+          name=llvm-project-$version.src
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/llvm.tar.xz" \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/$name.tar.xz"
+          sha256=$(gh api "repos/llvm/llvm-project/releases/tags/llvmorg-$version" \
+            --jq ".assets[] | select(.name == \"$name.tar.xz\") | .digest" | sed 's/^sha256://')
+          echo "$sha256  $RUNNER_TEMP/llvm.tar.xz" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/llvm"
+          tar -xJf "$RUNNER_TEMP/llvm.tar.xz" -C "$RUNNER_TEMP/llvm" --strip-components=1 \
+            "$name/runtimes" "$name/libcxx" "$name/libcxxabi" "$name/libunwind" "$name/libc" "$name/cmake" \
+            "$name/llvm/cmake" "$name/llvm/utils" "$name/third-party"
+          cmake -G Ninja -S "$RUNNER_TEMP/llvm/runtimes" -B "$RUNNER_TEMP/libcxx-build" \
+            -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$prefix" \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            "-DLLVM_ENABLE_RUNTIMES=libcxx;libcxxabi;libunwind" -DLLVM_INCLUDE_TESTS=OFF \
+            -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXX_INCLUDE_BENCHMARKS=OFF -DLIBCXXABI_INCLUDE_TESTS=OFF \
+            -DLIBUNWIND_INCLUDE_TESTS=OFF -DLIBCXXABI_USE_LLVM_UNWINDER=ON
+          cmake --build "$RUNNER_TEMP/libcxx-build"
+          cmake --install "$RUNNER_TEMP/libcxx-build"
+          for library in "$prefix"/lib/*.1.dylib; do
+            install_name_tool -id "$library" "$library"
+            for linked in $(otool -L "$library" | tail -n +2 | awk '$1 ~ /^@rpath\// {print $1}'); do
+              install_name_tool -change "$linked" "$prefix/lib/${linked#@rpath/}" "$library"
+            done
+            codesign --force --sign - "$library"
+            otool -L "$library"
+            echo "$library: $(lipo -archs "$library"), macOS $(otool -l "$library" | awk '$1 == "minos" {print $2}')"
+          done
+      - name: Save libc++ for x86_64
+        if: matrix.arch == 'x86_64' && steps.libcxx.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ github.workspace }}/../libcxx-x86_64
+          key: ${{ steps.libcxx.outputs.cache-primary-key }}
+      # x86_64 compiles against the libc++ built above in place of
+      # Homebrew's, which is for arm64 only.
+      - name: Choose the C++ library
+        run: |
+          if [ "${{ matrix.arch }}" = x86_64 ]; then
+            prefix=$(cd "$GITHUB_WORKSPACE/.." && pwd)/libcxx-x86_64
+            {
+              echo "CXX_FLAGS=-nostdinc++ -isystem $prefix/include/c++/v1"
+              echo "LINKER_FLAGS=-nostdlib++ -L$prefix/lib -lc++ -lc++abi -lunwind"
+            } >> "$GITHUB_ENV"
+          else
+            {
+              echo "CXX_FLAGS="
+              echo "LINKER_FLAGS=-L$LLVM/lib/c++ -L$LLVM/lib/unwind -lunwind"
+            } >> "$GITHUB_ENV"
+          fi
       - name: Configure
         id: configure
         env:
           BASED_ON: ${{ needs.check.outputs.based-on }}
         run: |
           cmake --preset macos -DWH_CCACHE=ON "-DWH_VERSION=$BASED_ON" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
-            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
-            "-DCMAKE_EXE_LINKER_FLAGS=-L$LLVM/lib/c++ -L$LLVM/lib/unwind -lunwind"
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} "-DCMAKE_CXX_FLAGS=$CXX_FLAGS" \
+            "-DCMAKE_EXE_LINKER_FLAGS=$LINKER_FLAGS"
       - name: Build
         id: build
         run: cmake --build --preset macos-release --target wormhead
@@ -547,6 +622,12 @@ jobs:
           pattern: macos-*
           path: built
           merge-multiple: true
+      - name: Install Rosetta, which runs the x86_64 half here
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2> /dev/null; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+          fi
+          arch -x86_64 /usr/bin/true
       - name: Join the two builds
         id: join
         run: |

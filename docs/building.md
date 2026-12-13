@@ -346,16 +346,18 @@ How each is built:
   `/ALLUSERS`) and, to be started again afterwards, `/RELAUNCH=1`. Such a run
   waits up to a minute for the game to let go of its `BaitAndTackleRunning`
   mutex, and stops with exit code 1, having changed nothing, if it doesn't.
-- **macOS**: arm64 on an Apple Silicon runner and x86_64 on an Intel one,
-  each with its own Homebrew LLVM, packed as in "macOS" above. The two
-  bundles are joined by `packaging/macos/make-universal.sh` (`lipo` on the
-  program and on each library in `Contents/Frameworks`), signed ad hoc
-  again and checked by `packaging/macos/check-app.sh`. If one architecture
-  fails, the disk image holds the other alone, the notes say which Macs it
-  is for, and the updater's list leaves it out. Homebrew builds its
-  libraries for the macOS of the runner, so `package_release.py` raises the
-  bundle's `LSMinimumSystemVersion` to the newest macOS any library in it
-  needs.
+- **macOS**: both architectures on an Apple Silicon runner with Homebrew's
+  LLVM, packed as in "macOS" above. Homebrew has no Intel build of LLVM, so
+  x86_64 is cross-compiled, against libc++, libc++abi and libunwind built for
+  x86_64 from the same LLVM release's source for macOS 14, and checked under
+  Rosetta. The two bundles are joined by `packaging/macos/make-universal.sh`
+  (`lipo` on the program and on each library in `Contents/Frameworks`),
+  signed ad hoc again and checked by `packaging/macos/check-app.sh`. If one
+  architecture fails, the disk image holds the other alone, the notes say
+  which Macs it is for, and the updater's list leaves it out. Homebrew
+  builds its libraries for the runner's macOS (15), so `package_release.py`
+  raises the bundle's `LSMinimumSystemVersion` to the newest macOS any
+  library in it needs.
 - **Linux**: on Ubuntu 22.04, so the program runs with glibc 2.35 or newer,
   with Clang 23 and libc++ from apt.llvm.org and libc++ linked in, as in "A
   build for other machines" above. `packaging/linux/check-build.sh` checks
