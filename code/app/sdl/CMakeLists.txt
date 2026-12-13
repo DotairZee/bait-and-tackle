@@ -7,6 +7,7 @@ add_library(wh-app-sdl STATIC
     include/wh/sdl/files/folder_dialog.hh
     include/wh/sdl/files/folders.hh
     include/wh/sdl/files/picture_file.hh
+    include/wh/sdl/files/programs.hh
     include/wh/sdl/gpu/frame.hh
     include/wh/sdl/gpu/gpu.hh
     include/wh/sdl/gpu/gpu_objects.hh
@@ -34,6 +35,7 @@ add_library(wh-app-sdl STATIC
     src/files/picture_file.cc
     src/files/picture_header.cc
     src/files/picture_header.hh
+    src/files/programs.cc
     src/gpu/frame.cc
     src/gpu/gpu.cc
     src/input/clipboard.cc

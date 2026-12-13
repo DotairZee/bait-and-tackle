@@ -49,8 +49,8 @@ std::string contents(const std::filesystem::path& file) {
 }  // namespace
 
 TEST_CASE(
-    "saved settings are a [game], a [hosting], a [match], a [player], a [sound], a [ui] and a [window] table "
-    "that load back the same",
+    "saved settings are a [game], a [hosting], a [match], a [player], a [sound], a [ui], an [updates] and a [window] "
+    "table that load back the same",
     "[app]") {
     const TempFolder temp("wh-app-core-tests");
     const std::filesystem::path file = temp.root() / FILE_NAME;
@@ -69,6 +69,7 @@ TEST_CASE(
     settings.ui.scale = Scale::X2_5;
     settings.player.name = "Skipper";
     settings.hosting.wormnat2 = false;
+    settings.updates = {.check = false, .automatic = true};
     settings.match = {
         .detail = 3, .see_through_tags = false, .replay_info = true, .energy_bars = false, .drop_shadow = false};
 
@@ -81,6 +82,7 @@ TEST_CASE(
           "[player]\nname = \"Skipper\"\n\n"
           "[sound]\ngame_music = 60\ngame_volume = 20\nin_background = true\nui_audio = 40\nui_music = 30\n\n"
           "[ui]\nscale = \"2.5x\"\n\n"
+          "[updates]\nautomatic = true\ncheck = false\n\n"
           "[window]\nbackend = \"cpu\"\nfullscreen = true\ngpu_driver = \"direct3d12\"\nheight = 600\n"
           "maximized = true\nmodern_loading = false\nscreen = \"DELL U2720Q\"\n"
           "screen_id = \"\\\\\\\\?\\\\DISPLAY#DELA0A4#5&1a2b3c4&0&UID4353\"\nvsync = false\nwidth = 1024\n");
@@ -399,13 +401,14 @@ TEST_CASE("a table of the file that is a value warns, and its values load as the
 }
 
 TEST_CASE(
-    "settings reset are a first run's, but for the game folder, the name, the WormNAT2 switch, and the "
-    "window's size and screen",
+    "settings reset are a first run's, but for the game folder, the name, the WormNAT2 switch, the update settings, "
+    "and the window's size and screen",
     "[app]") {
     Settings settings;
     settings.game.folder = "C:/Games/Worms Armageddon";
     settings.player.name = "Piotr";
     settings.hosting.wormnat2 = false;
+    settings.updates = {.check = false, .automatic = true};
     settings.window = {.width = 1600,
                        .height = 900,
                        .maximized = true,
@@ -424,6 +427,7 @@ TEST_CASE(
     wanted.game = settings.game;
     wanted.player = settings.player;
     wanted.hosting = settings.hosting;
+    wanted.updates = settings.updates;
     wanted.window = {.width = 1600, .height = 900, .maximized = true, .screen = "LG", .screen_id = "LG's monitor"};
     CHECK(settings.reset() == wanted);
     CHECK(Settings{}.reset() == Settings{});
@@ -503,4 +507,20 @@ TEST_CASE("a control of no action, or whose keys don't read, warns and leaves it
     write(file, text);
     CHECK(Settings::load(file).controls == Settings::Controls{});
     CHECK(logs.warnings().size() == 1);
+}
+
+TEST_CASE("updates are looked for, and not installed by themselves, by default and when missing or of the wrong type",
+          "[app]") {
+    const TempFolder temp("wh-app-core-tests");
+    const std::filesystem::path file = temp.root() / FILE_NAME;
+    const CapturedLogs logs;
+    CHECK(Settings{}.updates == Settings::Updates{.check = true, .automatic = false});
+
+    write(file, "[updates]\n");
+    CHECK(Settings::load(file).updates == Settings::Updates{});
+    CHECK(logs.warnings().empty());
+
+    write(file, "[updates]\ncheck = \"no\"\nautomatic = 1\n");
+    CHECK(Settings::load(file).updates == Settings::Updates{});
+    CHECK(logs.warnings().size() == 2);
 }

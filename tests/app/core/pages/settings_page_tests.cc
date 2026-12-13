@@ -80,6 +80,8 @@ TEST_CASE(
                                                     {"ui_scale_more", std::string("settings:ui-scale:1x")},
                                                     {"ui_scale_next", std::string("settings:ui-scale:1x")},
                                                     {"in_background", false},
+                                                    {"update_check", true},
+                                                    {"update_automatic", false},
                                                     {"detail", std::string("5")},
                                                     {"detail_less", std::string("settings:match:detail:4")},
                                                     {"detail_more", std::string()},
@@ -486,7 +488,7 @@ TEST_CASE(
     const auto [file_name, controls] =
         GENERATE(std::pair("settings-sound.rml", Settings::Sound::VOLUMES.size() + 1),
                  std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{4}),
-                 std::pair("settings-general.rml", std::size_t{3}));
+                 std::pair("settings-general.rml", std::size_t{7}));
     CAPTURE(file_name);
     const auto base = wh::sdl::base_folder();
     REQUIRE(base.has_value());

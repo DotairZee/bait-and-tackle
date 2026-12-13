@@ -33,6 +33,7 @@
 #include <screens/stage_view.hh>
 
 #include <wh/app/game_files.hh>
+#include <wh/app/version.hh>
 #include <wh/assets/game_files/builtin_schemes.hh>
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/landgen/land_builder.hh>
@@ -68,6 +69,7 @@
 #include <wh/rmlui/shown_text.hh>
 #include <wh/sdl/clock.hh>
 #include <wh/sdl/files/folders.hh>
+#include <wh/sdl/files/programs.hh>
 #include <wh/sdl/gpu/frame.hh>
 #include <wh/sdl/gpu/gpu.hh>
 #include <wh/sdl/input/text_input.hh>
@@ -91,6 +93,7 @@
 #include <filesystem>
 #include <format>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -338,7 +341,7 @@ RunningApp::RunningApp(sdl::Video&& video, sdl::Gamepads&& gamepads, sdl::Window
     , sound_(std::move(sound)) {}
 
 std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) {
-    auto [settings, game_folder, visibility, match, first_run, wormnet_options, hosting] = std::move(options);
+    auto [settings, game_folder, visibility, match, first_run, wormnet_options, hosting, updates] = std::move(options);
     // A file's volumes are in range already; ones given from code are held
     // there before the page shows them or a step starts from them.
     Settings checked = settings;
@@ -533,6 +536,10 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     app.gpu_drivers_ = sdl::gpu_drivers();
     if (driver_dropped) {
         app.settings_changed_ = true;
+    }
+
+    if (updates) {
+        app.updater_ = std::make_unique<updates::Updater>(std::move(*updates));
     }
 
     app.read_builtin_schemes();
@@ -1512,6 +1519,8 @@ void RunningApp::advance(std::uint64_t now_ms) {
         show_match_map(ui_, map_shown_->model, match_maps_.built());
     }
 
+    follow_updates(now_ms);
+
     const auto* map = replay_maps_.follow();
     if (map != nullptr && replays_shown_) {
         show_replay_map(ui_, *map);
@@ -2004,6 +2013,21 @@ void RunningApp::handle_ui_requests() {
 
         if (const auto heard = in_background_chosen(action)) {
             set_sound_in_background(*heard);
+            continue;
+        }
+
+        if (const auto check = update_check_chosen(action)) {
+            set_update_check(*check);
+            continue;
+        }
+
+        if (const auto automatic = update_automatic_chosen(action)) {
+            set_update_automatic(*automatic);
+            continue;
+        }
+
+        if (const auto asked = update_asked(action)) {
+            carry_out_update(*asked);
             continue;
         }
 
@@ -2813,6 +2837,100 @@ void RunningApp::set_sound_in_background(bool heard) {
     settings_changed_ = true;
     sound_.set_heard_in_background(heard);
     show_settings(ui_, shown_settings());
+}
+
+void RunningApp::set_update_check(bool check) {
+    spdlog::info("looking for updates {}", check ? "on" : "off");
+    settings_.updates.check = check;
+    settings_changed_ = true;
+    show_settings(ui_, shown_settings());
+}
+
+void RunningApp::set_update_automatic(bool automatic) {
+    spdlog::info("installing updates automatically {}", automatic ? "on" : "off");
+    settings_.updates.automatic = automatic;
+    settings_changed_ = true;
+    show_settings(ui_, shown_settings());
+}
+
+void RunningApp::carry_out_update(UpdateAsked asked) {
+    switch (asked) {
+    case UpdateAsked::CHECK:
+        if (updater_) {
+            updater_->check_now();
+        }
+        break;
+    case UpdateAsked::DOWNLOAD:
+        if (updater_) {
+            updater_->download();
+        }
+        break;
+    case UpdateAsked::RESTART:
+        if (updater_) {
+            spdlog::info("quit to install the update");
+            updater_->install_when_quitting(true);
+            running_ = false;
+        }
+        break;
+    case UpdateAsked::RELEASE_PAGE:
+        if (const auto opened = sdl::open_url(std::string(updates::RELEASE_PAGE)); !opened) {
+            toast_.show(ui_, {.heading = "The page doesn't open", .name = {}, .reason = sentence(opened.error())});
+        }
+        break;
+    }
+    if (updater_) {
+        update_shown_ = updater_->status();
+        show_update(ui_, update_shown_, build_version().number);
+    }
+}
+
+void RunningApp::follow_updates(std::uint64_t now_ms) {
+    // Nothing new is looked for as the app stops.
+    if (!updater_ || !running_) {
+        return;
+    }
+
+    const updates::UpdateNews news = updater_->follow(now_ms, settings_.updates.check, settings_.updates.automatic);
+    const updates::UpdateStatus status = updater_->status();
+    tell_update(news, status);
+    if (status != update_shown_) {
+        update_shown_ = status;
+        show_update(ui_, status, build_version().number);
+    }
+}
+
+void RunningApp::tell_update(updates::UpdateNews news, const updates::UpdateStatus& status) {
+    const std::string name = std::format("Bait & Tackle {}", status.version);
+    switch (news) {
+    case updates::UpdateNews::NONE:
+        return;
+    case updates::UpdateNews::FOUND:
+        toast_.show(ui_, {.heading = "A new version is out",
+                          .name = name,
+                          .reason = status.can_install ? "Settings, General downloads it."
+                                                       : "Settings, General opens its page."});
+        // Told once: the checks every six hours after don't tell it again.
+        updater_->not_now();
+        return;
+    case updates::UpdateNews::DOWNLOADED:
+        toast_.show(ui_, {.heading = "A new version is ready", .name = name, .reason = "It installs as you quit."});
+        return;
+    case updates::UpdateNews::UP_TO_DATE:
+        toast_.show(ui_, {.heading = "This is the newest version",
+                          .name = std::format("Bait & Tackle {}", build_version().number),
+                          .reason = {}});
+        return;
+    case updates::UpdateNews::FAILED:
+        toast_.show(ui_, {.heading = "No update", .name = {}, .reason = status.problem});
+        return;
+    }
+}
+
+std::expected<void, std::string> RunningApp::install_update() {
+    if (!updater_) {
+        return {};
+    }
+    return updater_->install_at_exit();
 }
 
 void RunningApp::set_wormnat2(bool wormnat2) {

@@ -7,6 +7,7 @@ add_executable(wh-app-sdl-tests
     log_tests.cc
     picture_file_tests.cc
     picture_header_tests.cc
+    programs_tests.cc
     sdl_tests.cc
 )
 target_include_directories(wh-app-sdl-tests PRIVATE $<TARGET_PROPERTY:wh-app-sdl,SOURCE_DIR>/src)

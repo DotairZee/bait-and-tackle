@@ -17,6 +17,7 @@
 #include <overlays/shown_page.hh>
 #include <overlays/toast.hh>
 #include <pages/reset_step.hh>
+#include <pages/update_page.hh>
 #include <pages/welcome_shown.hh>
 #include <screens/loading_screen.hh>
 #include <screens/match_exit.hh>
@@ -56,6 +57,7 @@
 #include <wh/sdl/window/video.hh>
 #include <wh/sdl/window/window.hh>
 #include <wh/ui/ui_input.hh>
+#include <wh/updates/updater.hh>
 #include <wh/wormnet/game_list.hh>
 #include <wh/wormnet/lobby/lobby_round.hh>
 
@@ -64,6 +66,7 @@
 #include <expected>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -134,6 +137,9 @@ public:
     // The notice over the pages.
     [[nodiscard]] const Toast& toast() const { return toast_; }
 
+    // App::install_update.
+    [[nodiscard]] std::expected<void, std::string> install_update();
+
     // What the General section's Reset all settings button shows.
     [[nodiscard]] ResetStep reset_step() const { return reset_step_; }
 
@@ -184,6 +190,15 @@ private:
     // changed are brought up to date at once, so the next event meets them
     // as it left them, even within one frame.
     void handle_ui_requests();
+
+    // Takes what the updater found, tells the player, and shows it in the
+    // General section.
+    void follow_updates(std::uint64_t now_ms);
+    void tell_update(updates::UpdateNews news, const updates::UpdateStatus& status);
+    // The General section's update steppers and buttons.
+    void set_update_check(bool check);
+    void set_update_automatic(bool automatic);
+    void carry_out_update(UpdateAsked asked);
     // What a screen asked of the app.
     void carry_out(ScreenRequest request);
     // The Replays page lists the game folder's recordings each time it opens,
@@ -583,6 +598,10 @@ private:
     bool mouse_held_ = false;
     bool chat_typing_ = false;
     FramePace frame_pace_;
+    // Looks for new versions, when the run gave it where.
+    std::unique_ptr<updates::Updater> updater_;
+    // What the General section shows of it.
+    updates::UpdateStatus update_shown_;
     bool running_ = true;
     // The window went as the app stopped.
     bool hidden_ = false;

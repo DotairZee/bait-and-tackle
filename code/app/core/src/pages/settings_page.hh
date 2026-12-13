@@ -38,7 +38,9 @@ inline constexpr std::string_view RESET_ABOUT = "reset";
 // round to the first; each of the sound's volumes as text, by its name:
 // `ui_audio`, `ui_music`, `game_volume` and `game_music`; as text too, the
 // sliders' top, `full_volume`, and their step, `volume_step`;
-// `in_background`, whether the sound plays on in the background; and how a
+// `in_background`, whether the sound plays on in the background;
+// `update_check` and `update_automatic`, whether the app looks for a new
+// version and installs one by itself; and how a
 // match is drawn: `detail`, its detail level as text, with its stepper's
 // actions as the scale's, `detail_less`, `detail_more` and `detail_next`;
 // `see_through_tags`, `replay_info` and `drop_shadow`, whether they are on;

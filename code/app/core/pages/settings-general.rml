@@ -4,7 +4,7 @@
 <link type="text/template" href="menu-frame.rml"/>
 </head>
 <!--
-WA's folder, the player's name and Reset all settings, from the data model
+WA's folder, the player's name, updates and Reset all settings, from the data model
 "settings" (made by the app, pages/settings_page.cc): the folder's button
 opens the folder dialog, and the name's field says each change as it is
 typed. Reset all settings asks to be pressed again (`reset_step`), and the
@@ -21,7 +21,7 @@ folder's button.
 </div>
 <div class="window-drop beside-card" data-model="settings">
 <div class="window-face">
-<div class="window-head"><div class="window-title">General</div><div class="note">3 settings</div></div>
+<div class="window-head"><div class="window-title">General</div><div class="note">5 settings</div></div>
 <div class="well">
 <div class="setting" focus-lights="">
 <div class="setting-text">
@@ -39,6 +39,33 @@ folder's button.
 <div id="wormnet-name" class="note" data-if="wormnet_differs">On WormNET: {{ wormnet_name }}</div>
 </div>
 <input id="player-name" class="name-field setting-field" type="text" data-attr-maxlength="name_length" data-attr-value="player_name" action="settings:name" focus-shows="settings.about=player-name"/>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Look for updates</div>
+<div id="update-check" class="face stepper" focus-shows="settings.about=update-check" data-attr-action="update_check ? 'settings:update-check:off' : 'settings:update-check:on'" data-attr-step-left="update_check ? 'settings:update-check:off' : ''" data-attr-step-right="update_check ? '' : 'settings:update-check:on'">
+<div class="step-arrow" data-class-end="!update_check" data-attr-action="update_check ? 'settings:update-check:off' : ''" data-attr-sound="update_check ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ update_check ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="update_check" data-attr-action="update_check ? '' : 'settings:update-check:on'" data-attr-sound="update_check ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Install updates automatically</div>
+<div id="update-automatic" class="face stepper" focus-shows="settings.about=update-automatic" data-attr-action="update_automatic ? 'settings:update-automatic:off' : 'settings:update-automatic:on'" data-attr-step-left="update_automatic ? 'settings:update-automatic:off' : ''" data-attr-step-right="update_automatic ? '' : 'settings:update-automatic:on'">
+<div class="step-arrow" data-class-end="!update_automatic" data-attr-action="update_automatic ? 'settings:update-automatic:off' : ''" data-attr-sound="update_automatic ? 'click' : 'refused'">‹</div>
+<div class="step-value">{{ update_automatic ? 'ON' : 'OFF' }}</div>
+<div class="step-arrow" data-class-end="update_automatic" data-attr-action="update_automatic ? '' : 'settings:update-automatic:on'" data-attr-sound="update_automatic ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">
+<div>Version {{ this_version }}</div>
+<div id="update-line" class="note" data-if="update_line != ''">{{ update_line }}</div>
+</div>
+<div class="small-drop"><div id="update-button" class="face small-face" data-attr-action="update_action" focus-shows="settings.about=update">{{ update_button }}</div></div>
+</div>
+<div class="setting" focus-lights="" data-if="update_news">
+<div class="setting-text">What's new</div>
+<div class="small-drop"><div id="update-page" class="face small-face" action="settings:update:release-page" focus-shows="settings.about=update-page">OPEN</div></div>
 </div>
 <div class="setting" focus-lights="">
 <div class="setting-text">
@@ -64,13 +91,32 @@ folder's button.
 </div>
 <div data-if="about == 'reset'">
 <div class="about-title">Reset all settings</div>
-<div class="about-text">Puts the display, the sound, how a match looks and the controls back as they were on the first run. The game folder, your name and the window's size and screen stay.</div>
+<div class="about-text">Puts the display, the sound, how a match looks and the controls back as they were on the first run. The game folder, your name, the update settings and the window's size and screen stay.</div>
+</div>
+<div data-if="about == 'update-check'">
+<div class="about-title">Look for updates</div>
+<div class="about-text">Bait &amp; Tackle looks on GitHub for a new version a little after it starts, and every six hours while it runs. Off, it looks only when you press Check.</div>
+</div>
+<div data-if="about == 'update-automatic'">
+<div class="about-title">Install updates automatically</div>
+<div class="about-text">A new version found is downloaded without asking, and installed as you quit. Off, you are told about it and choose.</div>
+</div>
+<div data-if="about == 'update'">
+<div class="about-title">Version {{ this_version }}</div>
+<div class="about-text">Check looks for a new version now. Update downloads it; it installs as you quit, or straight away with Restart. A copy unpacked from an archive can't install itself: Page opens the download page.</div>
+</div>
+<div data-if="about == 'update-page'">
+<div class="about-title">What's new</div>
+<div class="about-text">Opens the new version's page on GitHub in your web browser: what changed, and every download.</div>
 </div>
 </div>
 <div class="page-foot" data-model="settings">
 <div class="help" data-if="about == 'game-folder'">Change opens the folder dialog.</div>
 <div class="help" data-if="about == 'player-name'">Type your name; it is kept as you type.</div>
 <div class="help" data-if="about == 'reset'">Press twice: once to ask, once to reset.</div>
+<div class="help" data-if="about == 'update-check' || about == 'update-automatic'">Left and right change the value.</div>
+<div class="help" data-if="about == 'update'">Bait &amp; Tackle {{ this_version }}, based on WORMHEAD.</div>
+<div class="help" data-if="about == 'update-page'">Opens in your web browser.</div>
 <div class="hint" data-if="about == 'game-folder'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change</div></div>
 <div class="hint" data-if="about == 'reset'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Reset</div></div>
 <div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to Game</div></div>

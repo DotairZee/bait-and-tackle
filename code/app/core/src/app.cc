@@ -43,4 +43,6 @@ const Settings& App::settings() const { return running_->settings(); }
 
 bool App::take_settings_changed() { return running_->take_settings_changed(); }
 
+std::expected<void, std::string> App::install_update() { return running_->install_update(); }
+
 }  // namespace wh::app

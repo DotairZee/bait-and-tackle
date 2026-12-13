@@ -167,6 +167,16 @@ public:
         bool operator==(const Hosting&) const = default;
     };
 
+    // Whether the app looks for a new version of itself, as it starts and
+    // every six hours after, and whether it downloads one it finds without
+    // asking, to install as the app ends (wh::updates::Updater).
+    struct Updates {
+        bool check = true;
+        bool automatic = false;
+
+        bool operator==(const Updates&) const = default;
+    };
+
     // The keys and buttons a match this machine plays goes by: wh-controls'
     // defaults until the Controls section changes them. The file keeps only
     // the actions changed from those, each as its line of a bindings file
@@ -189,10 +199,11 @@ public:
     [[nodiscard]] std::expected<void, std::string> save(const std::filesystem::path& file) const;
 
     // These settings as a first run has them, but for the game folder, the
-    // player's name, how hosted games reach their players, and the window's
-    // size, maximize and screen, which say where WA is, who plays, what the
-    // player's network lets in and where the window was put, more than how
-    // it all looks and sounds.
+    // player's name, how hosted games reach their players, how the app is
+    // updated, and the window's size, maximize and screen, which say where
+    // WA is, who plays, what the player's network lets in, what the player
+    // wants of new versions and where the window was put, more than how it
+    // all looks and sounds.
     [[nodiscard]] Settings reset() const;
 
     bool operator==(const Settings&) const = default;
@@ -203,6 +214,7 @@ public:
     Game game;
     Player player;
     Hosting hosting;
+    Updates updates;
     // How a match is drawn: WA's display options as WA has them out of the
     // box, and the drop shadow on, until the player sets them.
     game::MatchLook match;
