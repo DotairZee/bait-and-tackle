@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the libraries, the app and their tests in Release, warnings as
-# errors, on every pull request to main and every push to main: MSVC on x64
+# errors, on every pull request to main and every push to a branch (so a
+# collaborator's push can be merged when it passes, collaborator-merge.yml),
+# the bots' own branches left out: MSVC on x64
 # and x86 (size_t is 32 bits there, and MSVC's conversion warnings find what
 # x64 does not), GCC and Clang with libc++. The tests that need the
 # installed game or its recordings skip. The sanitizers, coverage, the
@@ -20,14 +22,16 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches-ignore: [badges, fuzz-dataset]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One run per branch: a push to a branch with a pull request starts both
+# events, and the later run cancels the earlier.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 env:

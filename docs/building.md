@@ -369,6 +369,16 @@ How each is built:
 Every build compiles only the `wormhead` target and runs no tests: CI and
 the macOS workflow test each commit.
 
+### Collaborators' pushes
+
+What tonsoflaz2 or vendoskeleton push to a branch of this repository is
+merged into `main` by itself once CI and macOS have both passed on that
+commit (`.github/workflows/collaborator-merge.yml`): a merge commit, after
+which CI and macOS run on `main`. A push that conflicts with `main` fails that
+workflow and is left for a merge by hand. CI and macOS run on every branch
+push for this reason, one run per branch. Nothing here makes a release: that
+still takes a version bump and `release.sh`.
+
 ## Shaders
 
 `wh-app-gpu`'s shaders are HLSL files in `code/app/gpu/shaders/`.

@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Merges a collaborator's push into main once it passes (owner, 2026-12-14).
+#
+# What tonsoflaz2 or vendoskeleton push to a branch of this repository, with
+# or without a pull request, is merged into main by itself once CI and macOS
+# have both passed on that commit. It runs when either of those finishes, and
+# merges only when:
+#   - the run was started by one of them (their push, or a pull request they
+#     updated), from a branch of this repository, not main and not a fork;
+#   - CI and macOS each have a successful run on that very commit;
+#   - the branch still points at that commit (a newer push waits for its own
+#     runs).
+# The merge is a merge commit, made through the API. Pushes made with the
+# workflow's own token start no workflows, so it then starts CI and macOS on
+# main itself. A merge that conflicts fails this run and changes nothing.
+# Releases are not made here: they need a version bump (docs/building.md).
+name: Collaborator merge
+
+on:
+  workflow_run:
+    workflows: [CI, macOS]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: write
+
+# One merge at a time, none cancelled.
+concurrency:
+  group: collaborator-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge into main
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch != 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["tonsoflaz2", "vendoskeleton"]'), github.event.workflow_run.actor.login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      WHO: ${{ github.event.workflow_run.actor.login }}
+    steps:
+      - name: Merge when both workflows have passed
+        shell: bash
+        run: |
+          set -euo pipefail
+          passed() { # WORKFLOW_FILE: has it a successful run on $SHA?
+            gh api "repos/$REPO/actions/workflows/$1/runs?head_sha=$SHA&per_page=50" \
+              --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")] | length'
+          }
+          for wf in ci.yml macos.yml; do
+            if [ "$(passed "$wf")" -eq 0 ]; then
+              echo "$wf has not passed on ${SHA:0:12} yet; its own end starts this again"
+              exit 0
+            fi
+          done
+          head=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq .object.sha 2>/dev/null || true)
+          if [ "$head" != "$SHA" ]; then
+            echo "$BRANCH has moved on from ${SHA:0:12} (now ${head:0:12}); that push is merged when it passes"
+            exit 0
+          fi
+          message=$(printf 'Merge %s, pushed by %s, into main\n\nCI and macOS passed on %s.' "$BRANCH" "$WHO" "$SHA")
+          status=$(gh api -X POST "repos/$REPO/merges" -f base=main -f head="$SHA" -f commit_message="$message" \
+            --include --silent 2>&1 | sed -n 's|^HTTP/[0-9.]* \([0-9]*\).*|\1|p' | head -1) || true
+          case "$status" in
+            201)
+              echo "merged $BRANCH (${SHA:0:12}) into main"
+              gh workflow run ci.yml -R "$REPO" --ref main
+              gh workflow run macos.yml -R "$REPO" --ref main
+              echo "CI and macOS started on main"
+              ;;
+            204)
+              echo "main already has ${SHA:0:12}; nothing to merge"
+              ;;
+            409)
+              echo "::error::$BRANCH (${SHA:0:12}) conflicts with main; merge it by hand"
+              exit 1
+              ;;
+            *)
+              echo "::error::the merge API answered '${status:-nothing}'"
+              exit 1
+              ;;
+          esac

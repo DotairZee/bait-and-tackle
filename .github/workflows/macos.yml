@@ -12,15 +12,18 @@ name: macOS
 on:
   pull_request:
     branches: [main]
+  # Every branch, as CI (ci.yml), the bots' own branches left out.
   push:
-    branches: [main, macos]
+    branches-ignore: [badges, fuzz-dataset]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One run per branch: a push to a branch with a pull request starts both
+# events, and the later run cancels the earlier.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 defaults:
