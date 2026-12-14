@@ -7,10 +7,79 @@
 <h3 align="center">A free, open-source game engine compatible with Worms Armageddon, based on WORMHEAD.</h3>
 
 > **This is a fork.** Bait & Tackle is [WORMHEAD](https://github.com/wormhead-dev/wormhead)
-> with a native macOS build for Apple Silicon, played under a name of its own, as
-> WORMHEAD's [TRADEMARK.md](TRADEMARK.md) asks of forks. It is not made or endorsed by
-> the WORMHEAD project, nor by Team17. You need your own copy of Worms Armageddon 3.8.1.
-> The rest of this page is WORMHEAD's own README.
+> with releases for Windows, macOS and Linux and an updater of its own, played under a
+> name of its own, as WORMHEAD's [TRADEMARK.md](TRADEMARK.md) asks of forks. It is not
+> made or endorsed by the WORMHEAD project, nor by Team17. You need your own copy of
+> Worms Armageddon 3.8.1. [Download and play](#download-and-play) is Bait & Tackle's;
+> the page below the line is WORMHEAD's own README, which describes WORMHEAD (its
+> Windows-only builds, for one).
+
+## Download and play
+
+Download the file for your system from the [latest release](../../releases/latest):
+
+* **Windows** (64-bit or 32-bit): run `BaitAndTackle-Setup.exe`. It is not signed, so
+  Windows may say "Windows protected your PC": click **More info**, then **Run anyway**.
+  It installs for you alone or for everyone on the computer, and puts Bait & Tackle in
+  the Start menu.
+* **Mac** (Apple Silicon or Intel, macOS 15 Sequoia or later): open
+  `BaitAndTackle-macOS.dmg` and drag Bait & Tackle into Applications. The first time,
+  open it from Applications: macOS says it can't check it, because Apple has not
+  notarised it. Click **Done**, open **System Settings > Privacy & Security**, click
+  **Open Anyway** beside the message about Bait & Tackle, and confirm. From then on it
+  opens normally. To get the game's files on a Mac, see [On a Mac](#on-a-mac).
+* **Linux**: `BaitAndTackle-x86_64.AppImage` (`BaitAndTackle-i686.AppImage` on 32-bit).
+  Make it executable once (in its **Properties**, or `chmod +x BaitAndTackle-x86_64.AppImage`),
+  then start it.
+
+The `.zip` and `.tar.gz` files in the release hold the same programs unpacked, for
+anyone who prefers them.
+
+**Finding your Worms Armageddon.** The first time Bait & Tackle starts, it looks for
+the game in every Steam library (Steam's Flatpak and Snap versions too, on Linux),
+and on a Mac also in CrossOver and Whisky bottles and where Steam's console downloads
+it (see below). If it finds none, it asks you to choose the folder that holds `WA.exe`
+and the `DATA` folder. The folder must be writable, because your teams, schemes and
+replays are saved there.
+
+**Updates.** Bait & Tackle looks for a new version shortly after it starts and every
+six hours while it runs, and says when there is one. **Settings > General** downloads
+it, then installs it when you quit (or restarts to install it now). Turn on **Install
+updates automatically** there to have new versions downloaded by themselves, or turn
+off **Look for updates** to stop looking.
+
+### On a Mac
+
+Bait & Tackle runs natively on macOS (Metal graphics, Core Audio sound). You do **not**
+need Wine, CrossOver or Steam Play: only the game's *files* come from Steam. Checked on
+an M4 MacBook Pro.
+
+**Getting the Worms Armageddon files.** Steam for Mac lists Worms Armageddon as
+Windows-only and won't install it, but an account that owns it can download its files
+through Steam's console:
+
+1. With Steam running, open its console: in Terminal, run `open "steam://open/console"`
+   (or open that link in a browser). Steam shows a **Console** tab. If it doesn't
+   appear, run the command again.
+2. Type `download_depot 217200 217201` and press Return. (217200 is the game; 217201
+   its one depot, the Windows files of version 3.8.1: about 540 MB unpacked.) Steam
+   answers `Depot download complete`.
+3. The files are in `~/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS/steamapps/content/app_217200/depot_217201/`.
+   Bait & Tackle finds them there by itself. Steam may clear that folder later,
+   though, so it is better to copy them somewhere permanent:
+
+   ```bash
+   mkdir -p ~/Games
+   ditto ~/Library/Application\ Support/Steam/Steam.AppBundle/Steam/Contents/MacOS/steamapps/content/app_217200/depot_217201 ~/Games/"Worms Armageddon"
+   ```
+
+   Then, when Bait & Tackle asks for the game's folder, choose `~/Games/Worms Armageddon`
+   (in the folder chooser, Shift-Command-G lets you type the path). The same console
+   command works on Linux and Windows, to get the files without installing the game.
+
+**Running it from Terminal:** `/Applications/Bait\ \&\ Tackle.app/Contents/MacOS/bait-and-tackle --game-dir "$HOME/Games/Worms Armageddon"`.
+
+---
 
 <p align="center">
   <a href="../../releases">Download</a> ·
