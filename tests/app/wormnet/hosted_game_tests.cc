@@ -343,7 +343,8 @@ TEST_CASE("a game on WormNET joins its channel on IRC before its Create, and lea
     Hosting hosting;
     HostedGame game(hosting.direct_game("192.0.2.7"), hosting.now);
     REQUIRE(hosting.open(game));
-    REQUIRE(hosting.run(game, [&] { return std::ranges::contains(hosting.wormnet.chat_lines, "QUIT :Hosting a game: Garden"); }));
+    REQUIRE(hosting.run(
+        game, [&] { return std::ranges::contains(hosting.wormnet.chat_lines, "QUIT :Hosting a game: Garden"); }));
     CHECK(hosting.wormnet.chat_connections == 1);
     const std::vector<std::string>& lines = hosting.wormnet.chat_lines;
     REQUIRE(lines.size() == 5);

@@ -3,9 +3,8 @@
 // listed, taken off at the start or on leaving, and every way it is not
 // listed, against a scripted server. No sockets: the test answers each
 // request the listing makes.
-#include <wh/protocol/wormnet/listing.hh>
-
 #include <wh/protocol/wormnet/irc.hh>
+#include <wh/protocol/wormnet/listing.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -303,6 +302,8 @@ TEST_CASE("a game id of 40 bytes is listed as none", "[wormnet-listing]") {
     listing.http_answered(bytes("HTTP/1.1 200 OK\r\nSetGameId: : " + long_id + "\r\n\r\n"), LOCAL_ADDRESS, 200);
     CHECK(listing.step() == ListingStep::LISTED);
     CHECK(listing.game_id().empty());
+    CHECK(listing.take_requests() ==
+          std::vector<BrowseRequest>{said("QUIT :Hosting a game: Rope race\r\n"), IrcClose{}});
     listing.close_game();
     CHECK(listing.take_requests() ==
           std::vector{get("Game.asp?Cmd=Close&GameID=&Name=Rope%20race&HostID=&GuestID=&GameType=0")});
@@ -358,8 +359,7 @@ TEST_CASE("a taken nick is tried again with a digit, and the Create names the ni
     listing.irc_received(bytes(":s 432 * Worm1 :Erroneous nickname\r\n"), 110);
     CHECK(listing.take_requests() == std::vector{said("NICK Worm2 \r\n")});
     listing.irc_received(bytes(":s 436 * Worm2 :Nickname collision\r\n:s 001 Worm3 :Welcome\r\n"), 120);
-    CHECK(listing.take_requests() ==
-          std::vector{said("NICK Worm3 \r\n"), said("JOIN #AnythingGoes\r\n")});
+    CHECK(listing.take_requests() == std::vector{said("NICK Worm3 \r\n"), said("JOIN #AnythingGoes\r\n")});
 
     // A JOIN of the nick asked for before is someone else's.
     listing.irc_received(bytes(":Worm!u@h JOIN :#AnythingGoes\r\n"), 130);
@@ -388,6 +388,7 @@ TEST_CASE("an IRC side that fails leaves IRC and creates the game without it", "
         std::string_view lines;
         std::vector<BrowseRequest> sent;
     };
+
     const std::vector<Failure> failures{
         {":s 465 * :You are banned\r\n", quit()},
         {":s 474 Worm #AnythingGoes :Cannot join channel (+b)\r\n", quit()},
@@ -477,8 +478,7 @@ TEST_CASE("IRC lost or closed by the server after the JOIN does not stop the Cre
     CHECK(closed.take_requests().empty());
 }
 
-TEST_CASE("a JOIN that does not come within the IRC time limit, the game is created without it",
-          "[wormnet-listing]") {
+TEST_CASE("a JOIN that does not come within the IRC time limit, the game is created without it", "[wormnet-listing]") {
     Listing listing(options());
     welcomed(listing);
 
