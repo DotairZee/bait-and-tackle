@@ -79,8 +79,8 @@ BrowseRequest get(std::string_view path, bool cookies = true) {
 BrowseRequest said(std::string_view line) { return IrcSend{std::string(line)}; }
 
 const std::string& registration() {
-    static const std::string lines = irc::registration("ELSILRACLIHP", "Worm", {});
-    return lines;
+    static const std::string LINES = irc::registration("ELSILRACLIHP", "Worm", {});
+    return LINES;
 }
 
 // The login answered, from the local address.
@@ -112,8 +112,8 @@ std::vector<BrowseRequest> joined(Listing& listing, std::string_view local_addre
 }
 
 const std::vector<BrowseRequest>& quit() {
-    static const std::vector<BrowseRequest> lines{said("QUIT\r\n"), IrcClose{}};
-    return lines;
+    static const std::vector<BrowseRequest> LINES{said("QUIT\r\n"), IrcClose{}};
+    return LINES;
 }
 
 // Logged in, joined and listed under 1234; IRC left as WA.exe leaves it.
@@ -345,6 +345,19 @@ TEST_CASE("a game's channel is joined on IRC before its Create, and left once it
     listing.irc_failed(300);
     CHECK(listing.step() == ListingStep::LISTED);
     CHECK(listing.take_requests().empty());
+}
+
+TEST_CASE("a line from the IRC server with no command is passed over", "[wormnet-listing]") {
+    Listing listing(options());
+    welcomed(listing);
+
+    listing.irc_received(bytes(":wormnet1.team17.com\r\n"), 130);
+    CHECK(listing.step() == ListingStep::JOINING);
+    CHECK(listing.take_requests().empty());
+
+    listing.irc_received(bytes(JOINED), 150);
+    CHECK(listing.step() == ListingStep::CREATING);
+    CHECK(listing.take_requests() == std::vector{get(CREATE_PATH)});
 }
 
 TEST_CASE("a taken nick is tried again with a digit, and the Create names the nick that joined", "[wormnet-listing]") {

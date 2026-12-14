@@ -121,7 +121,9 @@ void Listing::http_failed(std::int64_t /*now*/) {
 }
 
 void Listing::irc_connected() {
-    if (step_ != ListingStep::JOINING || !on_irc_) {
+    // Joining is the only step with IRC open: each way IRC ends while joining
+    // moves on to the Create.
+    if (step_ != ListingStep::JOINING) {
         return;
     }
 
