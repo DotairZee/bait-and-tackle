@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -143,8 +144,7 @@ TEST_CASE("a connection whose answer and end come in one update still knows its 
     TcpStream client("127.0.0.1", listening.port);
     client.send(bytes_of("question"));
     // The question goes out in the update that opens the connection, which
-    // on macOS is not the first even on this machine: a question still on
-    // its way when the server closes would reset the connection.
+    // on macOS is not the first even on this machine.
     REQUIRE(until([&] { return client.update() == StreamState::OPEN; }));
     std::optional<TcpStream> server;
     REQUIRE(until([&] {
@@ -152,8 +152,20 @@ TEST_CASE("a connection whose answer and end come in one update still knows its 
         return server.has_value();
     }));
 
-    // The answer and the end are there before the client looks again.
+    // The server answers the question once it has it, as a server does. A
+    // question still on its way when the server closes would reset the
+    // connection, and macOS, whose loopback can deliver it a little after
+    // the client sent it, then throws away the answer too.
     TcpStream& answering = server.value();
+    std::vector<std::uint8_t> question;
+    REQUIRE(until([&] {
+        REQUIRE(answering.update() == StreamState::OPEN);
+        std::ranges::copy(answering.take_received(), std::back_inserter(question));
+        return question.size() >= bytes_of("question").size();
+    }));
+    CHECK(question == bytes_of("question"));
+
+    // The answer and the end are there before the client looks again.
     answering.send(bytes_of("answer"));
     answering.close();
     REQUIRE(until([&] { return answering.update() == StreamState::CLOSED; }));
