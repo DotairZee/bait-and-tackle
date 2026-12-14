@@ -16,6 +16,7 @@
 #include <vector>
 
 using wh::steam::app_folders;
+using wh::steam::depot_folders;
 using wh::testing::TempFolder;
 
 namespace {
@@ -135,4 +136,32 @@ TEST_CASE("nothing is found without an install, or with broken or empty files", 
         write(steam / MANIFEST, "\"AppState\" { \"installdir\" \"Worms Armageddon\" }");
         CHECK(app_folders(folders, APP_ID).empty());
     }
+}
+
+TEST_CASE("the depots download_depot fetched are found beside Steam's program, on macOS inside its bundle", "[app]") {
+    const TempFolder temp("wh-app-steam-tests");
+    const std::filesystem::path steam = temp.root() / "Steam";
+    const std::filesystem::path mac = steam / "Steam.AppBundle/Steam/Contents/MacOS/steamapps/content/app_217200";
+    const std::filesystem::path other = steam / "steamapps/content/app_217200";
+    for (const std::filesystem::path& depot : {mac / "depot_217202", mac / "depot_217201", other / "depot_217201"}) {
+        std::filesystem::create_directories(depot);
+    }
+
+    // Neither a file named like a depot, nor a folder named otherwise, nor
+    // another app's depot.
+    write(mac / "depot_217203", "x");
+    std::filesystem::create_directories(mac / "downloads");
+    std::filesystem::create_directories(steam / "steamapps/content/app_217201/depot_217202");
+
+    const Folders folders{steam};
+    CHECK(depot_folders(folders, APP_ID) ==
+          Folders{other / "depot_217201", mac / "depot_217201", mac / "depot_217202"});
+}
+
+TEST_CASE("no depot is found where download_depot fetched nothing", "[app]") {
+    const TempFolder temp("wh-app-steam-tests");
+    const Folders folders{temp.root() / "Steam", temp.root() / "missing"};
+    std::filesystem::create_directories(temp.root() / "Steam/steamapps/content");
+    CHECK(depot_folders(folders, APP_ID).empty());
+    CHECK(depot_folders({}, APP_ID).empty());
 }

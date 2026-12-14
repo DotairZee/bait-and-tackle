@@ -8,6 +8,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -24,6 +25,14 @@
 namespace wh::steam {
 
 namespace {
+
+// Where download_depot puts what it fetches: steamapps/content beside
+// Steam's program, which on macOS is inside Steam.AppBundle.
+constexpr std::array<std::string_view, 2> CONTENT_FOLDERS{"steamapps/content",
+                                                          "Steam.AppBundle/Steam/Contents/MacOS/steamapps/content"};
+
+// A depot's folder is named depot_ and its id.
+constexpr std::string_view DEPOT_PREFIX = "depot_";
 
 std::optional<std::string> read_text(const std::filesystem::path& file) {
     std::ifstream stream(file, std::ios::binary);
@@ -103,6 +112,31 @@ std::vector<std::filesystem::path> app_folders(std::span<const std::filesystem::
             if (auto app = app_in(library, app_id)) {
                 found.push_back(std::move(*app));
             }
+        }
+    }
+
+    return found;
+}
+
+std::vector<std::filesystem::path> depot_folders(std::span<const std::filesystem::path> install_folders,
+                                                 std::uint32_t app_id) {
+    std::vector<std::filesystem::path> found;
+    for (const std::filesystem::path& steam : install_folders) {
+        for (const std::string_view content : CONTENT_FOLDERS) {
+            std::vector<std::filesystem::path> depots;
+            std::error_code error;
+            for (auto entry =
+                     std::filesystem::directory_iterator(steam / content / std::format("app_{}", app_id), error);
+                 !error && entry != std::filesystem::directory_iterator(); entry.increment(error)) {
+                std::error_code kind_error;
+                if (entry->is_directory(kind_error) &&
+                    utils::utf8_text(entry->path().filename()).starts_with(DEPOT_PREFIX)) {
+                    depots.push_back(entry->path());
+                }
+            }
+
+            std::ranges::sort(depots);
+            std::ranges::move(depots, std::back_inserter(found));
         }
     }
 

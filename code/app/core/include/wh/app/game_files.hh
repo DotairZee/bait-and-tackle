@@ -42,7 +42,8 @@ struct FolderCheck {
 [[nodiscard]] std::string unread_schemes_text(const assets::BuiltinSchemesFailure& failure);
 
 // The first of Steam's installs of the game, under `steam_folders`, that
-// holds the game's files.
+// holds the game's files; failing that, the first depot of the game that
+// Steam's console fetched (download_depot, the way Steam for macOS gets it).
 [[nodiscard]] std::optional<std::filesystem::path> find_steam_game(
     std::span<const std::filesystem::path> steam_folders);
 

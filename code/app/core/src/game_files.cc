@@ -13,6 +13,7 @@
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -76,7 +77,8 @@ std::string unread_schemes_text(const assets::BuiltinSchemesFailure& failure) {
 }
 
 std::optional<std::filesystem::path> find_steam_game(std::span<const std::filesystem::path> steam_folders) {
-    const auto installs = steam::app_folders(steam_folders, STEAM_APP_ID);
+    auto installs = steam::app_folders(steam_folders, STEAM_APP_ID);
+    std::ranges::move(steam::depot_folders(steam_folders, STEAM_APP_ID), std::back_inserter(installs));
     const auto game = std::ranges::find_if(installs, has_game_files);
     if (game == installs.end()) {
         return std::nullopt;

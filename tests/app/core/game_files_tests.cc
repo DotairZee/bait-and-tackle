@@ -139,3 +139,24 @@ TEST_CASE("the game in Steam is the first install with the game's files", "[app]
     CHECK_FALSE(find_steam_game(std::vector{broken}).has_value());
     CHECK_FALSE(find_steam_game({}).has_value());
 }
+
+TEST_CASE("without an install, the game in Steam is the depot its console fetched, and an install comes first",
+          "[app]") {
+    const TempFolder temp("wh-app-core-tests");
+    const std::filesystem::path steam = temp.root() / "Steam";
+    const std::filesystem::path depot =
+        steam / "Steam.AppBundle/Steam/Contents/MacOS/steamapps/content/app_217200/depot_217201";
+    std::filesystem::create_directories(depot / "DATA/Gfx");
+    std::ofstream(depot / "DATA/Gfx/Gfx.dir") << "x";
+    CHECK(find_steam_game(std::vector{steam}) == depot);
+
+    const std::filesystem::path game = install(steam, "Worms Armageddon", true);
+    CHECK(find_steam_game(std::vector{steam}) == game);
+}
+
+TEST_CASE("a depot without the game's files isn't the game", "[app]") {
+    const TempFolder temp("wh-app-core-tests");
+    const std::filesystem::path steam = temp.root() / "Steam";
+    std::filesystem::create_directories(steam / "steamapps/content/app_217200/depot_217201/DATA");
+    CHECK_FALSE(find_steam_game(std::vector{steam}).has_value());
+}
