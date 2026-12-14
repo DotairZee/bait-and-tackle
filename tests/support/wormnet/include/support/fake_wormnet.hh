@@ -64,8 +64,9 @@ public:
     std::map<std::string, std::string, std::less<>> game_lists;
     // Game.asp's answer to a Create; a Close and a Failed get an empty page.
     std::string created = "HTTP/1.1 200 OK\r\nSetGameId: : 3410\r\n\r\n";
-    // The chat server's answer to a line; by default the welcome after USER
-    // and `channels` after "list".
+    // The chat server's answer to a line; by default the welcome after USER,
+    // `channels` after "list", and a JOIN of the last NICK's nick after a
+    // JOIN.
     std::function<std::string(std::string_view)> chat;
     std::string channels =
         ":s 322 Worm #AnythingGoes 27 :00 Open games\r\n"
@@ -111,6 +112,9 @@ public:
                 visitor.heard.erase(0, end + 1);
                 line.erase(line.find_last_not_of(" \r") + 1);
                 chat_lines.push_back(line);
+                if (line.starts_with("NICK ")) {
+                    chat_nick_ = line.substr(std::string_view("NICK ").size());
+                }
                 if (silent) {
                     continue;
                 }
@@ -180,11 +184,16 @@ private:
         if (line == "list") {
             return channels + ":s 323 Worm :End of /LIST\r\n";
         }
+        if (line.starts_with("JOIN ")) {
+            return std::format(":{}!Username@127.0.0.1 JOIN :{}\r\n", chat_nick_,
+                               line.substr(std::string_view("JOIN ").size()));
+        }
         return {};
     }
 
     std::vector<Visitor> asking_;
     std::vector<Visitor> chatting_;
+    std::string chat_nick_;
 };
 
 }  // namespace wh::test
