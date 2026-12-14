@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// wh::protocol::wormnet::irc -- the IRC half of WormNET as the browse list uses
-// it: WA.exe 3.8.1's registration lines, PONG and LIST, the line framing and
-// the channel list's replies.
+// wh::protocol::wormnet::irc -- the IRC half of WormNET as the browse list and
+// a hosted game use it: WA.exe 3.8.1's registration lines, PONG, LIST, the
+// hosting host's JOIN and QUIT, the line framing and the channel list's
+// replies.
 //
 // The lines sent are WA.exe's bytes (a space before every CR LF of PASS, NICK,
-// USER and PONG; "list" and "QUIT" through without one). Lines received are
+// USER and PONG; "list", "JOIN" and "QUIT" through without one). Lines received are
 // split and parsed as RFC 1459 says, which WA.exe's parser agrees with for
 // every line a server sends the list; WA.exe's quirks for broken lines are not
 // kept: a line ends at LF (a CR before it is cut) and a line longer than
@@ -51,11 +52,20 @@ enum class Numeric : int {
     LIST_START = 321,
     LIST = 322,
     LIST_END = 323,
+    NO_SUCH_CHANNEL = 403,
+    TOO_MANY_CHANNELS = 405,
     ERRONEOUS_NICK = 432,
     NICK_IN_USE = 433,
     NICK_COLLISION = 436,
     BANNED = 465,
+    CHANNEL_FULL = 471,
+    INVITE_ONLY_CHANNEL = 473,
+    BANNED_FROM_CHANNEL = 474,
+    BAD_CHANNEL_KEY = 475,
 };
+
+// Whether a numeric says a JOIN was refused.
+[[nodiscard]] bool join_refused(Numeric numeric);
 
 struct Message {
     // The prefix's nick (or server name): the text after ':' up to '!', '@'
@@ -111,6 +121,12 @@ std::string pong_line(const Message& ping);
 std::string list_line();
 // "QUIT\r\n", as WA.exe leaves.
 std::string quit_line();
+// "JOIN <channel>\r\n", as WA.exe's lobby joins the channel it hosts from.
+// One '#' is put before a channel named without it.
+std::string join_line(std::string_view channel);
+// "QUIT :Hosting a game: <name>\r\n", as WA.exe leaves IRC once its game is
+// listed. The name is the game's, in the bytes the Create sent.
+std::string hosting_quit_line(std::string_view game_name);
 
 // One channel of a LIST reply: "322 <me> <channel> <users> :<topic>".
 struct ListedChannel {

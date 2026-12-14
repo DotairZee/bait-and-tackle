@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // libFuzzer target for wh::protocol::wormnet::Listing. The input is a script of
-// events (start, tick, an HTTP answer or failure, the match started, the
-// lobby left, time passing), answers and local addresses taken from the
-// script. Checks: no crash or sanitizer report, every request a well formed
-// Game.asp or Login.asp request, at most one request waiting at a time, a
-// listed game without an error, and ids within WA.exe's 40 bytes.
+// events (start, tick, an HTTP answer or failure, the IRC connection made,
+// bytes from it or its loss, the match started, the lobby left, time
+// passing), answers, IRC bytes and local addresses taken from the script.
+// Checks: no crash or sanitizer report, every HTTP request a well formed
+// Game.asp or Login.asp request, at most one waiting at a time, everything
+// sent on IRC ending in CR LF, a listed game without an error, and ids
+// within WA.exe's 40 bytes.
 #include <wh/protocol/wormnet/listing.hh>
 
 #include <algorithm>
@@ -12,6 +14,7 @@
 #include <exception>
 #include <span>
 #include <string>
+#include <variant>
 
 namespace wormnet = wh::protocol::wormnet;
 namespace http = wormnet::http;
@@ -27,11 +30,21 @@ void require(bool condition) {
 
 // The requests made, each answered before the next: how many await one.
 std::size_t check(wormnet::Listing& listing, std::size_t waiting) {
-    for (const wormnet::HttpGet& get : listing.take_requests()) {
-        require(get.request.starts_with("GET Http://"));
-        require(get.request.ends_with("\r\n\r\n"));
-        require(get.request.contains("/wormageddonweb/Login.asp?") ||
-                get.request.contains("/wormageddonweb/Game.asp?Cmd="));
+    for (const wormnet::BrowseRequest& asked : listing.take_requests()) {
+        if (const auto* send = std::get_if<wormnet::IrcSend>(&asked)) {
+            require(send->bytes.ends_with("\r\n"));
+            continue;
+        }
+
+        const auto* get = std::get_if<wormnet::HttpGet>(&asked);
+        if (get == nullptr) {
+            continue;
+        }
+
+        require(get->request.starts_with("GET Http://"));
+        require(get->request.ends_with("\r\n\r\n"));
+        require(get->request.contains("/wormageddonweb/Login.asp?") ||
+                get->request.contains("/wormageddonweb/Game.asp?Cmd="));
         ++waiting;
     }
 
@@ -62,7 +75,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         const std::size_t wanted = at < script.size() ? script[at++] : 0;
         const std::span<const std::uint8_t> bytes = script.subspan(at, std::min(wanted, script.size() - at));
 
-        switch (op % 7) {
+        switch (op % 10) {
         case 0:
             listing.start(now);
             break;
@@ -91,6 +104,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             break;
         case 5:
             listing.leave();
+            break;
+        case 6:
+            listing.irc_connected();
+            break;
+        case 7:
+            listing.irc_received(bytes, now);
+            at += bytes.size();
+            break;
+        case 8:
+            listing.irc_failed(now);
             break;
         default:
             now += static_cast<std::int64_t>(wanted) * 1000;

@@ -22,6 +22,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -336,6 +337,31 @@ TEST_CASE("a game on WormNET gets its port at the proxy, is listed at it, and op
     // The local network is told once the game is open, not before.
     CHECK(hosting.next_announced().joinable);
     CHECK_FALSE(hosting.announced.receive().has_value());
+}
+
+TEST_CASE("a game on WormNET joins its channel on IRC before its Create, and leaves IRC once listed", "[wormnet]") {
+    Hosting hosting;
+    HostedGame game(hosting.direct_game("192.0.2.7"), hosting.now);
+    REQUIRE(hosting.open(game));
+    REQUIRE(hosting.run(game, [&] { return std::ranges::contains(hosting.wormnet.chat_lines, "QUIT :Hosting a game: Garden"); }));
+    CHECK(hosting.wormnet.chat_connections == 1);
+    const std::vector<std::string>& lines = hosting.wormnet.chat_lines;
+    REQUIRE(lines.size() == 5);
+    CHECK(lines[0] == "PASS ELSILRACLIHP");
+    CHECK(lines[1] == "NICK Ola");
+    CHECK(lines[2].starts_with("USER Username hostname servername :"));
+    CHECK(lines[3] == "JOIN #AnythingGoes");
+    CHECK(lines[4] == "QUIT :Hosting a game: Garden");
+    CHECK(hosting.wormnet.game_asked.size() == 1);
+}
+
+TEST_CASE("a game whose chat server hangs up is still listed, without IRC", "[wormnet]") {
+    Hosting hosting;
+    hosting.wormnet.chat_hangs_up = true;
+    HostedGame game(hosting.direct_game("192.0.2.7"), hosting.now);
+    REQUIRE(hosting.open(game));
+    CHECK(game.game_id() == GAME_ID);
+    CHECK_FALSE(hosting.wormnet.chat_lines.empty());
 }
 
 TEST_CASE("a game on WormNET hosted directly asks no proxy, is listed at its address and its own port, and opens",

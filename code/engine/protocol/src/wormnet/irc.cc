@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The WormNET IRC lines the browse list sends and reads.
+// The WormNET IRC lines the browse list and a hosted game send and read.
 #include <wh/protocol/wormnet/irc.hh>
 
 #include <wormnet/text.hh>
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 
 namespace wh::protocol::wormnet::irc {
 
@@ -22,6 +23,8 @@ constexpr std::size_t TOPIC_SKIP = 3;
 constexpr std::size_t MAX_NUMBER_DIGITS = 9;
 constexpr int DECIMAL_BASE = 10;
 constexpr int LAST_ATTEMPT = 9;
+// The first byte after the control bytes, the space.
+constexpr unsigned char FIRST_PRINTABLE_BYTE = 0x20;
 
 bool nick_letter(char letter) {
     const bool alphabetic = (letter >= 'A' && letter <= 'Z') || (letter >= 'a' && letter <= 'z');
@@ -163,6 +166,32 @@ std::string pong_line(const Message& ping) { return std::format("PONG {} \r\n", 
 std::string list_line() { return "list\r\n"; }
 
 std::string quit_line() { return "QUIT\r\n"; }
+
+std::string join_line(std::string_view channel) {
+    return channel.starts_with('#') ? std::format("JOIN {}\r\n", channel) : std::format("JOIN #{}\r\n", channel);
+}
+
+std::string hosting_quit_line(std::string_view game_name) {
+    // A control byte in the name would end the line early or break it.
+    std::string name;
+    std::ranges::copy_if(game_name, std::back_inserter(name),
+                         [](char letter) { return static_cast<unsigned char>(letter) >= FIRST_PRINTABLE_BYTE; });
+    return std::format("QUIT :Hosting a game: {}\r\n", name);
+}
+
+bool join_refused(Numeric numeric) {
+    switch (numeric) {
+    case Numeric::NO_SUCH_CHANNEL:
+    case Numeric::TOO_MANY_CHANNELS:
+    case Numeric::CHANNEL_FULL:
+    case Numeric::INVITE_ONLY_CHANNEL:
+    case Numeric::BANNED_FROM_CHANNEL:
+    case Numeric::BAD_CHANNEL_KEY:
+        return true;
+    default:
+        return false;
+    }
+}
 
 std::optional<ListedChannel> listed_channel(const Message& message) {
     if (message.numeric() != Numeric::LIST || message.parameter(1).empty()) {

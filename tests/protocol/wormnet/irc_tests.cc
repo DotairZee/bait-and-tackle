@@ -128,6 +128,11 @@ TEST_CASE("the other lines sent", "[wormnet-irc]") {
     CHECK(irc::pong_line(parsed("PING")) == "PONG  \r\n");
     CHECK(irc::list_line() == "list\r\n");
     CHECK(irc::quit_line() == "QUIT\r\n");
+    CHECK(irc::join_line("#AnythingGoes") == "JOIN #AnythingGoes\r\n");
+    CHECK(irc::join_line("AnythingGoes") == "JOIN #AnythingGoes\r\n");
+    CHECK(irc::hosting_quit_line("Rope race") == "QUIT :Hosting a game: Rope race\r\n");
+    // A control byte would break the line; bytes past 0x7F are the name's own.
+    CHECK(irc::hosting_quit_line("Rope\r\nJOIN #x\x01\xE9") == "QUIT :Hosting a game: RopeJOIN #x\xE9\r\n");
 }
 
 TEST_CASE("a nick from a player's name", "[wormnet-irc]") {
@@ -165,4 +170,16 @@ TEST_CASE("a channel of the LIST", "[wormnet-irc]") {
     CHECK_FALSE(irc::listed_channel(parsed(":s 322 me")));
     CHECK_FALSE(irc::listed_channel(parsed(":s 321 me Channel :Users  Name")));
     CHECK_FALSE(irc::listed_channel(parsed("PRIVMSG #c 1 :x")));
+}
+
+TEST_CASE("the replies that refuse a JOIN", "[wormnet-irc]") {
+    for (const irc::Numeric refusal :
+         {irc::Numeric::NO_SUCH_CHANNEL, irc::Numeric::TOO_MANY_CHANNELS, irc::Numeric::CHANNEL_FULL,
+          irc::Numeric::INVITE_ONLY_CHANNEL, irc::Numeric::BANNED_FROM_CHANNEL, irc::Numeric::BAD_CHANNEL_KEY}) {
+        CHECK(irc::join_refused(refusal));
+    }
+
+    for (const irc::Numeric other : {irc::Numeric::WELCOME, irc::Numeric::NICK_IN_USE, irc::Numeric::BANNED}) {
+        CHECK_FALSE(irc::join_refused(other));
+    }
 }
