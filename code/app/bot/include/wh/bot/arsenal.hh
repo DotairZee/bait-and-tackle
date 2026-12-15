@@ -31,7 +31,20 @@ struct ThinkOptions {
     // that only move the worm are tried too: a walk, a jump, a tunnel
     // burned or drilled, a girder between it and the nearest enemy worm.
     Judging judging = Judging::POSITION;
+    // Judging by position, the best few plans may be weighed against the
+    // enemy's reply (reply_cost), within a REPLY_SHARE of the frames. Off by
+    // default: in 70 matches against the same bot without it, it won 19 and
+    // lost 49 with that share taken from the search, and 36 to 34 with it
+    // given on top. The few direct shots it foresees are not the enemy's
+    // whole arsenal, and do not pay for the frames.
+    bool weigh_replies = false;
 };
+
+// The share of a thought's frames the enemy's replies take: one in this many.
+inline constexpr std::int64_t REPLY_SHARE = 3;
+// A reply's cost counts this fraction of what it takes: the enemy finds it
+// often, not always.
+inline constexpr std::int64_t REPLY_DIVISOR = 2;
 
 // The plan a turn plays, and what its rehearsal left as the next turn
 // starts (or as the round ends): the teams' health and the match's checksum.
@@ -48,6 +61,14 @@ struct Thought {
 // Whether the arsenal planner ever plans with `weapon` as its turn's item:
 // the weapons that hurt, not the tools, the utilities or Skip Go.
 [[nodiscard]] bool attacks_with(Weapon weapon);
+
+// The enemy's worst reply, from `at` as the enemy's turn starts, to the team
+// `team`: what its health and worms lost cost it (OWN_POINT a point,
+// OWN_KILLED a worm), the most of a few shots at its worm nearest the
+// enemy's: the Bazooka and the Grenade over a spread of aims and powers, the
+// Shotgun straight at it; those the enemy has, within `most_frames`.
+[[nodiscard]] std::int64_t reply_cost(const Moment& at, std::uint32_t team, std::int64_t most_frames,
+                                      std::int64_t* frames = nullptr);
 
 // The turn of `turn`'s worm from `from`, thought through within `options`.
 [[nodiscard]] Thought think(const Moment& from, Turn turn, const ThinkOptions& options = {});

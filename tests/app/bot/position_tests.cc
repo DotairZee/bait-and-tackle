@@ -100,6 +100,7 @@ TEST_CASE("a worm in the open is seen by each enemy worm in range; a roof, a wal
     const Place at = place_of(*worm);
     const std::int64_t open = in_sight(*state, match.turn, at) + far_cost(*state, match.turn, at);
     CHECK(position_value(*state, match.turn) == open);
+    CHECK(exposure_value(*state, match.turn) == in_sight(*state, match.turn, at));
 
     // A roof just above its head.
     for (std::int32_t dx = -3; dx <= 3; ++dx) {
@@ -132,12 +133,14 @@ TEST_CASE("a worm in the open is seen by each enemy worm in range; a roof, a wal
     }
 
     CHECK(position_value(*state, match.turn) == ROOF_VALUE + far_cost(*state, match.turn, at));
+    CHECK(exposure_value(*state, match.turn) == 0);
 }
 
 TEST_CASE("a worm dead or gone stands nowhere", "[position]") {
     const testing::BotMatch match;
     const auto state = cleared(match.live->state());
     CHECK(position_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
+    CHECK(exposure_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
     for (auto& worm : state->data.teams.teams[match.turn.team - 1].worms) {
         worm.health = 0;
     }

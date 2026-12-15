@@ -37,6 +37,10 @@ inline constexpr std::int32_t FAR_FROM_FIGHT = 900;
 // around each end left out: a worm stands on land and touches it.
 [[nodiscard]] bool clear_between(const sim::MatchState& state, Place from, Place to);
 
+// What the enemy worms that see the worm of `turn` cost it: EXPOSED_VALUE
+// each, as position_value() counts them; 0 for a worm dead or gone.
+[[nodiscard]] std::int64_t exposure_value(const sim::MatchState& state, Turn turn);
+
 // How well the worm of `turn` stands, as the sum of the costs above: 0 for a
 // worm no enemy sees, with no roof, out of the water's reach and near the
 // fight. A worm dead or gone counts 0, its loss counted as health.

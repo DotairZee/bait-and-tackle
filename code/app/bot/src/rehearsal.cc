@@ -96,6 +96,14 @@ void Rehearsal::frame(Hands& hands) {
     engine_.display_tick();
     const std::size_t taken = engine_.frame(*this);
     if (taken > 0) {
+        // Each team's turn is played at its own player's keyboard, so a
+        // copy of a network match plays on into another player's turn
+        // (judging the enemy's reply): the turn takes the keyboard as it
+        // starts, for the player whose it is as the input settles.
+        if (const std::uint32_t team = turn_of(engine_.match()).team; team != 0) {
+            input_.set_player(engine_.match().settings.roster.at(team - 1).player);
+        }
+
         input_.settle(engine_.match(), devices_);
     }
 

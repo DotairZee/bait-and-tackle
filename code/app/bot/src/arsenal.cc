@@ -7,14 +7,21 @@
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
+#include <wh/bot/position.hh>
+#include <wh/bot/rehearsal.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
+#include <numbers>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -45,6 +52,7 @@ struct Candidate {
     Plan plan;
     Weapon weapon = Weapon::NONE;
     Use use = Use::IN_PLACE;
+    bool moves = false;  // a turn that only moves the worm
 };
 
 struct Judged {
@@ -214,7 +222,7 @@ std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& sta
 std::vector<Candidate> move_candidates(const sim::MatchState& state, Turn turn) {
     std::vector<Candidate> moves;
     for (Plan& plan : move_plans(state, turn)) {
-        moves.push_back({.plan = std::move(plan), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
+        moves.push_back({.plan = std::move(plan), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE, .moves = true});
     }
 
     for (const Weapon tool : {Weapon::BLOW_TORCH, Weapon::PNEUMATIC_DRILL, Weapon::GIRDER}) {
@@ -226,13 +234,14 @@ std::vector<Candidate> move_candidates(const sim::MatchState& state, Turn turn) 
             moves.push_back({.plan = {.steps = {select(tool), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
                                       .words = "drill down"},
                              .weapon = tool,
-                             .use = Use::IN_PLACE});
+                             .use = Use::IN_PLACE,
+                             .moves = true});
             continue;
         }
 
         const Use use = use_of(state, tool);
         for (Plan& plan : coarse_plans(tool, use, state, turn)) {
-            moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use});
+            moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use, .moves = true});
         }
     }
 
@@ -287,11 +296,16 @@ public:
         }
 
         const std::int64_t value = judge_turn(candidate.weapon, before, done.rehearsal->state(), turn_, judging_);
-        kept_.push_back({.candidate = std::move(candidate),
-                         .value = value,
-                         .after = done.after,
-                         .checksum = done.checksum,
-                         .tuned = false});
+        Judged judged{.candidate = std::move(candidate),
+                      .value = value,
+                      .after = done.after,
+                      .checksum = done.checksum,
+                      .tuned = false};
+        if (judged.candidate.moves && (!best_move_ || judged.value > best_move_->value)) {
+            best_move_ = judged;
+        }
+
+        kept_.push_back(std::move(judged));
         std::ranges::stable_sort(kept_, [](const Judged& one, const Judged& other) { return one.value > other.value; });
         if (kept_.size() > KEPT) {
             kept_.resize(KEPT);
@@ -306,6 +320,19 @@ public:
 
     [[nodiscard]] const std::vector<Judged>& kept() const { return kept_; }
 
+    // The plans worth weighing against the enemy's reply: those kept, and
+    // the best that only moves the worm.
+    [[nodiscard]] std::vector<Judged> finalists() const {
+        std::vector<Judged> all = kept_;
+        if (best_move_ && std::ranges::none_of(all, [this](const Judged& one) {
+                return key_of(one.candidate.plan) == key_of(best_move_->candidate.plan);
+            })) {
+            all.push_back(*best_move_);
+        }
+
+        return all;
+    }
+
     [[nodiscard]] std::size_t tried() const { return tried_.size(); }
 
     [[nodiscard]] std::int64_t frames() const { return frames_; }
@@ -319,9 +346,128 @@ private:
     Judging judging_ = Judging::POSITION;
     std::set<std::string> tried_;
     std::vector<Judged> kept_;
+    std::optional<Judged> best_move_;
 };
 
+// The aim, in whole degrees above level, from `from` straight at `to`.
+std::int32_t degrees_at(Place from, Place to) {
+    constexpr double HALF_TURN = 180.0;
+    const double rise = from.y - to.y;
+    const double across = std::abs(to.x - from.x);
+    return static_cast<std::int32_t>(std::lround(std::atan2(rise, across) * HALF_TURN / std::numbers::pi));
+}
+
+// The few shots a reply tries from `enemy`'s worm at `target`, facing it.
+std::vector<Plan> reply_plans(const sim::MatchState& state, Turn enemy, Place from, Place target) {
+    constexpr std::array SPREAD{-15, 0, 15, 30, 45};  // degrees about the straight line
+    constexpr std::array POWERS{20, 32, 44};            // frames of the fire key
+    constexpr std::array GUN_SPREAD{-8, 0, 8};
+    constexpr std::int32_t LOWEST = -45;
+    constexpr std::int32_t HIGHEST = 80;
+    constexpr std::int32_t GRENADE_FUSE = 3;
+    const std::int32_t way = target.x < from.x ? -1 : 1;
+    const std::int32_t straight = degrees_at(from, target);
+    std::vector<Plan> plans;
+    for (const Weapon weapon : {Weapon::BAZOOKA, Weapon::GRENADE}) {
+        if (!can_choose(state, enemy.team, weapon)) {
+            continue;
+        }
+
+        for (const std::int32_t power : POWERS) {
+            for (const std::int32_t spread : SPREAD) {
+                const std::int32_t degrees = std::clamp(straight + spread, LOWEST, HIGHEST);
+                Plan plan{.steps = {select(weapon), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE))},
+                          .words = std::format("{}, aim {:+}°, power {}", way_name(way), degrees, power)};
+                if (weapon == Weapon::GRENADE) {
+                    plan.steps.push_back(tap(DIGIT_KEYS[GRENADE_FUSE]));
+                }
+
+                plan.steps.push_back(hold(Key::SPACE, power));
+                plans.push_back(std::move(plan));
+            }
+        }
+    }
+
+    if (can_choose(state, enemy.team, Weapon::SHOTGUN)) {
+        for (const std::int32_t spread : GUN_SPREAD) {
+            const std::int32_t degrees = std::clamp(straight + spread, LOWEST, HIGHEST);
+            plans.push_back(
+                {.steps = {select(Weapon::SHOTGUN), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)), tap(Key::SPACE),
+                           wait_for(WormState::AIMING, 300), wait(KEY_GAP), tap(Key::SPACE)},
+                 .words = std::format("shotgun {}, aim {:+}°", way_name(way), degrees)});
+        }
+    }
+
+    return plans;
+}
+
+// A finalist weighed against the enemy's reply: its value with the enemy's
+// sight of it taken out, the reply's measured cost put in instead.
+std::int64_t replied(const Moment& from, Turn turn, const Judged& finalist, std::int64_t most_frames,
+                     std::int64_t& frames) {
+    const Rehearsed done = rehearse(from, finalist.candidate.plan, turn);
+    frames += done.frames;
+    const sim::MatchState& after = done.rehearsal->state();
+    const std::int64_t value = finalist.value - exposure_value(after, turn);
+    const Turn enemy = turn_of(after);
+    if (done.ended || !done.rehearsal->playing() || enemy.team == 0 || enemy.team == turn.team) {
+        return value;
+    }
+
+    return value -
+           (reply_cost(done.rehearsal->moment(), turn.team, most_frames - done.frames, &frames) / REPLY_DIVISOR);
+}
+
 }  // namespace
+
+std::int64_t reply_cost(const Moment& at, std::uint32_t team, std::int64_t most_frames, std::int64_t* frames) {
+    const Turn enemy = turn_of(at.state);
+    const sim::Worm* const shooter = worm_of(at.state, enemy.team, enemy.worm);
+    if (enemy.team == 0 || enemy.team == team || shooter == nullptr) {
+        return 0;
+    }
+
+    const Place from = place_of(*shooter);
+    Place target = from;
+    std::int32_t nearest_away = std::numeric_limits<std::int32_t>::max();
+    for (const Place own : enemies(at.state, enemy.team)) {
+        if (const std::int32_t away = distance(from, own); away < nearest_away) {
+            nearest_away = away;
+            target = own;
+        }
+    }
+
+    if (nearest_away == std::numeric_limits<std::int32_t>::max()) {
+        return 0;
+    }
+
+    const std::vector<std::int32_t> health = healths(at.state);
+    const std::vector<std::int32_t> alive = alive_worms(at.state);
+    const auto index = static_cast<std::size_t>(team - 1);
+    std::int64_t worst = 0;
+    std::int64_t left = most_frames;
+    for (const Plan& plan : reply_plans(at.state, enemy, from, target)) {
+        if (left <= 0) {
+            break;
+        }
+
+        const Rehearsed done = rehearse(at, plan, enemy);
+        left -= std::max<std::int64_t>(done.frames, LEAST_FRAMES);
+        if (frames != nullptr) {
+            *frames += done.frames;
+        }
+
+        if (done.stopped) {
+            continue;
+        }
+
+        const std::int64_t lost = health.at(index) - healths(done.rehearsal->state()).at(index);
+        const std::int64_t killed = alive.at(index) - alive_worms(done.rehearsal->state()).at(index);
+        worst = std::max(worst, (OWN_POINT * lost) + (OWN_KILLED * killed));
+    }
+
+    return worst;
+}
 
 bool attacks_with(Weapon weapon) {
     switch (weapon) {
@@ -354,8 +500,61 @@ bool attacks_with(Weapon weapon) {
     }
 }
 
+namespace {
+
+// The finalists of `search`, and the skipped turn, each weighed against the
+// enemy's reply within the frames the search left; the best.
+Thought weighed(const Moment& from, Turn turn, const Search& search, const ThinkOptions& options) {
+    std::vector<Judged> finalists = search.finalists();
+    std::size_t tried = search.tried();
+    std::int64_t frames = search.frames();
+    if (can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
+        Search skip(from, turn,
+                    {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
+        skip.judge({.plan = {.steps = {select(Weapon::SKIP_GO), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
+                             .words = "skip the turn"},
+                    .weapon = Weapon::SKIP_GO,
+                    .use = Use::IN_PLACE});
+        tried += 1;
+        frames += skip.frames();
+        if (!skip.kept().empty()) {
+            finalists.push_back(skip.kept().front());
+        }
+    }
+
+    const std::int64_t each = (options.most_frames / REPLY_SHARE) / static_cast<std::int64_t>(finalists.size());
+    // The search kept at least one plan: the first is always weighed, the
+    // rest while the thought is not stopped.
+    std::size_t best = 0;
+    std::int64_t best_value = replied(from, turn, finalists.front(), each, frames);
+    for (std::size_t index = 1; index < finalists.size(); ++index) {
+        if (options.stop != nullptr && options.stop->load()) {
+            break;
+        }
+
+        if (const std::int64_t value = replied(from, turn, finalists[index], each, frames); value > best_value) {
+            best_value = value;
+            best = index;
+        }
+    }
+
+    const Judged& chosen = finalists[best];
+    return {.plan = chosen.candidate.plan,
+            .weapon = chosen.candidate.weapon,
+            .value = best_value,
+            .after = chosen.after,
+            .checksum = chosen.checksum,
+            .plans_tried = tried,
+            .frames = frames};
+}
+
+}  // namespace
+
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
-    Search search(from, turn, options);
+    const bool replies = options.weigh_replies && options.judging == Judging::POSITION;
+    ThinkOptions searching = options;
+    searching.most_frames = replies ? options.most_frames - (options.most_frames / REPLY_SHARE) : options.most_frames;
+    Search search(from, turn, searching);
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
     if (options.judging == Judging::POSITION) {
         if (std::vector<Candidate> moves = move_candidates(from.state, turn); !moves.empty()) {
@@ -387,6 +586,10 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
         for (Plan& plan : tries) {
             search.judge({.plan = std::move(plan), .weapon = base.weapon, .use = base.use});
         }
+    }
+
+    if (replies && !search.kept().empty()) {
+        return weighed(from, turn, search, options);
     }
 
     // Nothing worth doing: the turn is skipped, which is worth nothing.

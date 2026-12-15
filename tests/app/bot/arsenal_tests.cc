@@ -170,3 +170,46 @@ TEST_CASE("each turn that only moves the worm plays to its end, and a walk takes
         }
     }
 }
+
+TEST_CASE("the enemy's reply costs the team what its worst shot takes, and the team's own turn costs nothing",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment at = match.moment();
+    // The turn's team shoots at the other: the other's cost.
+    const std::uint32_t other = match.turn.team == 1 ? 2 : 1;
+    std::int64_t frames = 0;
+    const std::int64_t cost = reply_cost(at, other, TEST_BUDGET, &frames);
+    CHECK(cost >= 0);
+    CHECK(frames > 0);
+    CHECK(reply_cost(at, other, TEST_BUDGET) == cost);
+    // A shot or two only, within a frame's budget: never more than all of them.
+    std::int64_t few = 0;
+    CHECK(reply_cost(at, other, 1, &few) <= cost);
+    CHECK(few > 0);
+    CHECK(few < frames);
+    CHECK(reply_cost(at, match.turn.team, TEST_BUDGET) == 0);
+}
+
+TEST_CASE("a turn weighed against the enemy's replies keeps within its budget and plays as its rehearsal said",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const Thought thought = think(from, match.turn, {.most_frames = TEST_BUDGET, .weigh_replies = true});
+    REQUIRE_FALSE(thought.plan.steps.empty());
+    CHECK(thought.plans_tried > 1);
+    // The search spends its share in full; the replies may need less of theirs.
+    CHECK(thought.frames >= TEST_BUDGET - (TEST_BUDGET / REPLY_SHARE));
+    CHECK(thought.frames < TEST_BUDGET + (std::int64_t{4} * MOST_REHEARSAL_FRAMES) + ROUND_END_FRAMES);
+
+    const Rehearsed again = rehearse(from, thought.plan, match.turn);
+    CHECK(again.checksum == thought.checksum);
+    CHECK(again.after == thought.after);
+
+    // Judged by the nearest enemy, the replies are not weighed: the thought is
+    // the one without them.
+    const Thought nearest =
+        think(from, match.turn, {.most_frames = TEST_BUDGET, .judging = Judging::NEAREST, .weigh_replies = true});
+    const Thought plain = think(from, match.turn, {.most_frames = TEST_BUDGET, .judging = Judging::NEAREST});
+    CHECK(nearest.plan.words == plain.plan.words);
+    CHECK(nearest.value == plain.value);
+}

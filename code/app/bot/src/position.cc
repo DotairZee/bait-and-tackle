@@ -53,6 +53,23 @@ bool clear_between(const sim::MatchState& state, Place from, Place to) {
     return true;
 }
 
+std::int64_t exposure_value(const sim::MatchState& state, Turn turn) {
+    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
+        return 0;
+    }
+
+    const Place at = place_of(*worm);
+    std::int64_t value = 0;
+    for (const Place enemy : enemies(state, turn.team)) {
+        if (distance(at, enemy) < EXPOSED_RANGE && clear_between(state, at, enemy)) {
+            value -= EXPOSED_VALUE;
+        }
+    }
+
+    return value;
+}
+
 std::int64_t position_value(const sim::MatchState& state, Turn turn) {
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
@@ -65,12 +82,7 @@ std::int64_t position_value(const sim::MatchState& state, Turn turn) {
         return 0;
     }
 
-    std::int64_t value = 0;
-    for (const Place enemy : others) {
-        if (distance(at, enemy) < EXPOSED_RANGE && clear_between(state, at, enemy)) {
-            value -= EXPOSED_VALUE;
-        }
-    }
+    std::int64_t value = exposure_value(state, turn);
 
     for (std::int32_t up = HEAD_PIXELS; up <= ROOF_HEIGHT; up += LINE_STEP) {
         if (land_at(state, {.x = at.x, .y = at.y - up})) {

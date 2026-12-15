@@ -59,6 +59,10 @@ enum class Judging : std::uint8_t {
 // SPENT_VALUE for using up one of `weapon`, an item the team has a count of;
 // and where the turn's worm ends, as `judging` says.
 inline constexpr std::int64_t SPENT_VALUE = 40;
+// What each point of the team's own health, and each of its worms, lost
+// costs it.
+inline constexpr std::int64_t OWN_POINT = 15;
+inline constexpr std::int64_t OWN_KILLED = 600;
 inline constexpr std::int64_t WASTED_VALUE = 30;
 
 [[nodiscard]] std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn,
