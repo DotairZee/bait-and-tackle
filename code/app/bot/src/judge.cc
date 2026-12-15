@@ -2,6 +2,8 @@
 // What a plan did, judged by the match it left.
 #include <wh/bot/judge.hh>
 
+#include <wh/bot/arsenal.hh>
+#include <wh/bot/position.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 #include <wh/sim/state/worm.hh>
 
@@ -96,22 +98,30 @@ constexpr std::int64_t PIXELS_A_POINT = 10;
     return value;
 }
 
-std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn) {
+std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn, Judging judging) {
     const std::vector<std::int32_t> health = healths(after);
     const std::vector<std::int32_t> alive = alive_worms(after);
     std::int64_t value = ammo_of(after, weapon) < before.ammo ? -SPENT_VALUE : 0;
     std::int32_t enemies_left = 0;
     std::int32_t own_left = 0;
+    bool hurt = false;
     for (std::size_t index = 0; index < health.size() && index < before.health.size(); ++index) {
         const bool own = index + 1 == turn.team;
         const std::int64_t lost = before.health[index] - health[index];
         const std::int64_t killed = before.alive[index] - alive[index];
         value += own ? -(OWN_POINT * lost) - (OWN_KILLED * killed) : (ENEMY_POINT * lost) + (ENEMY_KILLED * killed);
+        hurt = hurt || (!own && (lost > 0 || killed > 0));
         (own ? own_left : enemies_left) += alive[index];
     }
 
     value += enemies_left == 0 ? SIDE_GONE : 0;
     value -= own_left == 0 ? SIDE_GONE : 0;
+    if (judging == Judging::POSITION) {
+        value += position_value(after, turn);
+        value -= attacks_with(weapon) && !hurt ? WASTED_VALUE : 0;
+        return value;
+    }
+
     if (const sim::Worm* const worm = worm_of(after, turn.team, turn.worm);
         worm != nullptr && health_of(after, turn.team, turn.worm) > 0 && enemies_left > 0) {
         value -= nearest(place_of(*worm), enemies(after, turn.team)) / PIXELS_A_POINT;

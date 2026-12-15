@@ -12,6 +12,7 @@ add_library(wh-app-bot STATIC
     include/wh/bot/match_facts.hh
     include/wh/bot/plan.hh
     include/wh/bot/player.hh
+    include/wh/bot/position.hh
     include/wh/bot/rehearsal.hh
     src/arsenal.cc
     src/choice.cc
@@ -21,6 +22,7 @@ add_library(wh-app-bot STATIC
     src/match_facts.cc
     src/plan.cc
     src/player.cc
+    src/position.cc
     src/rehearsal.cc
 )
 target_include_directories(wh-app-bot PUBLIC include)

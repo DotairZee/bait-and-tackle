@@ -8,6 +8,7 @@
 // turn is skipped.
 #pragma once
 
+#include <wh/bot/judge.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
 
@@ -26,6 +27,10 @@ struct ThinkOptions {
     std::int64_t most_frames = DEFAULT_THINK_FRAMES;
     // Set from another thread, the thought stops at its next plan.
     const std::atomic<bool>* stop = nullptr;
+    // How a turn counts where its worm ends. By its position, the turns
+    // that only move the worm are tried too: a walk, a jump, a tunnel
+    // burned or drilled, a girder between it and the nearest enemy worm.
+    Judging judging = Judging::POSITION;
 };
 
 // The plan a turn plays, and what its rehearsal left as the next turn

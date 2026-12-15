@@ -208,6 +208,37 @@ std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& sta
     return all;
 }
 
+// The turns that only move the worm: walks and jumps (move_plans); a tunnel
+// burned with the Blowtorch or drilled down; a girder between the worm and
+// the nearest enemy worm.
+std::vector<Candidate> move_candidates(const sim::MatchState& state, Turn turn) {
+    std::vector<Candidate> moves;
+    for (Plan& plan : move_plans(state, turn)) {
+        moves.push_back({.plan = std::move(plan), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
+    }
+
+    for (const Weapon tool : {Weapon::BLOW_TORCH, Weapon::PNEUMATIC_DRILL, Weapon::GIRDER}) {
+        if (!can_choose(state, turn.team, tool)) {
+            continue;
+        }
+
+        if (tool == Weapon::PNEUMATIC_DRILL) {
+            moves.push_back({.plan = {.steps = {select(tool), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
+                                      .words = "drill down"},
+                             .weapon = tool,
+                             .use = Use::IN_PLACE});
+            continue;
+        }
+
+        const Use use = use_of(state, tool);
+        for (Plan& plan : coarse_plans(tool, use, state, turn)) {
+            moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use});
+        }
+    }
+
+    return moves;
+}
+
 // The candidates taken in turn, one of each item's at a time, so that each
 // item has its share of a budget that runs out.
 std::vector<Candidate> interleaved(std::vector<std::vector<Candidate>>&& items) {
@@ -230,11 +261,12 @@ std::vector<Candidate> interleaved(std::vector<std::vector<Candidate>>&& items) 
 
 class Search {
 public:
-    Search(const Moment& from, Turn turn, std::int64_t most_frames, const std::atomic<bool>* stop)
+    Search(const Moment& from, Turn turn, const ThinkOptions& options)
         : from_(from)
         , turn_(turn)
-        , frames_left_(most_frames)
-        , stop_(stop) {}
+        , frames_left_(options.most_frames)
+        , stop_(options.stop)
+        , judging_(options.judging) {}
 
     [[nodiscard]] bool spent() const { return frames_left_ <= 0 || (stop_ != nullptr && stop_->load()); }
 
@@ -254,7 +286,7 @@ public:
             return;
         }
 
-        const std::int64_t value = judge_turn(candidate.weapon, before, done.rehearsal->state(), turn_);
+        const std::int64_t value = judge_turn(candidate.weapon, before, done.rehearsal->state(), turn_, judging_);
         kept_.push_back({.candidate = std::move(candidate),
                          .value = value,
                          .after = done.after,
@@ -284,6 +316,7 @@ private:
     std::int64_t frames_left_ = 0;
     std::int64_t frames_ = 0;
     const std::atomic<bool>* stop_ = nullptr;
+    Judging judging_ = Judging::POSITION;
     std::set<std::string> tried_;
     std::vector<Judged> kept_;
 };
@@ -322,8 +355,15 @@ bool attacks_with(Weapon weapon) {
 }
 
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
-    Search search(from, turn, options.most_frames, options.stop);
-    for (Candidate& candidate : interleaved(coarse_candidates(from.state, turn))) {
+    Search search(from, turn, options);
+    std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
+    if (options.judging == Judging::POSITION) {
+        if (std::vector<Candidate> moves = move_candidates(from.state, turn); !moves.empty()) {
+            items.push_back(std::move(moves));
+        }
+    }
+
+    for (Candidate& candidate : interleaved(std::move(items))) {
         search.judge(std::move(candidate));
     }
 
@@ -352,7 +392,8 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     // Nothing worth doing: the turn is skipped, which is worth nothing.
     const Judged* const best = search.kept().empty() ? nullptr : &search.kept().front();
     if ((best == nullptr || best->value < 0) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
-        Search skip(from, turn, MOST_REHEARSAL_FRAMES, options.stop);
+        Search skip(from, turn,
+                    {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
         skip.judge({.plan = {.steps = {select(Weapon::SKIP_GO), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
                              .words = "skip the turn"},
                     .weapon = Weapon::SKIP_GO,

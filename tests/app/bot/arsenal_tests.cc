@@ -9,6 +9,7 @@
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
+#include <wh/bot/position.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -75,7 +76,7 @@ TEST_CASE("with no budget the planner tries one plan, and skips the turn if that
     const wh::sim::Worm* const worm = worm_of(state, match.turn.team, match.turn.worm);
     REQUIRE(worm != nullptr);
     // A skipped turn leaves the worm where it stands.
-    const std::int64_t skipped = -(nearest(place_of(*worm), enemies(state, match.turn.team)) / 10);
+    const std::int64_t skipped = position_value(state, match.turn);
     const Thought thought = think(match.moment(), match.turn, {.most_frames = 1});
     CHECK(thought.plans_tried >= 1);
     CHECK(thought.value >= skipped);
@@ -99,7 +100,8 @@ TEST_CASE("a coarse set of plans is smaller than a drill's for the aimed items, 
           plans_for(Weapon::DYNAMITE, Use::PLACED, state, match.turn, {}).size());
 }
 
-TEST_CASE("a turn is judged by the health and worms each side lost, and how near the worm ends", "[arsenal]") {
+TEST_CASE("judged by the nearest enemy, a turn counts the health and worms each side lost, and how near the worm ends",
+          "[arsenal]") {
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();
     const wh::sim::Worm* const worm = worm_of(state, match.turn.team, match.turn.worm);
@@ -107,7 +109,7 @@ TEST_CASE("a turn is judged by the health and worms each side lost, and how near
     const std::int64_t away = nearest(place_of(*worm), enemies(state, match.turn.team)) / 10;
     Before before = before_of(state, Weapon::BAZOOKA);
     CHECK(before.alive == alive_worms(state));
-    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn) == -away);
+    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn, Judging::NEAREST) == -away);
 
     const std::size_t own = match.turn.team - 1;
     const std::size_t other = 1 - own;
@@ -117,7 +119,8 @@ TEST_CASE("a turn is judged by the health and worms each side lost, and how near
         before.alive[team] += 1;
     }
 
-    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn) == (10 * 20) + 400 - (15 * 20) - 600 - away);
+    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn, Judging::NEAREST) ==
+          (10 * 20) + 400 - (15 * 20) - 600 - away);
     // The other side's worms all dead: their health and worms, and the side.
     auto after = std::make_unique<wh::sim::MatchState>(state);
     std::int64_t lost = 0;
@@ -127,6 +130,43 @@ TEST_CASE("a turn is judged by the health and worms each side lost, and how near
     }
 
     const Before was = before_of(state, Weapon::BAZOOKA);
-    CHECK(judge_turn(Weapon::BAZOOKA, was, *after, match.turn) ==
+    CHECK(judge_turn(Weapon::BAZOOKA, was, *after, match.turn, Judging::NEAREST) ==
           (10 * lost) + (400 * std::int64_t{was.alive[other]}) + 3000);
+}
+
+TEST_CASE("judged by position, a turn counts where its worm stands, and a shot that hurts no one costs a little",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    const wh::sim::MatchState& state = match.live->state();
+    const std::int64_t standing = position_value(state, match.turn);
+    const Before before = before_of(state, Weapon::BAZOOKA);
+    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn) == standing - WASTED_VALUE);
+    // Moving the worm is no attack: nothing is wasted.
+    CHECK(judge_turn(Weapon::SKIP_GO, before_of(state, Weapon::SKIP_GO), state, match.turn) == standing);
+
+    // An enemy hurt: the shot did something.
+    Before hurt = before;
+    hurt.health[1 - (match.turn.team - 1)] += 5;
+    CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn) == (std::int64_t{10} * 5) + standing);
+}
+
+TEST_CASE("each turn that only moves the worm plays to its end, and a walk takes the worm along", "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const wh::sim::Worm* const worm = worm_of(from.state, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    const Place start = place_of(*worm);
+    const std::vector<Plan> plans = move_plans(from.state, match.turn);
+    CHECK(plans.size() == std::size_t{2} * (MOVE_WALKS.size() + 4));
+    for (const Plan& plan : plans) {
+        INFO(plan.words);
+        CHECK(plan.words.ends_with(", then skip"));
+        const Rehearsed done = rehearse(from, plan, match.turn);
+        CHECK_FALSE(done.stopped);
+        if (plan.words.starts_with("walk")) {
+            const wh::sim::Worm* const moved = worm_of(done.rehearsal->state(), match.turn.team, match.turn.worm);
+            REQUIRE(moved != nullptr);
+            CHECK(place_of(*moved).x != start.x);
+        }
+    }
 }
