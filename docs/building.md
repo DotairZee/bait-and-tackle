@@ -369,6 +369,26 @@ How each is built:
 Every build compiles only the `wormhead` target and runs no tests: CI and
 the macOS workflow test each commit.
 
+### The Mac builds and the MacBook
+
+The macOS workflow and the release's Mac builds run on the owner's MacBook,
+a self-hosted runner labelled `zh-mac`, when it is on, and on GitHub's
+`macos-15` when it is not. A job called "Choose the Mac" decides, by the
+repository variable `ZH_MAC_SEEN`: the MacBook sets it to the time, in Unix
+seconds, every 2 minutes while its runner runs, and counts as on while it is
+under 5 minutes old. A pull request always gets GitHub's Macs, so code from
+a fork never runs on the MacBook. There the tools come installed
+(Homebrew's LLVM, CMake, Ninja and ccache), the compiler cache stays on its
+disk, nothing runs under sudo, and `caffeinate` keeps it from sleeping
+during a job.
+
+The Mac never holds up a release. The release script waits for CI; if the
+macOS workflow has not passed on the commit by then, it runs the release
+workflow with its `mac` input off, which releases Windows and Linux and
+keeps the previous Mac files out of the updater's list, then runs the
+release again with the Mac once macOS passes. A macOS run whose tests fail
+leaves the Mac out until a later version.
+
 ### Collaborators' pushes
 
 What tonsoflaz2 or vendoskeleton push to a branch of this repository is

@@ -23,6 +23,12 @@
 # over from the previous release, so no system drops out, but it is not in
 # that list: it is an older version.
 #
+# The Mac builds run on the owner's MacBook (ZH_MAC, a self-hosted runner)
+# when it is on, and on GitHub's Macs when it is not, as in macos.yml. Run
+# with "mac" off, there are no Mac builds: the release script turns it off
+# when macOS has not passed on the commit, so the Mac never holds up the
+# other systems, and runs the release again with the Mac once it has.
+#
 # The builds compile the wormhead target alone, in Release, and run no tests
 # (CI and the macOS workflow test every commit). They compile through ccache,
 # their stores kept apart from CI's. They get a read-only token, keep it out
@@ -32,6 +38,11 @@ name: Bait & Tackle release
 
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Build the Mac too (the release script turns it off until macOS passes)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -454,6 +465,29 @@ jobs:
           configured: ${{ steps.configure.outcome == 'success' }}
           built: ${{ steps.build.outcome == 'success' }}
 
+  # The MacBook while its heartbeat, the repository variable ZH_MAC_SEEN
+  # (Unix seconds, set every 2 minutes while its runner runs), is under 5
+  # minutes old; GitHub's Macs otherwise.
+  runner:
+    name: Choose the Mac
+    if: inputs.mac
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mac: ${{ steps.choose.outputs.mac }}
+    steps:
+      - name: Choose the MacBook if it is on
+        id: choose
+        env:
+          SEEN: ${{ vars.ZH_MAC_SEEN }}
+        run: |
+          mac='"macos-15"'
+          if [[ "$SEEN" =~ ^[0-9]+$ ]] && [ $(($(date +%s) - SEEN)) -lt 300 ]; then
+            mac='["self-hosted","macOS","ARM64","zh-mac"]'
+          fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "The Mac: $mac"
+
   # Both Mac architectures are built on Apple Silicon with Homebrew's LLVM,
   # as macos.yml builds it. Homebrew has no Intel bottle of LLVM, so on an
   # Intel runner it would build LLVM from source for hours; the x86_64 app is
@@ -463,8 +497,8 @@ jobs:
   # disk image of its own, released only when the other one's build fails.
   macos:
     name: macOS ${{ matrix.arch }}
-    needs: check
-    runs-on: macos-15
+    needs: [check, runner]
+    runs-on: ${{ fromJSON(needs.runner.outputs.mac) }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -474,18 +508,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # The MacBook has Homebrew's tools already, installed by its owner's
+      # account, not the runner's, and keeps its compiler cache on its disk.
       - name: Install Ninja, ccache and LLVM
         id: tools
         run: |
-          brew install ninja ccache llvm
-          llvm=$(brew --prefix llvm)
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
+            store=$HOME/ccache/release-${{ matrix.arch }}
+          else
+            brew install ninja ccache llvm
+            store=$GITHUB_WORKSPACE/build/ccache
+          fi
+          llvm=/opt/homebrew/opt/llvm
           {
             echo "LLVM=$llvm"
             echo "CC=$llvm/bin/clang"
             echo "CXX=$llvm/bin/clang++"
-            echo "CCACHE_DIR=$GITHUB_WORKSPACE/build/ccache"
+            echo "CCACHE_DIR=$store"
           } >> "$GITHUB_ENV"
-          echo "llvm=$(brew list --versions llvm | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "llvm=$(basename "$(cd "$llvm" && pwd -P)")" >> "$GITHUB_OUTPUT"
+      # The MacBook sleeps when idle, not in the middle of a job.
+      - name: Keep the MacBook awake for the job
+        if: runner.environment == 'self-hosted'
+        run: caffeinate -i -t 7200 > /dev/null 2>&1 &
       - name: Install Rosetta, which runs the x86_64 app here
         if: matrix.arch == 'x86_64'
         run: |
@@ -494,6 +539,7 @@ jobs:
           fi
           arch -x86_64 /usr/bin/true
       - name: Restore the compiler cache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v6
         with:
           path: build/ccache
@@ -597,7 +643,7 @@ jobs:
           packaging/check-version.sh "$folder/Bait & Tackle.app/Contents/MacOS/bait-and-tackle"
           packaging/macos/make-dmg.sh "$folder" dist/BaitAndTackle-macOS-${{ matrix.arch }}.dmg
       - name: Save the compiler cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
         uses: actions/cache/save@v6
         with:
           path: build/ccache
@@ -615,9 +661,9 @@ jobs:
   # its archive and its disk image, which is checked as a player gets it.
   macos-universal:
     name: macOS universal
-    needs: [check, macos]
-    if: ${{ !cancelled() }}
-    runs-on: macos-15
+    needs: [check, runner, macos]
+    if: ${{ !cancelled() && inputs.mac }}
+    runs-on: ${{ fromJSON(needs.runner.outputs.mac) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

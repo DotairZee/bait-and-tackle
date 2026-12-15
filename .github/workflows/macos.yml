@@ -7,6 +7,11 @@
 # (linked in statically, it crashes on macOS), and package_release.py copies
 # it into the bundle, so the app needs only what macOS has. The tests that need the installed game or its recordings
 # skip, and the GPU tests skip where the runner gives them no Metal device.
+#
+# It runs on the owner's MacBook (ZH_MAC, a self-hosted runner) when that is
+# on, and on GitHub's Macs when it is not (the "runner" job). On the MacBook
+# the tools are installed already, the compiler cache stays on its disk, and
+# nothing runs under sudo.
 name: macOS
 
 on:
@@ -31,42 +36,86 @@ defaults:
     shell: bash
 
 jobs:
+  # The MacBook counts as on while its heartbeat, the repository variable
+  # ZH_MAC_SEEN (Unix seconds, set every 2 minutes while its runner runs), is
+  # under 5 minutes old. A pull request always gets GitHub's Macs: one from a
+  # fork must never run on the MacBook.
+  runner:
+    name: Choose the Mac
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mac: ${{ steps.choose.outputs.mac }}
+    steps:
+      - name: Choose the MacBook if it is on
+        id: choose
+        env:
+          SEEN: ${{ vars.ZH_MAC_SEEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          mac='"macos-15"'
+          if [ "$EVENT" != pull_request ] && [[ "$SEEN" =~ ^[0-9]+$ ]] && [ $(($(date +%s) - SEEN)) -lt 300 ]; then
+            mac='["self-hosted","macOS","ARM64","zh-mac"]'
+          fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "The Mac: $mac"
+
   macos:
     name: macOS arm64 Clang Release
-    runs-on: macos-15
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.mac) }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # The MacBook has Homebrew's tools already, installed by its owner's
+      # account, not the runner's.
       - name: Install Ninja, ccache and LLVM
         run: |
-          brew install ninja ccache llvm
-          llvm=$(brew --prefix llvm)
+          if [ "$RUNNER_ENVIRONMENT" != self-hosted ]; then
+            brew install ninja ccache llvm
+          fi
+          llvm=/opt/homebrew/opt/llvm
           {
             echo "LLVM=$llvm"
             echo "CC=$llvm/bin/clang"
             echo "CXX=$llvm/bin/clang++"
           } >> "$GITHUB_ENV"
-      # Every build compiles through ccache, its store kept between runs:
-      # restored before the build and saved after it, failed builds included.
+      # The MacBook sleeps when idle, not in the middle of a job.
+      - name: Keep the MacBook awake for the job
+        if: runner.environment == 'self-hosted'
+        run: caffeinate -i -t 7200 > /dev/null 2>&1 &
+      # Every build compiles through ccache, its store kept between runs: on
+      # GitHub's Macs restored before the build and saved after it, failed
+      # builds included; on the MacBook in a folder of its own.
       - name: Restore the compiler cache
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v6
         with:
           path: build/ccache
           key: macos-ccache-${{ github.run_id }}
           restore-keys: macos-ccache-
-      - name: Point ccache at build/
+      - name: Point ccache at its store
         run: |
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
+            store=$HOME/ccache/macos
+          else
+            store=$GITHUB_WORKSPACE/build/ccache
+          fi
           {
-            echo "CCACHE_DIR=$GITHUB_WORKSPACE/build/ccache"
+            echo "CCACHE_DIR=$store"
             echo "CCACHE_MAXSIZE=2G"
           } >> "$GITHUB_ENV"
       # Some tests reach this machine at 127.0.0.2 as well as 127.0.0.1, as
       # Linux and Windows answer every 127.x.x.x address; macOS answers
-      # 127.0.0.1 alone until another is added.
+      # 127.0.0.1 alone until another is added. The MacBook adds it when it
+      # starts.
       - name: Answer 127.0.0.2 on this machine
-        run: sudo ifconfig lo0 alias 127.0.0.2 up
+        run: |
+          if ! ifconfig lo0 | grep -q 'inet 127\.0\.0\.2 '; then
+            sudo ifconfig lo0 alias 127.0.0.2 up
+          fi
       - name: Show the tools
         run: |
           sw_vers
@@ -84,9 +133,18 @@ jobs:
       - name: List the build's errors
         if: ${{ !cancelled() }}
         run: grep -E 'error:|FAILED' build.log | sort | uniq | head -300 || true
+      # On the MacBook the runner is a background service, outside any screen
+      # session, where macOS opens no window: Cocoa stops the program that
+      # asks. There SDL is given no video driver, as on Linux CI, built
+      # without X11 or Wayland, and the tests that need a screen skip. (SDL's
+      # offscreen driver needs EGL on macOS, which macOS hasn't.)
       - name: Test
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ctest --preset macos-release --parallel "$(sysctl -n hw.ncpu)"
+        run: |
+          if [ "$(launchctl managername)" != Aqua ]; then
+            export SDL_VIDEO_DRIVER=none
+          fi
+          ctest --preset macos-release --parallel "$(sysctl -n hw.ncpu)"
       - name: Pack the app
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
@@ -108,7 +166,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           "$app/Contents/MacOS/bait-and-tackle" --version
       - name: Save the compiler cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
         uses: actions/cache/save@v6
         with:
           path: build/ccache
