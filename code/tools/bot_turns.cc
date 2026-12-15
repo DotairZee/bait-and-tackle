@@ -1,0 +1,341 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// wh-bot-turns: the bot in players' places. The tool plays each replay
+// through wh-match-engine, as wh-sim-replay does, and at the start of every
+// turn (the worms' placing left out) lets wh-bot think the turn through from
+// the match as it stands, for the team whose turn it is: its plans
+// rehearsed on copies of the match, the player's keys pressed by the bot's
+// hands. The replay then plays on as its player played it. Each turn is
+// written as one line of JSON beside what the player did:
+//
+//   wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] OUT-DIR FILE.WAgame|DIRECTORY...
+//
+// OUT-DIR/NAME.jsonl gets a line for each turn: the turn's number (counted
+// as wh-sim-replay --facts counts them), its team and worm, the teams'
+// health as it starts, as the player left it by the next turn's start, and
+// the bot's choice: its item (the game's weapon id), its plan in words, what
+// it was worth, and the teams' health its rehearsal left. --think is the
+// rehearsed frames a turn's thought takes, in thousands: 250 (the app's
+// budget) by default. The game's folder is --game-dir's, else the current
+// folder.
+#include <wh/bot/arsenal.hh>
+#include <wh/bot/match_facts.hh>
+#include <wh/bot/plan.hh>
+#include <wh/bot/rehearsal.hh>
+#include <wh/controls/commands/match_input.hh>
+#include <wh/controls/devices/devices.hh>
+#include <wh/controls/profile/default_bindings.hh>
+#include <wh/filesystem/game_folder.hh>
+#include <wh/match_engine/playback.hh>
+#include <wh/match_setup/game_schemes.hh>
+#include <wh/match_setup/match_setup.hh>
+#include <wh/match_setup/replay_map.hh>
+#include <wh/match_setup/replay_request.hh>
+#include <wh/protocol/wagame.hh>
+#include <wh/protocol/wagame_header.hh>
+#include <wh/sim/match.hh>
+
+#include <algorithm>
+#include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <optional>
+#include <print>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace wagame = wh::protocol::wagame;
+
+// The app's thought: wh::bot::PLAYER_THINK_FRAMES.
+constexpr std::int64_t DEFAULT_THINK_THOUSANDS = 250;
+constexpr std::int64_t THOUSAND = 1000;
+
+std::vector<std::uint8_t> file_bytes(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+std::string list(std::span<const std::int32_t> values) {
+    std::string out = "[";
+    for (std::size_t index = 0; index < values.size(); ++index) {
+        out += std::format("{}{}", index == 0 ? "" : ",", values[index]);
+    }
+
+    return out + "]";
+}
+
+// A plan's words as a JSON string.
+std::string json_text(std::string_view text) {
+    std::string out = "\"";
+    for (const char letter : text) {
+        if (letter == '"' || letter == '\\') {
+            out += '\\';
+        }
+
+        out += letter;
+    }
+
+    return out + "\"";
+}
+
+// The keys of each of the replay's players, each a player at its own
+// machine's keyboard: it hears the match from its start, as the match's own
+// input does, so its team's turn takes the keyboard as the turn starts.
+class Players final : public wh::sim::MatchObserver {
+public:
+    explicit Players(const wh::sim::MatchState& state) {
+        const std::size_t teams = std::min<std::size_t>(state.settings.team_count, state.settings.roster.size());
+        for (std::size_t team = 0; team < teams; ++team) {
+            const std::int32_t player = state.settings.roster.at(team).player;
+            if (std::ranges::find(players_, player, &Keys::player) == players_.end()) {
+                Keys& keys = players_.emplace_back(player);
+                keys.input.set_own_panel(true);
+                keys.input.set_mouse_bound(true);
+                keys.input.set_player(player);
+            }
+        }
+    }
+
+    void on_event(const wh::sim::MatchEvent& event) noexcept override {
+        for (Keys& keys : players_) {
+            keys.input.on_event(event);
+        }
+    }
+
+    // After each step, as the match's input settles.
+    void settle(const wh::sim::MatchState& state) {
+        for (Keys& keys : players_) {
+            keys.input.settle(state, keys.devices);
+        }
+    }
+
+    // The keys of the player of `team` (from 1).
+    [[nodiscard]] const wh::controls::MatchInput& of(const wh::sim::MatchState& state, std::uint32_t team) const {
+        const std::int32_t player = state.settings.roster.at(team - 1).player;
+        return std::ranges::find(players_, player, &Keys::player)->input;
+    }
+
+private:
+    struct Keys {
+        explicit Keys(std::int32_t whose)
+            : player(whose)
+            , input(wh::controls::ActionReader(wh::controls::EdgeModel::WA, wh::controls::default_bindings())) {}
+
+        std::int32_t player;
+        wh::controls::MatchInput input;
+        wh::controls::Devices devices;
+    };
+
+    // A deque: an input is never moved once made, as it holds its places.
+    std::deque<Keys> players_;
+};
+
+// The turns of one replay, each thought through by the bot as it starts and
+// written once the next turn starts, with what the player left.
+class TurnThinker {
+public:
+    TurnThinker(std::ofstream& out, std::int64_t think_frames, std::size_t most_turns)
+        : out_(out)
+        , think_frames_(think_frames)
+        , most_turns_(most_turns) {}
+
+    void after_step(const wh::sim::MatchState& state, const Players& players) {
+        ++step_;
+        const auto& manager = state.objects.get<wh::sim::Manager>(state.objects.root());
+        const std::uint32_t team = manager.turn.team;
+        if (team == 0 || (team == turn_.team && manager.turn.worm == turn_.worm)) {
+            return;
+        }
+
+        finish(state);
+        ++number_;
+        turn_ = {.team = team, .worm = manager.turn.worm};
+        if (manager.turn.cursors.placing_worms != 0 || thought_turns_ >= most_turns_ || wh::bot::replay_due(state)) {
+            return;
+        }
+
+        think(state, players.of(state, team));
+    }
+
+    // The last turn, at the replay's end.
+    void close(const wh::sim::MatchState& state) { finish(state); }
+
+    [[nodiscard]] std::size_t thought_turns() const { return thought_turns_; }
+
+private:
+    void think(const wh::sim::MatchState& state, const wh::controls::MatchInput& input) {
+        const wh::controls::Devices devices;
+        const wh::bot::Moment moment{.state = state,
+                                     .input = input,
+                                     .devices = devices,
+                                     .now_ms = step_ * wh::bot::FRAME_MS,
+                                     .timing = {},
+                                     .online = state.setup.network};
+        const wh::bot::Thought thought = wh::bot::think(moment, turn_, {.most_frames = think_frames_});
+        pending_ = std::format(
+            R"({{"turn":{},"team":{},"worm":{},"step":{},"before":{},"bot":{{"weapon":{},"plan":{},"value":{},"after":{},"plans":{},"frames":{}}})",
+            number_, turn_.team, turn_.worm, step_, list(wh::bot::healths(state)), std::to_underlying(thought.weapon),
+            json_text(thought.plan.words), thought.value, list(thought.after), thought.plans_tried, thought.frames);
+        ++thought_turns_;
+    }
+
+    void finish(const wh::sim::MatchState& state) {
+        if (pending_.empty()) {
+            return;
+        }
+
+        std::println(out_, R"({},"player_after":{}}})", pending_, list(wh::bot::healths(state)));
+        out_.flush();
+        pending_.clear();
+    }
+
+    std::ofstream& out_;
+    std::int64_t think_frames_;
+    std::size_t most_turns_;
+    std::uint64_t step_ = 0;
+    std::size_t number_ = 0;
+    std::size_t thought_turns_ = 0;
+    wh::bot::Turn turn_;
+    std::string pending_;
+};
+
+// Plays `path` with the bot thinking each turn; the line said of it.
+std::string play(const fs::path& path, const wh::filesystem::GameFolder& folder, TurnThinker& thinker) {
+    const auto bytes = file_bytes(path);
+    const auto file = wagame::parse(bytes);
+    if (!file) {
+        return "the file does not parse";
+    }
+
+    const auto header = wagame::parse_header(file->header, file->container_format);
+    if (!header) {
+        return "the header does not parse";
+    }
+
+    const auto builtins = wh::match_setup::game_builtin_schemes(folder);
+    if (!builtins) {
+        return "the game's built-in schemes don't read";
+    }
+
+    auto request = wh::match_setup::request_from_header(*header, {}, *builtins);
+    if (!request) {
+        return std::format("setup stops: {}", request.error().detail);
+    }
+
+    const auto map = wh::match_setup::map_request(file->map_descriptor);
+    if (!map) {
+        return std::format("setup stops: {}", map.error().detail);
+    }
+
+    request->map = *map;
+    const auto source = wh::match_setup::land_source(file->map_descriptor);
+    if (!source) {
+        return std::format("setup stops: {}", source.error().detail);
+    }
+
+    const auto set_up = wh::match_setup::set_up_match(*request, *source, folder, wh::match_setup::GfxArchive::GFX);
+    if (!set_up) {
+        return std::format("setup stops: {}", set_up.error().detail);
+    }
+
+    const auto summary = wagame::summarize(file->header, file->container_format);
+    const auto commands = wagame::decode_body(file->body, wagame::replay_stream(file->container_format, *summary));
+    if (!commands) {
+        return "the body does not decode";
+    }
+
+    Players players(set_up->built->state);
+    const wh::match_engine::PlaybackOptions options{
+        .stop_at_unported = true,
+        .engine_frames = wagame::engine_runs_frames(file->container_format, *summary),
+        .observer = &players,
+        .after_step = [&thinker, &players](const wh::sim::MatchState& state) {
+            players.settle(state);
+            thinker.after_step(state, players);
+        }};
+    const auto result = wh::match_engine::play_back(set_up->built->state, *commands, set_up->start_checksum, options);
+    thinker.close(set_up->built->state);
+    return std::format("{} steps, {} turns thought through", result.steps, thinker.thought_turns());
+}
+
+std::optional<std::int64_t> number(std::string_view text) {
+    std::int64_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc{} || end != text.data() + text.size() || value <= 0) {
+        return std::nullopt;
+    }
+
+    return value;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    const std::vector<std::string_view> arguments(argv + 1, argv + argc);
+    fs::path game_dir = ".";
+    std::int64_t think_thousands = DEFAULT_THINK_THOUSANDS;
+    std::size_t most_turns = SIZE_MAX;
+    std::vector<fs::path> paths;
+    bool understood = true;
+    for (std::size_t index = 0; index < arguments.size(); ++index) {
+        const std::string_view argument = arguments[index];
+        const bool valued = index + 1 < arguments.size();
+        if (argument == "--game-dir" && valued) {
+            game_dir = arguments[++index];
+        } else if (argument == "--think" && valued) {
+            const auto value = number(arguments[++index]);
+            understood = understood && value.has_value();
+            think_thousands = value.value_or(DEFAULT_THINK_THOUSANDS);
+        } else if (argument == "--most-turns" && valued) {
+            const auto value = number(arguments[++index]);
+            understood = understood && value.has_value();
+            most_turns = static_cast<std::size_t>(value.value_or(1));
+        } else {
+            paths.emplace_back(argument);
+        }
+    }
+
+    if (!understood || paths.size() < 2) {
+        std::println(std::cerr,
+                     "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] OUT-DIR "
+                     "FILE.WAgame|DIRECTORY...");
+        return 2;
+    }
+
+    const fs::path out_dir = paths.front();
+    std::vector<fs::path> replays;
+    for (auto it = std::next(paths.begin()); it != paths.end(); ++it) {
+        if (fs::is_directory(*it)) {
+            for (const auto& entry : fs::directory_iterator(*it)) {
+                if (entry.path().extension() == ".WAgame") {
+                    replays.push_back(entry.path());
+                }
+            }
+        } else {
+            replays.push_back(*it);
+        }
+    }
+
+    std::ranges::sort(replays);
+    const wh::filesystem::GameFolder folder(game_dir);
+    fs::create_directories(out_dir);
+    for (const fs::path& path : replays) {
+        std::ofstream out(out_dir / path.filename().replace_extension(".jsonl"));
+        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns);
+        std::println("{}: {}", path.filename().string(), play(path, folder, thinker));
+    }
+
+    return 0;
+}
