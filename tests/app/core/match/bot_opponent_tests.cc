@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The bot as an offline match's opponent: which teams it plays, the keys the
+// match reads on their turns, and the player's Escape on them.
+#include <match/bot_opponent.hh>
+
+#include <wh/assets/game_files/team.hh>
+#include <wh/bot/player.hh>
+#include <wh/controls/devices/devices.hh>
+#include <wh/controls/events/key.hh>
+#include <wh/controls/events/key_event.hh>
+#include <wh/controls/profile/default_bindings.hh>
+#include <wh/game/maps/match_map.hh>
+#include <wh/game/match/match.hh>
+#include <wh/game/match/match_teams.hh>
+#include <wh/game/schemes/match_scheme.hh>
+
+#include <support/builtin_schemes_program.hh>
+#include <support/installed_schemes.hh>
+#include <support/synthetic_game.hh>
+#include <support/synthetic_match.hh>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <format>
+
+using wh::app::BotOpponent;
+using wh::controls::Devices;
+using wh::controls::Key;
+using wh::controls::KeyEvent;
+using wh::game::Match;
+using wh::game::MatchTeams;
+
+namespace {
+
+constexpr std::uint64_t FRAME_MS = 20;
+// More frames than the match takes to start its first turn.
+constexpr std::int32_t MOST_FRAMES = 2000;
+constexpr std::uint32_t MAP_SEED = 1234;
+// The match is shown, as the app shows it: its Escape menu is a picture.
+constexpr std::int32_t SHOWN_WIDTH = 640;
+constexpr std::int32_t SHOWN_HEIGHT = 480;
+
+MatchTeams two_teams() {
+    MatchTeams teams;
+    for (std::int8_t team = 0; team < 2; ++team) {
+        wh::assets::Team saved;
+        saved.name = wh::assets::make_team_name(std::format("Team {}", team));
+        REQUIRE(teams.add(saved, team));
+    }
+
+    return teams;
+}
+
+// An offline match of `teams` on `game`'s folder.
+Match started(const wh::match_setup::test::SyntheticGame& game, const MatchTeams& teams) {
+    wh::testing::install_match_files(game);
+    return Match::start({.scheme = wh::game::MatchScheme(wh::assets::test::made_builtin_schemes()),
+                         .teams = teams,
+                         .map = wh::game::seeded_map(MAP_SEED),
+                         .rolling_seed = 1},
+                        game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                        wh::controls::default_bindings())
+        .value();
+}
+
+// An offline match of `teams` on a game folder the test writes, shown.
+struct Offline {
+    explicit Offline(const MatchTeams& teams) : match(started(game, teams)) {
+        REQUIRE(match.show(SHOWN_WIDTH, SHOWN_HEIGHT, {}));
+    }
+
+    wh::match_setup::test::SyntheticGame game;
+    Match match;
+};
+
+}  // namespace
+
+TEST_CASE("the bot plays the teams Match setup gave it, by their places", "[bot-opponent]") {
+    MatchTeams teams = two_teams();
+    CHECK_FALSE(wh::app::bot_options(teams));
+
+    teams.switch_player(1);
+    REQUIRE(wh::app::bot_options(teams).has_value());
+    const wh::bot::PlayerOptions options = wh::app::bot_options(teams).value_or(wh::bot::PlayerOptions{});
+    CHECK_FALSE(options.teams.at(0));
+    CHECK(options.teams.at(1));
+    CHECK_FALSE(options.teams.at(2));
+}
+
+TEST_CASE("the player's Escape goes down and up on the bot's keys too, its press taken on the player's",
+          "[bot-opponent]") {
+    Devices own;
+    Devices bot;
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = true}));
+    wh::app::pass_escape(own, bot);
+    CHECK(bot.down(Key::ESCAPE));
+    CHECK(bot.presses(Key::ESCAPE) == 1);
+    CHECK(own.latch(Key::ESCAPE) == wh::controls::Latch::ONCE);
+    // Held, it is pressed once.
+    wh::app::pass_escape(own, bot);
+    CHECK(bot.presses(Key::ESCAPE) == 1);
+
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = false}));
+    wh::app::pass_escape(own, bot);
+    CHECK_FALSE(bot.down(Key::ESCAPE));
+    CHECK(own.latch(Key::ESCAPE) == wh::controls::Latch::NONE);
+}
+
+TEST_CASE("a match whose teams are all the player's reads the player's keys", "[bot-opponent]") {
+    const MatchTeams teams = two_teams();
+    Offline offline(teams);
+    BotOpponent bot;
+    Devices own;
+    std::uint64_t now = 0;
+    for (std::int32_t frame = 0; frame < MOST_FRAMES; ++frame) {
+        REQUIRE(&bot.keys(offline.match, teams, own, now) == &own);
+        offline.match.advance(now, own);
+        now += FRAME_MS;
+    }
+}
+
+TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Escape opens the menu",
+          "[bot-opponent]") {
+    MatchTeams teams = two_teams();
+    teams.switch_player(0);
+    teams.switch_player(1);
+    Offline offline(teams);
+    BotOpponent bot;
+    Devices own;
+    std::uint64_t now = 0;
+    bool bot_turn = false;
+    for (std::int32_t frame = 0; frame < MOST_FRAMES && !bot_turn; ++frame) {
+        Devices& keys = bot.keys(offline.match, teams, own, now);
+        bot_turn = &keys != &own;
+        offline.match.advance(now, keys);
+        now += FRAME_MS;
+    }
+
+    REQUIRE(bot_turn);
+    const auto play_frame = [&] {
+        offline.match.advance(now, bot.keys(offline.match, teams, own, now));
+        now += FRAME_MS;
+    };
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = true}));
+    play_frame();
+    REQUIRE(offline.match.escape_menu() == wh::game::EscapeMenuShown::MENU);
+    // While the menu shows the player has the keys, and the Escape still
+    // held doesn't close it.
+    play_frame();
+    play_frame();
+    CHECK(&bot.keys(offline.match, teams, own, now) == &own);
+    CHECK(offline.match.escape_menu() == wh::game::EscapeMenuShown::MENU);
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = false}));
+    play_frame();
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = true}));
+    play_frame();
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = false}));
+    play_frame();
+    CHECK(offline.match.escape_menu() == wh::game::EscapeMenuShown::NONE);
+
+    // Stopped, the bot starts again on the next frame of a match.
+    bot.stop();
+    bool again = false;
+    for (std::int32_t frame = 0; frame < MOST_FRAMES && !again; ++frame) {
+        Devices& keys = bot.keys(offline.match, teams, own, now);
+        again = &keys != &own;
+        offline.match.advance(now, keys);
+        now += FRAME_MS;
+    }
+
+    CHECK(again);
+}

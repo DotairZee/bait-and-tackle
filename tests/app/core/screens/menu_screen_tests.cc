@@ -3191,6 +3191,13 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(MenuScreen::focused(ui) == "team-handicap");
     CHECK(key(Key::LEFT) == std::vector<std::string>{"team:handicap:down"});
     CHECK(team().handicap == -1);
+    // Below the handicap, who plays the team.
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "team-player");
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:player:up"});
+    CHECK(screen.choices().teams.played_by_bot(1));
+    CHECK(key(Key::UP).empty());
+    CHECK(MenuScreen::focused(ui) == "team-handicap");
 
     // Up to the row, whose press puts the steppers away, and back.
     for (int up = 0; up < 3; ++up) {
@@ -3201,7 +3208,7 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(key(Key::RETURN) == std::vector<std::string>{"team:1:open"});
     CHECK(MenuScreen::focused(ui) == "team-1");
     CHECK(key(Key::RETURN) == std::vector<std::string>{"team:1:open"});
-    for (int down = 0; down < 3; ++down) {
+    for (int down = 0; down < 4; ++down) {
         CHECK(key(Key::DOWN).empty());
     }
 

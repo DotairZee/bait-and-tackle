@@ -39,6 +39,7 @@
 #include <wh/assets/landgen/land_builder.hh>
 #include <wh/assets/program/program_version.hh>
 #include <wh/controls/actions/binding_set.hh>
+#include <wh/controls/devices/devices.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/maps/import_pictures.hh>
@@ -293,6 +294,9 @@ std::optional<std::string> change_team(HostGame& game, const TeamStep& step, rml
         break;
     case TeamChange::HANDICAP:
         game.step_handicap(by, ui);
+        break;
+    case TeamChange::PLAYER:
+        // The bot plays only offline: the lobby has no such control.
         break;
     case TeamChange::REMOVE:
         return game.take_out_team(ui);
@@ -1579,10 +1583,20 @@ void RunningApp::advance(std::uint64_t now_ms) {
     toast_.follow(ui_, now_ms);
     const auto* playing = std::get_if<MatchScreen>(&screen_);
     match_mark_.follow(ui_, playing != nullptr && playing->match().backend() == game::DrawBackend::SDL, game_folder_);
+    // Each round's match starts the bot again.
+    if (!std::holds_alternative<MatchScreen>(screen_)) {
+        bot_.stop();
+    }
+
     if (auto* match = std::get_if<MatchScreen>(&screen_)) {
+        // The camera stays the player's; on the bot's turns the match reads
+        // the bot's keys.
+        controls::Devices& keys =
+            offline_ ? bot_.keys(match->match(), offline_->choices().teams, game_input_.devices(), now_ms)
+                     : game_input_.devices();
         match->hold_zoom(game_input_.devices());
         match->scroll(game_input_.devices(), now_ms);
-        match->advance(now_ms, game_input_.devices());
+        match->advance(now_ms, keys);
         follow_escape_menu(*match);
     } else if (auto* shown = std::get_if<MenuScreen>(&screen_)) {
         shown->advance(now_ms);

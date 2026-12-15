@@ -10,6 +10,7 @@ add_executable(wh-app-core-tests
     frame_pace_tests.cc
     game_files_tests.cc
     logging_tests.cc
+    match/bot_opponent_tests.cc
     match/match_maps_tests.cc
     match/offline_match_tests.cc
     match/replay_maps_tests.cc
@@ -66,7 +67,7 @@ add_executable(wh-app-core-tests
 target_include_directories(wh-app-core-tests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_PROPERTY:wh-app-core,SOURCE_DIR>/src)
 target_link_libraries(wh-app-core-tests
-    PRIVATE wh-app-core wh-app-gpu-test-support wh-app-menu wh-app-gpu wh-app-rmlui wh-app-ui wh-app-utils
+    PRIVATE wh-app-bot wh-app-core wh-app-gpu-test-support wh-app-menu wh-app-gpu wh-app-rmlui wh-app-ui wh-app-utils
             wh-app-rmlui-test-support wh-app-wormnet-test-support wh-assets wh-audio wh-filesystem wh-match-setup wh-renderer wh-renderer-gpu
             wh-test-support spdlog::spdlog)
 # The recordings the repository holds, which play on a game folder the tests

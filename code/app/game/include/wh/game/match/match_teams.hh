@@ -55,10 +55,20 @@ public:
     void step_worms(std::size_t team, match_setup::StepWay way);
     void step_handicap(std::size_t team, match_setup::StepWay way);
 
+    // Whether the app's bot plays the team, pressing the keys for it on its
+    // turns. The match itself never hears of it: to the match and its
+    // recording the team is a player's as any other. A team goes in played
+    // by the player.
+    [[nodiscard]] bool played_by_bot(std::size_t team) const;
+    // The bot plays the team from now on, or the player does again.
+    void switch_player(std::size_t team);
+
     bool operator==(const MatchTeams&) const = default;
 
 private:
     std::vector<match_setup::LiveTeam> teams_;
+    // One for each of teams_, in its order: the bot plays it.
+    std::vector<std::uint8_t> bots_;
 };
 
 // The teams saved in a game folder, and whether one of them can be saved

@@ -4,6 +4,7 @@
 #include <app_sound.hh>
 #include <controls/control_question.hh>
 #include <frame_pace.hh>
+#include <match/bot_opponent.hh>
 #include <match/match_maps.hh>
 #include <match/match_rounds.hh>
 #include <match/offline_match.hh>
@@ -509,6 +510,8 @@ private:
 
     // The offline match Match setup started, until it ends.
     std::optional<OfflineMatch> offline_;
+    // The bot, on the turns of an offline match's teams it plays.
+    BotOpponent bot_;
     // What the match loading is for, while it loads.
     LoadingFor loading_for_;
     // Whether the window is in front, as its focus events say: a loading

@@ -23,6 +23,7 @@ TEST_CASE("a Teams control's action names its change", "[app]") {
         {"team:colour:up", {.change = TeamChange::COLOUR, .team = 0, .way = StepWay::UP}},
         {"team:worms:down", {.change = TeamChange::WORMS, .team = 0, .way = StepWay::DOWN}},
         {"team:handicap:up", {.change = TeamChange::HANDICAP, .team = 0, .way = StepWay::UP}},
+        {"team:player:down", {.change = TeamChange::PLAYER, .team = 0, .way = StepWay::DOWN}},
         {"team:remove", {.change = TeamChange::REMOVE, .team = 0, .way = StepWay::UP}},
     }));
     CAPTURE(action);

@@ -60,13 +60,22 @@ bool MatchTeams::add(const assets::Team& team, std::int8_t store_index) {
                       .alliance = static_cast<std::int8_t>(std::distance(used.begin(), free)),
                       .worm_count = match_setup::LOBBY_WORM_COUNT,
                       .handicap = 0});
+    bots_.push_back(std::uint8_t{0});
     return true;
 }
 
 void MatchTeams::remove(std::size_t team) {
     if (team < teams_.size()) {
         teams_.erase(teams_.begin() + static_cast<std::ptrdiff_t>(team));
+        bots_.erase(bots_.begin() + static_cast<std::ptrdiff_t>(team));
     }
+}
+
+bool MatchTeams::played_by_bot(std::size_t team) const { return team < bots_.size() && bots_[team] != 0; }
+
+void MatchTeams::switch_player(std::size_t team) {
+    std::uint8_t& bot = bots_.at(team);
+    bot = bot != 0 ? std::uint8_t{0} : std::uint8_t{1};
 }
 
 void MatchTeams::saved_again(std::int8_t store_index, const assets::Team& team) {

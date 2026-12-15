@@ -46,6 +46,11 @@ constexpr std::string_view ABOUT = "about";
 constexpr std::string_view AUTO_NAVIGATION = "auto";
 // The pages' class while a team is open.
 constexpr std::string_view TEAM_OPEN_CLASS = "team-open";
+// Who plays a team: the player at the machine, or the app's bot, which
+// presses the keys for it on its turns.
+constexpr std::string_view OWN_PLAYER = "You";
+constexpr std::string_view BOT_PLAYER = "The bot";
+constexpr std::string_view BOT_LINE = " · the bot plays";
 
 constexpr std::string_view WINDOW_ACTION = "match:window:";
 
@@ -241,7 +246,8 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         const bool last = row + 1 == in.size() && teams.full();
         rmlui::PageFields fields{
             {"name", team_name(team.team)},
-            {"line", std::format("{} · {}", worms_text(team.worm_count), handicap_line(team.handicap))},
+            {"line", std::format("{} · {}{}", worms_text(team.worm_count), handicap_line(team.handicap),
+                                 teams.played_by_bot(row) ? BOT_LINE : std::string_view())},
             {"colour", std::format("team-{}", team.alliance)},
             {"action", rounds != nullptr ? std::string() : team_open_action(row)},
             {"open", open == row},
@@ -266,6 +272,7 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         {"fewest_worms", false},
         {"most_worms", false},
         {"open_handicap", std::string()},
+        {"open_player", std::string()},
     };
     if (open) {
         const match_setup::LiveTeam& team = in[*open];
@@ -276,6 +283,7 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         values["fewest_worms"] = team.worm_count <= 1;
         values["most_worms"] = team.worm_count >= game::MOST_WORMS;
         values["open_handicap"] = std::string(handicap_text(team.handicap));
+        values["open_player"] = std::string(teams.played_by_bot(*open) ? BOT_PLAYER : OWN_PLAYER);
     }
 
     return values;

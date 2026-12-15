@@ -108,6 +108,8 @@ public:
 
     [[nodiscard]] const game::Match& match() const { return match_; }
 
+    [[nodiscard]] game::Match& match() { return match_; }
+
     // An online round's end, its session gone (game::Match::finish_online).
     [[nodiscard]] std::optional<game::OnlineRoundEnd> finish_online(std::uint32_t random) {
         return match_.finish_online(random);

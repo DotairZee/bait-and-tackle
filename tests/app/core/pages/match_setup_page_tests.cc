@@ -154,9 +154,21 @@ TEST_CASE("the Teams window shows each team's colour, name and line, and the ope
     CHECK(open.at("fewest_worms") == PageValue{true});
     CHECK(open.at("most_worms") == PageValue{false});
     CHECK(open.at("open_handicap") == PageValue{std::string("+25% energy")});
+    CHECK(open.at("open_player") == PageValue{std::string("You")});
 
     // A team past the last shows no controls.
     CHECK(wh::app::match_teams_values(teams, std::size_t{2}).at("team_open") == PageValue{false});
+}
+
+TEST_CASE("a team the bot plays says so on its row and in its controls", "[app]") {
+    wh::game::MatchTeams teams = two_teams();
+    teams.switch_player(1);
+    const PageValues open = wh::app::match_teams_values(teams, std::size_t{1});
+    const auto& rows = std::get<wh::rmlui::PageRows>(open.at("teams"));
+    CHECK(rows[0].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap")});
+    CHECK(rows[1].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap · the bot plays")});
+    CHECK(open.at("open_player") == PageValue{std::string("The bot")});
+    CHECK(wh::app::match_teams_values(teams, std::nullopt).at("open_player") == PageValue{std::string()});
 }
 
 TEST_CASE("each colour, handicap and worm count reads as such", "[app]") {

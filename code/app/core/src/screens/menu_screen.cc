@@ -330,6 +330,9 @@ std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<st
     case TeamChange::HANDICAP:
         teams.step_handicap(*open, step.way);
         return std::nullopt;
+    case TeamChange::PLAYER:
+        teams.switch_player(*open);
+        return std::nullopt;
     case TeamChange::REMOVE:
     case TeamChange::OPEN:
         break;

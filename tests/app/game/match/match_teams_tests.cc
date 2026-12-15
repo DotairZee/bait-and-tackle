@@ -196,3 +196,24 @@ TEST_CASE("a team file the game can't read says why", "[match-teams]") {
     write_file(file, bytes);
     CHECK(read_saved_teams(folder.root()).error() == "User\\Teams\\WG.WGT can't be read: a team in it is cut short");
 }
+
+TEST_CASE("a team goes in played by the player, and the bot can play it instead", "[match-teams]") {
+    MatchTeams teams;
+    REQUIRE(teams.add(named("Red"), 0));
+    REQUIRE(teams.add(named("Blue"), 1));
+    CHECK_FALSE(teams.played_by_bot(0));
+    CHECK_FALSE(teams.played_by_bot(1));
+    CHECK_FALSE(teams.played_by_bot(2));
+
+    teams.switch_player(1);
+    CHECK_FALSE(teams.played_by_bot(0));
+    CHECK(teams.played_by_bot(1));
+
+    // The flag goes with its team as another is taken out.
+    teams.remove(0);
+    CHECK(teams.played_by_bot(0));
+    CHECK_FALSE(teams.played_by_bot(1));
+
+    teams.switch_player(0);
+    CHECK_FALSE(teams.played_by_bot(0));
+}

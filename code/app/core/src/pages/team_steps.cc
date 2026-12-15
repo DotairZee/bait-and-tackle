@@ -26,10 +26,11 @@ struct NamedChange {
     TeamChange change;
 };
 
-constexpr std::array<NamedChange, 3> TEAM_STEPPERS{{
+constexpr std::array<NamedChange, 4> TEAM_STEPPERS{{
     {.name = "colour", .change = TeamChange::COLOUR},
     {.name = "worms", .change = TeamChange::WORMS},
     {.name = "handicap", .change = TeamChange::HANDICAP},
+    {.name = "player", .change = TeamChange::PLAYER},
 }};
 
 }  // namespace

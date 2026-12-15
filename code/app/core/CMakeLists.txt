@@ -21,6 +21,8 @@ add_library(wh-app-core STATIC
     src/frame_pace.hh
     src/game_files.cc
     src/logging.cc
+    src/match/bot_opponent.cc
+    src/match/bot_opponent.hh
     src/match/match_maps.cc
     src/match/match_maps.hh
     src/match/match_rounds.hh
@@ -152,7 +154,7 @@ target_compile_features(wh-app-core PUBLIC cxx_std_23)
 target_link_libraries(wh-app-core
     PUBLIC wh-app-game wh-app-network wh-app-sdl wh-app-sound wh-app-updates wh-app-wormnet wh-assets wh-controls
            wh-protocol
-    PRIVATE wh-app-menu wh-app-gpu wh-app-rmlui wh-app-steam wh-app-ui wh-app-utils wh-audio
+    PRIVATE wh-app-bot wh-app-menu wh-app-gpu wh-app-rmlui wh-app-steam wh-app-ui wh-app-utils wh-audio
             wh-filesystem wh-match-setup wh-renderer wh-renderer-gpu wh-sim cxxopts::cxxopts spdlog::spdlog
             tomlplusplus::tomlplusplus)
 wh_warnings(wh-app-core)
