@@ -14,6 +14,7 @@ add_library(wh-app-bot STATIC
     include/wh/bot/player.hh
     include/wh/bot/position.hh
     include/wh/bot/rehearsal.hh
+    include/wh/bot/rope_search.hh
     src/arsenal.cc
     src/choice.cc
     src/hands.cc
@@ -24,6 +25,7 @@ add_library(wh-app-bot STATIC
     src/player.cc
     src/position.cc
     src/rehearsal.cc
+    src/rope_search.cc
 )
 target_include_directories(wh-app-bot PUBLIC include)
 target_compile_features(wh-app-bot PUBLIC cxx_std_23)

@@ -9,6 +9,7 @@
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/position.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rope_search.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
 
@@ -333,7 +334,13 @@ public:
         return all;
     }
 
-    [[nodiscard]] std::size_t tried() const { return tried_.size(); }
+    [[nodiscard]] std::size_t tried() const { return tried_.size() + tried_elsewhere_; }
+
+    // Plans tried and frames spent before the search, counted with its own.
+    void spent_before(std::size_t tried, std::int64_t frames) {
+        tried_elsewhere_ += tried;
+        frames_ += frames;
+    }
 
     [[nodiscard]] std::int64_t frames() const { return frames_; }
 
@@ -342,6 +349,7 @@ private:
     Turn turn_;
     std::int64_t frames_left_ = 0;
     std::int64_t frames_ = 0;
+    std::size_t tried_elsewhere_ = 0;
     const std::atomic<bool>* stop_ = nullptr;
     Judging judging_ = Judging::POSITION;
     std::set<std::string> tried_;
@@ -552,9 +560,24 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, const Think
 
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     const bool replies = options.weigh_replies && options.judging == Judging::POSITION;
+    // The rope's turns first, within their share; the rest of the search
+    // weighs the best of them with its other plans.
+    RopeTurns ropes;
+    if (options.rope && options.judging == Judging::POSITION) {
+        ropes = rope_turns(
+            from, turn,
+            {.most_frames = options.most_frames / ROPE_SHARE, .stop = options.stop, .judging = options.judging});
+    }
+
     ThinkOptions searching = options;
     searching.most_frames = replies ? options.most_frames - (options.most_frames / REPLY_SHARE) : options.most_frames;
+    searching.most_frames -= ropes.frames;
     Search search(from, turn, searching);
+    search.spent_before(ropes.tried, ropes.frames);
+    for (Plan& plan : ropes.plans) {
+        search.judge({.plan = std::move(plan), .weapon = Weapon::NINJA_ROPE, .use = Use::ROPE, .moves = true});
+    }
+
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
     if (options.judging == Judging::POSITION) {
         if (std::vector<Candidate> moves = move_candidates(from.state, turn); !moves.empty()) {

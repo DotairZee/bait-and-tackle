@@ -32,6 +32,13 @@ public:
     // Whether a step could not be done and the plan stopped there.
     [[nodiscard]] bool stopped() const { return stopped_; }
 
+    // Whether every step is done and the hands rest: no key still to let up,
+    // no gap after a key still to wait out. The steps of a plan that follows
+    // start in a copy of the match taken now as they would in this one.
+    [[nodiscard]] bool idle() const {
+        return done() && wait_ == 0 && pending_up_ == Key::NONE && held_ == Key::NONE && !button_down_;
+    }
+
     // The step the hands are at.
     [[nodiscard]] std::size_t at() const { return index_; }
 

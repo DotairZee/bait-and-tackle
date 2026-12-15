@@ -38,7 +38,13 @@ struct ThinkOptions {
     // given on top. The few direct shots it foresees are not the enemy's
     // whole arsenal, and do not pay for the frames.
     bool weigh_replies = false;
+    // Judging by position, rope turns built a move at a time (rope_turns)
+    // are tried too, within a ROPE_SHARE of the frames.
+    bool rope = false;
 };
+
+// The share of a thought's frames the rope's turns take: one in this many.
+inline constexpr std::int64_t ROPE_SHARE = 3;
 
 // The share of a thought's frames the enemy's replies take: one in this many.
 inline constexpr std::int64_t REPLY_SHARE = 3;
