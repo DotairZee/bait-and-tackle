@@ -23,3 +23,15 @@ if(MSVC)
     target_compile_definitions(wh-sim-replay PRIVATE _CRT_SECURE_NO_WARNINGS)
     target_compile_definitions(wh-input-replay PRIVATE _CRT_SECURE_NO_WARNINGS)
 endif()
+
+# The bot (wh-app-bot) plays a local match on the app's match (wh-app-game)
+# with keys alone, each item drilled or the whole arsenal, and the round is
+# saved as WA saves it: only with the app.
+if(TARGET wh-app-game)
+    add_executable(wh-bot-proof bot_proof.cc)
+    target_link_libraries(wh-bot-proof
+        PRIVATE wh-app-bot wh-app-game wh-assets wh-controls wh-filesystem wh-ids wh-match-engine wh-match-setup
+                wh-protocol wh-sim)
+    wh_warnings(wh-bot-proof)
+    wh_source_groups(wh-bot-proof)
+endif()
