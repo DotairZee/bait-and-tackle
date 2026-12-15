@@ -2,7 +2,9 @@
 // wh::bot's turns on the Ninja Rope: a rope turn built a short move at a time,
 // each move played on in a copy of the match taken where the last one left
 // off, the best few kept after each move, and the best of them let go and
-// judged as any turn is.
+// judged as any turn is. As players do, a turn may let go and throw the rope
+// again in the air, again and again, each swing short: a worm that swings
+// fast knocks the worms it hits.
 #pragma once
 
 #include <wh/bot/judge.hh>
@@ -10,6 +12,7 @@
 #include <wh/bot/rehearsal.hh>
 #include <wh/sim/state/match_state.hh>
 
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -17,21 +20,32 @@
 
 namespace wh::bot {
 
-// The frames each move on the rope holds its keys.
-inline constexpr std::int32_t ROPE_MOVE_FRAMES = 20;
+// The frames each swing on the rope holds its keys: players' swings
+// between throws last 18 frames or so.
+inline constexpr std::int32_t ROPE_MOVE_FRAMES = 8;
+// The frames a worm let go of the rope flies before it throws it again,
+// facing either way.
+inline constexpr std::array ROPE_FLIGHTS{4, 10};
+// The frames a rope thrown in the air may take to catch.
+inline constexpr std::int32_t ROPE_CATCH_MOST = 40;
 // The frames of moves a rope turn makes at most: a turn of 15 seconds, the
 // rope fights' usual time.
 inline constexpr std::int32_t ROPE_MOST_FRAMES = 750;
-// The rope turns kept after each move.
+// The rope turns kept after each move, of the ROPE_FLOWN best that are let
+// go in a copy to see where they would fly.
 inline constexpr std::size_t ROPE_BEAM = 4;
-// The rope turns kept after each move that are let go and judged.
-inline constexpr std::size_t ROPE_ENDED_EACH_MOVE = 2;
+inline constexpr std::size_t ROPE_FLOWN = 8;
+// After every ROPE_END_EVERY moves, the best rope turn kept is let go and
+// judged.
+inline constexpr std::size_t ROPE_END_EVERY = 3;
 // The best judged rope turns the search gives back.
 inline constexpr std::size_t ROPE_BEST = 2;
 
-// The moves a rope turn is built of, each ROPE_MOVE_FRAMES long: a swing
-// either way, winding in or letting out with it or alone, and hanging
-// still. A plan's words name the move.
+// The moves a rope turn is built of: a swing either way, winding in or
+// letting out with it or alone, and hanging still, each ROPE_MOVE_FRAMES
+// long with no gap between one and the next; and letting go, flying a few
+// frames facing either way and throwing the rope again, until it catches.
+// A plan's words name the move.
 [[nodiscard]] std::vector<Plan> rope_moves();
 
 // The end of a rope turn: its steps, and the frames watching it took.

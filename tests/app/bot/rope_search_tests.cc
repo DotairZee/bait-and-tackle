@@ -76,16 +76,31 @@ struct LedgeMatch {
 
 }  // namespace
 
-TEST_CASE("the rope's moves each hold their keys a move's frames, and are named apart", "[rope]") {
+TEST_CASE("the rope's moves: short swings with no gap between them, and the rope thrown again in the air", "[rope]") {
     const std::vector<Plan> moves = rope_moves();
-    CHECK(moves.size() == 9);
+    CHECK(moves.size() == 9 + (2 * ROPE_FLIGHTS.size()));
     std::set<std::string> names;
+    std::size_t swings = 0;
     for (const Plan& move : moves) {
-        REQUIRE(move.steps.size() == 1);
-        CHECK(move.steps.front().a == ROPE_MOVE_FRAMES);
         names.insert(move.words);
+        if (move.steps.size() == 1) {
+            ++swings;
+            CHECK(move.steps.front().what == Do::KEYS);
+            CHECK(move.steps.front().a == ROPE_MOVE_FRAMES);
+            continue;
+        }
+
+        // Let go, fly, throw again, catch.
+        REQUIRE(move.steps.size() == 4);
+        CHECK(move.steps[0].what == Do::TAP);
+        CHECK(move.steps[0].key == Key::SPACE);
+        CHECK(move.steps[1].what == Do::KEYS);
+        CHECK(move.steps[2].key == Key::SPACE);
+        CHECK(move.steps[3].what == Do::WAIT_STATE);
+        CHECK(move.steps[3].a == static_cast<std::int32_t>(WormState::NINJA_ROPE));
     }
 
+    CHECK(swings == 9);
     CHECK(names.size() == moves.size());
 }
 

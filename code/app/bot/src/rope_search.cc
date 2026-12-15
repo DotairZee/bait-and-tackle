@@ -36,13 +36,33 @@ constexpr std::int32_t END_MARGIN = 20;
 // How a rope turn part played is counted, before it is let go and judged:
 // what the enemy lost as judge_turn() counts it, each pixel an enemy worm
 // was knocked (up to KNOCK_MOST a worm), less how far the worm hangs from
-// the nearest enemy and what its own team lost.
+// the nearest enemy, with how fast it swings toward it, and what its own
+// team lost.
 constexpr std::int64_t HIT_POINT = 10;
 constexpr std::int64_t HIT_KILLED = 400;
 constexpr std::int64_t KNOCK_POINT = 2;
 constexpr std::int32_t KNOCK_MOST = 200;
 constexpr std::int64_t NEAR_DIVISOR = 4;
 constexpr std::int64_t DROWNED = 5000;
+// The frames a part let go is watched in the air at most, and what a
+// flight that knocks an enemy adds.
+constexpr std::int32_t FLIGHT_MOST = 60;
+constexpr std::int64_t FLIGHT_KNOCK = 400;
+// An enemy this far from where it stood has been knocked.
+constexpr std::int32_t KNOCKED_PIXELS = 4;
+// The frames a flight is watched after the worm comes out of the air: the
+// worm it lands on is knocked as it lands.
+constexpr std::int32_t AFTER_LANDING = 10;
+// A knock is watched this many frames to see how far it sends the enemy;
+// one that sends it STRONG_KNOCK pixels or more is worth a turn.
+constexpr std::int32_t KNOCK_WATCH = 30;
+constexpr std::int32_t STRONG_KNOCK = 24;
+constexpr std::int32_t FAR_AWAY = 100'000;
+// Each pixel a frame the worm swings toward the nearest enemy counts
+// SPEED_POINT: a worm swinging fast knocks the worms it hits.
+constexpr std::int64_t SPEED_POINT = 20;
+constexpr std::int64_t SPEED_FRACTION = 1024;
+constexpr std::int64_t SPEED_UNIT = 64;
 // Two rope turns kept after a move never leave the worm in the same square
 // of this many pixels on a rope as long and as steep: the beam keeps ways
 // that differ.
@@ -115,10 +135,17 @@ public:
         }
 
         const std::vector<Plan> moves = rope_moves();
-        while (!beam.empty()) {
-            beam = kept(std::move(beam));
-            for (std::size_t index = 0; index < beam.size() && index < ROPE_ENDED_EACH_MOVE && !spent(); ++index) {
-                end(beam[index]);
+        for (std::size_t level = 0; !beam.empty(); ++level) {
+            beam = kept(std::move(beam), ROPE_FLOWN);
+            for (Part& part : beam) {
+                if (!spent()) {
+                    fly(part);
+                }
+            }
+
+            beam = kept(std::move(beam), ROPE_BEAM);
+            if (level % ROPE_END_EVERY == 0 && !spent()) {
+                end(beam.front());
             }
 
             std::vector<Part> next;
@@ -184,6 +211,88 @@ private:
         return true;
     }
 
+    // `part` let go in a copy and watched until the worm is out of the air:
+    // a worm flying into another knocks it. A flight that knocks an enemy
+    // is let go and judged; how near the flight passes an enemy counts
+    // toward the part.
+    void fly(Part& part) {
+        Rehearsal copy(part.copy->moment());
+        Hands hands({.steps = {tap(Key::SPACE)}, .words = {}}, turn_);
+        const std::int32_t hanging = nearest_enemy(copy.state());
+        std::int32_t closest = hanging;
+        std::int32_t frames = 0;
+        bool knocked = false;
+        std::int32_t knocked_at = -1;
+        std::int32_t landed = 0;
+        for (; frames < FLIGHT_MOST && copy.playing() && (knocked || landed < AFTER_LANDING) &&
+               (!knocked || frames < knocked_at + KNOCK_WATCH);
+             ++frames) {
+            copy.frame(hands);
+            if (frames > KEY_GAP && state_of(copy.state(), turn_.team, turn_.worm) != WormState::KNOCKED) {
+                ++landed;
+            }
+
+            closest = std::min(closest, nearest_enemy(copy.state()));
+            if (!knocked && knocked_enemy(copy.state())) {
+                knocked = true;
+                knocked_at = frames;
+            }
+        }
+
+        // How far the knock sends the enemy: a bump moves it a few pixels,
+        // a fast worm's knock sends it flying.
+        const std::int32_t sent = knocked ? farthest_knocked(copy.state()) : 0;
+
+        frames_ += frames;
+        left_ -= frames;
+        part.value += (hanging - closest) / NEAR_DIVISOR;
+        if (sent >= STRONG_KNOCK) {
+            part.value += FLIGHT_KNOCK + (KNOCK_POINT * std::min(sent, KNOCK_MOST));
+            end(part);
+        }
+    }
+
+    // How far the turn's worm is from the nearest enemy.
+    [[nodiscard]] std::int32_t nearest_enemy(const sim::MatchState& state) const {
+        const sim::Worm* const worm = worm_of(state, turn_.team, turn_.worm);
+        std::int32_t nearest = FAR_AWAY;
+        for (const WormAt& other : worms_) {
+            const sim::Worm* const now = worm_of(state, other.team, other.slot);
+            if (worm != nullptr && other.team != turn_.team && now != nullptr &&
+                health_of(state, other.team, other.slot) > 0) {
+                nearest = std::min(nearest, distance(place_of(*worm), place_of(*now)));
+            }
+        }
+
+        return nearest;
+    }
+
+    // The farthest an enemy worm is from where it stood as the turn
+    // started.
+    [[nodiscard]] std::int32_t farthest_knocked(const sim::MatchState& state) const {
+        std::int32_t farthest = 0;
+        for (const WormAt& other : worms_) {
+            const sim::Worm* const now = worm_of(state, other.team, other.slot);
+            if (other.team != turn_.team && now != nullptr) {
+                farthest = std::max(farthest, distance(other.at, place_of(*now)));
+            }
+        }
+
+        return farthest;
+    }
+
+    // Whether an enemy worm has been knocked from where it stood as the
+    // turn started.
+    [[nodiscard]] bool knocked_enemy(const sim::MatchState& state) const {
+        return std::ranges::any_of(worms_, [this, &state](const WormAt& other) {
+            const sim::Worm* const now = worm_of(state, other.team, other.slot);
+            const WormState flung = state_of(state, other.team, other.slot);
+            return other.team != turn_.team && now != nullptr &&
+                   (distance(other.at, place_of(*now)) > KNOCKED_PIXELS || flung == WormState::FLYING ||
+                    flung == WormState::SLIDING || flung == WormState::TUMBLING);
+        });
+    }
+
     // How a part played counts, before its end.
     [[nodiscard]] std::int64_t value_of(const sim::MatchState& state) const {
         std::int64_t value = 0;
@@ -203,6 +312,7 @@ private:
 
         const Place at = place_of(*worm);
         std::int32_t nearest_away = 0;
+        Place nearest_at = at;
         for (const WormAt& other : worms_) {
             if (other.team == turn_.team) {
                 continue;
@@ -216,20 +326,32 @@ private:
             const Place there = place_of(*now);
             value += KNOCK_POINT * std::min(distance(other.at, there), KNOCK_MOST);
             const std::int32_t away = distance(at, there);
-            nearest_away = nearest_away == 0 ? away : std::min(nearest_away, away);
+            if (nearest_away == 0 || away < nearest_away) {
+                nearest_away = away;
+                nearest_at = there;
+            }
+        }
+
+        // How fast the worm swings at the nearest enemy: speeds are 16.16
+        // pixels a frame, counted here in 64ths of a pixel.
+        if (nearest_away > 0) {
+            const std::int64_t towards = ((std::int64_t{worm->entity.block.speed_x.raw()} * (nearest_at.x - at.x)) +
+                                          (std::int64_t{worm->entity.block.speed_y.raw()} * (nearest_at.y - at.y))) /
+                                         (std::int64_t{nearest_away} * SPEED_FRACTION);
+            value += (SPEED_POINT * towards) / SPEED_UNIT;
         }
 
         return value - (nearest_away / NEAR_DIVISOR);
     }
 
-    // The best ROPE_BEAM parts, no two leaving the worm in the same square.
-    [[nodiscard]] std::vector<Part> kept(std::vector<Part>&& parts) const {
+    // The best `count` parts, no two leaving the worm in the same square.
+    [[nodiscard]] std::vector<Part> kept(std::vector<Part>&& parts, std::size_t count) const {
         std::vector<Part> all = std::move(parts);
         std::ranges::stable_sort(all, [](const Part& one, const Part& other) { return one.value > other.value; });
         std::vector<Part> best;
         std::set<std::array<std::int32_t, 4>> squares;
         for (Part& part : all) {
-            if (best.size() >= ROPE_BEAM) {
+            if (best.size() >= count) {
                 break;
             }
 
@@ -313,19 +435,30 @@ private:
 
 std::vector<Plan> rope_moves() {
     std::vector<Plan> moves;
-    for (const Key way : {Key::LEFT, Key::RIGHT}) {
-        const std::string_view name = way == Key::LEFT ? "left" : "right";
-        moves.push_back({.steps = {hold(way, ROPE_MOVE_FRAMES)}, .words = std::format("swing {}", name)});
-        for (const Key wind : {Key::UP, Key::DOWN}) {
+    for (const std::int32_t way : {ARROW_LEFT, ARROW_RIGHT}) {
+        const std::string_view name = way == ARROW_LEFT ? "left" : "right";
+        moves.push_back({.steps = {keys(way, ROPE_MOVE_FRAMES)}, .words = std::format("swing {}", name)});
+        for (const std::int32_t wind : {ARROW_UP, ARROW_DOWN}) {
             moves.push_back(
-                {.steps = {{.what = Do::HOLD_TWO, .key = way, .a = ROPE_MOVE_FRAMES, .other = wind}},
-                 .words = std::format("swing {} {}", name, wind == Key::UP ? "winding in" : "letting out")});
+                {.steps = {keys(way | wind, ROPE_MOVE_FRAMES)},
+                 .words = std::format("swing {} {}", name, wind == ARROW_UP ? "winding in" : "letting out")});
         }
     }
 
-    moves.push_back({.steps = {hold(Key::UP, ROPE_MOVE_FRAMES)}, .words = "wind in"});
-    moves.push_back({.steps = {hold(Key::DOWN, ROPE_MOVE_FRAMES)}, .words = "let out"});
-    moves.push_back({.steps = {wait(ROPE_MOVE_FRAMES)}, .words = "hang"});
+    moves.push_back({.steps = {keys(ARROW_UP, ROPE_MOVE_FRAMES)}, .words = "wind in"});
+    moves.push_back({.steps = {keys(ARROW_DOWN, ROPE_MOVE_FRAMES)}, .words = "let out"});
+    moves.push_back({.steps = {keys(0, ROPE_MOVE_FRAMES)}, .words = "hang"});
+    // In the air the fire and jump keys swap too: the Space bar throws the
+    // rope again, along the aim, the way the worm faces.
+    for (const std::int32_t flight : ROPE_FLIGHTS) {
+        for (const std::int32_t way : {ARROW_LEFT, ARROW_RIGHT}) {
+            moves.push_back(
+                {.steps = {tap(Key::SPACE), keys(way, flight), tap(Key::SPACE),
+                           wait_for(WormState::NINJA_ROPE, ROPE_CATCH_MOST)},
+                 .words = std::format("rope again {} after {}", way == ARROW_LEFT ? "left" : "right", flight)});
+        }
+    }
+
     return moves;
 }
 
