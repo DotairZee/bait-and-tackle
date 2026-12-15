@@ -28,6 +28,18 @@
 #include <string>
 #include <vector>
 
+namespace wh::controls {
+class MatchInput;
+}  // namespace wh::controls
+
+namespace wh::match_engine {
+struct TimingPhase;
+}  // namespace wh::match_engine
+
+namespace wh::sim {
+struct MatchState;
+}  // namespace wh::sim
+
 namespace wh::sound {
 class MatchSound;
 }  // namespace wh::sound
@@ -275,6 +287,20 @@ public:
 
     // The sim's steps the engine has taken.
     [[nodiscard]] std::size_t steps() const;
+
+    // The match as it stands, which a program that plays it (a bot) reads
+    // to choose its keys: a copy plays on as this one does, given the same
+    // keys.
+    [[nodiscard]] const sim::MatchState& state() const;
+
+    // This machine's input in a match it plays, as its keys left it after
+    // the last frame; none for a recording.
+    [[nodiscard]] controls::MatchInput* input();
+
+    // Where the engine's timing report stands (match_engine::TimingPhase): a
+    // copy of the match given it, on a clock of the same 64ths of a second
+    // from the time advance() was given, sends its reports in the same steps.
+    [[nodiscard]] match_engine::TimingPhase timing_phase() const;
 
     // A match this machine plays, offline or a round of an online match, is
     // saved as WA saves the round's recording: a .WAgame in the game's

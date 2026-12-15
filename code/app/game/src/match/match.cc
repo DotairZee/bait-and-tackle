@@ -41,6 +41,7 @@
 #include <wh/match_engine/replay_steps.hh>
 #include <wh/match_engine/round_end.hh>
 #include <wh/match_engine/step_feed.hh>
+#include <wh/match_engine/timing_phase.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/match_setup.hh>
 #include <wh/match_setup/replay_map.hh>
@@ -1475,6 +1476,12 @@ EscapeMenuShown Match::escape_menu() const {
 std::shared_ptr<sound::MatchSound> Match::sound() const { return playing_->sound; }
 
 std::size_t Match::steps() const { return playing_->steps; }
+
+const sim::MatchState& Match::state() const { return playing_->engine.match(); }
+
+controls::MatchInput* Match::input() { return playing_->keys ? &playing_->keys->input : nullptr; }
+
+match_engine::TimingPhase Match::timing_phase() const { return playing_->engine.timing_phase(); }
 
 std::expected<std::optional<SavedRecording>, std::string> Match::save_recording() {
     Playing& playing = *playing_;
