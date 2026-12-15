@@ -19,6 +19,11 @@
 
 namespace wh::app {
 
+// After a read of WormNET's games ends, how long REFRESH (or X) waits
+// before it reads again, in milliseconds: a player pressing it over and
+// over asks the server no more than every few seconds.
+inline constexpr std::int64_t READ_PAUSE = 5000;
+
 // The games the WormNET page lists room by room (pages/join-game.rml). They
 // are read from the first time the page shows and for as long as it shows;
 // a read that runs as the page goes is carried to its end, and no new one
@@ -32,8 +37,13 @@ public:
     // Nothing is asked before the page first shows.
     explicit JoinGames(wormnet::GameListOptions&& wormnet_options);
 
-    // The page's X: WormNET's games are read again at the next follow().
+    // WormNET's games are read again at the next follow(), as when a join
+    // failed and the game may be gone.
     void read_again() { read_asked_ = true; }
+
+    // The page's REFRESH, or X: as read_again(), unless a read runs or the
+    // last one ended under READ_PAUSE ago, when the press does nothing.
+    void read_pressed() { read_pressed_ = true; }
 
     // The player's new name: from the next time the page shows, the games
     // are read with it, by a list made anew. A name with the same WormNET
@@ -73,6 +83,8 @@ private:
     void focus_row(rmlui::UI& ui, std::size_t row);
     // Where the lit row is in the list now, if it is still there.
     [[nodiscard]] std::optional<std::size_t> find_lit() const;
+    // The last read ended under READ_PAUSE before `now`.
+    [[nodiscard]] bool read_paused(std::int64_t now) const;
 
     wormnet::GameListOptions wormnet_;
     std::unique_ptr<wormnet::GameList> list_;
@@ -86,10 +98,13 @@ private:
     // one starts by itself, as last seen: the end of a read is logged.
     bool reading_ = false;
     std::int64_t next_read_ = 0;
+    // When the last read ended, on the app's clock; none before the first.
+    std::optional<std::int64_t> read_ended_;
     bool shown_ = false;
     // The page opened with no row to light, and waits on its tab for a game.
     bool awaits_games_ = false;
     bool read_asked_ = false;
+    bool read_pressed_ = false;
 };
 
 }  // namespace wh::app

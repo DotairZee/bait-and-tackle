@@ -61,6 +61,9 @@ struct JoinGameShown {
     JoinGameStatus status;
     // The row lit last, counted from 0 from the top.
     std::optional<std::size_t> lit;
+    // The last read ended moments ago: REFRESH waits a little before it
+    // reads again (JoinGames).
+    bool read_paused = false;
 };
 
 // A row of the WormNET page's list: a section's head, or a game.
@@ -96,7 +99,9 @@ struct JoinGameRow {
 // WormNET gives none, that the local network's still show; `dot`, the
 // status line's dot: "up", "down" or "waiting"; `status`, the status
 // line's words, and `read_note`, when the games were read or will be;
-// `read_hint`, what X does; `help`, the footer's line on the lit row;
+// `read_hint`, what X does; `read_button`, REFRESH's words: what it does,
+// or that a read runs; `can_read`, whether REFRESH reads now: not while a
+// read runs, nor just after one ended; `help`, the footer's line on the lit row;
 // `join_up`, what is up from JOIN GAME: the lit row, or the last row when
 // none is lit; `host_hint`, whether the lit row is a head, which hosts a
 // game in its section; `can_join`, whether the lit row is a game, and

@@ -2,6 +2,7 @@
 #include <app_access.hh>
 #include <app_sound.hh>
 #include <online/game_schemes.hh>
+#include <online/join_games.hh>
 #include <overlays/toast.hh>
 #include <pages/reset_step.hh>
 #include <screens/loading_screen.hh>
@@ -5894,8 +5895,8 @@ TEST_CASE("on a first run with no usable folder found, the Welcome page offers n
 }
 
 TEST_CASE(
-    "the WormNET page reads its games from the server the app was given, F6 reads them again, and Escape is "
-    "back on its row",
+    "the WormNET page reads its games from the server the app was given, F6 reads them again after a pause, and "
+    "Escape is back on its row",
     "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
@@ -5959,6 +5960,16 @@ TEST_CASE(
     CHECK_FALSE(std::ranges::contains(wormnet.chat_lines, "NICK Options"));
     CHECK(host.queries > 0);
 
+    // F6 just after a read reads nothing; once the few seconds' pause
+    // after it is over, it reads them again.
+    press(SDL_SCANCODE_F6, SDLK_F6);
+    for (int frame = 0; frame < 10; ++frame) {
+        wormnet.update();
+        app.handle_events();
+        app.advance(now_ms += 1);
+    }
+    CHECK(logged(logs, "the games to join were read, 2 listed: 127.0.0.1") == 1);
+    now_ms += static_cast<std::uint64_t>(wh::app::READ_PAUSE);
     press(SDL_SCANCODE_F6, SDLK_F6);
     REQUIRE(read(2));
 

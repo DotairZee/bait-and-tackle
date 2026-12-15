@@ -3417,15 +3417,99 @@ body {
     border-color: #FFC531;
 }
 
-/* Left and right of JOIN GAME is nothing; the page says what is up from it. */
+/* Left of JOIN GAME is REFRESH, and right of REFRESH is JOIN GAME; the
+   page says what is up from both. */
 #join-game {
-    nav-left: none;
+    nav-left: #join-refresh;
     nav-right: none;
     nav-down: none;
 }
 
-/* On a narrow window when the games were read goes: the status keeps the
-   line beside the button. */
+#join-refresh {
+    nav-left: none;
+    nav-right: #join-game;
+    nav-down: none;
+}
+
+/* REFRESH, left of JOIN GAME: the second button's cream words on the
+   window's purple, fuse when lit, its width the same whatever it says. Off
+   while the list is read and for a few seconds after, as JOIN GAME is with
+   no game lit. */
+.refresh-drop {
+    position: relative;
+    width: 176dp;
+}
+
+.refresh-face {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 10dp;
+    height: 48dp;
+    box-sizing: border-box;
+    border-radius: 12dp;
+    border: 3dp #1E1420;
+    background-color: #3A2A6E;
+    font-size: 22dp;
+    font-family: "Lilita One";
+    font-weight: normal;
+    color: #FFF4DF;
+    white-space: nowrap;
+}
+
+.refresh-face:focus {
+    border-color: #FFC531;
+    background-color: #4A3A85;
+}
+
+.refresh-face.off {
+    color: #8F82B5;
+}
+
+/* The arrow: a ring open from twelve to three o'clock, and a head at
+   twelve that points the way round. */
+.refresh-arrow {
+    position: relative;
+    width: 20dp;
+    height: 20dp;
+}
+
+.refresh-ring {
+    position: absolute;
+    left: 1dp;
+    top: 1dp;
+    width: 18dp;
+    height: 18dp;
+    box-sizing: border-box;
+    border-radius: 9dp;
+    border: 3dp #FFF4DF;
+    border-top-color: transparent;
+    transform: rotate(45deg);
+}
+
+.refresh-head {
+    position: absolute;
+    left: 8dp;
+    top: -2dp;
+    width: 0;
+    height: 0;
+    border-left: 7dp #FFF4DF;
+    border-top: 5dp transparent;
+    border-bottom: 5dp transparent;
+}
+
+.refresh-face.off .refresh-ring {
+    border-color: #8F82B5;
+    border-top-color: transparent;
+}
+
+.refresh-face.off .refresh-head {
+    border-left-color: #8F82B5;
+}
+
+/* On a narrow window when the games were read goes, and REFRESH keeps
+   only its arrow: the status keeps the line beside the buttons. */
 @media (max-width: 760dp) {
     .games-read {
         display: none;
@@ -3437,6 +3521,15 @@ body {
 
     .join-drop .play-face {
         font-size: 20dp;
+    }
+
+    /* REFRESH keeps its arrow alone. */
+    .refresh-drop {
+        width: 48dp;
+    }
+
+    .refresh-words {
+        display: none;
     }
 }
 

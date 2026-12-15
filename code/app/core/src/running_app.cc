@@ -2057,7 +2057,7 @@ void RunningApp::handle_ui_requests() {
         }
 
         if (action == READ_GAMES_ACTION) {
-            join_games_.read_again();
+            join_games_.read_pressed();
             continue;
         }
 

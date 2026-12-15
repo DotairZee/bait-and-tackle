@@ -122,6 +122,15 @@ std::string read_note(const JoinGameStatus& status) {
     return status.reading ? std::string("Trying again…") : std::format("Trying again in {} s", status.next_read_in_s);
 }
 
+// REFRESH's words: what a press does, or that it is being done.
+std::string read_button(const JoinGameStatus& status) {
+    if (status.reading) {
+        return "READING…";
+    }
+
+    return up(status.status) || waiting(status.status) ? "REFRESH" : "TRY AGAIN";
+}
+
 std::string tray_note(const JoinGameShown& shown) {
     // A section tells of its own games, or that it has none.
     if (up(shown.status.status) || waiting(shown.status.status)) {
@@ -258,6 +267,8 @@ rmlui::PageValues join_game_values(const JoinGameShown& shown) {
         {"status", join_game_status_text(shown.status)},
         {"read_note", read_note(shown.status)},
         {"read_hint", std::string(reads ? "Read the list again" : "Try again now")},
+        {"read_button", read_button(shown.status)},
+        {"can_read", !shown.status.reading && !shown.read_paused},
         {"help", help_text(rows, shown.lit)},
         {"join_up", join_up(rows, shown.lit)},
         {"host_hint", shown.lit && *shown.lit < rows.size() && is_head(rows[*shown.lit])},

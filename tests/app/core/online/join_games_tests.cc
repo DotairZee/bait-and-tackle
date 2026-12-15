@@ -32,6 +32,7 @@
 #include <support/captured_logs.hh>
 #include <support/fake_lan_host.hh>
 #include <support/fake_wormnet.hh>
+#include <support/shown_words.hh>
 #include <support/waiting.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -456,6 +457,64 @@ TEST_CASE("the games are read again when asked and every minute while the page s
     REQUIRE(page.lights(games, "join-row-3"));
     // The server was logged in to once.
     CHECK(page.wormnet.logins == 1);
+}
+
+TEST_CASE("REFRESH reads the games again, but not while a read runs or in the few seconds after one", "[app]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    using wh::rmlui::test::shown_words;
+    JoinPage page;
+    page.wormnet.game_lists["AnythingGoes"] = OPEN_GAMES;
+    JoinGames games(page.wormnet_options());
+    page.open();
+    REQUIRE(page.read(games, 1));
+    constexpr int CHANNELS = 2;
+    CHECK(page.wormnet.game_lists_asked == CHANNELS);
+
+    // REFRESH is left of JOIN GAME.
+    REQUIRE(page.lights(games, "join-row-2"));
+    REQUIRE(MenuScreen::focus(page.ui, "join-game"));
+    page.press(Key::LEFT);
+    CHECK(MenuScreen::focused(page.ui) == "join-refresh");
+    page.frame(games);
+    CHECK(shown_words(page.ui, "menu", "join-refresh") == "REFRESH");
+
+    // Pressed just after the read, it is off: it sounds refused, and the
+    // games aren't read, not even once the pause is over.
+    std::ignore = page.ui.take_sounds();
+    page.press(Key::RETURN);
+    CHECK(page.ui.take_sounds() == std::vector<Sound>{Sound::REFUSED});
+    CHECK(page.ui.take_actions() == std::vector<std::string>{std::string(wh::app::READ_GAMES_ACTION)});
+    games.read_pressed();
+    page.now += wh::app::READ_PAUSE - 1;
+    page.frame(games);
+    page.now += 1;
+    for (int frame = 0; frame < 10; ++frame) {
+        page.frame(games);
+    }
+    CHECK(page.wormnet.game_lists_asked == CHANNELS);
+    CHECK(page.reads() == 1);
+
+    // Once the pause is over, it is on, and pressed it reads them again,
+    // saying so while it does.
+    page.press(Key::RETURN);
+    CHECK(page.ui.take_sounds() == std::vector<Sound>{Sound::CLICK});
+    games.read_pressed();
+    REQUIRE(page.run(games, [&] { return shown_words(page.ui, "menu", "join-refresh") == "READING…"; }));
+    REQUIRE(page.read(games, 2));
+    CHECK(page.wormnet.game_lists_asked == 2 * CHANNELS);
+    page.frame(games);
+    CHECK(shown_words(page.ui, "menu", "join-refresh") == "REFRESH");
+
+    // Right of REFRESH is JOIN GAME, and up from it is the lit game.
+    page.press(Key::RIGHT);
+    CHECK(MenuScreen::focused(page.ui) == "join-game");
+    page.press(Key::LEFT);
+    page.press(Key::UP);
+    CHECK(MenuScreen::focused(page.ui) == "join-row-2");
+    CHECK(page.logs.warnings().empty());
 }
 
 TEST_CASE("a new name is asked with from the page's next showing, and the same name or nick changes nothing", "[app]") {

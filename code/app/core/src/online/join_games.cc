@@ -9,6 +9,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -88,7 +89,8 @@ void JoinGames::follow(rmlui::UI& ui, bool shown, std::uint64_t now_ms) {
     }
 
     const auto now = static_cast<std::int64_t>(now_ms);
-    if (std::exchange(read_asked_, false) && shown) {
+    const bool pressed = std::exchange(read_pressed_, false) && !read_paused(now);
+    if ((std::exchange(read_asked_, false) || pressed) && shown) {
         list_->refresh(now);
     }
 
@@ -102,6 +104,7 @@ void JoinGames::follow(rmlui::UI& ui, bool shown, std::uint64_t now_ms) {
     reading_ = list_->reading();
     const std::int64_t next_read = std::exchange(next_read_, list_->next_read());
     if (!reading_ && (was_reading || next_read != next_read_)) {
+        read_ended_ = now;
         spdlog::info("the games to join were read, {} listed: {}", list_->games().size(),
                      join_game_status_text(join_game_status(*list_, wormnet_, now)));
     }
@@ -151,7 +154,8 @@ void JoinGames::follow(rmlui::UI& ui, bool shown, std::uint64_t now_ms) {
                    {.local = local_,
                     .rooms = rooms_,
                     .status = join_game_status(*list_, wormnet_, now),
-                    .lit = light ? light : (lit_ ? std::optional(lit_->row) : std::nullopt)},
+                    .lit = light ? light : (lit_ ? std::optional(lit_->row) : std::nullopt),
+                    .read_paused = read_paused(now)},
                    values_);
     if (light) {
         focus_row(ui, *light);
@@ -175,6 +179,8 @@ void JoinGames::focus_row(rmlui::UI& ui, std::size_t row) {
         spdlog::warn("the WormNET page's row {} takes no focus", row);
     }
 }
+
+bool JoinGames::read_paused(std::int64_t now) const { return read_ended_ && now - *read_ended_ < READ_PAUSE; }
 
 std::optional<std::size_t> JoinGames::find_lit() const {
     if (!lit_) {

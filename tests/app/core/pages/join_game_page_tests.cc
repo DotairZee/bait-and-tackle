@@ -190,6 +190,8 @@ TEST_CASE("the WormNET page waits for WormNET with the local network's head alon
                      {"status", std::string("Connecting to WormNET…")},
                      {"read_note", std::string()},
                      {"read_hint", std::string("Read the list again")},
+                     {"read_button", std::string("REFRESH")},
+                     {"can_read", true},
                      {"help", std::string("Up and down move through the rooms and their games.")},
                      {"join_up", std::string("#join-row-0")},
                      {"host_hint", false},
@@ -351,6 +353,15 @@ TEST_CASE("the WormNET page's status line names the server, and says when its ga
     CHECK(text(values, "status") == "wormnet.example");
     CHECK(text(values, "read_note") == "Read 12 s ago");
     CHECK(text(values, "read_hint") == "Read the list again");
+    CHECK(text(values, "read_button") == "REFRESH");
+    CHECK(values.at("can_read") == PageValue{true});
+
+    // Just after a read, REFRESH is off for a few seconds.
+    JoinGameShown paused = three.shown(std::nullopt);
+    paused.read_paused = true;
+    values = join_game_values(paused);
+    CHECK(text(values, "read_button") == "REFRESH");
+    CHECK(values.at("can_read") == PageValue{false});
 
     // While a read runs the games read before stay, and the line says so.
     JoinGameStatus reading = up();
@@ -359,6 +370,9 @@ TEST_CASE("the WormNET page's status line names the server, and says when its ga
     shown.status = reading;
     values = join_game_values(shown);
     CHECK(text(values, "read_note") == "Reading…");
+    // REFRESH says so too, and is off.
+    CHECK(text(values, "read_button") == "READING…");
+    CHECK(values.at("can_read") == PageValue{false});
 
     shown.status = up(std::nullopt);
     CHECK(text(join_game_values(shown), "read_note") == "Reading…");
@@ -382,14 +396,17 @@ TEST_CASE("the WormNET page says why WormNET gives no games, and when it is aske
     CHECK(text(values, "status") == "Can't reach WormNET.");
     CHECK(text(values, "read_note") == "Trying again in 48 s");
     CHECK(text(values, "read_hint") == "Try again now");
+    CHECK(text(values, "read_button") == "TRY AGAIN");
+    CHECK(values.at("can_read") == PageValue{true});
     CHECK(text(values, "tray_note") == LOCAL_STILL);
     // The local network's games are listed all the same.
     CHECK(std::get<PageRows>(values.at("rows")).size() == 2);
 
     JoinGameStatus trying = down(ListStatus::UNREACHABLE);
     trying.reading = true;
-    CHECK(text(join_game_values({.local = {}, .rooms = {}, .status = trying, .lit = std::nullopt}), "read_note") ==
-          "Trying again…");
+    values = join_game_values({.local = {}, .rooms = {}, .status = trying, .lit = std::nullopt});
+    CHECK(text(values, "read_note") == "Trying again…");
+    CHECK(text(values, "read_button") == "READING…");
 
     // The server's own words, when it sent some.
     JoinGameStatus refused = down(ListStatus::REFUSED);
