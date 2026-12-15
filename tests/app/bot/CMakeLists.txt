@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# wh-app-bot's tests: one file per module, on the test game folder's offline
+# match (support/synthetic_match.hh), played on rehearsals alone.
+add_executable(wh-app-bot-tests
+    arsenal_tests.cc
+    bot_match.hh
+    choice_tests.cc
+    hands_tests.cc
+    item_plans_tests.cc
+    judge_tests.cc
+    match_facts_tests.cc
+    plan_tests.cc
+    player_tests.cc
+)
+target_include_directories(wh-app-bot-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(wh-app-bot-tests PRIVATE wh-app-bot wh-match-setup wh-test-support)
+wh_warnings(wh-app-bot-tests)
+wh_source_groups(wh-app-bot-tests)
+catch_discover_tests(wh-app-bot-tests TEST_PREFIX "app-bot: " DISCOVERY_MODE PRE_TEST)

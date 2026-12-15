@@ -165,6 +165,7 @@ gate's `format` part checks it.
 | `wh-app-updates` | `wh::updates` | Bait & Tackle's updates: a release's manifest, the SHA-256 that checks a download, which kind of copy is running and how a new version takes its place, and the checks and downloads, fetched with the system's curl | `wh-app-sdl`, `wh-app-utils`, spdlog; `wh-app-windows` on Windows |
 | `wh-app-ui` | `wh::ui` | The interface's own input (`UIAction`, `UIInput`), made from SDL's events | `wh-app-sdl` |
 | `wh-app-menu` | `wh::menu` | The menu's state in plain C++. Neither RmlUi nor SDL | nothing |
+| `wh-app-bot` | `wh::bot` | A player of the bot's own that plays a match with the keys, the buttons and the pointer alone, choosing each turn by playing its tries on copies of the match: the hands, the plans, the rehearsals and their judging. Neither SDL nor the app's match | from `code/engine`: `wh-controls`, `wh-ids`, `wh-match-engine`, `wh-sim` |
 | `wh-app-sound` | `wh::sound` | What the app plays, mixed by `wh-audio`. Neither SDL nor RmlUi | `wh-audio`, `wh-assets`, `wh-ids`, `wh-sim`, `wh-math` |
 | `wh-app-rmlui` | `wh::rmlui` | RmlUi: pages, layers, data models, drawn through SDL_GPU | `wh-app-sdl`, `wh-app-ui`, RmlUi with its SDL_GPU renderer, spdlog |
 | `wh-app-game` | `wh::game` | A match in the app: setting it up, stepping it, its input (`match/`), its rounds (`rounds/`), the world it draws (`world/`), its resources (`resources/`); the teams (`teams/`), maps (`maps/`), recordings (`replays/`), schemes (`schemes/`) and files (`files/`) in the game folder; the menu's scene (`menu/`) | `wh-app-sdl`, `wh-app-sound`, `wh-app-utils`, spdlog, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-ids`, `wh-match-engine`, `wh-match-setup`, `wh-math`, `wh-protocol`, `wh-renderer`, `wh-renderer-cpu`, `wh-renderer-match-view`, `wh-renderer-gpu`, `wh-sim` |
@@ -187,6 +188,11 @@ What must stay true:
 - **`wh-app-game` never links `wh-app-ui` or `wh-app-rmlui`**, and they never
   link it. `wh-app-core` is the only place that knows both the interface and
   the game.
+- **`wh-app-bot` plays through the keys alone.** Its hands press keys and
+  buttons and move the pointer, which the match reads as a player's, so a
+  match it plays is recorded as a player's match. It never gives the match a
+  command of its own. It stays plain C++ over the engine, so a tool and the
+  app both use it.
 - **`wh-app-menu` and `wh-app-sound` stay plain C++**, so their logic is tested
   without a window.
 - Logging (spdlog), settings (toml++) and the command line (cxxopts) are app

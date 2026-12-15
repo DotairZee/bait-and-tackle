@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// wh::bot -- what a plan did, judged by the match it left: for a drill of one
+// item, that the item was used and what it did; for a match, what the turn
+// did to each side.
+#pragma once
+
+#include <wh/bot/item_plans.hh>
+#include <wh/bot/match_facts.hh>
+#include <wh/bot/plan.hh>
+#include <wh/sim/state/match_state.hh>
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace wh::bot {
+
+// What the match was before a plan, for judging what it became.
+struct Before {
+    std::vector<std::int32_t> health;
+    std::vector<std::int32_t> alive;  // each team's living worms
+    std::uint32_t landscape = 0;
+    std::size_t mines = 0;
+    std::int32_t ammo = 0;
+    std::vector<CrateId> crates;
+};
+
+[[nodiscard]] Before before_of(const sim::MatchState& state, Weapon weapon);
+
+// What a plan earns for using its item at all: the drill is of the item.
+inline constexpr std::int64_t USED_VALUE = 300;
+// A Bungee plan that hangs the worm on the line, worth more than any distance.
+inline constexpr std::int64_t BUNGEE_HUNG = 5000;
+
+// What a drill's plan did for `turn`'s team, as the next turn starts: ten for
+// each point of health the other teams lost, less twenty for each of its own,
+// USED_VALUE once the item is used; for the items that move the worm or leave
+// something on the map, less a point for each pixel it ends from the nearest
+// enemy worm; for a girder, 500 once it is placed; for a crate taken, 500,
+// or 2000 for one holding the item.
+[[nodiscard]] std::int64_t judge(Weapon weapon, Use use, const Before& before, const sim::MatchState& after, Turn turn);
+
+// What a turn of a match earns for `turn`'s team, as the next turn starts:
+// ten for each point of health the other teams lost, less fifteen for each
+// of its own; 400 for each enemy worm killed, less 600 for each of its own;
+// 3000 once no enemy worm is left, less 3000 once none of its own is; less
+// SPENT_VALUE for using up one of `weapon`, an item the team has a count of;
+// and less a point for each ten pixels the turn's worm ends from the nearest
+// enemy worm, to come nearer when nothing can be hit from where it is.
+inline constexpr std::int64_t SPENT_VALUE = 40;
+
+[[nodiscard]] std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn);
+
+}  // namespace wh::bot

@@ -213,6 +213,14 @@ are that library's own and are written only here.
       RmlUi nor `wh-controls`.
 - [ ] Unit tests without a window.
 
+### `wh-app-bot`
+
+- [ ] The bot acts only through a `Devices`: keys, buttons and pointer
+      moves. It sends the match no command of its own.
+- [ ] A plan played on the match leaves the match its rehearsal said it
+      would, down to the checksum, and a test plays it again to show it.
+- [ ] Still plain C++ over the engine: neither SDL nor `wh-app-game`.
+
 ### `wh-app-rmlui`
 
 - [ ] RmlUi's types stay out of its public headers where they can.

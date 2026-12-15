@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// wh::bot::Player -- the bot as a player in the app's match: on the turns of
+// the teams it plays it thinks the turn through on a copy of the match, away
+// from the app's frames, then its hands press the plan's keys on devices of
+// its own, which the app gives the match in place of its player's for those
+// turns. The match takes the keys as any player's, so its recording is a
+// plain recording of players.
+//
+// The match runs on while the bot thinks, and nothing presses a key in it
+// then, so the bot first plays the copy on idle for as long as it gives
+// itself to think, and plans from there: its hands start at that very step
+// of the match, which is the one its rehearsals start from.
+#pragma once
+
+#include <wh/bot/arsenal.hh>
+#include <wh/bot/hands.hh>
+#include <wh/bot/plan.hh>
+#include <wh/bot/rehearsal.hh>
+#include <wh/controls/commands/match_input.hh>
+#include <wh/controls/devices/devices.hh>
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <future>
+#include <memory>
+#include <optional>
+
+namespace wh::bot {
+
+// The most teams a match has, numbered from 1.
+inline constexpr std::size_t MOST_TEAMS = 6;
+// The rehearsed frames the player thinks a turn through in: some seconds on
+// a desktop of 2025, about the hot seat's wait before an offline turn's
+// time starts, so the turn's time is left for the plan.
+inline constexpr std::int64_t PLAYER_THINK_FRAMES = 250'000;
+// The match's steps the bot gives itself to think a turn through: 5
+// seconds of the match.
+inline constexpr std::uint32_t PLAYER_THINK_STEPS = 250;
+// The steps before its hands start at which a thought still going is
+// stopped, so that the best plan so far is ready in time on a slow machine.
+inline constexpr std::uint32_t STOP_MARGIN_STEPS = 25;
+
+struct PlayerOptions {
+    // The teams the bot plays, by their number less one.
+    std::array<bool, MOST_TEAMS> teams{};
+    std::int64_t think_frames = PLAYER_THINK_FRAMES;
+    // More than STOP_MARGIN_STEPS, or the thought stops as it starts.
+    std::uint32_t think_steps = PLAYER_THINK_STEPS;
+};
+
+class Player {
+public:
+    explicit Player(const PlayerOptions& options);
+    ~Player();
+    Player(const Player&) = delete;
+    Player& operator=(const Player&) = delete;
+    Player(Player&&) = delete;
+    Player& operator=(Player&&) = delete;
+
+    // Whether the bot plays `team` (from 1).
+    [[nodiscard]] bool plays(std::uint32_t team) const;
+
+    // The frame's keys, before the match's frame reads them, from the match
+    // as it stands (`input` is the match's own, which `now` reads too).
+    // Whether the turn is a team's the bot plays: the match then takes its
+    // keys from devices(). The hands move once a step of the match, as in
+    // their rehearsal, however often the app shows a frame.
+    bool act(const Moment& now, controls::MatchInput& input);
+
+    // The bot's keys, buttons and pointer.
+    [[nodiscard]] controls::Devices& devices() { return devices_; }
+
+    // The match's step the hands start at on this turn.
+    [[nodiscard]] std::uint32_t start_step() const { return start_step_; }
+
+    // The bot is thinking a turn through.
+    [[nodiscard]] bool thinking() const { return thinking_.valid(); }
+
+    // The thought the bot plays this turn, its plan and what its rehearsal
+    // left, if it has one.
+    [[nodiscard]] const Thought* thought() const { return playing_ ? &thought_ : nullptr; }
+
+private:
+    struct Copy;
+
+    void stop_thinking();
+
+    PlayerOptions options_;
+    controls::Devices devices_;
+    std::uint32_t last_team_ = 0;
+    Turn turn_;
+    std::unique_ptr<Copy> copy_;
+    std::atomic<bool> stop_{false};
+    std::future<Thought> thinking_;
+    Thought thought_;
+    std::optional<Hands> playing_;
+    // The match's step the hands start at, and the one they last moved at.
+    std::uint32_t start_step_ = 0;
+    std::optional<std::uint32_t> moved_at_;
+};
+
+}  // namespace wh::bot

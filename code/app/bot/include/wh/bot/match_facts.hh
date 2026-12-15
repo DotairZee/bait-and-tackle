@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// wh::bot -- what the bot reads of a match as it stands: whose turn it is,
+// the worms, their health and places, the crates, the mines, the items a team
+// holds.
+#pragma once
+
+#include <wh/bot/plan.hh>
+#include <wh/sim/state/match_state.hh>
+#include <wh/sim/state/worm.hh>
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace wh::bot {
+
+// The turn's instant replay is asked for or plays: the match goes back to
+// where the turn started and plays its log again, which is no new turn, and
+// the hands let go.
+[[nodiscard]] bool replay_due(const sim::MatchState& state);
+
+// The worm whose turn the manager has; team 0 between turns.
+[[nodiscard]] Turn turn_of(const sim::MatchState& state);
+
+// The team whose turn it is, none while the instant replay is due or plays.
+[[nodiscard]] std::uint32_t playing_team(const sim::MatchState& state);
+
+// The manager has seen the round over: its end begins.
+[[nodiscard]] bool round_over(const sim::MatchState& state);
+
+// The worm of `team` in `slot` (both from 1) on the map, if it is there.
+[[nodiscard]] const sim::Worm* worm_of(const sim::MatchState& state, std::uint32_t team, std::uint32_t slot);
+
+[[nodiscard]] std::int32_t health_of(const sim::MatchState& state, std::uint32_t team, std::uint32_t slot);
+
+[[nodiscard]] WormState state_of(const sim::MatchState& state, std::uint32_t team, std::uint32_t slot);
+
+// The weapon in the hand of `team`.
+[[nodiscard]] Weapon weapon_of(const sim::MatchState& state, std::uint32_t team);
+
+// Where a worm is.
+[[nodiscard]] Place place_of(const sim::Worm& worm);
+
+// The living worms of the teams other than `team`.
+[[nodiscard]] std::vector<Place> enemies(const sim::MatchState& state, std::uint32_t team);
+
+[[nodiscard]] std::int32_t distance(Place one, Place other);
+
+// How far `place` is from the nearest of `others`; far for none.
+[[nodiscard]] std::int32_t nearest(Place place, std::span<const Place> others);
+
+// The crates on the map, or those holding `holding`.
+[[nodiscard]] std::vector<Place> crates(const sim::MatchState& state, Weapon holding = Weapon::NONE);
+
+// Each crate on the map, by its handle and where it was dropped: a crate
+// that drops later is another.
+struct CrateId {
+    std::int32_t handle = 0;
+    std::int32_t drop_x = 0;
+    Weapon weapon = Weapon::NONE;  // NONE while what it holds is drawn as it is taken
+
+    friend bool operator==(const CrateId&, const CrateId&) = default;
+};
+
+[[nodiscard]] std::vector<CrateId> crate_ids(const sim::MatchState& state);
+
+// The count of `weapon` the alliances have, the infinite ones left out.
+[[nodiscard]] std::int32_t ammo_of(const sim::MatchState& state, Weapon weapon);
+
+// The health each team has, the first team's first.
+[[nodiscard]] std::vector<std::int32_t> healths(const sim::MatchState& state);
+
+// The living worms each team has, the first team's first.
+[[nodiscard]] std::vector<std::int32_t> alive_worms(const sim::MatchState& state);
+
+// The mines on the map.
+[[nodiscard]] std::vector<Place> mines(const sim::MatchState& state);
+
+// Whether `team` can choose `weapon` now: with its group's key, or from the
+// weapon panel for an item no key cycles to.
+[[nodiscard]] bool can_choose(const sim::MatchState& state, std::uint32_t team, Weapon weapon);
+
+}  // namespace wh::bot

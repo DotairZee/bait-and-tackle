@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The hands: a plan's steps, a frame at a time.
+#include <wh/bot/hands.hh>
+
+#include <wh/bot/match_facts.hh>
+#include <wh/controls/events/key_event.hh>
+#include <wh/controls/events/pointer_button_event.hh>
+#include <wh/controls/events/pointer_motion.hh>
+#include <wh/ids/weapon.hh>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <utility>
+#include <vector>
+
+namespace wh::bot {
+
+namespace {
+
+void key(wh::controls::Devices& devices, Key which, bool down) {
+    static_cast<void>(devices.apply(wh::controls::KeyEvent{.key = which, .down = down}));
+}
+
+}  // namespace
+
+void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& input, wh::controls::Devices& devices) {
+    const wh::controls::Cursor& cursor = input.cursor();
+    if (pending_up_ != Key::NONE) {
+        key(devices, pending_up_, false);
+        pending_up_ = Key::NONE;
+        wait_ = KEY_GAP;
+        return;
+    }
+
+    if (button_down_) {
+        static_cast<void>(devices.apply(wh::controls::PointerButtonEvent{.button = *button_down_, .down = false}));
+        // The panel slides open over a few frames after its button.
+        wait_ = *button_down_ == wh::controls::MouseButton::RIGHT ? PANEL_GAP : KEY_GAP;
+        button_down_.reset();
+        return;
+    }
+
+    if (wait_ > 0) {
+        --wait_;
+        return;
+    }
+
+    if (done()) {
+        return;
+    }
+
+    // A network match opens its chat line as it starts, and the line
+    // takes the function keys: Page Up shuts it, as a player does before
+    // the turn's keys.
+    if (input.chat().open && closes_ < MOST_CHAT_CLOSES) {
+        ++closes_;
+        tap(devices, Key::PAGE_UP);
+        return;
+    }
+
+    const Step& step = steps_[index_];
+    const wh::sim::Worm* const worm = worm_of(state, turn_.team, turn_.worm);
+    switch (step.what) {
+    case Do::SELECT: {
+        if (weapon_of(state, turn_.team) == step.weapon) {
+            next();
+            return;
+        }
+
+        const std::int32_t group =
+            state.setup.weapons[static_cast<std::size_t>(std::to_underlying(step.weapon))].hotkey_group;
+        if (!grouped(step.weapon, group)) {
+            // A utility used as it is picked (the Damage x2) never comes
+            // to hand: its count goes down instead.
+            const std::int32_t count = state.data.teams.inventories[0].counts[wh::ids::weapon_index(step.weapon)] +
+                                       state.data.teams.inventories[1].counts[wh::ids::weapon_index(step.weapon)];
+            if (tries_ == 0) {
+                count_at_pick_ = count;
+            } else if (count != count_at_pick_) {
+                next();
+                return;
+            }
+
+            if (++tries_ > MOST_PANEL_TRIES) {
+                stop();
+                return;
+            }
+
+            pick_from_panel(input.panel(), step.weapon, devices);
+            return;
+        }
+
+        if (++tries_ > 12) {
+            stop();
+            return;
+        }
+
+        tap(devices, GROUP_KEYS[static_cast<std::size_t>(group)]);
+        return;
+    }
+    case Do::FACE:
+        if (worm == nullptr || worm->block.facing == step.a || ++tries_ > 3) {
+            next();
+            return;
+        }
+
+        tap(devices, step.a < 0 ? Key::LEFT : Key::RIGHT);
+        return;
+    case Do::AIM: {
+        const std::int32_t aim = worm != nullptr ? worm->block.aim_angle : step.a;
+        const Key wanted = std::abs(aim - step.a) <= AIM_STEP / 2 ? Key::NONE : aim < step.a ? Key::UP : Key::DOWN;
+        if (held_ != wanted && held_ != Key::NONE) {
+            key(devices, held_, false);
+            held_ = Key::NONE;
+        }
+
+        if (wanted == Key::NONE || ++tries_ > 200) {
+            if (held_ != Key::NONE) {
+                key(devices, held_, false);
+                held_ = Key::NONE;
+            }
+
+            next();
+            wait_ = KEY_GAP;
+            return;
+        }
+
+        if (held_ == Key::NONE) {
+            key(devices, wanted, true);
+            held_ = wanted;
+        }
+
+        return;
+    }
+    case Do::TAP:
+        tap(devices, step.key);
+        next();
+        return;
+    case Do::HOLD:
+        if (tries_ == 0) {
+            key(devices, step.key, true);
+        }
+
+        if (++tries_ > step.a) {
+            key(devices, step.key, false);
+            next();
+            wait_ = KEY_GAP;
+        }
+
+        return;
+    case Do::HOLD_TWO:
+        if (tries_ == 0) {
+            key(devices, step.key, true);
+            key(devices, step.other, true);
+        }
+
+        if (++tries_ > step.a) {
+            key(devices, step.key, false);
+            key(devices, step.other, false);
+            next();
+            wait_ = KEY_GAP;
+        }
+
+        return;
+    case Do::POINT: {
+        const std::int32_t dx = step.a - (cursor.x >> 16);
+        const std::int32_t dy = step.b - (cursor.y >> 16);
+        if ((dx == 0 && dy == 0) || ++tries_ > 6) {
+            next();
+            return;
+        }
+
+        static_cast<void>(devices.apply(wh::controls::PointerMotion{.dx = dx, .dy = dy}));
+        return;
+    }
+    case Do::POINT_CRATE: {
+        const Place at =
+            worm != nullptr ? Place{.x = worm->entity.block.x.whole(), .y = worm->entity.block.y.whole()} : Place{};
+        std::vector<Place> found = crates(state, step.weapon);
+        if (found.empty() || ++tries_ > 6) {
+            next();
+            return;
+        }
+
+        const Place crate = *std::ranges::min_element(
+            found, [at](Place one, Place other) { return distance(one, at) < distance(other, at); });
+        const std::int32_t dx = crate.x + step.a - (cursor.x >> 16);
+        const std::int32_t dy = crate.y + step.b - (cursor.y >> 16);
+        if (dx == 0 && dy == 0) {
+            next();
+            return;
+        }
+
+        static_cast<void>(devices.apply(wh::controls::PointerMotion{.dx = dx, .dy = dy}));
+        return;
+    }
+    case Do::CLICK:
+        click(devices, wh::controls::MouseButton::LEFT);
+        next();
+        return;
+    case Do::WAIT_STATE:
+        if (state_of(state, turn_.team, turn_.worm) == static_cast<WormState>(step.a)) {
+            next();
+            return;
+        }
+
+        if (++tries_ > step.b) {
+            stop();
+        }
+
+        return;
+    case Do::WAIT:
+        if (++tries_ > step.a) {
+            next();
+        }
+
+        return;
+    }
+}
+
+void Hands::tap(wh::controls::Devices& devices, Key which) {
+    key(devices, which, true);
+    pending_up_ = which;
+}
+
+void Hands::click(wh::controls::Devices& devices, wh::controls::MouseButton button) {
+    static_cast<void>(devices.apply(wh::controls::PointerButtonEvent{.button = button, .down = true}));
+    button_down_ = button;
+}
+
+void Hands::pick_from_panel(const wh::controls::WeaponPanel& panel, Weapon weapon, wh::controls::Devices& devices) {
+    if (!panel.open()) {
+        click(devices, wh::controls::MouseButton::RIGHT);
+        return;
+    }
+
+    if (panel.hovered_weapon() == weapon) {
+        click(devices, wh::controls::MouseButton::LEFT);
+        return;
+    }
+
+    const wh::controls::WeaponGrid& grid = panel.grid();
+    for (std::int32_t row = 0; row < grid.row_count; ++row) {
+        for (std::int32_t column = 0; column < grid.column_count; ++column) {
+            if (grid.cells[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)] == weapon) {
+                const auto [x, y] = panel.cell_center({.column = column, .row = row});
+                static_cast<void>(devices.apply(wh::controls::PointerMotion{.dx = (x - panel.cursor_x()) >> 16,
+                                                                            .dy = (y - panel.cursor_y()) >> 16}));
+                return;
+            }
+        }
+    }
+}
+
+void Hands::next() {
+    ++index_;
+    tries_ = 0;
+}
+
+void Hands::stop() {
+    index_ = steps_.size();
+    stopped_ = true;
+}
+
+}  // namespace wh::bot

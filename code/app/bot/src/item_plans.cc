@@ -1,0 +1,639 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The plans the bot tries for each way an item is used.
+#include <wh/bot/item_plans.hh>
+
+#include <wh/bot/match_facts.hh>
+#include <wh/ids/weapon.hh>
+#include <wh/sim/state/weapon_def.hh>
+#include <wh/sim/state/worm.hh>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <iterator>
+#include <limits>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace wh::bot {
+
+namespace {
+
+// An aimed shot charged by the fire key: the launchers and the thrown
+// bombs, with a fuse for those that take one, after `before` (a homing
+// weapon's target), and the fire key again `again` frames after the shot for
+// those it sets off (the Super Banana Bomb, the launched sheep).
+std::vector<Plan> charged_plans(Weapon weapon, std::span<const std::int32_t> fuses, std::span<const std::int32_t> again,
+                                std::int32_t aim_step, std::span<const std::int32_t> powers,
+                                const std::vector<Step>& before = {}, std::string_view before_words = {}) {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (std::int32_t degrees = -30; degrees <= 75; degrees += aim_step) {
+            for (const std::int32_t power : powers) {
+                for (const std::int32_t fuse : fuses) {
+                    for (const std::int32_t after : again) {
+                        Plan plan{.steps = {select(weapon)}, .words = std::string(before_words)};
+                        plan.steps.insert(plan.steps.end(), before.begin(), before.end());
+                        plan.steps.push_back(face(way));
+                        plan.steps.push_back(aim(AIM_LEVEL + (degrees * AIM_DEGREE)));
+                        plan.words += std::format("{}, aim {:+}°, power {}", way_name(way), degrees, power);
+                        if (fuse != 0) {
+                            plan.steps.push_back(tap(DIGIT_KEYS[static_cast<std::size_t>(fuse)]));
+                            plan.words += std::format(", fuse {}", fuse);
+                        }
+
+                        plan.steps.push_back(hold(Key::SPACE, power));
+                        if (after > 0) {
+                            plan.steps.push_back(wait(after));
+                            plan.steps.push_back(tap(Key::SPACE));
+                            plan.words += std::format(", fire again after {} frames", after);
+                        }
+
+                        plans.push_back(std::move(plan));
+                    }
+                }
+            }
+        }
+    }
+
+    return plans;
+}
+
+// A shot the fire key fires at once (the guns, the Flame Thrower, the
+// Longbow), as many times as the weapon allows a turn.
+std::vector<Plan> shot_plans(Weapon weapon, std::int32_t shots, std::int32_t aim_step) {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (std::int32_t degrees = -45; degrees <= 75; degrees += aim_step) {
+            Plan plan{
+                .steps = {select(weapon), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)), tap(Key::SPACE)},
+                .words = std::format("{}, aim {:+}°, {} shot{}", way_name(way), degrees, shots, shots == 1 ? "" : "s")};
+            for (std::int32_t shot = 1; shot < shots; ++shot) {
+                plan.steps.push_back(wait_for(WormState::AIMING, 300));
+                plan.steps.push_back(wait(KEY_GAP));
+                plan.steps.push_back(tap(Key::SPACE));
+            }
+
+            plans.push_back(std::move(plan));
+        }
+    }
+
+    return plans;
+}
+
+// A weapon set down beside the worm after a walk (Dynamite, the sheep, the
+// Mole Bomb, the walkers), set off with the fire key after a while or left
+// to go, and a walk back.
+std::vector<Plan> placed_plans(Weapon weapon) {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const std::int32_t walk : {0, 25, 60}) {
+            for (const std::int32_t after : {0, 40, 90, 150}) {
+                for (const std::int32_t back : {50, 120}) {
+                    Plan plan{.steps = {select(weapon), face(way)},
+                              .words = std::format("walk {} {} frames, drop", way_name(way), walk)};
+                    if (walk > 0) {
+                        plan.steps.push_back(hold(way < 0 ? Key::LEFT : Key::RIGHT, walk));
+                    }
+
+                    plan.steps.push_back(wait(10));
+                    plan.steps.push_back(tap(Key::SPACE));
+                    if (after > 0) {
+                        plan.steps.push_back(wait(after));
+                        plan.steps.push_back(tap(Key::SPACE));
+                        plan.words += std::format(", set off after {}", after);
+                    }
+
+                    plan.steps.push_back(wait(4));
+                    plan.steps.push_back(hold(way < 0 ? Key::RIGHT : Key::LEFT, back));
+                    plan.words += std::format(", walk back {}", back);
+                    plans.push_back(std::move(plan));
+                }
+            }
+        }
+    }
+
+    return plans;
+}
+
+// The Super Sheep and the Aqua Sheep: let go, taken to the air with the fire
+// key, steered a while with an arrow, and set off with the fire key.
+std::vector<Plan> flier_plans(Weapon weapon) {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const std::int32_t lift : {15, 40}) {
+            for (const Key steer : {Key::LEFT, Key::RIGHT}) {
+                for (const std::int32_t turn : {0, 8, 16, 30}) {
+                    for (const std::int32_t fly : {30, 60, 100}) {
+                        if (turn == 0 && steer == Key::RIGHT) {
+                            continue;
+                        }
+
+                        Plan plan{.steps = {select(weapon), face(way), tap(Key::SPACE), wait(lift), tap(Key::SPACE)},
+                                  .words = std::format("{}, let go, up after {}, steer {} {} frames, set off after {}",
+                                                       way_name(way), lift, steer == Key::LEFT ? "left" : "right", turn,
+                                                       fly)};
+                        if (turn > 0) {
+                            plan.steps.push_back(hold(steer, turn));
+                        }
+
+                        plan.steps.push_back(wait(fly));
+                        plan.steps.push_back(tap(Key::SPACE));
+                        plans.push_back(std::move(plan));
+                    }
+                }
+            }
+        }
+    }
+
+    return plans;
+}
+
+// A weapon used where the worm stands (close combat, the tools, the
+// utilities): a walk toward a way, an aim for those that aim, and the fire
+// key.
+std::vector<Plan> in_place_plans(Weapon weapon) {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const std::int32_t walk : {0, 30, 80}) {
+            for (const std::int32_t degrees : {-30, 0, 30, 60}) {
+                Plan plan{.steps = {select(weapon), face(way)},
+                          .words = std::format("{}, walk {}, aim {:+}°, fire", way_name(way), walk, degrees)};
+                if (walk > 0) {
+                    plan.steps.push_back(hold(way < 0 ? Key::LEFT : Key::RIGHT, walk));
+                }
+
+                plan.steps.push_back(aim(AIM_LEVEL + (degrees * AIM_DEGREE)));
+                plan.steps.push_back(tap(Key::SPACE));
+                plan.steps.push_back(wait(5));
+                plans.push_back(std::move(plan));
+            }
+        }
+    }
+
+    return plans;
+}
+
+// The Jet Pack: lit with the fire key, flown up and to a side, and let go
+// with the fire key.
+std::vector<Plan> jet_pack_plans() {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const std::int32_t up : {10, 25, 50}) {
+            for (const std::int32_t side : {0, 20, 50}) {
+                Plan plan{.steps = {select(Weapon::JET_PACK), face(way), tap(Key::SPACE), wait(4)},
+                          .words = std::format("light, up {}, {} {}, let go", up, way_name(way), side)};
+                plan.steps.push_back(hold(Key::UP, up));
+                if (side > 0) {
+                    plan.steps.push_back(hold(way < 0 ? Key::LEFT : Key::RIGHT, side));
+                }
+
+                plan.steps.push_back(tap(Key::SPACE));
+                plans.push_back(std::move(plan));
+            }
+        }
+    }
+
+    return plans;
+}
+
+// The Bungee: held while the worm walks off a ledge, and let go with the fire
+// key.
+std::vector<Plan> bungee_plans() {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const std::int32_t walk : {20, 50, 90, 140, 200, 300, 420, 560}) {
+            for (const std::int32_t hang : {40, 100}) {
+                plans.push_back({.steps = {select(Weapon::BUNGEE), face(way),
+                                           hold(way < 0 ? Key::LEFT : Key::RIGHT, walk), wait(hang), tap(Key::SPACE)},
+                                 .words = std::format("walk {} {}, hang {}, let go", way_name(way), walk, hang)});
+            }
+        }
+    }
+
+    return plans;
+}
+
+// The Parachute: opened with the fire key in the air, after a jump, a
+// backflip or a walk off a ledge.
+std::vector<Plan> parachute_plans() {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const Key jump : {Key::RETURN, Key::BACKSPACE}) {
+            for (const std::int32_t after : {6, 12, 20}) {
+                plans.push_back(
+                    {.steps = {select(Weapon::PARACHUTE), face(way), tap(jump), wait(after), tap(Key::SPACE)},
+                     .words = std::format("{}, {}, open after {}", way_name(way),
+                                          jump == Key::RETURN ? "jump" : "backflip", after)});
+            }
+        }
+
+        for (const std::int32_t walk : {30, 80, 150}) {
+            plans.push_back({.steps = {select(Weapon::PARACHUTE), face(way),
+                                       hold(way < 0 ? Key::LEFT : Key::RIGHT, walk), tap(Key::SPACE)},
+                             .words = std::format("walk {} {}, open", way_name(way), walk)});
+        }
+    }
+
+    return plans;
+}
+
+// The mine is dropped at the worm's feet, after a walk; in the retreat the
+// worm walks back the other way, or it stands beside the mine as it arms.
+std::vector<Plan> mine_plans() {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const std::int32_t walk : {0, 15, 30, 60, 100, 150}) {
+            for (const std::int32_t back : {40, 80, 140}) {
+                Plan plan{.steps = {select(Weapon::MINE), face(way)},
+                          .words = std::format("walk {} {} frames, drop, walk back {}", way_name(way), walk, back)};
+                if (walk > 0) {
+                    plan.steps.push_back(hold(way < 0 ? Key::LEFT : Key::RIGHT, walk));
+                }
+
+                plan.steps.push_back(wait(10));
+                plan.steps.push_back(tap(Key::SPACE));
+                plan.steps.push_back(wait(4));
+                plan.steps.push_back(hold(way < 0 ? Key::RIGHT : Key::LEFT, back));
+                plans.push_back(std::move(plan));
+            }
+        }
+    }
+
+    return plans;
+}
+
+// The blowtorch burns a tunnel along its aim.
+std::vector<Plan> blowtorch_plans() {
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        for (const std::int32_t degrees : {-45, 0, 45}) {
+            plans.push_back({.steps = {select(Weapon::BLOW_TORCH), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)),
+                                       tap(Key::SPACE)},
+                             .words = std::format("{}, aim {:+}°", way_name(way), degrees)});
+        }
+    }
+
+    return plans;
+}
+
+// The places around the nearest enemy worms a cursor weapon may aim at.
+std::vector<Place> around_enemies(const wh::sim::MatchState& state, std::uint32_t team, Place from) {
+    std::vector<Place> places = enemies(state, team);
+    std::ranges::sort(places, [from](Place one, Place other) { return distance(one, from) < distance(other, from); });
+    if (places.size() > 2) {
+        places.resize(2);
+    }
+
+    std::vector<Place> targets;
+    for (const Place enemy : places) {
+        for (const std::int32_t dx : {-90, -60, -40, 40, 60, 90}) {
+            for (const std::int32_t dy : {-40, -15}) {
+                targets.push_back({.x = enemy.x + dx, .y = enemy.y + dy});
+            }
+        }
+    }
+
+    return targets;
+}
+
+std::vector<Plan> teleport_plans(const wh::sim::MatchState& state, Turn turn, Place from) {
+    std::vector<Plan> plans;
+    for (const Place target : around_enemies(state, turn.team, from)) {
+        // The click sets the target and uses the item.
+        plans.push_back({.steps = {select(Weapon::TELEPORT), wait(4), point(target), wait(2), click(), wait(10)},
+                         .words = std::format("to {} {}", target.x, target.y)});
+    }
+
+    return plans;
+}
+
+// A girder between the worm and the nearest enemy worm.
+std::vector<Plan> girder_plans(const wh::sim::MatchState& state, Turn turn, Place from, Weapon weapon) {
+    Place toward = from;
+    std::int32_t best = std::numeric_limits<std::int32_t>::max();
+    for (const Place other : enemies(state, turn.team)) {
+        if (distance(other, from) < best) {
+            best = distance(other, from);
+            toward = other;
+        }
+    }
+
+    const std::int32_t way = toward.x < from.x ? -1 : 1;
+    std::vector<Plan> plans;
+    for (const std::int32_t shapes : {0, 2, 4}) {
+        for (const std::int32_t dx : {40, 60, 90}) {
+            for (const std::int32_t dy : {-30, -10}) {
+                const Place target{.x = from.x + (way * dx), .y = from.y + dy};
+                Plan plan{.steps = {select(weapon), wait(4)},
+                          .words = std::format("shape +{}, at {} {}", shapes, target.x, target.y)};
+                for (std::int32_t index = 0; index < shapes; ++index) {
+                    plan.steps.push_back(tap(Key::RIGHT));
+                }
+
+                plan.steps.push_back(point(target));
+                plan.steps.push_back(wait(2));
+                plan.steps.push_back(click());
+                plan.steps.push_back(wait(10));
+                plans.push_back(std::move(plan));
+            }
+        }
+    }
+
+    return plans;
+}
+
+// The two enemy worms nearest `from`, nearest first.
+std::vector<Place> nearest_enemies(const wh::sim::MatchState& state, std::uint32_t team, Place from) {
+    std::vector<Place> places = enemies(state, team);
+    std::ranges::sort(places, [from](Place one, Place other) { return distance(one, from) < distance(other, from); });
+    if (places.size() > 2) {
+        places.resize(2);
+    }
+
+    return places;
+}
+
+// A weapon aimed at a point picked with the cursor (the strikes, the MB
+// Bomb, the Concrete Donkey): a way with an arrow, for those that come from
+// a side, then a click on or beside an enemy worm.
+std::vector<Plan> targeted_plans(const wh::sim::MatchState& state, Turn turn, Place from, Weapon weapon) {
+    std::vector<Plan> plans;
+    for (const Key way : {Key::LEFT, Key::RIGHT}) {
+        for (const Place enemy : nearest_enemies(state, turn.team, from)) {
+            for (const std::int32_t dx : {-40, -15, 0, 15, 40}) {
+                const Place target{.x = enemy.x + dx, .y = enemy.y};
+                plans.push_back(
+                    {.steps = {select(weapon), wait(4), tap(way), wait(4), point(target), wait(2), click(), wait(10)},
+                     .words = std::format("from the {}, at {} {}", way == Key::LEFT ? "left" : "right", target.x,
+                                          target.y)});
+            }
+        }
+    }
+
+    return plans;
+}
+
+// A homing weapon (the Homing Missile, the Homing Pigeon, the Magic Bullet):
+// its target clicked on an enemy worm, then aimed and fired.
+std::vector<Plan> homing_plans(const wh::sim::MatchState& state, Turn turn, Place from, Weapon weapon) {
+    std::vector<Plan> plans;
+    for (const Place enemy : nearest_enemies(state, turn.team, from)) {
+        const std::vector<Step> target{wait(4), point(enemy), wait(2), click(), wait(4)};
+        std::vector<Plan> aimed = charged_plans(weapon, std::array{0}, std::array{0}, 15, std::array{12, 24, 36, 44},
+                                                target, std::format("target {} {}, ", enemy.x, enemy.y));
+        std::ranges::move(aimed, std::back_inserter(plans));
+    }
+
+    return plans;
+}
+
+// The Teleport onto a crate, one holding `weapon` or the nearest, or just
+// above it, once it has had a while to land: the hands point at it where it
+// is then.
+std::vector<Plan> crate_plans(const wh::sim::MatchState& state, Weapon weapon) {
+    std::vector<Plan> plans;
+    for (const Weapon holding : {weapon, Weapon::NONE}) {
+        if (crates(state, holding).empty()) {
+            continue;
+        }
+
+        for (const std::int32_t settle : {0, 120, 250}) {
+            for (const std::int32_t dx : {0, -10, 10}) {
+                for (const std::int32_t dy : {0, -12, -25}) {
+                    plans.push_back({.steps = {wait(settle),
+                                               select(Weapon::TELEPORT),
+                                               wait(4),
+                                               {.what = Do::POINT_CRATE, .a = dx, .b = dy, .weapon = holding},
+                                               wait(2),
+                                               click(),
+                                               wait(10)},
+                                     .words = std::format("after {}, teleport {} {} from the {} crate", settle, dx, dy,
+                                                          holding == Weapon::NONE ? "nearest" : "item's")});
+                }
+            }
+        }
+    }
+
+    return plans;
+}
+
+}  // namespace
+
+std::vector<Step> rope_throw(RopeAim at) {
+    return {select(Weapon::NINJA_ROPE), face(at.way), aim(AIM_LEVEL + (at.degrees * AIM_DEGREE)), tap(Key::SPACE),
+            wait_for(WormState::NINJA_ROPE, 60)};
+}
+
+std::vector<RopeAim> rope_aims() {
+    std::vector<RopeAim> aims;
+    for (const std::int32_t way : {-1, 1}) {
+        for (std::int32_t degrees = -60; degrees <= 88; degrees += 8) {
+            aims.push_back({.way = way, .degrees = degrees});
+        }
+    }
+
+    return aims;
+}
+
+// From an aim the rope catches at: a swing either way, the rope wound in or
+// let out as it swings, then let go with the jump key.
+namespace {
+
+std::vector<Plan> rope_plans(std::span<const RopeAim> aims) {
+    std::vector<Plan> plans;
+    for (const RopeAim at : aims) {
+        for (const std::int32_t swing_way : {-1, 1}) {
+            for (const std::int32_t swing : {0, 30, 60, 100}) {
+                for (const Key wind : {Key::NONE, Key::UP, Key::DOWN}) {
+                    if ((swing == 0 && swing_way > 0) || (swing == 0 && wind != Key::NONE)) {
+                        continue;
+                    }
+
+                    Plan plan{.steps = rope_throw(at),
+                              .words = std::format("{}, aim {:+}°, swing {} {} frames{}, let go", way_name(at.way),
+                                                   at.degrees, way_name(swing_way), swing,
+                                                   wind == Key::UP     ? " winding in"
+                                                   : wind == Key::DOWN ? " letting out"
+                                                                       : "")};
+                    if (swing > 0) {
+                        if (wind != Key::NONE) {
+                            plan.steps.push_back({.what = Do::HOLD_TWO,
+                                                  .key = swing_way < 0 ? Key::LEFT : Key::RIGHT,
+                                                  .a = swing,
+                                                  .other = wind});
+                        } else {
+                            plan.steps.push_back(hold(swing_way < 0 ? Key::LEFT : Key::RIGHT, swing));
+                        }
+                    }
+
+                    plan.steps.push_back(tap(Key::RETURN));
+                    plans.push_back(std::move(plan));
+                }
+            }
+        }
+    }
+
+    return plans;
+}
+
+}  // namespace
+
+[[nodiscard]] Use use_of(const wh::sim::MatchState& state, Weapon weapon) {
+    switch (weapon) {
+    case Weapon::MINE:
+        return Use::MINE;
+    case Weapon::BLOW_TORCH:
+        return Use::BLOWTORCH;
+    case Weapon::TELEPORT:
+        return Use::TELEPORT;
+    case Weapon::GIRDER:
+    case Weapon::BRIDGEKIT:
+        return Use::GIRDER;
+    case Weapon::NINJA_ROPE:
+        return Use::ROPE;
+    case Weapon::JET_PACK:
+        return Use::JET_PACK;
+    case Weapon::BUNGEE:
+        return Use::BUNGEE;
+    case Weapon::PARACHUTE:
+        return Use::PARACHUTE;
+    case Weapon::SUPER_SHEEP:
+    case Weapon::AQUA_SHEEP:
+        return Use::FLIER;
+    case Weapon::HOMING_MISSILE:
+    case Weapon::HOMING_PIGEON:
+    case Weapon::MAGIC_BULLET:
+        return Use::HOMING;
+    case Weapon::DAMAGEX2:
+        return Use::DOUBLED;
+    case Weapon::CRATESPY:
+    case Weapon::DOUBLE_TIME:
+    case Weapon::CRATE_SHOWER:
+        return Use::FROM_CRATE;
+    default:
+        break;
+    }
+
+    const wh::sim::WeaponDef& def = state.setup.weapons[wh::ids::weapon_index(weapon)];
+    switch (def.aim_style) {
+    case wh::sim::AimStyle::AIMED:
+        return wh::sim::firing_mode(def) == wh::sim::FiringMode::CHARGED ? Use::CHARGED : Use::SHOT;
+    case wh::sim::AimStyle::PLACED:
+        return Use::PLACED;
+    case wh::sim::AimStyle::TARGETED:
+        return Use::TARGETED;
+    case wh::sim::AimStyle::NONE:
+    case wh::sim::AimStyle::IN_PLACE:
+        break;
+    }
+
+    return Use::IN_PLACE;
+}
+
+std::vector<Plan> plans_for(Weapon weapon, Use use, const wh::sim::MatchState& state, Turn turn,
+                            std::span<const RopeAim> rope_catches) {
+    const wh::sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    const Place from =
+        worm != nullptr ? Place{.x = worm->entity.block.x.whole(), .y = worm->entity.block.y.whole()} : Place{};
+    const wh::sim::WeaponDef& def = state.setup.weapons[wh::ids::weapon_index(weapon)];
+    const bool thrown = wh::sim::aimed_type(def) == wh::sim::AimedType::THROWN;
+    // The weapons the fire key sets off once they are out.
+    const bool set_off = weapon == Weapon::SUPER_BANANA || weapon == Weapon::SHEEP_LAUNCHER;
+    constexpr std::array ALL_POWERS{6, 12, 18, 24, 30, 36, 44};
+    switch (use) {
+    case Use::CHARGED:
+        if (set_off) {
+            return charged_plans(weapon, std::array{3}, std::array{0, 30, 60}, 15, ALL_POWERS);
+        }
+
+        return thrown ? charged_plans(weapon, std::array{1, 3, 5}, std::array{0}, 7, ALL_POWERS)
+                      : charged_plans(weapon, std::array{0}, std::array{0}, 7, ALL_POWERS);
+    case Use::HOMING:
+        return homing_plans(state, turn, from, weapon);
+    case Use::SHOT:
+        return shot_plans(weapon, std::max(def.shot_limit, 1), 5);
+    case Use::PLACED:
+        return placed_plans(weapon);
+    case Use::FLIER:
+        return flier_plans(weapon);
+    case Use::TARGETED:
+        return targeted_plans(state, turn, from, weapon);
+    case Use::IN_PLACE:
+        return in_place_plans(weapon);
+    case Use::MINE:
+        return mine_plans();
+    case Use::BLOWTORCH:
+        return blowtorch_plans();
+    case Use::TELEPORT:
+        return teleport_plans(state, turn, from);
+    case Use::GIRDER:
+        return girder_plans(state, turn, from, weapon);
+    case Use::ROPE:
+        return rope_plans(rope_catches);
+    case Use::JET_PACK:
+        return jet_pack_plans();
+    case Use::BUNGEE:
+        return bungee_plans();
+    case Use::PARACHUTE:
+        return parachute_plans();
+    case Use::FROM_CRATE:
+        return crate_plans(state, weapon);
+    case Use::DOUBLED: {
+        // The Damage x2 acts as it is picked; a Bazooka shot the same turn
+        // shows it, its damage doubled.
+        std::vector<Plan> plans = charged_plans(Weapon::BAZOOKA, std::array{0}, std::array{0}, 7, ALL_POWERS);
+        for (Plan& plan : plans) {
+            plan.steps.insert(plan.steps.begin(), {select(Weapon::DAMAGEX2), wait(10)});
+            plan.words = "Damage x2, then a Bazooka " + plan.words;
+        }
+
+        return plans;
+    }
+    }
+
+    return {};
+}
+
+std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& state, Turn turn) {
+    const sim::WeaponDef& def = state.setup.weapons[ids::weapon_index(weapon)];
+    constexpr std::int32_t COARSE_AIM = 15;
+    constexpr std::array COARSE_POWERS{12, 24, 36, 44};
+    switch (use) {
+    case Use::CHARGED:
+        if (weapon == Weapon::SUPER_BANANA || weapon == Weapon::SHEEP_LAUNCHER) {
+            return charged_plans(weapon, std::array{3}, std::array{0, 40}, COARSE_AIM, COARSE_POWERS);
+        }
+
+        return sim::aimed_type(def) == sim::AimedType::THROWN
+                   ? charged_plans(weapon, std::array{3}, std::array{0}, COARSE_AIM, COARSE_POWERS)
+                   : charged_plans(weapon, std::array{0}, std::array{0}, COARSE_AIM, COARSE_POWERS);
+    case Use::SHOT:
+        return shot_plans(weapon, std::max(def.shot_limit, 1), COARSE_AIM);
+    case Use::HOMING:
+    case Use::PLACED:
+    case Use::FLIER:
+    case Use::TARGETED:
+    case Use::IN_PLACE:
+    case Use::MINE:
+    case Use::BLOWTORCH:
+    case Use::TELEPORT:
+    case Use::GIRDER:
+    case Use::ROPE:
+    case Use::JET_PACK:
+    case Use::BUNGEE:
+    case Use::PARACHUTE:
+    case Use::FROM_CRATE:
+    case Use::DOUBLED:
+        break;
+    }
+
+    return plans_for(weapon, use, state, turn, {});
+}
+
+}  // namespace wh::bot

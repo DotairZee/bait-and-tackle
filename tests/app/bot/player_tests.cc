@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The bot as a player on the test match: it plays only its own teams'
+// turns, thinks one through away from the frames, and then presses its
+// plan's keys on devices of its own.
+#include <bot_match.hh>
+
+#include <wh/bot/hands.hh>
+#include <wh/bot/match_facts.hh>
+#include <wh/bot/player.hh>
+#include <wh/bot/rehearsal.hh>
+#include <wh/sim/checksum/match_checksum.hh>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+
+using namespace wh::bot;
+
+namespace {
+
+// A small budget: the test match's worms stay down where they land, so each
+// rehearsal plays long.
+constexpr std::int64_t TEST_THINK_FRAMES = 30'000;
+// The steps the player gives itself to think: fewer than the app's, more
+// than STOP_MARGIN_STEPS.
+constexpr std::uint32_t TEST_THINK_STEPS = 50;
+// More frames than the player's turn takes.
+constexpr std::int32_t MOST_FRAMES = 20'000;
+// More looks at a thought than it takes to be ready.
+constexpr std::int64_t MOST_SPINS = 10'000'000'000;
+
+PlayerOptions options_for(std::uint32_t team) {
+    PlayerOptions options{.teams = {}, .think_frames = TEST_THINK_FRAMES, .think_steps = TEST_THINK_STEPS};
+    options.teams.at(team - 1) = true;
+    return options;
+}
+
+}  // namespace
+
+TEST_CASE("the player plays only the teams it is given", "[player]") {
+    const Player player(options_for(2));
+    CHECK(player.plays(2));
+    CHECK_FALSE(player.plays(1));
+    CHECK_FALSE(player.plays(0));
+    CHECK_FALSE(player.plays(MOST_TEAMS + 1));
+}
+
+TEST_CASE("another team's turn is left to the app's player", "[player]") {
+    testing::BotMatch match;
+    const std::uint32_t other = match.turn.team == 1 ? 2 : 1;
+    Player player(options_for(other));
+    auto live = std::make_unique<Rehearsal>(match.moment());
+    wh::controls::MatchInput input = live->moment().input;
+    CHECK_FALSE(player.act(live->moment(), input));
+    CHECK_FALSE(player.thinking());
+    CHECK(player.thought() == nullptr);
+}
+
+TEST_CASE("on its team's turn the player thinks, then its hands press the plan's keys from the step it planned from",
+          "[player]") {
+    const testing::BotMatch match;
+    Player player(options_for(match.turn.team));
+    // The match plays on the player's devices while its turn lasts, as the
+    // app's match does.
+    auto live = std::make_unique<Rehearsal>(match.moment());
+    const std::uint32_t turn_start = live->state().data.frame.frame;
+    Hands idle({}, {});
+    bool thought = false;
+    bool played = false;
+    for (std::int32_t frame = 0; frame < MOST_FRAMES && !played; ++frame) {
+        wh::controls::MatchInput input = live->moment().input;
+        REQUIRE(player.act(live->moment(), input));
+        // The app's frames come at the game's pace, a thought's in a few
+        // seconds; here the match waits for it.
+        for (std::int64_t spin = 0; spin < MOST_SPINS && player.thinking(); ++spin) {
+            thought = true;
+            static_cast<void>(player.act(live->moment(), input));
+        }
+
+        played = player.thought() != nullptr;
+        live->frame(idle);
+    }
+
+    CHECK(thought);
+    REQUIRE(played);
+    CHECK_FALSE(player.thought()->plan.steps.empty());
+    CHECK_FALSE(player.thinking());
+    CHECK(player.start_step() == turn_start + TEST_THINK_STEPS);
+
+    // The hands wait for that step: until it the match is as idle hands
+    // leave it.
+    auto idle_match = std::make_unique<Rehearsal>(match.moment());
+    idle_match->frame(idle);
+    while (live->state().data.frame.frame < player.start_step()) {
+        wh::controls::MatchInput input = live->moment().input;
+        REQUIRE(player.act(live->moment(), input));
+        live->frame(idle);
+        idle_match->frame(idle);
+        REQUIRE(wh::sim::match_checksum(live->state()) == wh::sim::match_checksum(idle_match->state()));
+    }
+}
+
+TEST_CASE("a player dropped while it thinks stops thinking", "[player]") {
+    const testing::BotMatch match;
+    auto player = std::make_unique<Player>(
+        PlayerOptions{.teams = {true, true, false, false, false, false}, .think_frames = DEFAULT_THINK_FRAMES * 100});
+    wh::controls::MatchInput input = match.moment().input;
+    REQUIRE(player->act(match.moment(), input));
+    CHECK(player->thinking());
+    player.reset();
+    SUCCEED("the thought stopped at its next plan");
+}
