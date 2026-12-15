@@ -8,6 +8,7 @@
 //   wh-sim-replay --max-steps N --entities FILE.WAgame
 //   wh-sim-replay [--game-dir DIR] [--max-steps N] --audio OUT.wav FILE.WAgame
 //   wh-sim-replay [--game-dir DIR] [--max-steps N] --sound-check FILE.WAgame|DIRECTORY...
+//   wh-sim-replay [--game-dir DIR] [--max-steps N] --facts OUT-DIR FILE.WAgame|DIRECTORY...
 //
 // The game's folder is --game-dir's, else WA_GAME_DIR's, else the current
 // folder.
@@ -21,6 +22,9 @@
 //
 // --entities prints every entity after the last step played (with
 // --max-steps, after step N), for finding what a step that differs touched.
+//
+// --facts writes each replay's turns to OUT-DIR/NAME.jsonl, one turn a line
+// (TurnFacts).
 //
 // --check plays recordings WA.exe made of replays (the recordings dataset,
 // WH_RECORDINGS_DIR) instead: from WA.exe's state before the
@@ -66,6 +70,10 @@
 #include <wh/sim/match.hh>
 #include <wh/sim/match_observer.hh>
 #include <wh/sim/recording/recording.hh>
+#include <wh/sim/state/manager.hh>
+#include <wh/sim/state/match_state.hh>
+#include <wh/sim/state/worm.hh>
+#include <wh/sim/state/worm_state.hh>
 
 #include <algorithm>
 #include <array>
@@ -367,9 +375,12 @@ struct SoundFindings {
 };
 
 // How a replay is heard: not at all, into a WAV file, or counted.
+class TurnFacts;
+
 struct Hearing {
     fs::path audio{};                 // --audio's file
     SoundFindings* check = nullptr;  // --sound-check's findings
+    TurnFacts* facts = nullptr;      // --facts' turns
 };
 
 // Every observer a replay has, told in turn.
@@ -443,6 +454,187 @@ std::expected<std::unique_ptr<ArtRun>, std::string> art_run(const wh::filesystem
     return std::make_unique<ArtRun>(
         ArtRun{.gfx = std::move(*gfx), .water = std::move(*water), .level = std::move(level), .art = std::move(*art)});
 }
+
+// --facts: each turn of a replay as one line of JSON, for teaching a bot from
+// players' games. A turn's line holds the situation as the turn starts (the
+// wind and every worm's team, slot, place and health), what the turn's worm
+// did (each weapon it used, with its place, facing, aim and power, and where
+// it ended), and the health each team lost by the next turn's start.
+class TurnFacts {
+public:
+    explicit TurnFacts(std::ofstream& out) : out_(out) {}
+
+    void after_step(const wh::sim::MatchState& state) {
+        ++step_;
+        const auto& turn = state.objects.get<wh::sim::Manager>(state.objects.root()).turn;
+        const std::uint32_t team = turn.team;
+        if (team != 0 && (team != team_ || turn.worm != worm_)) {
+            finish(state);
+            start(state, team, turn.worm);
+        }
+
+        if (team_ == 0) {
+            return;
+        }
+
+        const wh::sim::Worm* worm = worm_of(state, team_, worm_);
+        if (worm == nullptr) {
+            return;
+        }
+
+        const wh::sim::WormState now = state.data.teams.teams[team_ - 1].worms[worm_ - 1].control_state;
+        if (now != last_state_ && uses_weapon(now)) {
+            uses_.push_back(std::format(
+                R"({{"step":{},"state":{},"weapon":{},"x":{},"y":{},"facing":{},"aim":{},"power":{}}})", step_,
+                std::to_underlying(now), worm->block.weapon, worm->entity.block.x.whole(), worm->entity.block.y.whole(),
+                worm->block.facing, worm->block.aim_angle, worm->block.weapon_power.raw()));
+        }
+
+        if (now == wh::sim::WormState::JUMP_WIND_UP && last_state_ != now) {
+            ++jumps_;
+        }
+
+        if (now == wh::sim::WormState::WALKING) {
+            ++walking_;
+        }
+
+        last_state_ = now;
+        end_x_ = worm->entity.block.x.whole();
+        end_y_ = worm->entity.block.y.whole();
+    }
+
+    // The last turn, at the replay's end.
+    void close(const wh::sim::MatchState& state) { finish(state); }
+
+    [[nodiscard]] std::size_t turns() const { return turns_; }
+
+private:
+    [[nodiscard]] static bool uses_weapon(wh::sim::WormState state) {
+        using enum wh::sim::WormState;
+        switch (state) {
+        case FIRING:
+        case FIRING_AGAIN:
+        case FIRE_PUNCH:
+        case KAMIKAZE:
+        case PNEUMATIC_DRILL:
+        case TELEPORTING:
+        case SHOOTING_ROPE:
+        case BLOW_TORCH:
+        case AXE:
+        case SUICIDE_BOMBER:
+        case JET_PACK:
+        case BUNGEE:
+        case PARACHUTE:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    [[nodiscard]] static const wh::sim::Worm* worm_of(const wh::sim::MatchState& state, std::uint32_t team,
+                                                      std::uint32_t slot) {
+        for (const auto& node : state.objects) {
+            if (const auto* worm = std::get_if<wh::sim::Worm>(&node.kind);
+                worm != nullptr && !node.removed && worm->block.team == team && worm->block.slot == slot) {
+                return worm;
+            }
+        }
+
+        return nullptr;
+    }
+
+    [[nodiscard]] static std::vector<std::int32_t> team_health(const wh::sim::MatchState& state) {
+        std::vector<std::int32_t> health;
+        for (std::uint32_t team = 0; team < state.data.teams.team_count; ++team) {
+            const auto& record = state.data.teams.teams[team];
+            std::int32_t sum = 0;
+            for (std::int32_t worm = 0; worm < record.worm_count; ++worm) {
+                sum += std::max(0, record.worms[static_cast<std::size_t>(worm)].health);
+            }
+
+            health.push_back(sum);
+        }
+
+        return health;
+    }
+
+    void start(const wh::sim::MatchState& state, std::uint32_t team, std::uint32_t worm) {
+        team_ = team;
+        worm_ = worm;
+        start_step_ = step_;
+        last_state_ = wh::sim::WormState::IDLE;
+        uses_.clear();
+        jumps_ = 0;
+        walking_ = 0;
+        health_ = team_health(state);
+        worms_.clear();
+        for (const auto& node : state.objects) {
+            if (const auto* found = std::get_if<wh::sim::Worm>(&node.kind); found != nullptr && !node.removed) {
+                const std::int32_t health =
+                    state.data.teams.teams[found->block.team - 1].worms[found->block.slot - 1].health;
+                if (health > 0) {
+                    worms_.push_back(std::format("[{},{},{},{},{}]", found->block.team, found->block.slot,
+                                                 found->entity.block.x.whole(), found->entity.block.y.whole(), health));
+                }
+            }
+        }
+
+        const wh::sim::Worm* const own = worm_of(state, team, worm);
+        start_x_ = own != nullptr ? own->entity.block.x.whole() : 0;
+        start_y_ = own != nullptr ? own->entity.block.y.whole() : 0;
+        end_x_ = start_x_;
+        end_y_ = start_y_;
+        wind_ = state.world.water.wind;
+    }
+
+    void finish(const wh::sim::MatchState& state) {
+        if (team_ == 0) {
+            return;
+        }
+
+        const std::vector<std::int32_t> now = team_health(state);
+        std::string lost;
+        for (std::size_t team = 0; team < now.size() && team < health_.size(); ++team) {
+            lost += std::format("{}{}", team == 0 ? "" : ",", health_[team] - now[team]);
+        }
+
+        std::string worms;
+        for (const std::string& worm : worms_) {
+            worms += (worms.empty() ? "" : ",") + worm;
+        }
+
+        std::string uses;
+        for (const std::string& use : uses_) {
+            uses += (uses.empty() ? "" : ",") + use;
+        }
+
+        std::println(out_,
+                     R"({{"turn":{},"team":{},"worm":{},"steps":[{},{}],"wind":{},"worms":[{}],"from":[{},{}],)"
+                     R"("to":[{},{}],"walking":{},"jumps":{},"uses":[{}],"lost":[{}]}})",
+                     turns_ + 1, team_, worm_, start_step_, step_, wind_, worms, start_x_, start_y_, end_x_, end_y_,
+                     walking_, jumps_, uses, lost);
+        ++turns_;
+        team_ = 0;
+    }
+
+    std::ofstream& out_;
+    std::size_t step_ = 0;
+    std::size_t turns_ = 0;
+    std::uint32_t team_ = 0;
+    std::uint32_t worm_ = 0;
+    std::size_t start_step_ = 0;
+    std::int32_t wind_ = 0;
+    std::int32_t start_x_ = 0;
+    std::int32_t start_y_ = 0;
+    std::int32_t end_x_ = 0;
+    std::int32_t end_y_ = 0;
+    std::size_t walking_ = 0;
+    std::size_t jumps_ = 0;
+    wh::sim::WormState last_state_ = wh::sim::WormState::IDLE;
+    std::vector<std::int32_t> health_;
+    std::vector<std::string> worms_;
+    std::vector<std::string> uses_;
+};
 
 // One replay: the line to print and a short outcome to tally.
 std::pair<std::string, std::string> play(const fs::path& path, const wh::filesystem::GameFolder& folder,
@@ -537,7 +729,11 @@ std::pair<std::string, std::string> play(const fs::path& path, const wh::filesys
         .engine_frames = wagame::engine_runs_frames(file->container_format, *summary),
         .observer = observers.one(),
         .after_step =
-            [&sound, &follower](const wh::sim::MatchState& state) {
+            [&sound, &follower, &hearing](const wh::sim::MatchState& state) {
+                if (hearing.facts != nullptr) {
+                    hearing.facts->after_step(state);
+                }
+
                 if (sound) {
                     sound->after_step(state);
                 }
@@ -564,6 +760,10 @@ std::pair<std::string, std::string> play(const fs::path& path, const wh::filesys
 
     if (entities) {
         print_entities(set_up->built->state);
+    }
+
+    if (hearing.facts != nullptr) {
+        hearing.facts->close(set_up->built->state);
     }
 
     std::string line = std::format("{} steps, {} sync points equal", result.steps, result.sync_checks);
@@ -811,6 +1011,7 @@ int main(int argc, char** argv) {
     bool entities = false;
     bool sound_checking = false;
     fs::path audio;
+    fs::path facts;
     const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
     for (std::size_t index = 1; index < arguments.size(); ++index) {
         const std::string_view argument = arguments[index];
@@ -839,6 +1040,8 @@ int main(int argc, char** argv) {
             entities = true;
         } else if (argument == "--audio" && index + 1 < arguments.size()) {
             audio = arguments[++index];
+        } else if (argument == "--facts" && index + 1 < arguments.size()) {
+            facts = arguments[++index];
         } else if (argument == "--sound-check") {
             sound_checking = true;
         } else if (argument.starts_with("--")) {
@@ -902,9 +1105,19 @@ int main(int argc, char** argv) {
     std::map<std::string, int> outcomes;
 
     for (const fs::path& path : replays) {
-        const auto [line, outcome] = sound_checking ? sound_check(path, folder, max_steps)
-                                                    : play(path, folder, max_steps, entities, {.audio = audio});
-        std::println("{}: {}", path.filename().string(), line);
+        std::ofstream facts_out;
+        std::optional<TurnFacts> turn_facts;
+        if (!facts.empty()) {
+            facts_out.open(facts / path.filename().replace_extension(".jsonl"));
+            turn_facts.emplace(facts_out);
+        }
+
+        const auto [line, outcome] = sound_checking
+                                         ? sound_check(path, folder, max_steps)
+                                         : play(path, folder, max_steps, entities,
+                                                {.audio = audio, .facts = turn_facts ? &*turn_facts : nullptr});
+        std::println("{}: {}{}", path.filename().string(), line,
+                     turn_facts ? std::format("; {} turns written", turn_facts->turns()) : "");
         ++outcomes[outcome];
     }
 
