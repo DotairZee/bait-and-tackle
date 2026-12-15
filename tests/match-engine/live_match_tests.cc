@@ -6,6 +6,7 @@
 // round's end and the engine's menu.
 #include <wh/match_engine/engine.hh>
 #include <wh/match_engine/recording.hh>
+#include <wh/match_engine/timing_phase.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 #include <wh/sim/match_observer.hh>
 #include <wh/sim/messages/sync_command.hh>
@@ -149,6 +150,82 @@ TEST_CASE("the timing report goes out each 32 ticks of the clock and carries wha
     run.now += 32;
     live.frame(input);
     CHECK(run.steps.back().front() == report(0));
+}
+
+TEST_CASE("a copy of the match given the engine's timing phase sends its reports in the same steps", "[live]") {
+    Start start = two_teams();
+    Run run;
+    NoInput input;
+    Engine live(std::move(start.state), start.checksum, run.options());
+    until_turn(live, input);
+    live.frame(input);
+    run.now += 37;
+    live.frame(input);
+    REQUIRE(has(run.steps.back(), sim::TimingReport::ID));
+    run.now += 20;
+    live.frame(input);
+    live.display_frame(3);
+
+    const TimingPhase phase = live.timing_phase();
+    CHECK(phase.started == 1);
+    CHECK(phase.carry == 5);
+    CHECK(phase.missed == 2);
+    CHECK(phase.base == run.now - 20);
+
+    // Two copies from here on the same clock: one given the phase, one not.
+    Run given_run;
+    given_run.now = run.now;
+    Engine given(sim::MatchState(live.match()), start.checksum, given_run.options());
+    given.set_timing_phase(phase);
+    CHECK(given.timing_phase() == phase);
+    Run fresh_run;
+    fresh_run.now = run.now;
+    Engine fresh(sim::MatchState(live.match()), start.checksum, fresh_run.options());
+
+    std::size_t reports = 0;
+    std::size_t fresh_differs = 0;
+    for (int frame = 0; frame < 40; ++frame) {
+        run.now += 3;
+        given_run.now = run.now;
+        fresh_run.now = run.now;
+        live.frame(input);
+        given.frame(input);
+        fresh.frame(input);
+        const bool reported = has(run.steps.back(), sim::TimingReport::ID);
+        reports += reported ? 1 : 0;
+        CHECK(given_run.steps.back() == run.steps.back());
+        fresh_differs += has(fresh_run.steps.back(), sim::TimingReport::ID) != reported ? 1 : 0;
+    }
+
+    CHECK(reports >= 3);
+    CHECK(fresh_differs > 0);
+}
+
+TEST_CASE("a network match's copy played on alone quits no team whose player its given peers have playing", "[live]") {
+    Start start = two_teams();
+    Run run;
+    NoInput input;
+    Engine live(std::move(start.state), start.checksum, run.options());
+    until_turn(live, input);
+    sim::MatchState network = live.match();
+    network.setup.network = true;
+
+    // With no peers, as a live engine starts, every team of a player gone
+    // quits; given its peers, none does.
+    Run alone_run;
+    alone_run.now = run.now;
+    Engine alone(sim::MatchState(network), start.checksum, alone_run.options());
+    Run given_run;
+    given_run.now = run.now;
+    Engine given(sim::MatchState(network), start.checksum, given_run.options());
+    sim::SessionPeers peers;
+    peers.present.fill(true);
+    peers.playing.fill(true);
+    given.set_live_peers(peers);
+    alone.frame(input);
+    given.frame(input);
+    CHECK(has(alone_run.steps.back(), sim::MessageId::SURRENDER));
+    CHECK_FALSE(has(given_run.steps.back(), sim::MessageId::SURRENDER));
 }
 
 TEST_CASE("with no local team in play the timing report stops, and starts over after", "[live]") {

@@ -56,6 +56,7 @@
 #include <wh/match_engine/recorded_steps.hh>
 #include <wh/match_engine/replay_steps.hh>
 #include <wh/match_engine/round_end.hh>
+#include <wh/match_engine/timing_phase.hh>
 #include <wh/sim/command.hh>
 #include <wh/sim/match/placement.hh>
 #include <wh/sim/match/round_results.hh>
@@ -270,6 +271,25 @@ public:
     // the next one is due earlier by.
     [[nodiscard]] std::int32_t timing_carry() const { return timing_carry_; }
 
+    // Where the timing report stands, and the same set: a copy of the match
+    // given this engine's phase and the same clock sends its reports in the
+    // same steps.
+    [[nodiscard]] TimingPhase timing_phase() const {
+        return {.base = timing_base_, .started = timing_started_, .carry = timing_carry_, .missed = timing_missed_};
+    }
+
+    void set_timing_phase(const TimingPhase& phase) {
+        timing_base_ = phase.base;
+        timing_started_ = phase.started;
+        timing_carry_ = phase.carry;
+        timing_missed_ = phase.missed;
+    }
+
+    // The session's peers a live engine's steps see: none at first. A copy of
+    // a network match played on alone is given its session's peers as they
+    // were, so its steps quit no team whose player still plays.
+    void set_live_peers(const sim::SessionPeers& peers) { live_peers_ = peers; }
+
     // The recording's queue: the commands since the last take, in the order a
     // .WAgame holds them (protocol::wagame::encode_body). The engine flushes
     // it at each step's start and on release.
@@ -352,6 +372,7 @@ private:
     std::int32_t timing_started_ = 0;
     std::int32_t timing_carry_ = 0;
     std::int32_t timing_missed_ = 0;
+    sim::SessionPeers live_peers_{};
     // The replay and where its log is played up to.
     bool reload_due_ = false;
     ReplayFade replay_fade_{.amount = WHOLE_FADE};

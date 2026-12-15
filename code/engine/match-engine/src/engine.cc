@@ -394,7 +394,7 @@ std::size_t Engine::advance(LiveInput& input) {
 }
 
 std::size_t Engine::live_step(LiveInput& input) {
-    const std::vector<sim::Command> commands = commit_step(input, {});
+    const std::vector<sim::Command> commands = commit_step(input, live_peers_);
     static_cast<void>(take_step(commands, input.keys(match_), false));
     return 1;
 }
