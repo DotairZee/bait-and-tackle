@@ -5,12 +5,14 @@
 // a match that stays a plain recording of WA's.
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N]
-//                [--trace N] [--online 1] [--arsenal TEAMS] [--think N] [--display-hz N]
+//                [--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--think N] [--display-hz N]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
 // arsenal planner picks its own item and how to use it, within N thousand
-// rehearsed frames (--think). The other teams drill the item. As the match
+// rehearsed frames (--think). The other teams drill the item. The arsenal
+// teams named by --nearest judge a turn by how near the nearest enemy worm
+// its worm ends (wh::bot::Judging::NEAREST), the rest by how well it stands. As the match
 // stops the tool says which side won: the one with more worms left, or on a
 // tie more health.
 //
@@ -476,6 +478,8 @@ int main(int argc, char** argv) {
     std::uint32_t display_hz = 0;
     // The teams (from 1) the arsenal planner plays; the others drill the item.
     std::array<bool, MOST_TEAMS + 1> arsenal{};
+    // The arsenal teams that judge a turn by the nearest enemy worm alone.
+    std::array<bool, MOST_TEAMS + 1> nearest{};
     ItemName item = ITEMS[0];
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     bool understood = args.size() % 2 == 0;
@@ -499,12 +503,13 @@ int main(int argc, char** argv) {
             display_hz = *count;
         } else if (args[index] == "--think" && count) {
             think_frames = static_cast<std::int64_t>(*count) * THINK_UNIT;
-        } else if (args[index] == "--arsenal") {
+        } else if (args[index] == "--arsenal" || args[index] == "--nearest") {
+            auto& named_teams = args[index] == "--arsenal" ? arsenal : nearest;
             for (const char digit : value) {
                 const auto team = static_cast<std::size_t>(digit - '0');
-                understood = understood && digit >= '1' && team < arsenal.size();
+                understood = understood && digit >= '1' && team < named_teams.size();
                 if (understood) {
-                    arsenal.at(team) = true;
+                    named_teams.at(team) = true;
                 }
             }
         } else if (args[index] == "--item" && named != ITEMS.end()) {
@@ -521,7 +526,7 @@ int main(int argc, char** argv) {
     if (!understood) {
         std::println(stderr,
                      "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
-                     "[--trace N] [--online 1] [--arsenal TEAMS] [--think N] [--display-hz N]");
+                     "[--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--think N] [--display-hz N]");
         return 2;
     }
 
@@ -650,8 +655,10 @@ int main(int argc, char** argv) {
 
         if (turn.team < arsenal.size() && arsenal.at(turn.team)) {
             const auto started = std::chrono::steady_clock::now();
-            const wh::bot::Thought thought =
-                wh::bot::think(moment_of(match, machine.devices, now), turn, {.most_frames = think_frames});
+            const wh::bot::Thought thought = wh::bot::think(
+                moment_of(match, machine.devices, now), turn,
+                {.most_frames = think_frames,
+                 .judging = nearest.at(turn.team) ? wh::bot::Judging::NEAREST : wh::bot::Judging::POSITION});
             const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
             std::println("turn {} (team {}, arsenal): health {}; {} plans, {} frames in {:.1f} s; {}: {}, value {}",
                          turns, turn.team, joined(healths(match.state())), thought.plans_tried, thought.frames, took,
