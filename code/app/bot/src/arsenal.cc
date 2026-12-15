@@ -159,6 +159,7 @@ std::vector<Plan> neighbours(const Plan& plan) {
         case Do::SELECT:
         case Do::FACE:
         case Do::HOLD_TWO:
+        case Do::KEYS:
         case Do::POINT_CRATE:
         case Do::CLICK:
         case Do::WAIT_STATE:

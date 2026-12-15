@@ -34,7 +34,9 @@ public:
 
     // Whether every step is done and the hands rest: no key still to let up,
     // no gap after a key still to wait out. The steps of a plan that follows
-    // start in a copy of the match taken now as they would in this one.
+    // start in a copy of the match taken now as they would in this one; the
+    // arrow keys a last KEYS step left down stay down in the copy's devices,
+    // and the next hands find them there.
     [[nodiscard]] bool idle() const {
         return done() && wait_ == 0 && pending_up_ == Key::NONE && held_ == Key::NONE && !button_down_;
     }
@@ -44,6 +46,8 @@ public:
 
 private:
     void tap(controls::Devices& devices, Key which);
+    // The arrow keys down to just those of `arrows`.
+    void set_arrows(controls::Devices& devices, std::int32_t arrows);
     void click(controls::Devices& devices, controls::MouseButton button);
     // An item with no function key, picked from the weapon panel: the second
     // button opens it, the pointer goes to the item's cell, the first button
@@ -61,6 +65,10 @@ private:
     Key pending_up_ = Key::NONE;
     Key held_ = Key::NONE;
     std::optional<controls::MouseButton> button_down_;
+    // The arrow keys KEYS steps hold down, read off the devices as the hands
+    // start.
+    std::int32_t arrows_ = 0;
+    bool started_ = false;
     std::int32_t count_at_pick_ = 0;
     bool stopped_ = false;
 };

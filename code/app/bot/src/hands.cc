@@ -9,6 +9,7 @@
 #include <wh/ids/weapon.hh>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -23,10 +24,27 @@ void key(wh::controls::Devices& devices, Key which, bool down) {
     static_cast<void>(devices.apply(wh::controls::KeyEvent{.key = which, .down = down}));
 }
 
+constexpr std::array ARROWS{std::pair{ARROW_LEFT, Key::LEFT}, std::pair{ARROW_RIGHT, Key::RIGHT},
+                            std::pair{ARROW_UP, Key::UP}, std::pair{ARROW_DOWN, Key::DOWN}};
+
+std::int32_t arrows_down(const wh::controls::Devices& devices) {
+    std::int32_t arrows = 0;
+    for (const auto& [bit, arrow] : ARROWS) {
+        arrows |= devices.down(arrow) ? bit : 0;
+    }
+
+    return arrows;
+}
+
 }  // namespace
 
 void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& input, wh::controls::Devices& devices) {
     const wh::controls::Cursor& cursor = input.cursor();
+    if (!started_) {
+        started_ = true;
+        arrows_ = arrows_down(devices);
+    }
+
     if (pending_up_ != Key::NONE) {
         key(devices, pending_up_, false);
         pending_up_ = Key::NONE;
@@ -49,6 +67,17 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
 
     if (done()) {
         return;
+    }
+
+    // The arrows of KEYS steps come up as another kind of step starts; a tap
+    // goes down in the same frame (on the Ninja Rope, letting go as a swing
+    // ends), anything else after the gap.
+    if (arrows_ != 0 && steps_[index_].what != Do::KEYS) {
+        set_arrows(devices, 0);
+        if (steps_[index_].what != Do::TAP) {
+            wait_ = KEY_GAP;
+            return;
+        }
     }
 
     // A network match opens its chat line as it starts, and the line
@@ -217,7 +246,28 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
         }
 
         return;
+    case Do::KEYS:
+        if (tries_ == 0) {
+            set_arrows(devices, step.b);
+        }
+
+        if (++tries_ >= step.a) {
+            next();
+        }
+
+        return;
     }
+}
+
+void Hands::set_arrows(wh::controls::Devices& devices, std::int32_t arrows) {
+    for (const auto& [bit, arrow] : ARROWS) {
+        const bool down = (arrows & bit) != 0;
+        if (devices.down(arrow) != down) {
+            key(devices, arrow, down);
+        }
+    }
+
+    arrows_ = arrows;
 }
 
 void Hands::tap(wh::controls::Devices& devices, Key which) {
