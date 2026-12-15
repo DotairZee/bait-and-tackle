@@ -5,7 +5,7 @@
 // a match that stays a plain recording of WA's.
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N]
-//                [--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--think N] [--display-hz N]
+//                [--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
@@ -13,7 +13,8 @@
 // rehearsed frames (--think). The other teams drill the item. The arsenal
 // teams named by --nearest judge a turn by how near the nearest enemy worm
 // its worm ends (wh::bot::Judging::NEAREST), the rest by how well it stands;
-// those named by --replies weigh the enemy's reply too. As the
+// those named by --replies weigh the enemy's reply too, and those named by
+// --rope try rope turns built a move at a time. As the
 // match stops the tool says which side won: the one with more worms left, or
 // on a tie more health.
 //
@@ -483,6 +484,8 @@ int main(int argc, char** argv) {
     std::array<bool, MOST_TEAMS + 1> nearest{};
     // The arsenal teams that weigh the enemy's reply.
     std::array<bool, MOST_TEAMS + 1> replies{};
+    // The arsenal teams that try the rope's turns.
+    std::array<bool, MOST_TEAMS + 1> rope{};
     ItemName item = ITEMS[0];
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     bool understood = args.size() % 2 == 0;
@@ -506,8 +509,12 @@ int main(int argc, char** argv) {
             display_hz = *count;
         } else if (args[index] == "--think" && count) {
             think_frames = static_cast<std::int64_t>(*count) * THINK_UNIT;
-        } else if (args[index] == "--arsenal" || args[index] == "--nearest" || args[index] == "--replies") {
-            auto& named_teams = args[index] == "--arsenal" ? arsenal : args[index] == "--nearest" ? nearest : replies;
+        } else if (args[index] == "--arsenal" || args[index] == "--nearest" || args[index] == "--replies" ||
+                   args[index] == "--rope") {
+            auto& named_teams = args[index] == "--arsenal"   ? arsenal
+                                : args[index] == "--nearest" ? nearest
+                                : args[index] == "--replies" ? replies
+                                                             : rope;
             for (const char digit : value) {
                 const auto team = static_cast<std::size_t>(digit - '0');
                 understood = understood && digit >= '1' && team < named_teams.size();
@@ -527,10 +534,11 @@ int main(int argc, char** argv) {
     // The app's bot plays offline only.
     understood = understood && (display_hz == 0 || online == 0);
     if (!understood) {
-        std::println(stderr,
-                     "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
-                     "[--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--think N] "
-                     "[--display-hz N]");
+        std::println(
+            stderr,
+            "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
+            "[--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] "
+            "[--display-hz N]");
         return 2;
     }
 
@@ -663,7 +671,8 @@ int main(int argc, char** argv) {
                 moment_of(match, machine.devices, now), turn,
                 {.most_frames = think_frames,
                  .judging = nearest.at(turn.team) ? wh::bot::Judging::NEAREST : wh::bot::Judging::POSITION,
-                 .weigh_replies = replies.at(turn.team)});
+                 .weigh_replies = replies.at(turn.team),
+                 .rope = rope.at(turn.team)});
             const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
             std::println("turn {} (team {}, arsenal): health {}; {} plans, {} frames in {:.1f} s; {}: {}, value {}",
                          turns, turn.team, joined(healths(match.state())), thought.plans_tried, thought.frames, took,
