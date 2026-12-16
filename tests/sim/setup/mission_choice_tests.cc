@@ -120,8 +120,10 @@ TEST_CASE("a mission's choice keeps to the settings' room, and so does the choic
     // 129 entries in each queue.
     crowded.participant_names.assign(14, std::vector<std::uint8_t>(20, 'n'));
     crowded.alliances.resize(3);
-    crowded.events.assign(129, crowded.events[0]);
-    crowded.steps.assign(129, crowded.steps[0]);
+    const MissionEvent event = crowded.events.at(0);
+    const MissionStep step = crowded.steps.at(0);
+    crowded.events.assign(129, event);
+    crowded.steps.assign(129, step);
     request.mission = crowded;
     const auto prepared = prepare_settings(request);
     REQUIRE(prepared.has_value());
