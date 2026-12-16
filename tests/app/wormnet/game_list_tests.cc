@@ -23,6 +23,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -31,6 +32,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -416,21 +418,23 @@ TEST_CASE("a local network full of games is read a part a frame", "[wormnet]") {
 
     GameList list(options);
     // The first frame asks, the host answers with all its games at once, and
-    // the frames after read them.
+    // the frames after read them. Loopback hands the answers over in its own
+    // time on some systems (macOS), so the list reads once they have had a
+    // moment to arrive; however they come, no frame reads more than its part.
     list.update(world.now);
     REQUIRE(wh::test::until([&] {
         world.host.update();
         return world.host.queries == 1;
     }));
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    std::size_t most_a_frame = 0;
     REQUIRE(wh::test::until([&] {
+        const std::size_t before = list.games().size();
         list.update(world.now);
-        return !list.games().empty();
-    }));
-    CHECK(list.games().size() == READ_A_FRAME);
-    REQUIRE(wh::test::until([&] {
-        list.update(world.now);
+        most_a_frame = std::max(most_a_frame, list.games().size() - before);
         return list.games().size() == GAMES;
     }));
+    CHECK(most_a_frame == READ_A_FRAME);
 }
 
 TEST_CASE("a connection that breaks gives its answer when the answer is whole, and none when it may be cut",
