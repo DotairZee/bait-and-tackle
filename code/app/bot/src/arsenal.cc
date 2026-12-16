@@ -561,8 +561,9 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, const Think
 
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     const bool replies = options.weigh_replies && options.judging == Judging::POSITION;
-    // The rope's turns first, within their share; the rest of the search
-    // weighs the best of them with its other plans.
+    // The rope's turns first, with frames of their own; the rest of the
+    // search keeps its whole budget and weighs the best of them with its
+    // other plans.
     RopeTurns ropes;
     if (options.rope && options.judging == Judging::POSITION) {
         ropes = rope_turns(
@@ -572,7 +573,6 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
 
     ThinkOptions searching = options;
     searching.most_frames = replies ? options.most_frames - (options.most_frames / REPLY_SHARE) : options.most_frames;
-    searching.most_frames -= ropes.frames;
     Search search(from, turn, searching);
     search.spent_before(ropes.tried, ropes.frames);
     for (Plan& plan : ropes.plans) {

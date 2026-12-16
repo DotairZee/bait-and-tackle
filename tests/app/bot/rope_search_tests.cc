@@ -246,13 +246,20 @@ TEST_CASE("the rope's search finds nothing for a team with no weapon to fire fro
     CHECK(none.tried == 0);
 }
 
-TEST_CASE("a thought with the rope weighs the rope's turns with its other plans, within its budget", "[rope]") {
+TEST_CASE(
+    "a thought with the rope weighs the rope's turns with its other plans, the rope's frames on top of its "
+    "budget",
+    "[rope]") {
     const LedgeMatch ledge;
     const Moment from = ledge.moment();
+    const RopeTurns ropes = rope_turns(from, ledge.match.turn, {.most_frames = TEST_BUDGET / ROPE_SHARE});
+    REQUIRE(ropes.frames > 0);
     const Thought thought = think(from, ledge.match.turn, {.most_frames = TEST_BUDGET, .rope = true});
     REQUIRE_FALSE(thought.plan.steps.empty());
-    CHECK(thought.frames >= TEST_BUDGET);
-    CHECK(thought.frames < TEST_BUDGET + (std::int64_t{4} * MOST_REHEARSAL_FRAMES) + ROUND_END_FRAMES);
+    // The rest of the search spends its whole budget, none of it taken by
+    // the rope's turns.
+    CHECK(thought.frames >= TEST_BUDGET + ropes.frames);
+    CHECK(thought.frames < TEST_BUDGET + ropes.frames + (std::int64_t{4} * MOST_REHEARSAL_FRAMES) + ROUND_END_FRAMES);
     const Rehearsed again = rehearse(from, thought.plan, ledge.match.turn);
     CHECK(again.checksum == thought.checksum);
     CHECK(again.after == thought.after);

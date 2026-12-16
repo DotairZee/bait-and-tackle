@@ -39,11 +39,14 @@ struct ThinkOptions {
     // whole arsenal, and do not pay for the frames.
     bool weigh_replies = false;
     // Judging by position, rope turns built a move at a time (rope_turns)
-    // are tried too, within a ROPE_SHARE of the frames.
+    // are tried too, with a ROPE_SHARE of the frames on top of the rest of
+    // the search's. Taken from the search instead, the share cost the bot
+    // its best shot on many turns in the expert replays' weapon fights.
     bool rope = false;
 };
 
-// The share of a thought's frames the rope's turns take: one in this many.
+// The rope's turns get this share of a thought's frames, besides the frames
+// the rest of the search has: one in this many.
 inline constexpr std::int64_t ROPE_SHARE = 3;
 
 // The share of a thought's frames the enemy's replies take: one in this many.
