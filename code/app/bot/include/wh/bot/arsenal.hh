@@ -39,9 +39,10 @@ struct ThinkOptions {
     // whole arsenal, and do not pay for the frames.
     bool weigh_replies = false;
     // Judging by position, rope turns built a move at a time (rope_turns)
-    // are tried too, with a ROPE_SHARE of the frames on top of the rest of
-    // the search's. Taken from the search instead, the share cost the bot
-    // its best shot on many turns in the expert replays' weapon fights.
+    // are tried too, after the rest of the search, with a ROPE_SHARE of the
+    // frames on top of its own. Taken from the search instead, the share
+    // cost the bot its best shot on many turns in the expert replays' weapon
+    // fights; tried first, a thought stopped late lost the weapons' plans.
     bool rope = false;
 };
 

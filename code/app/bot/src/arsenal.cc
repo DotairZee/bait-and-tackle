@@ -337,11 +337,14 @@ public:
 
     [[nodiscard]] std::size_t tried() const { return tried_.size() + tried_elsewhere_; }
 
-    // Plans tried and frames spent before the search, counted with its own.
-    void spent_before(std::size_t tried, std::int64_t frames) {
+    // Plans tried and frames spent outside the search, counted with its own.
+    void spent_elsewhere(std::size_t tried, std::int64_t frames) {
         tried_elsewhere_ += tried;
         frames_ += frames;
     }
+
+    // Frames to judge more plans with, on top of what is left of its own.
+    void allow(std::int64_t frames) { frames_left_ = std::max<std::int64_t>(frames_left_, 0) + frames; }
 
     [[nodiscard]] std::int64_t frames() const { return frames_; }
 
@@ -561,24 +564,9 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, const Think
 
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     const bool replies = options.weigh_replies && options.judging == Judging::POSITION;
-    // The rope's turns first, with frames of their own; the rest of the
-    // search keeps its whole budget and weighs the best of them with its
-    // other plans.
-    RopeTurns ropes;
-    if (options.rope && options.judging == Judging::POSITION) {
-        ropes = rope_turns(
-            from, turn,
-            {.most_frames = options.most_frames / ROPE_SHARE, .stop = options.stop, .judging = options.judging});
-    }
-
     ThinkOptions searching = options;
     searching.most_frames = replies ? options.most_frames - (options.most_frames / REPLY_SHARE) : options.most_frames;
     Search search(from, turn, searching);
-    search.spent_before(ropes.tried, ropes.frames);
-    for (Plan& plan : ropes.plans) {
-        search.judge({.plan = std::move(plan), .weapon = Weapon::NINJA_ROPE, .use = Use::ROPE, .moves = true});
-    }
-
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
     if (options.judging == Judging::POSITION) {
         if (std::vector<Candidate> moves = move_candidates(from.state, turn); !moves.empty()) {
@@ -609,6 +597,20 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
 
         for (Plan& plan : tries) {
             search.judge({.plan = std::move(plan), .weapon = base.weapon, .use = base.use});
+        }
+    }
+
+    // The rope's turns last, with frames of their own: a thought stopped
+    // before its end loses them rather than the weapons' plans. The best
+    // of them are weighed with the plans the search kept.
+    if (options.rope && options.judging == Judging::POSITION) {
+        RopeTurns ropes = rope_turns(
+            from, turn,
+            {.most_frames = options.most_frames / ROPE_SHARE, .stop = options.stop, .judging = options.judging});
+        search.spent_elsewhere(ropes.tried, ropes.frames);
+        search.allow(static_cast<std::int64_t>(ropes.plans.size()) * MOST_REHEARSAL_FRAMES);
+        for (Plan& plan : ropes.plans) {
+            search.judge({.plan = std::move(plan), .weapon = Weapon::NINJA_ROPE, .use = Use::ROPE, .moves = true});
         }
     }
 
