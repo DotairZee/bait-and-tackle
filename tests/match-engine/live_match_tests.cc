@@ -192,9 +192,9 @@ TEST_CASE("a copy of the match given the engine's timing phase sends its reports
         given.frame(input);
         fresh.frame(input);
         const bool reported = has(run.steps.back(), sim::TimingReport::ID);
-        reports += reported ? 1 : 0;
+        reports += reported ? 1U : 0U;
         CHECK(given_run.steps.back() == run.steps.back());
-        fresh_differs += has(fresh_run.steps.back(), sim::TimingReport::ID) != reported ? 1 : 0;
+        fresh_differs += has(fresh_run.steps.back(), sim::TimingReport::ID) != reported ? 1U : 0U;
     }
 
     CHECK(reports >= 3);
