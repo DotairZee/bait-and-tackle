@@ -255,13 +255,14 @@ Sounds that reach the queue or a slot in other ways.
 | every worm's frame lets the match's home-run slot go once it has played | `SoundSlotReleased`, worm_frame.cc |
 | the Scales of Justice: SCALES_OF_JUSTICE on the screen, priority 5, once the message has passed on | `receive_base`, manager.cc |
 | a dropped crate other than health, announced or not: SHOTGUN_RELOAD on the screen, priority 8, after the line | `drop_crate`, crate_drop.cc |
+| a mission's Nuclear Test event: INDIAN_ANTHEM on the screen, priority 8 | `run_event`, mission_script.cc |
+| a crate a mission puts on the ground: CRATE_POP at the crate, priority 2 | `spawn_crate`, crate.cc |
 | a target not placed while the worm does not keep the cursor, from logic version 469: WARNING_BEEP at the cursor, priority 8, nobody's | `target_chosen`, team.cc |
 
 ## 14. Not yet told
 
-- **Missions only, out of scope**: INDIAN_ANTHEM with the scheme's event queue,
-  CRATE_POP for a crate placed on the ground (only the missions place one) and
-  for a timed crate going off (a mission crate, message CRATE_BONUS).
+- **Missions only**: CRATE_POP for a timed crate going off (a mission crate,
+  message CRATE_BONUS).
 - **Interface sounds** (the pause menu, the console, the input state) and the
   warning beep and cursor sounds of the commands' makers: wh-controls' and the
   app's. The chat line's KEY_CLICK and KEY_ERASE (full volume) and its refusal's

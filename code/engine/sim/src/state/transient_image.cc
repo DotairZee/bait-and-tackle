@@ -23,6 +23,8 @@ void visit_fields(Fields& fields, const Visit& visit) {
     visit("sudden death begun", fields.sudden_death_begun);
     visit("aim levelled", fields.aim_levelled);
     visit("crate count", fields.crate_count);
+    visit("marked crates", fields.marked_crates);
+    visit("marked targets", fields.marked_targets);
     visit("weapon load", fields.weapon_load);
     visit("placement random", fields.placement_random);
     visit("collision cache shape", fields.collision_cache.shape);

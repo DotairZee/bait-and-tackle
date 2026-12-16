@@ -17,6 +17,7 @@ add_executable(wh-sim-tests
     manager/manager_sound_tests.cc
     manager/manager_tests.cc
     manager/manager_update_tests.cc
+    manager/mission_script_tests.cc
     manager/standings_tests.cc
     manager/scales_tests.cc
     manager/turn_end_tests.cc
@@ -48,6 +49,7 @@ add_executable(wh-sim-tests
     objects/timed_charge_tests.cc
     setup/landscape_setup_tests.cc
     setup/match_world_tests.cc
+    setup/mission_choice_tests.cc
     setup/setup_types_tests.cc
     setup/version_compat_flags_tests.cc
     setup/finalize_tests.cc

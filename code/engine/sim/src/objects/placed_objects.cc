@@ -18,17 +18,6 @@ namespace {
 
 using math::Fixed;
 
-// A placed mine: it sets off within 48 pixels any worm standing, moving,
-// jumping or swinging, explodes with strength 50 and waits for no arming.
-constexpr MineSettings PLACED_MINE{.trigger_radius = 48,
-                                   .arm_ms = 0,
-                                   .target_layers = 0x3C,
-                                   .fuse_ms = 0,
-                                   .unknown_1 = 0,
-                                   .unknown_2 = 100,
-                                   .strength = 50,
-                                   .unknown_3 = 0};
-
 // Every team's worms, as the roster counts them.
 std::int32_t worm_total(const SettingsBlock& settings) {
     std::int32_t total = 0;

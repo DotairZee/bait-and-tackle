@@ -6,6 +6,7 @@
 #include <manager/manager_frame.hh>
 #include <manager/manager_sound.hh>
 #include <manager/manager_update.hh>
+#include <manager/mission_script.hh>
 #include <manager/scales.hh>
 #include <manager/turn.hh>
 #include <match/handlers.hh>
@@ -404,7 +405,10 @@ void receive_base(Manager& manager, const Message& message, MatchDelivery& deliv
     case MessageId::STATUS_LINE: {
         const auto words = decode<StatusLineWords>(message);
         if (const auto slot = post_line(match, words.line.kind, words.line.clear != 0)) {
-            delivery.emit(LineQueued{.line = words.line, .text = words.text, .slot = *slot});
+            delivery.emit(LineQueued{.line = words.line,
+                                     .text = words.text,
+                                     .slot = *slot,
+                                     .script_text = script_text_of(match, words.text)});
         }
 
         return;

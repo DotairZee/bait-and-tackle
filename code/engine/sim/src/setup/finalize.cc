@@ -12,8 +12,11 @@
 #include <wh/sim/setup/weapon_table.hh>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace wh::sim::setup {
 
@@ -151,6 +154,33 @@ void reset_match_state(const SettingsBlock& settings, MatchState& match) {
     reset_presence(match);
 }
 
+// The mission's records, as many as the settings block counts, up to the
+// 128 of each it has room for.
+void read_mission_queues(const SettingsBlock& settings, MatchState& match) {
+    MatchSetup& setup = match.setup;
+    setup.mission_events.clear();
+    setup.mission_steps.clear();
+    const std::span<const std::uint8_t> records(settings.mission_queues);
+    const std::size_t events = std::min<std::size_t>(settings.event_queue_count, MISSION_QUEUE_LENGTH);
+    const std::size_t steps = std::min<std::size_t>(settings.setup_queue_count, MISSION_QUEUE_LENGTH);
+    if (events < settings.event_queue_count || steps < settings.setup_queue_count) {
+        match.unported.note("a mission queue longer than its records");
+    }
+
+    for (std::size_t index = 0; index < events; ++index) {
+        std::array<std::uint8_t, sizeof(MissionEvent)> bytes{};
+        std::ranges::copy(records.subspan(index * sizeof(MissionEvent), sizeof(MissionEvent)), bytes.begin());
+        setup.mission_events.push_back(std::bit_cast<MissionEvent>(bytes));
+    }
+
+    for (std::size_t index = 0; index < steps; ++index) {
+        std::array<std::uint8_t, sizeof(MissionStep)> bytes{};
+        std::ranges::copy(records.subspan(MISSION_STEPS_OFFSET + (index * sizeof(MissionStep)), sizeof(MissionStep)),
+                          bytes.begin());
+        setup.mission_steps.push_back(std::bit_cast<MissionStep>(bytes));
+    }
+}
+
 }  // namespace
 
 void finalize_match_data(BuiltMatch& match) {
@@ -173,6 +203,7 @@ void finalize_match_data(BuiltMatch& match) {
     }
 
     build_team_roster(settings, state);
+    read_mission_queues(settings, state);
     start_clocks(settings, state);
     fill_starting_bags(settings, state.data.random);
     reset_match_state(settings, state);

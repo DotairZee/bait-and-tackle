@@ -9,6 +9,7 @@
 // out of the comparison.
 #include <wh/sim/recording/recording.hh>
 #include <wh/sim/setup/finalize.hh>
+#include <wh/sim/state/mission_script.hh>
 #include <wh/sim/state/scheme.hh>
 #include <wh/sim/state/transient_image.hh>
 
@@ -340,6 +341,40 @@ TEST_CASE("finalizing seeds the generators and stocks the bags and the panel", "
     CHECK(state.transient.standings.alliances.count == 1);
     CHECK(state.data.teams.teams[0].total_health == 100);
     CHECK(state.settings.team_count == 1);
+}
+
+TEST_CASE("finalizing keeps a mission's records, as many as the settings count", "[setup][finalize]") {
+    const auto built = small_match(500);
+    SettingsBlock& settings = built->settings;
+    const MissionEvent event{.turn = 3, .code = ScriptCode::END_ROUND, .payload = {}};
+    MissionStep step{.code = ScriptCode::SHOW_TEXT, .payload = {}};
+    step.payload[0] = 'A';
+    const auto event_bytes = std::bit_cast<std::array<std::uint8_t, sizeof(MissionEvent)>>(event);
+    const auto step_bytes = std::bit_cast<std::array<std::uint8_t, sizeof(MissionStep)>>(step);
+    std::ranges::copy(event_bytes, settings.mission_queues.begin() + sizeof(MissionEvent));
+    std::ranges::copy(step_bytes, settings.mission_queues.begin() + MISSION_STEPS_OFFSET);
+    settings.event_queue_count = 2;
+    settings.setup_queue_count = 1;
+    finalize_match_data(*built);
+    const MatchSetup& setup = built->state.setup;
+    CHECK(setup.mission_events == std::vector{MissionEvent{}, event});
+    CHECK(setup.mission_steps == std::vector{step});
+    CHECK(built->state.unported.parts.empty());
+
+    // A count past the 128 records keeps the 128, and is noted.
+    const auto longer = small_match(500);
+    longer->settings.event_queue_count = 200;
+    longer->settings.setup_queue_count = 129;
+    finalize_match_data(*longer);
+    CHECK(longer->state.setup.mission_events.size() == MISSION_QUEUE_LENGTH);
+    CHECK(longer->state.setup.mission_steps.size() == MISSION_QUEUE_LENGTH);
+    CHECK(std::ranges::contains(longer->state.unported.parts,
+                                std::string_view("a mission queue longer than its records")));
+    const auto steps = small_match(500);
+    steps->settings.setup_queue_count = 129;
+    finalize_match_data(*steps);
+    CHECK(std::ranges::contains(steps->state.unported.parts,
+                                std::string_view("a mission queue longer than its records")));
 }
 
 TEST_CASE("more than ten alliances leave the weapon table unbuilt and are noted", "[setup][finalize]") {

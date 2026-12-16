@@ -83,6 +83,7 @@ add_library(wh-sim STATIC
     include/wh/sim/setup/match_objects.hh
     include/wh/sim/setup/match_request.hh
     include/wh/sim/setup/match_world.hh
+    include/wh/sim/setup/mission_choice.hh
     include/wh/sim/setup/next_round.hh
     include/wh/sim/setup/participant_rules.hh
     include/wh/sim/setup/player_choice.hh
@@ -124,6 +125,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/match_cursor.hh
     include/wh/sim/state/match_data.hh
     include/wh/sim/state/match_setup.hh
+    include/wh/sim/state/mission_script.hh
     include/wh/sim/state/match_state.hh
     include/wh/sim/state/match_transient.hh
     include/wh/sim/state/mine.hh
@@ -179,6 +181,8 @@ add_library(wh-sim STATIC
     src/manager/manager_sound.hh
     src/manager/manager_update.cc
     src/manager/manager_update.hh
+    src/manager/mission_script.cc
+    src/manager/mission_script.hh
     src/manager/reaction_marks.cc
     src/manager/reaction_marks.hh
     src/manager/scales.cc
@@ -239,6 +243,7 @@ add_library(wh-sim STATIC
     src/setup/match_bags.hh
     src/setup/match_objects.cc
     src/setup/match_world.cc
+    src/setup/mission_choice.cc
     src/setup/next_round.cc
     src/setup/participant_rules.cc
     src/setup/participant_traits.cc

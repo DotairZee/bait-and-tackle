@@ -6,6 +6,7 @@
 
 #include <wh/sim/messages/status_line.hh>
 
+#include <array>
 #include <cstdint>
 
 namespace wh::sim {
@@ -14,6 +15,8 @@ struct LineQueued {
     StatusLine line{};       // the message's own words
     LineText text{};        // the line's words, as keys for the frontend
     std::uint32_t slot = 0;  // its place in the queue (transient.lines)
+    // A SCRIPT_TEXT line's words, in the game's code page, ending in a NUL.
+    std::array<std::uint8_t, 128> script_text{};
     friend bool operator==(const LineQueued&, const LineQueued&) = default;
 };
 

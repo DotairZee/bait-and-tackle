@@ -181,17 +181,45 @@ TEST_CASE("a team's weapons crate is thrown up from layer 12 without a parachute
     CHECK(entity.layer == Layer::UNKNOWN_12);
 }
 
-TEST_CASE("a crate placed on the ground, one a mission counts, or one without a launcher is reported", "[crate]") {
-    Yard placed;
-    placed.spawn_at(20, 10, CrateKind::WEAPON, CrateEntry::PLACED);
-    CHECK(noted(placed.state, "a crate placed on the ground"));
-    Yard counted;
+TEST_CASE("a crate placed on the ground goes down to it and stands there", "[crate]") {
+    Yard yard;
+    yard.state.data.frame.water_level = 60;
+    yard.solid(0, 40, 64, 64);
+    const ObjectId id = yard.spawn_at(20, 10, CrateKind::WEAPON, CrateEntry::PLACED);
+    const EntityBlock& entity = yard.crate(id).entity.block;
+    CHECK(entity.y == Fixed::from_int(39));
+    CHECK(yard.crate_state(id) == CrateState::FALLING);
+    CHECK(entity.speed_scale == Fixed::from_int(1));
+    CHECK_FALSE(noted(yard.state, "a crate placed on the ground"));
+
+    // With no ground it stops at the water.
+    Yard open;
+    open.state.data.frame.water_level = 30;
+    CHECK(open.crate(open.spawn_at(20, 10, CrateKind::WEAPON, CrateEntry::PLACED)).entity.block.y ==
+          Fixed::from_int(29));
+}
+
+TEST_CASE("a mission counts its marked crates and targets while they are on the map", "[crate]") {
+    Yard yard;
+    yard.state.data.handles.free_slots[1] = 10;
+    yard.state.data.handles.free_slots[2] = 11;
+    yard.state.data.handles.free_slot_count = 3;
     CrateContents contents{};
     contents.counted = 1;
-    const ObjectId id = counted.spawn(contents);
-    CHECK(noted(counted.state, "a crate a mission counts, as it is made"));
-    counted.with_delivery([&](MatchDelivery& delivery) { remove_crate(delivery, id); });
-    CHECK(noted(counted.state, "a crate a mission counts, as it goes"));
+    const ObjectId crate = yard.spawn(contents);
+    contents.kind = CrateKind::TIMED;
+    const ObjectId target = yard.spawn(contents);
+    contents.counted = 0;
+    yard.spawn(contents);
+    CHECK(yard.state.transient.marked_crates == 1);
+    CHECK(yard.state.transient.marked_targets == 1);
+    yard.with_delivery([&](MatchDelivery& delivery) { remove_crate(delivery, target); });
+    CHECK(yard.state.transient.marked_targets == 0);
+    yard.with_delivery([&](MatchDelivery& delivery) { remove_crate(delivery, crate); });
+    CHECK(yard.state.transient.marked_crates == 0);
+}
+
+TEST_CASE("a crate without a launcher is reported", "[crate]") {
     Yard bare;
     bare.state.objects.remove(bare.launcher);
     CHECK(bare.spawn_at(20, 10) == NO_OBJECT);

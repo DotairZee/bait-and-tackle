@@ -146,6 +146,7 @@ void read_turns(const SettingsBlock& block, Settings& settings) {
         settings.participant_versions[participant] = block.participants[participant].engine_version;
     }
 
+    settings.placed_mine_fuse = block.placed_mine_fuse;
     settings.event_queue_count = block.event_queue_count;
     settings.setup_queue_count = block.setup_queue_count;
 }

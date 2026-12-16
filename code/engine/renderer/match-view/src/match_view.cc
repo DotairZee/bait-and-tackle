@@ -8,9 +8,11 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -81,8 +83,17 @@ void MatchView::on_event(const sim::MatchEvent& event, BoardTexts& texts) {
     shake_.on_event(event);
 
     if (const auto* joined = std::get_if<sim::LineQueued>(&event)) {
-        if (const auto stored = join_board_line(board_lines_, *joined, texts.text(joined->text));
-            !stored && !board_line_refusal_) {
+        // A mission's own line brings its words; the others are formatted
+        // from their keys.
+        std::string words;
+        if (joined->text.kind == sim::LineTextKind::SCRIPT_TEXT) {
+            const auto end = std::ranges::find(joined->script_text, std::uint8_t{0});
+            words.assign(joined->script_text.begin(), end);
+        } else {
+            words = texts.text(joined->text);
+        }
+
+        if (const auto stored = join_board_line(board_lines_, *joined, words); !stored && !board_line_refusal_) {
             board_line_refusal_ = stored.error();
         }
     } else if (const auto* embers = std::get_if<sim::EmbersThrown>(&event)) {

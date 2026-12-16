@@ -113,6 +113,7 @@ Settings settings_at_offsets(std::span<const std::uint8_t> block) {
     settings.hidden_crates = flag(0xD9A0);
     settings.dud_mines = flag(0xD929);
     settings.max_mines = at<std::uint32_t>(block, 0xD990);
+    settings.placed_mine_fuse = signed_byte(0xD934);
     settings.max_fires = at<std::uint32_t>(block, 0xD994);
     settings.fire_turn_cooling = at<std::int32_t>(block, 0xD998);
     settings.fire_burn_cooling = byte(0xD99C);

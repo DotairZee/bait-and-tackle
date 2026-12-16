@@ -48,6 +48,9 @@ enum class LineTextKind : std::int32_t {
     // The weapons a crate gave: `number` of weapon `id`, or its name alone
     // when `shown` is 0.
     WEAPONS_TAKEN = 5,
+    // A mission's own text: the SHOW_TEXT entry `id` of the event queue
+    // (`number` 0) or of the setup queue (1). LineQueued carries its words.
+    SCRIPT_TEXT = 6,
 };
 
 // How the status line writes a line's number: as digits, or as the

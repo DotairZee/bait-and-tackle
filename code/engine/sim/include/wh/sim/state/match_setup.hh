@@ -8,6 +8,7 @@
 
 #include <wh/math/fixed.hh>
 #include <wh/sim/state/landscape.hh>
+#include <wh/sim/state/mission_script.hh>
 #include <wh/sim/state/weapon_def.hh>
 
 #include <array>
@@ -204,6 +205,11 @@ struct MatchSetup {
     // pickups queue the chime and the line. wh::match_setup::set_up_match sets
     // it from the game's folders.
     std::array<bool, 6> russian_speech{};
+    // A mission's script: the event queue's entries and the setup queue's
+    // steps, read from the settings block's records, as many as its counts
+    // say up to 128 of each.
+    std::vector<MissionEvent> mission_events;
+    std::vector<MissionStep> mission_steps;
 
     friend bool operator==(const MatchSetup&, const MatchSetup&) = default;
 };

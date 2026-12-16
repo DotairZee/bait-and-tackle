@@ -6,6 +6,7 @@
 
 #include <wh/sim/setup/alliance_choice.hh>
 #include <wh/sim/setup/host_switches.hh>
+#include <wh/sim/setup/mission_choice.hh>
 #include <wh/sim/setup/player_choice.hh>
 #include <wh/sim/setup/team_choice.hh>
 #include <wh/sim/state/settings_block.hh>
@@ -63,6 +64,8 @@ struct MatchRequest {
     std::uint32_t rolling_seed = 0;  // as the header stores it
     MapRequest map;
     HostSwitches host;
+    // A mission's or a training lesson's settings (header kinds 2 and 3).
+    std::optional<MissionChoice> mission;
 
     friend bool operator==(const MatchRequest&, const MatchRequest&) = default;
 };

@@ -69,6 +69,8 @@ static_assert(sizeof(ShuffleBag) == 0x194);
 enum class GameState : std::uint32_t {
     PLAYING = 0,
     OVER = 4,
+    // A mission's script ended the round (its END_ROUND entry).
+    ENDED_BY_SCRIPT = 5,
     FAULT = 6,
     PLAYBACK_SETTLED = 8,
 };

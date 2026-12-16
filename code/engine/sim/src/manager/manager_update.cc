@@ -7,6 +7,7 @@
 #include <manager/crate_drop.hh>
 #include <manager/lines.hh>
 #include <manager/manager_sound.hh>
+#include <manager/mission_script.hh>
 #include <manager/standings.hh>
 #include <manager/turn.hh>
 #include <match/camera.hh>
@@ -660,17 +661,16 @@ bool before_next_turn(Manager& manager, MatchDelivery& delivery) {
     // turn's update looked at it has returned (0x5605xx).
     assert(no_lines_queued(match));
 
+    // A mission's script: an entry of the event queue takes the frame;
+    // without one the setup queue runs when its call is pending.
     if (!worm_awaits_placement(match)) {
-        if (turn.event_queue_index < settings.event_queue_count) {
-            match.unported.note("the scheme's event queue");
+        if (run_event_step(manager, delivery)) {
+            return true;
         }
 
         if (turn.setup_queue_call_pending != 0) {
             turn.setup_queue_call_pending = 0;
-
-            if (turn.setup_queue_index < settings.setup_queue_count) {
-                match.unported.note("the scheme's setup queue");
-            }
+            static_cast<void>(run_setup_queue(manager, delivery));
         }
     }
 
@@ -727,8 +727,8 @@ void update_turn(Manager& manager, MatchDelivery& delivery) {
         turn.drop_falling = 0;
     }
 
-    if (turn.team != 0 && turn.setup_queue_index < settings.setup_queue_count) {
-        match.unported.note("the scheme's setup queue");
+    if (turn.team != 0) {
+        static_cast<void>(run_setup_queue(manager, delivery));
     }
 
     if (match.data.frame.physics_countdown != 0) {

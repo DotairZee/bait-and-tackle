@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The pre-match in the recording's reader's order, up to the land: the
 // worker's stores, the match's teams and scheme setup, the scheme's expansion,
-// the alliances, the weapon rows and the seed roll.
+// the alliances, the weapon rows and the seed roll; for a mission, its
+// choice in place of the last four.
 #pragma once
 
 #include <wh/sim/setup/match_request.hh>

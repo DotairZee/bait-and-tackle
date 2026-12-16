@@ -944,14 +944,14 @@ TEST_CASE("a dropped crate stops falling once the physics has settled", "[manage
     CHECK(turn.drop_falling == 0u);
 }
 
-TEST_CASE("the scheme's setup queue is noted while a turn runs", "[manager update]") {
-    for (const auto& [index, queued] : {std::pair{1, true}, std::pair{2, false}}) {
-        TestMatch match = turn_match();
-        match.state.settings.setup_queue_count = 2;
-        match.manager().turn.setup_queue_index = index;
-        update(match);
-        CHECK(noted(match.state, "the scheme's setup queue") == queued);
-    }
+TEST_CASE("a mission's setup queue runs while a turn runs", "[manager update]") {
+    TestMatch match = turn_match();
+    match.state.setup.mission_steps = {MissionStep{.code = ScriptCode::WAIT_FOR_TURN},
+                                       MissionStep{.code = ScriptCode::WAIT_FOR_CRATES}};
+    match.state.settings.setup_queue_count = 2;
+    match.state.transient.marked_crates = 1;
+    update(match);
+    CHECK(match.manager().turn.setup_queue_index == 1);
 }
 
 TEST_CASE("the round's end during a turn ends the turn", "[manager update]") {
@@ -1718,30 +1718,25 @@ TEST_CASE("drops after a shot that find the map full leave the next turn to star
     CHECK(match.manager().turn.team == 1u);
 }
 
-TEST_CASE("the scheme's event and setup queues are noted between turns", "[manager update]") {
+TEST_CASE("between turns a mission's event takes the frame, and the setup queue's call runs it", "[manager update]") {
     TestMatch match = between_turns();
-    match.state.settings.event_queue_count = 2;
-    match.state.settings.setup_queue_count = 2;
-    match.manager().turn.setup_queue_call_pending = 1;
+    match.state.setup.mission_events = {MissionEvent{.turn = 0, .code = ScriptCode::SET_FLAG}};
+    match.state.settings.event_queue_count = 1;
+    match.state.setup.mission_steps = {MissionStep{.code = ScriptCode::WAIT_FOR_TURN}};
+    match.state.settings.setup_queue_count = 1;
+    ManagerTurnBlock& turn = match.manager().turn;
+    turn.setup_queue_call_pending = 1;
     update(match);
-    CHECK(noted(match.state, "the scheme's event queue"));
-    CHECK(noted(match.state, "the scheme's setup queue"));
-    CHECK(match.manager().turn.setup_queue_call_pending == 0u);
-    CHECK(match.manager().turn.team == 1u);
+    CHECK(turn.event_queue_index == 1);
+    CHECK(turn.setup_queue_blocked == 1u);
+    CHECK(turn.setup_queue_call_pending == 1u);
+    CHECK(turn.team == 0u);
 
-    // Queues worked through, or no call pending, note nothing.
-    for (const auto& [index, pending] : {std::pair{2, 1u}, std::pair{0, 0u}}) {
-        TestMatch done = between_turns();
-        done.state.settings.event_queue_count = 2;
-        done.state.settings.setup_queue_count = 2;
-        ManagerTurnBlock& turn = done.manager().turn;
-        turn.event_queue_index = 2;
-        turn.setup_queue_index = index;
-        turn.setup_queue_call_pending = pending;
-        update(done);
-        CHECK_FALSE(noted(done.state, "the scheme's event queue"));
-        CHECK_FALSE(noted(done.state, "the scheme's setup queue"));
-    }
+    // The flag holds the setup queue; the next turn starts.
+    update(match);
+    CHECK(turn.setup_queue_call_pending == 0u);
+    CHECK(turn.setup_queue_index == 0);
+    CHECK(turn.team == 1u);
 }
 
 TEST_CASE("the match's first turn is announced, under the missions' rule 3 with a line", "[manager update]") {

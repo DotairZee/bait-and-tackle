@@ -23,7 +23,8 @@ enum class CrateEntry : std::int32_t {
 
 // A crate of `contents` under the launcher, at
 // the contents' drop point or, inside the landscape there, 16 pixels at
-// a time higher. Returns no_object without a launcher.
+// a time higher; one PLACED then goes down to the ground below. A crate the
+// mission counts joins its tally. Returns no_object without a launcher.
 ObjectId spawn_crate(MatchDelivery& delivery, const CrateContents& contents, CrateEntry entry);
 
 // Hidden contents are drawn now, from the crate's choices by
@@ -31,7 +32,7 @@ ObjectId spawn_crate(MatchDelivery& delivery, const CrateContents& contents, Cra
 void reveal_contents(Crate& crate, MatchState& match);
 
 // The crate goes; its handle goes back and it no longer counts
-// against the scheme's limit.
+// against the scheme's limit, nor in the mission's tally.
 void remove_crate(MatchDelivery& delivery, ObjectId crate_id);
 
 // The kind of crate a weapon goes in: the utilities, 62 to 70, in a

@@ -250,6 +250,10 @@ struct MatchTransient {
     std::uint32_t sudden_death_begun = 0;
     // Crates on the map; past the scheme's limit no more fall.
     std::int32_t crate_count = 0;
+    // The crates and the targets on the map that a mission counts (its
+    // "Marked" ones): the setup queue's waits end when they are all gone.
+    std::int32_t marked_crates = 0;
+    std::int32_t marked_targets = 0;
     // What the weapons' objects in flight weigh: 7 a projectile, 2 a
     // type-16 entity. A launcher fires only while the load stays at or
     // under 700.

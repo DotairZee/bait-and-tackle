@@ -3,6 +3,7 @@
 
 #include <wh/sim/setup/alliance_order.hh>
 #include <wh/sim/setup/alliance_weapon_rows.hh>
+#include <wh/sim/setup/mission_choice.hh>
 #include <wh/sim/setup/scheme_expansion.hh>
 #include <wh/sim/setup/team_selection.hh>
 #include <wh/sim/setup/worker_stores.hh>
@@ -16,6 +17,13 @@ std::expected<PreMatch, SetupStop> prepare_settings(const MatchRequest& request)
     PreMatch match = begin_pre_match(request);
     if (auto built = build_teams_and_scheme(request, match); !built) {
         return std::unexpected(built.error());
+    }
+
+    // A mission's settings come from its choice, in place of the scheme's
+    // expansion, the alliances, the weapon rows and the seed roll.
+    if (request.mission) {
+        apply_mission(*request.mission, match);
+        return match;
     }
 
     if (auto expanded = expand_scheme(request, match); !expanded) {

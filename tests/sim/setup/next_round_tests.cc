@@ -154,7 +154,7 @@ TEST_CASE("a round without a winner that counts goes on to the next", "[next rou
     }
 
     RoundResults results = won_by(1);
-    results.end_state = EndState::UNKNOWN_5;
+    results.end_state = EndState::ENDED_BY_SCRIPT;
     CHECK(count_round(played(), *match, results).value().outcome == RoundOutcome::NEXT_ROUND);
     CHECK(count_round(played(), *match, results).value().request != played());
 }

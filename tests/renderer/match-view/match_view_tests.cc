@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -170,6 +171,16 @@ TEST_CASE("the HUD draws the clock, the board and the panel in the manager's ord
     CHECK(images[2] == ImageId{fakes::NAME_IDS + 1});
     CHECK(pictures.board.texts.front() == "line 7");
     CHECK(pictures.panel.names.front() == "Red");
+}
+
+TEST_CASE("a mission's line shows its own words on the board", "[match-view]") {
+    fakes::MatchFixture fixture;
+    MatchView view = view_of(fixture);
+    sim::LineQueued line{.line = {.kind = -23}, .text = {.kind = sim::LineTextKind::SCRIPT_TEXT}, .slot = 0};
+    constexpr std::string_view WORDS = "Collect the crate";
+    std::ranges::copy(WORDS, line.script_text.begin());
+    view.on_event(line, fixture.texts);
+    CHECK(view.board_lines()[0].text == WORDS);
 }
 
 TEST_CASE("a front end's own HUD leaves the clock, the board and the panel undrawn, worked out as ever",

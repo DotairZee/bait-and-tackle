@@ -44,7 +44,7 @@ enum class EndState : std::int32_t {
     DRAW = 2,
     ROUND_OVER = 3,
     GAME_OVER = 4,
-    UNKNOWN_5 = 5,
+    ENDED_BY_SCRIPT = 5,  // a mission's script ended the round
     FAULT = 6,
     UNKNOWN_7 = 7,
     PLAYBACK_SETTLED = 8,

@@ -365,6 +365,9 @@ struct Settings {
     bool drops_past_shot_limit = false;
     // SettingsBlock::max_mines: how many mines the match keeps at once.
     std::uint32_t max_mines = 0;
+    // SettingsBlock::placed_mine_fuse: a placed mine's fuse in seconds, or
+    // below 0 one drawn up to three seconds.
+    std::int8_t placed_mine_fuse = 0;
     // SettingsBlock::max_fires: how many fires the match keeps at once.
     std::uint32_t max_fires = 0;
     // SettingsBlock::fire_turn_cooling: a lasting fire's heat lost at each

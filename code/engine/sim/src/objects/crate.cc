@@ -310,6 +310,26 @@ void hit_by_explosion(Crate& crate, const Message& message, MatchDelivery& deliv
     }
 }
 
+// A crate set on the ground: from where it came out of the landscape it goes
+// down a pixel at a time while it fits, as far as the water, and stays at
+// the last place it fitted.
+void settle_on_ground(MatchState& match, ObjectId self, EntityBlock& entity) {
+    Fixed y = entity.y;
+    while (y.whole() < match.data.frame.water_level &&
+           find_collision(match, self, entity.x, y, entity.shape, entity.collides_with) == NO_OBJECT) {
+        entity.y = y;
+        entity.resting = std::min(entity.resting, 0);
+        y += Fixed::from_int(1);
+    }
+    // A puff of particles where it stops: drawing.
+}
+
+// The mission's tally a crate is counted in: the targets', or the other
+// crates'.
+std::int32_t& marked_tally(MatchState& match, const CrateContents& contents) {
+    return contents.kind == CrateKind::TIMED ? match.transient.marked_targets : match.transient.marked_crates;
+}
+
 }  // namespace
 
 ObjectId spawn_crate(MatchDelivery& delivery, const CrateContents& contents, CrateEntry entry) {
@@ -373,25 +393,23 @@ ObjectId spawn_crate(MatchDelivery& delivery, const CrateContents& contents, Cra
         change_layer(match, id, Layer::UNKNOWN_12);
         queue_sound_of(delivery, id, entity, ids::EffectSample::DONOR_CARD_APPEARS, DONOR_CARD_SOUND_PRIORITY);
     } else {
-        switch (entry) {
-        case CrateEntry::DROPPED:
+        if (entry == CrateEntry::DROPPED) {
             queue_sound_of(delivery, id, entity, ids::EffectSample::TELEPORT, CRATE_SOUND_PRIORITY);
             set_state(placed, CrateState::DROPPING);
-            break;
-        case CrateEntry::PARACHUTE:
+        } else if (entry == CrateEntry::PARACHUTE) {
             queue_sound_of(delivery, id, entity, ids::EffectSample::AIR_STRIKE, CRATE_SOUND_PRIORITY);
             set_state(placed, CrateState::PARACHUTE);
-            break;
-        default:
-            match.unported.note("a crate placed on the ground");
-            break;
+        } else {
+            settle_on_ground(match, id, entity);
+            queue_sound_of(delivery, id, entity, ids::EffectSample::CRATE_POP, CRATE_SOUND_PRIORITY);
+            set_state(placed, CrateState::FALLING);
         }
     }
 
     record_focus(match, entity.x, entity.y, FocusReason::MOVING_OBJECT);
     // Its place in the crate registry and its effects are drawing.
     if (block.contents.counted != 0) {
-        match.unported.note("a crate a mission counts, as it is made");
+        ++marked_tally(match, block.contents);
     }
 
     return id;
@@ -429,7 +447,7 @@ void remove_crate(MatchDelivery& delivery, ObjectId crate_id) {
     MatchState& match = delivery.context();
     const Crate& crate = match.objects.get<Crate>(crate_id);
     if (crate.block.contents.counted != 0) {
-        match.unported.note("a crate a mission counts, as it goes");
+        --marked_tally(match, crate.block.contents);
     }
 
     release_handle(match, crate.block.handle_slot);

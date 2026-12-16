@@ -11,6 +11,18 @@
 
 namespace wh::sim {
 
+// A placed mine (the scheme's, or a mission's): it sets off within 48 pixels
+// any worm standing, moving, jumping or swinging, explodes with strength 50
+// and waits for no arming. Its fuse is the placer's.
+inline constexpr MineSettings PLACED_MINE{.trigger_radius = 48,
+                                          .arm_ms = 0,
+                                          .target_layers = 0x3C,
+                                          .fuse_ms = 0,
+                                          .unknown_1 = 0,
+                                          .unknown_2 = 100,
+                                          .strength = 50,
+                                          .unknown_3 = 0};
+
 // A mine under `owner` (the projectiles' listener) from its
 // weapon's words and its launch. `settle` drops it to the ground below its
 // place and tilts it with the slope; `never_dud` is a laid mine's. It takes
