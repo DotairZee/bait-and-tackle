@@ -150,6 +150,64 @@ TEST_CASE("judged by position, a turn counts where its worm stands, and a shot t
     CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn) == (std::int64_t{10} * 5) + standing);
 }
 
+TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to its death, and a kill for more",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    const wh::sim::MatchState& state = match.live->state();
+    const std::int64_t standing = position_value(state, match.turn);
+    const std::uint32_t enemy = match.turn.team == 1 ? 2 : 1;
+    const std::size_t first = (enemy - 1) * std::size_t{MOST_WORMS};
+    const std::int32_t health = health_of(state, enemy, 1);
+    REQUIRE(health > 0);
+
+    // The enemy's first worm lost 5 points of its health.
+    Before hurt = before_of(state, Weapon::BAZOOKA);
+    hurt.health[enemy - 1] += 5;
+    hurt.worm_health[first] += 5;
+    CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn) == (std::int64_t{10} * 5) + standing);
+    CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn, Judging::POSITION, Difficulty::HARD) ==
+          (std::int64_t{10} * 5) + (FINISH_VALUE * 5 / (health + 5)) + (standing / 2));
+
+    // A worm of the enemy's with 10 points left was killed: all its health
+    // was taken.
+    const std::size_t last = first + MOST_WORMS - 1;
+    REQUIRE(state.data.teams.team_count >= enemy);
+    REQUIRE(health_of(state, enemy, MOST_WORMS) <= 0);
+    Before killed = before_of(state, Weapon::BAZOOKA);
+    killed.health[enemy - 1] += 10;
+    killed.alive[enemy - 1] += 1;
+    killed.worm_health[last] = 10;
+    CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn) == (std::int64_t{10} * 10) + 400 + standing);
+    CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn, Judging::POSITION, Difficulty::HARD) ==
+          (std::int64_t{10} * 10) + 400 + FINISH_VALUE + HARD_KILLED + (standing / 2));
+
+    // The team's own worms are no worms to finish.
+    Before own = before_of(state, Weapon::SKIP_GO);
+    own.worm_health[(match.turn.team - 1) * std::size_t{MOST_WORMS}] += 5;
+    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, Judging::POSITION, Difficulty::HARD) == standing / 2);
+}
+
+TEST_CASE("on Easy a turn plays one of the better rough plans, never refined, with a slip, the same each time",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const Thought medium = think(from, match.turn, {.most_frames = TEST_BUDGET});
+    const Thought easy = think(from, match.turn, {.most_frames = TEST_BUDGET, .difficulty = Difficulty::EASY});
+    REQUIRE_FALSE(easy.plan.steps.empty());
+    CHECK(easy.plans_tried < medium.plans_tried);
+    CHECK(easy.frames < medium.frames);
+    // The slip is one of tuning's steps, which the plan's words name.
+    if (easy.value > 0) {
+        CHECK(easy.plan.words.contains("; "));
+    }
+
+    const Rehearsed again = rehearse(from, easy.plan, match.turn);
+    CHECK(again.checksum == easy.checksum);
+    const Thought twice = think(from, match.turn, {.most_frames = TEST_BUDGET, .difficulty = Difficulty::EASY});
+    CHECK(twice.plan.words == easy.plan.words);
+    CHECK(twice.value == easy.value);
+}
+
 TEST_CASE("each turn that only moves the worm plays to its end, and a walk takes the worm along", "[arsenal]") {
     const testing::BotMatch match;
     const Moment from = match.moment();

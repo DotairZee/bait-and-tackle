@@ -20,13 +20,6 @@
 
 namespace wh::bot {
 
-namespace {
-
-// A team's worms at most.
-constexpr std::uint32_t MOST_WORMS = 8;
-
-}  // namespace
-
 [[nodiscard]] bool replay_due(const wh::sim::MatchState& state) {
     return state.transient.sync.replay_requested != 0 || state.transient.sync.replaying != 0;
 }
@@ -151,6 +144,17 @@ Place place_of(const sim::Worm& worm) { return {.x = worm.entity.block.x.whole()
         }
 
         all.push_back(total);
+    }
+
+    return all;
+}
+
+std::vector<std::int32_t> worm_healths(const sim::MatchState& state) {
+    std::vector<std::int32_t> all;
+    for (std::uint32_t team = 1; team <= state.data.teams.team_count; ++team) {
+        for (std::uint32_t slot = 1; slot <= MOST_WORMS; ++slot) {
+            all.push_back(std::max(health_of(state, team, slot), 0));
+        }
     }
 
     return all;

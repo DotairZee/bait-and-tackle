@@ -7,7 +7,8 @@
 // hands. The replay then plays on as its player played it. Each turn is
 // written as one line of JSON beside what the player did:
 //
-//   wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] OUT-DIR FILE.WAgame|DIRECTORY...
+//   wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] [--difficulty LEVEL]
+//                OUT-DIR FILE.WAgame|DIRECTORY...
 //
 // OUT-DIR/NAME.jsonl gets a line for each turn: the turn's number (counted
 // as wh-sim-replay --facts counts them), its team and worm, the teams'
@@ -16,9 +17,11 @@
 // it was worth, and the teams' health its rehearsal left. --think is the
 // rehearsed frames a turn's thought takes, in thousands: 250 (the app's
 // budget) by default. With --rope the bot tries rope turns built a move at
-// a time too (wh::bot::ThinkOptions::rope). The game's folder is
+// a time too (wh::bot::ThinkOptions::rope). --difficulty is easy, medium
+// (the default) or hard (wh::bot::Difficulty). The game's folder is
 // --game-dir's, else the current folder.
 #include <wh/bot/arsenal.hh>
+#include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
@@ -147,11 +150,13 @@ private:
 // written once the next turn starts, with what the player left.
 class TurnThinker {
 public:
-    TurnThinker(std::ofstream& out, std::int64_t think_frames, std::size_t most_turns, bool rope)
+    TurnThinker(std::ofstream& out, std::int64_t think_frames, std::size_t most_turns, bool rope,
+                wh::bot::Difficulty difficulty)
         : out_(out)
         , think_frames_(think_frames)
         , most_turns_(most_turns)
-        , rope_(rope) {}
+        , rope_(rope)
+        , difficulty_(difficulty) {}
 
     void after_step(const wh::sim::MatchState& state, const Players& players) {
         ++step_;
@@ -185,7 +190,8 @@ private:
                                      .now_ms = step_ * wh::bot::FRAME_MS,
                                      .timing = {},
                                      .online = state.setup.network};
-        const wh::bot::Thought thought = wh::bot::think(moment, turn_, {.most_frames = think_frames_, .rope = rope_});
+        const wh::bot::Thought thought =
+            wh::bot::think(moment, turn_, {.most_frames = think_frames_, .rope = rope_, .difficulty = difficulty_});
         pending_ = std::format(
             R"({{"turn":{},"team":{},"worm":{},"step":{},"before":{},"bot":{{"weapon":{},"plan":{},"value":{},"after":{},"plans":{},"frames":{}}})",
             number_, turn_.team, turn_.worm, step_, list(wh::bot::healths(state)), std::to_underlying(thought.weapon),
@@ -207,6 +213,7 @@ private:
     std::int64_t think_frames_;
     std::size_t most_turns_;
     bool rope_;
+    wh::bot::Difficulty difficulty_;
     std::uint64_t step_ = 0;
     std::size_t number_ = 0;
     std::size_t thought_turns_ = 0;
@@ -291,6 +298,7 @@ int main(int argc, char** argv) {
     std::int64_t think_thousands = DEFAULT_THINK_THOUSANDS;
     std::size_t most_turns = SIZE_MAX;
     bool rope = false;
+    wh::bot::Difficulty difficulty = wh::bot::Difficulty::MEDIUM;
     std::vector<fs::path> paths;
     bool understood = true;
     for (std::size_t index = 0; index < arguments.size(); ++index) {
@@ -298,6 +306,12 @@ int main(int argc, char** argv) {
         const bool valued = index + 1 < arguments.size();
         if (argument == "--rope") {
             rope = true;
+        } else if (argument == "--difficulty" && valued) {
+            const std::string_view level = arguments[++index];
+            understood = understood && (level == "easy" || level == "medium" || level == "hard");
+            difficulty = level == "easy"   ? wh::bot::Difficulty::EASY
+                         : level == "hard" ? wh::bot::Difficulty::HARD
+                                           : wh::bot::Difficulty::MEDIUM;
         } else if (argument == "--game-dir" && valued) {
             game_dir = arguments[++index];
         } else if (argument == "--think" && valued) {
@@ -315,8 +329,8 @@ int main(int argc, char** argv) {
 
     if (!understood || paths.size() < 2) {
         std::println(std::cerr,
-                     "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] OUT-DIR "
-                     "FILE.WAgame|DIRECTORY...");
+                     "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] "
+                     "[--difficulty easy|medium|hard] OUT-DIR FILE.WAgame|DIRECTORY...");
         return 2;
     }
 
@@ -339,7 +353,7 @@ int main(int argc, char** argv) {
     fs::create_directories(out_dir);
     for (const fs::path& path : replays) {
         std::ofstream out(out_dir / path.filename().replace_extension(".jsonl"));
-        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope);
+        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope, difficulty);
         std::println("{}: {}", path.filename().string(), play(path, folder, thinker));
     }
 

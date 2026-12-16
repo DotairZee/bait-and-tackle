@@ -14,6 +14,7 @@
 
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/hands.hh>
+#include <wh/bot/judge.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/controls/commands/match_input.hh>
@@ -52,6 +53,9 @@ struct PlayerOptions {
     // default: over the expert replays it hurt the enemy more in rope
     // fights and no less in weapon fights.
     bool rope = true;
+    // How lethal each team's worms are, by the team's number less one.
+    std::array<Difficulty, MOST_TEAMS> difficulties{Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM,
+                                                    Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM};
 };
 
 class Player {

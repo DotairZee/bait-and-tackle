@@ -21,11 +21,31 @@ constexpr std::int64_t ENEMY_KILLED = 400;
 constexpr std::int64_t SIDE_GONE = 3000;
 constexpr std::int64_t PIXELS_A_POINT = 10;
 
+// What Hard adds for the enemy worms a turn hurt: HARD_KILLED for each one
+// killed, and FINISH_VALUE for each in the share of its health it lost, so a
+// worm nearly dead is the one to hit.
+std::int64_t finishing_value(const Before& before, const std::vector<std::int32_t>& after, Turn turn) {
+    std::int64_t value = 0;
+    for (std::size_t index = 0; index < after.size() && index < before.worm_health.size(); ++index) {
+        const std::int64_t had = before.worm_health[index];
+        if ((index / std::size_t{MOST_WORMS}) + 1 == turn.team || had <= 0) {
+            continue;
+        }
+
+        const std::int64_t lost = std::max<std::int64_t>(had - after[index], 0);
+        value += (FINISH_VALUE * lost) / had;
+        value += after[index] == 0 ? HARD_KILLED : 0;
+    }
+
+    return value;
+}
+
 }  // namespace
 
 [[nodiscard]] Before before_of(const wh::sim::MatchState& state, Weapon weapon) {
     return {.health = healths(state),
             .alive = alive_worms(state),
+            .worm_health = worm_healths(state),
             .landscape = wh::sim::landscape_checksum(state.landscape),
             .mines = mines(state).size(),
             .ammo = ammo_of(state, weapon),
@@ -96,7 +116,8 @@ constexpr std::int64_t PIXELS_A_POINT = 10;
     return value;
 }
 
-std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn, Judging judging) {
+std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn, Judging judging,
+                        Difficulty difficulty) {
     const std::vector<std::int32_t> health = healths(after);
     const std::vector<std::int32_t> alive = alive_worms(after);
     std::int64_t value = ammo_of(after, weapon) < before.ammo ? -SPENT_VALUE : 0;
@@ -114,8 +135,13 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
 
     value += enemies_left == 0 ? SIDE_GONE : 0;
     value -= own_left == 0 ? SIDE_GONE : 0;
+    const bool hard = difficulty == Difficulty::HARD;
+    if (hard) {
+        value += finishing_value(before, worm_healths(after), turn);
+    }
+
     if (judging == Judging::POSITION) {
-        value += position_value(after, turn);
+        value += hard ? position_value(after, turn) / 2 : position_value(after, turn);
         value -= attacks_with(weapon) && !hurt ? WASTED_VALUE : 0;
         return value;
     }

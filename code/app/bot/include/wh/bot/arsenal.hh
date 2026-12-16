@@ -44,6 +44,11 @@ struct ThinkOptions {
     // cost the bot its best shot on many turns in the expert replays' weapon
     // fights; tried first, a thought stopped late lost the weapons' plans.
     bool rope = false;
+    // How lethal the turn is to be (judge.hh). On Easy the plans are never
+    // refined, nor rope turns or the enemy's replies tried, and the turn
+    // plays one of the better rough plans, not always the best, with a slip:
+    // a few degrees of aim, a little power or a step of a walk off.
+    Difficulty difficulty = Difficulty::MEDIUM;
 };
 
 // The rope's turns get this share of a thought's frames, besides the frames

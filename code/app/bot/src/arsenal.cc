@@ -34,6 +34,13 @@ namespace {
 
 // The plans kept for tuning, the best first.
 constexpr std::size_t KEPT = 4;
+// On Easy, the rough plans worth at least this share of the best's worth
+// (a half) are the ones the turn may play.
+constexpr std::int64_t EASY_SHARE = 2;
+// On Easy, the share of the thought's frames the rough plans take: a half.
+constexpr std::int64_t EASY_FRAMES = 2;
+// Mixes the match's step into Easy's pick.
+constexpr std::uint32_t EASY_MIX = 2'654'435'761U;
 // How far a tuning step moves each kind of value.
 constexpr std::array AIM_TUNING{-6, -3, 3, 6};    // degrees
 constexpr std::array POWER_TUNING{-4, -2, 2, 4};  // frames of the fire key
@@ -277,7 +284,8 @@ public:
         , turn_(turn)
         , frames_left_(options.most_frames)
         , stop_(options.stop)
-        , judging_(options.judging) {}
+        , judging_(options.judging)
+        , difficulty_(options.difficulty) {}
 
     [[nodiscard]] bool spent() const { return frames_left_ <= 0 || (stop_ != nullptr && stop_->load()); }
 
@@ -297,7 +305,8 @@ public:
             return;
         }
 
-        const std::int64_t value = judge_turn(candidate.weapon, before, done.rehearsal->state(), turn_, judging_);
+        const std::int64_t value =
+            judge_turn(candidate.weapon, before, done.rehearsal->state(), turn_, judging_, difficulty_);
         Judged judged{.candidate = std::move(candidate),
                       .value = value,
                       .after = done.after,
@@ -356,6 +365,7 @@ private:
     std::size_t tried_elsewhere_ = 0;
     const std::atomic<bool>* stop_ = nullptr;
     Judging judging_ = Judging::POSITION;
+    Difficulty difficulty_ = Difficulty::MEDIUM;
     std::set<std::string> tried_;
     std::vector<Judged> kept_;
     std::optional<Judged> best_move_;
@@ -560,12 +570,70 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, const Think
             .frames = frames};
 }
 
+// On Easy, one of the better rough plans: of those kept worth at least an
+// EASY_SHARE of the best's worth, the one a mix of the match's step and the
+// team picks, so the same turn always plays the same. The best when it is
+// worth nothing.
+const Judged* rough_pick(const std::vector<Judged>& kept, const sim::MatchState& state, Turn turn) {
+    if (kept.empty()) {
+        return nullptr;
+    }
+
+    const std::int64_t best = kept.front().value;
+    if (best <= 0) {
+        return &kept.front();
+    }
+
+    const auto good = static_cast<std::size_t>(
+        std::ranges::count_if(kept, [best](const Judged& one) { return one.value * EASY_SHARE >= best; }));
+    // The best is always one of them.
+    if (good <= 1) {
+        return &kept.front();
+    }
+
+    const std::size_t pick = ((state.data.frame.frame * EASY_MIX) + turn.team) % good;
+    return &kept.at(pick);
+}
+
+// On Easy the hands slip: the plan picked plays with one of the small
+// changes tuning tries (a few degrees of aim, a little more or less power, a
+// walk a little off), which one by the same mix as the pick. The slip is
+// rehearsed and judged, so the turn plays as its rehearsal says. None for a
+// plan with nothing to slip, or one the hands cannot finish.
+std::optional<Thought> slipped(const Moment& from, Turn turn, const Judged& picked, const ThinkOptions& options,
+                               std::size_t tried, std::int64_t frames) {
+    std::vector<Plan> slips = neighbours(picked.candidate.plan);
+    if (slips.empty()) {
+        return std::nullopt;
+    }
+
+    const std::size_t which = ((from.state.data.frame.frame * EASY_MIX) + turn.team + 1) % slips.size();
+    const Weapon weapon = picked.candidate.weapon;
+    const Before before = before_of(from.state, weapon);
+    const Rehearsed done = rehearse(from, slips[which], turn);
+    if (done.stopped) {
+        return std::nullopt;
+    }
+
+    const std::int64_t value =
+        judge_turn(weapon, before, done.rehearsal->state(), turn, options.judging, options.difficulty);
+    return Thought{.plan = std::move(slips[which]),
+                   .weapon = weapon,
+                   .value = value,
+                   .after = done.after,
+                   .checksum = done.checksum,
+                   .plans_tried = tried + 1,
+                   .frames = frames + done.frames};
+}
+
 }  // namespace
 
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
-    const bool replies = options.weigh_replies && options.judging == Judging::POSITION;
+    const bool easy = options.difficulty == Difficulty::EASY;
+    const bool replies = options.weigh_replies && options.judging == Judging::POSITION && !easy;
     ThinkOptions searching = options;
     searching.most_frames = replies ? options.most_frames - (options.most_frames / REPLY_SHARE) : options.most_frames;
+    searching.most_frames = easy ? options.most_frames / EASY_FRAMES : searching.most_frames;
     Search search(from, turn, searching);
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
     if (options.judging == Judging::POSITION) {
@@ -582,7 +650,7 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     // no step betters them; each tuned plan tried with a walk first and a
     // retreat after once.
     std::set<std::string> moved;
-    while (!search.spent()) {
+    while (!easy && !search.spent()) {
         Judged* const next = search.untuned();
         if (next == nullptr) {
             break;
@@ -603,10 +671,12 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     // The rope's turns last, with frames of their own: a thought stopped
     // before its end loses them rather than the weapons' plans. The best
     // of them are weighed with the plans the search kept.
-    if (options.rope && options.judging == Judging::POSITION) {
-        RopeTurns ropes = rope_turns(
-            from, turn,
-            {.most_frames = options.most_frames / ROPE_SHARE, .stop = options.stop, .judging = options.judging});
+    if (options.rope && options.judging == Judging::POSITION && !easy) {
+        RopeTurns ropes = rope_turns(from, turn,
+                                     {.most_frames = options.most_frames / ROPE_SHARE,
+                                      .stop = options.stop,
+                                      .judging = options.judging,
+                                      .difficulty = options.difficulty});
         search.spent_elsewhere(ropes.tried, ropes.frames);
         search.allow(static_cast<std::int64_t>(ropes.plans.size()) * MOST_REHEARSAL_FRAMES);
         for (Plan& plan : ropes.plans) {
@@ -619,7 +689,9 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     }
 
     // Nothing worth doing: the turn is skipped, which is worth nothing.
-    const Judged* const best = search.kept().empty() ? nullptr : &search.kept().front();
+    const Judged* const best = easy                    ? rough_pick(search.kept(), from.state, turn)
+                               : search.kept().empty() ? nullptr
+                                                       : &search.kept().front();
     if ((best == nullptr || best->value < 0) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         Search skip(from, turn,
                     {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
@@ -644,6 +716,12 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
         none.plans_tried = search.tried();
         none.frames = search.frames();
         return none;
+    }
+
+    if (easy && best->value > 0) {
+        if (std::optional<Thought> slip = slipped(from, turn, *best, options, search.tried(), search.frames())) {
+            return std::move(*slip);
+        }
     }
 
     return {.plan = best->candidate.plan,

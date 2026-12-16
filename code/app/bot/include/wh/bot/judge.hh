@@ -18,7 +18,8 @@ namespace wh::bot {
 // What the match was before a plan, for judging what it became.
 struct Before {
     std::vector<std::int32_t> health;
-    std::vector<std::int32_t> alive;  // each team's living worms
+    std::vector<std::int32_t> alive;        // each team's living worms
+    std::vector<std::int32_t> worm_health;  // each worm's, as worm_healths() gives them
     std::uint32_t landscape = 0;
     std::size_t mines = 0;
     std::int32_t ammo = 0;
@@ -52,20 +53,37 @@ enum class Judging : std::uint8_t {
     NEAREST,
 };
 
+// How lethal the bot's worms are each turn.
+enum class Difficulty : std::uint8_t {
+    // They go for damage, clumsily: a first rough plan, never refined, not
+    // always the best of those, and played with a slip of the hands.
+    EASY,
+    // They go for damage, and refine their plans to get it.
+    MEDIUM,
+    // They go for the kill: a worm killed counts for more, damage counts
+    // for more the nearer it brings a worm to its death, and where the worm
+    // ends counts for less.
+    HARD,
+};
+
 // What a turn of a match earns for `turn`'s team, as the next turn starts:
 // ten for each point of health the other teams lost, less fifteen for each
 // of its own; 400 for each enemy worm killed, less 600 for each of its own;
 // 3000 once no enemy worm is left, less 3000 once none of its own is; less
 // SPENT_VALUE for using up one of `weapon`, an item the team has a count of;
-// and where the turn's worm ends, as `judging` says.
+// and where the turn's worm ends, as `judging` says. On Hard, HARD_KILLED
+// more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
+// share of its health it lost, and half the worth of where the worm ends.
 inline constexpr std::int64_t SPENT_VALUE = 40;
 // What each point of the team's own health, and each of its worms, lost
 // costs it.
 inline constexpr std::int64_t OWN_POINT = 15;
 inline constexpr std::int64_t OWN_KILLED = 600;
 inline constexpr std::int64_t WASTED_VALUE = 30;
+inline constexpr std::int64_t HARD_KILLED = 800;
+inline constexpr std::int64_t FINISH_VALUE = 600;
 
 [[nodiscard]] std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn,
-                                      Judging judging = Judging::POSITION);
+                                      Judging judging = Judging::POSITION, Difficulty difficulty = Difficulty::MEDIUM);
 
 }  // namespace wh::bot

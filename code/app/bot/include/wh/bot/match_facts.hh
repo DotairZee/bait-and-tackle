@@ -14,6 +14,9 @@
 
 namespace wh::bot {
 
+// A team's worms at most.
+inline constexpr std::uint32_t MOST_WORMS = 8;
+
 // The turn's instant replay is asked for or plays: the match goes back to
 // where the turn started and plays its log again, which is no new turn, and
 // the hands let go.
@@ -69,6 +72,10 @@ struct CrateId {
 
 // The health each team has, the first team's first.
 [[nodiscard]] std::vector<std::int32_t> healths(const sim::MatchState& state);
+
+// The health of each worm, MOST_WORMS to a team, the first team's first:
+// none for a slot without a worm or a worm that is dead.
+[[nodiscard]] std::vector<std::int32_t> worm_healths(const sim::MatchState& state);
 
 // The living worms each team has, the first team's first.
 [[nodiscard]] std::vector<std::int32_t> alive_worms(const sim::MatchState& state);

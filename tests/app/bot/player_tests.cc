@@ -5,6 +5,7 @@
 #include <bot_match.hh>
 
 #include <wh/bot/hands.hh>
+#include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
@@ -12,6 +13,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -70,6 +72,17 @@ TEST_CASE("the player tries rope turns too, unless its options say not to", "[pl
     // The rope's turns take frames on top of the rest of the search's.
     CHECK(with_rope.frames > without_rope.frames);
     CHECK(with_rope.plans_tried > without_rope.plans_tried);
+}
+
+TEST_CASE("the player plays each team at its difficulty, Medium unless told", "[player]") {
+    const testing::BotMatch match;
+    PlayerOptions options = options_for(match.turn.team);
+    CHECK(std::ranges::all_of(options.difficulties, [](Difficulty level) { return level == Difficulty::MEDIUM; }));
+    const Thought medium = first_thought(options);
+    options.difficulties.at(match.turn.team - 1) = Difficulty::EASY;
+    const Thought easy = first_thought(options);
+    // Easy never refines its plans.
+    CHECK(easy.plans_tried < medium.plans_tried);
 }
 
 TEST_CASE("the player plays only the teams it is given", "[player]") {
