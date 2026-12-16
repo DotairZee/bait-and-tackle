@@ -70,7 +70,7 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
             // Built in place: a match's state is too big for the stack.
             copy_ = std::make_unique<Copy>(now.state, now.input, devices_, now.now_ms, now.timing, now.online);
             start_step_ = now.state.data.frame.frame + options_.think_steps;
-            const ThinkOptions think{.most_frames = options_.think_frames, .stop = &stop_};
+            const ThinkOptions think{.most_frames = options_.think_frames, .stop = &stop_, .rope = options_.rope};
             thinking_ = std::async(std::launch::async, [copy = copy_.get(), turn, think, steps = options_.think_steps] {
                 // The match as the hands will find it.
                 auto ahead = std::make_unique<Rehearsal>(copy->moment());
