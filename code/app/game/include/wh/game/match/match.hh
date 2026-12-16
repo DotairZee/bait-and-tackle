@@ -15,6 +15,7 @@
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/game/world/picture_sizes.hh>
+#include <wh/match_setup/mission_request.hh>
 #include <wh/renderer/gpu/layers.hh>
 #include <wh/renderer/palette/palette.hh>
 
@@ -132,6 +133,17 @@ public:
                                                                  const assets::BuiltinSchemes& builtins,
                                                                  const controls::BindingSet& bindings,
                                                                  const MatchLoadSteps& steps = {});
+
+    // A training lesson or a mission, from its .wam file in `choices`
+    // (match_setup::mission_request), set up with the game's files in
+    // `game_folder` as WA's single-player screens start one, and recorded as
+    // WA.exe records a mission. It is one round. The player plays with
+    // `bindings`. `steps` hears its loading.
+    [[nodiscard]] static std::expected<Match, std::string> start_mission(const match_setup::MissionChoices& choices,
+                                                                         const std::filesystem::path& game_folder,
+                                                                         const assets::BuiltinSchemes& builtins,
+                                                                         const controls::BindingSet& bindings,
+                                                                         const MatchLoadSteps& steps = {});
 
     // The next round of the offline match whose round `before` the match goes
     // on from, the match's `rounds_before`-th round, as WA's offline screen

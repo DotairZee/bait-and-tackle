@@ -37,11 +37,11 @@ MenuRequest Menu::apply(const MenuAction& action) {
     }
 
     const bool section = std::holds_alternative<PreviousSection>(action) || std::holds_alternative<NextSection>(action);
-    const bool behind_game = page_ == MenuPage::MATCH_SETUP || page_ == MenuPage::ADD_TEAM ||
-                             page_ == MenuPage::TEAM_EDITOR || page_ == MenuPage::TEAMS ||
-                             page_ == MenuPage::SCHEME_RULES || page_ == MenuPage::MAP_EDITOR ||
-                             page_ == MenuPage::MAP_LIBRARY || page_ == MenuPage::SCHEME_WEAPONS ||
-                             page_ == MenuPage::JOIN_GAME || page_ == MenuPage::HOST_GAME || page_ == MenuPage::LOBBY;
+    const bool behind_game =
+        page_ == MenuPage::MATCH_SETUP || page_ == MenuPage::ADD_TEAM || page_ == MenuPage::TEAM_EDITOR ||
+        page_ == MenuPage::TEAMS || page_ == MenuPage::SCHEME_RULES || page_ == MenuPage::MAP_EDITOR ||
+        page_ == MenuPage::MAP_LIBRARY || page_ == MenuPage::SCHEME_WEAPONS || page_ == MenuPage::JOIN_GAME ||
+        page_ == MenuPage::HOST_GAME || page_ == MenuPage::LOBBY || page_ == MenuPage::TRAINING;
     if (behind_game && section) {
         return MenuRequest::NONE;
     }
@@ -213,6 +213,14 @@ MenuRequest Menu::take(const OpenSchemeWeapons& /*open*/) {
 MenuRequest Menu::take(const OpenJoinGame& /*open*/) {
     if (page_ == MenuPage::GAME) {
         page_ = MenuPage::JOIN_GAME;
+    }
+
+    return MenuRequest::NONE;
+}
+
+MenuRequest Menu::take(const OpenTraining& /*open*/) {
+    if (page_ == MenuPage::GAME) {
+        page_ = MenuPage::TRAINING;
     }
 
     return MenuRequest::NONE;

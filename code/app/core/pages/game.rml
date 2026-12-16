@@ -10,7 +10,8 @@ setup; the WormNET row opens WormNET's games and rooms; a Steam Game comes
 later, so its row refuses a press. EDIT TEAMS opens Your teams, the saved
 teams to edit; while it is lit the footer tells about it, and PLAY shows no
 key, as the key presses EDIT TEAMS. While a row is lit the footer's hint says
-the key chooses it, and PLAY shows no key then either. The rows and EDIT
+the key chooses it, and PLAY shows no key then either. The Training row
+opens the game's training lessons. The rows and EDIT
 TEAMS come before PLAY and the footer, for the style to follow their focus.
 
 On a wide window the page keeps the room beside the rows for the stage, a
@@ -30,6 +31,14 @@ with the staged class has a stage, and its rows keep to the left.
 <div class="eyebrow">ON THIS PC</div>
 <div class="kind-title">Local Game</div>
 <div class="kind-note">2 to 6 teams on this PC</div>
+</div>
+</div></div>
+<div class="kind-drop"><div id="kind-training" class="face kind" action="game:training">
+<div class="kind-art"><img src="kind-local.png"/></div>
+<div class="kind-words">
+<div class="eyebrow">ON YOUR OWN</div>
+<div class="kind-title">Training</div>
+<div class="kind-note">The game's lessons, one team</div>
 </div>
 </div></div>
 <div class="kind-drop"><div id="kind-wormnet" class="face kind" action="game:join">

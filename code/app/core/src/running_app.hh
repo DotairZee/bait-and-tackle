@@ -40,6 +40,7 @@
 #include <wh/game/match/match_loading.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/match/match_statistics.hh>
+#include <wh/game/missions/lessons.hh>
 #include <wh/game/replays/replay_facts.hh>
 #include <wh/game/replays/replay_list.hh>
 #include <wh/game/rounds/online_round.hh>
@@ -205,6 +206,9 @@ private:
     // The Replays page lists the game folder's recordings each time it opens,
     // with the focus back on the row last played, when it has that row.
     void follow_replays_page();
+    // The Training page lists the game folder's lessons each time it opens,
+    // played by the first saved team a player plays.
+    void follow_training_page();
     // Match setup shows the match's map, built from the game folder's
     // themes, with a seed rolled for it the first time; the Map editor shows
     // its own. Each map changed is built, and shown once it is: the picture
@@ -232,6 +236,18 @@ private:
     // The recording of the Replays page's row `row` plays on a match's
     // screen; one that doesn't load stays on the page, and a toast says why.
     void play_replay(std::size_t row);
+    // The lesson of the Training page's row `row` plays on a match's screen;
+    // one that doesn't load stays on the page, and a toast says why.
+    void play_lesson(std::size_t row);
+
+    // The saved team that plays a lesson and its place in the store: the
+    // first a player plays.
+    struct LessonTeam {
+        std::int8_t place = 0;
+        assets::Team team;
+    };
+
+    [[nodiscard]] std::optional<LessonTeam> lesson_team() const;
     // A head on the WormNET page, the list's row `row`, was pressed: Host a
     // game opens for its room, or for the local network.
     void host_at(std::size_t row);
@@ -538,6 +554,9 @@ private:
     // The recordings the Replays page lists, a row each, and what the files
     // of the rows lit so far told, until the list is read again.
     std::vector<game::ReplayEntry> replays_;
+    // The lessons the Training page lists, read as it opens.
+    std::vector<game::Lesson> lessons_;
+    bool training_shown_ = false;
     // Until another control is lit or the General section is left. The app
     // keeps which press is which: the page shows it a frame later.
     ResetStep reset_step_ = ResetStep::NONE;

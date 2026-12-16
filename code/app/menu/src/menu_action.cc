@@ -32,6 +32,7 @@ constexpr auto NAMED_ACTIONS = std::to_array<NamedAction>({
     {.name = "game:play", .action = OpenMatchSetup{}},
     {.name = "game:teams", .action = OpenTeams{}},
     {.name = "game:join", .action = OpenJoinGame{}},
+    {.name = "game:training", .action = OpenTraining{}},
     {.name = "match:add-team", .action = OpenAddTeam{}},
     {.name = "editor:open", .action = OpenTeamEditor{}},
     {.name = "match:rules", .action = OpenSchemeRules{}},

@@ -109,6 +109,8 @@ const char* page_file(menu::MenuPage page) {
         return "pages/host-game.rml";
     case menu::MenuPage::LOBBY:
         return "pages/lobby.rml";
+    case menu::MenuPage::TRAINING:
+        return "pages/training.rml";
     }
 
     return "pages/game.rml";

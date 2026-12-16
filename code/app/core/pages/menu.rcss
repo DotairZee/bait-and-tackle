@@ -379,7 +379,7 @@ body {
     right: 28dp;
     top: 124dp;
     bottom: 140dp;
-    max-height: 306dp;
+    max-height: 408dp;
     display: flex;
     flex-direction: column;
     gap: 12dp;
@@ -413,8 +413,9 @@ body {
     background-color: #2E1F55;
 }
 
-#kind-local { nav-up: #tab-game; nav-down: #kind-wormnet; }
-#kind-wormnet { nav-up: #kind-local; nav-down: #kind-steam; }
+#kind-local { nav-up: #tab-game; nav-down: #kind-training; }
+#kind-training { nav-up: #kind-local; nav-down: #kind-wormnet; }
+#kind-wormnet { nav-up: #kind-training; nav-down: #kind-steam; }
 #kind-steam { nav-up: #kind-wormnet; nav-down: #play-face; }
 
 .kind.chosen {
@@ -482,10 +483,10 @@ body {
 /* On a window too short for the rows at their own height they start nearer
    the title line and close up, no taller for the room that makes than they
    were. The tag keeps its place by the row's edge. */
-@media (max-height: 569dp) {
+@media (max-height: 671dp) {
     #kinds {
         top: 112dp;
-        max-height: 298dp;
+        max-height: 396dp;
         gap: 8dp;
     }
 
@@ -499,10 +500,21 @@ body {
 }
 
 /* Closed up, a row holds its label, title and note down to here; on a
-   shorter window the small labels go, so each title keeps its note. */
-@media (max-height: 519dp) {
+   shorter window the small labels go, so each title keeps its note, and on
+   a shorter one still the notes go too, so each title keeps its room. */
+@media (max-height: 611dp) {
     .kind .eyebrow {
         display: none;
+    }
+}
+
+@media (max-height: 555dp) {
+    .kind .kind-note {
+        display: none;
+    }
+
+    .kind {
+        padding: 2dp 14dp;
     }
 }
 

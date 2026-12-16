@@ -26,6 +26,7 @@ using wh::menu::OpenSchemeRules;
 using wh::menu::OpenSchemeWeapons;
 using wh::menu::OpenTeamEditor;
 using wh::menu::OpenTeams;
+using wh::menu::OpenTraining;
 using wh::menu::PreviousSection;
 using wh::menu::Quit;
 using wh::menu::SetWindow;
@@ -50,6 +51,7 @@ TEST_CASE("the pages' action names are the menu's actions", "[menu]") {
     CHECK(action_named("game:play") == MenuAction{OpenMatchSetup{}});
     CHECK(action_named("game:teams") == MenuAction{OpenTeams{}});
     CHECK(action_named("game:join") == MenuAction{OpenJoinGame{}});
+    CHECK(action_named("game:training") == MenuAction{OpenTraining{}});
     CHECK(action_named("match:add-team") == MenuAction{OpenAddTeam{}});
     CHECK(action_named("editor:open") == MenuAction{OpenTeamEditor{}});
     CHECK(action_named("match:rules") == MenuAction{OpenSchemeRules{}});

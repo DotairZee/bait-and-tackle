@@ -34,6 +34,7 @@ using wh::menu::OpenSchemeRules;
 using wh::menu::OpenSchemeWeapons;
 using wh::menu::OpenTeamEditor;
 using wh::menu::OpenTeams;
+using wh::menu::OpenTraining;
 using wh::menu::page_of;
 using wh::menu::PreviousSection;
 using wh::menu::PreviousTab;
@@ -540,6 +541,25 @@ TEST_CASE("Join a game opens from the Game page only, under the Game tab, and ba
     CAPTURE(other);
     Menu elsewhere(other);
     CHECK(elsewhere.apply(OpenJoinGame{}) == MenuRequest::NONE);
+    CHECK(elsewhere.page() == other);
+}
+
+TEST_CASE("Training opens from the Game page only, under the Game tab, and back goes to the Game page", "[menu]") {
+    Menu menu;
+    CHECK(menu.apply(OpenTraining{}) == MenuRequest::NONE);
+    CHECK(menu.page() == MenuPage::TRAINING);
+    CHECK(tab_of(MenuPage::TRAINING) == MenuTab::GAME);
+    CHECK(std::ranges::count(sections_of(MenuTab::GAME), MenuPage::TRAINING) == 0);
+    // It has no sections to step through.
+    CHECK(menu.apply(NextSection{}) == MenuRequest::NONE);
+    CHECK(menu.page() == MenuPage::TRAINING);
+    CHECK(menu.apply(GoBack{}) == MenuRequest::NONE);
+    CHECK(menu.page() == MenuPage::GAME);
+
+    const MenuPage other = GENERATE(MenuPage::MATCH_SETUP, MenuPage::REPLAYS, MenuPage::TRAINING, MenuPage::WELCOME);
+    CAPTURE(other);
+    Menu elsewhere(other);
+    CHECK(elsewhere.apply(OpenTraining{}) == MenuRequest::NONE);
     CHECK(elsewhere.page() == other);
 }
 

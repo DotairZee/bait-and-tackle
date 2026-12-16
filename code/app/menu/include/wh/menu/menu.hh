@@ -85,6 +85,7 @@ private:
     MenuRequest take(const OpenJoinGame& open);
     MenuRequest take(const OpenHostGame& open);
     MenuRequest take(const OpenLobby& open);
+    MenuRequest take(const OpenTraining& open);
 
     MenuPage page_ = MenuPage::GAME;
     // The page each tab was left on, in MENU_TABS' order.

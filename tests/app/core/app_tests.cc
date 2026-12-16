@@ -39,6 +39,7 @@
 #include <wh/game/match/match_loading.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/game/missions/lessons.hh>
 #include <wh/game/rounds/online_round.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/game/schemes/user_schemes.hh>
@@ -1353,6 +1354,59 @@ TEST_CASE("back on the Replays page, the row lit last is lit again, not the firs
     app.handle_events();
     AppAccess::finish_loading(app);
     CHECK(std::holds_alternative<MatchScreen>(AppAccess::screen(app)));
+}
+
+namespace {
+
+// The game's folder with a training lesson, Training1.wam, on a picture of
+// earth below row 300 under the named maps' theme.
+void install_training_lesson(const GameWithRecordings& game) {
+    game.game.archive(wh::assets::named_map_theme_directory() + "\\Level.dir", wh::assets::test::level_records());
+    game.game.write(
+        "DATA\\Mission\\training1.img",
+        wh::assets::test::img_file(640, 400, {{110, 70, 30}, {1, 2, 3}},
+                                   [](std::uint16_t, std::uint16_t y) { return static_cast<std::uint8_t>(y >= 300); }));
+    const std::string_view lesson =
+        "[Mission]\r\nMissionNumber=1\r\nWinningCondition=3\r\n[Description]\r\nName=1\r\n"
+        "[Options]\r\nTurnTime=30\r\n[Enviroment]\r\nLandFile=data\\land.dat\r\n"
+        "[Teams]\r\nTeamsInMission=1\r\n[HumanTeam]\r\nNumberOfWorms=1\r\n"
+        "Ammo_Grenade=-1\r\nWorm1_Energy=50\r\nWorm1_PlaceWorm=1\r\n"
+        "Worm1_XPosition=100\r\nWorm1_YPosition=250\r\n";
+    game.game.write("DATA\\Mission\\Training1.wam", std::vector<std::uint8_t>(lesson.begin(), lesson.end()));
+}
+
+}  // namespace
+
+TEST_CASE("the Game page's Training row lists the lessons, and Enter plays the lit one", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const GameWithRecordings game;
+    install_training_lesson(game);
+    save_teams(game, {"Lessons"});
+    REQUIRE(wh::game::list_lessons(game.game.folder().root(), wh::assets::MissionKind::TRAINING).size() == 1);
+    App app = hidden_app(game.settings());
+    REQUIRE(app.draw().has_value());
+
+    // Training is the second kind of game.
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::TRAINING);
+    REQUIRE(app.draw().has_value());
+    CHECK(shown_words(AppAccess::ui(app), "menu", "lesson-0").has_value());
+
+    // The first lesson is lit as the page opens, and Enter plays it as the
+    // saved team.
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    AppAccess::finish_loading(app);
+    REQUIRE(std::holds_alternative<MatchScreen>(AppAccess::screen(app)));
+    app.advance(0);
+    app.advance(FrameClock::FRAME_MS);
+    CHECK(std::get<MatchScreen>(AppAccess::screen(app)).match().steps() == 1);
+    CHECK(app.draw().has_value());
 }
 
 TEST_CASE("the Replays card's PLAY REPLAY plays the lit row, which Right reaches", "[app]") {
@@ -4072,7 +4126,8 @@ TEST_CASE("a team saved on Your teams over a team file another program changed i
     const wh::testing::CapturedLogs logs;
     App app = hidden_app(game.settings());
     REQUIRE(app.draw().has_value());
-    // Down past the three kinds of game is PLAY, and left of it EDIT TEAMS.
+    // Down past the four kinds of game is PLAY, and left of it EDIT TEAMS.
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
     press(SDL_SCANCODE_DOWN, SDLK_DOWN);
     press(SDL_SCANCODE_DOWN, SDLK_DOWN);
     press(SDL_SCANCODE_DOWN, SDLK_DOWN);
@@ -5948,7 +6003,8 @@ TEST_CASE(
     }
     CHECK(wormnet.logins == 0);
 
-    // WormNET is the second kind of game.
+    // WormNET is the third kind of game.
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
     press(SDL_SCANCODE_DOWN, SDLK_DOWN);
     press(SDL_SCANCODE_RETURN, SDLK_RETURN);
     app.handle_events();
@@ -6026,8 +6082,8 @@ TEST_CASE("a name typed in the General section is the one Join a game asks with 
         }
     };
 
-    // WormNET, the second kind of game, asks as Worm: no name is set.
-    keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    // WormNET, the third kind of game, asks as Worm: no name is set.
+    keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
     REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::JOIN_GAME);
     REQUIRE(read(1));
     CHECK(std::ranges::contains(wormnet.chat_lines, "NICK Worm"));
@@ -6166,10 +6222,10 @@ struct HostingApp {
 
     [[nodiscard]] MenuPage page() const { return std::get<MenuScreen>(AppAccess::screen(app)).page(); }
 
-    // WormNET, the second kind of game, until its game is lit, under its
+    // WormNET, the third kind of game, until its game is lit, under its
     // room's head and the local network's.
     void light_the_game() {
-        keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
+        keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
         REQUIRE(page() == MenuPage::JOIN_GAME);
         REQUIRE(run([&] { return logged(logs, "the games to join were read, 1 listed") == 1; }));
         for (int frame = 0; frame < 5; ++frame) {
@@ -6478,7 +6534,7 @@ TEST_CASE(
     hosting.host.answering = true;
 
     // WormNET, where the local network's game is lit as it comes.
-    hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
     REQUIRE(hosting.page() == MenuPage::JOIN_GAME);
     REQUIRE(hosting.run([&] { return MenuScreen::focused(AppAccess::ui(hosting.app)) == "join-row-1"; }));
 

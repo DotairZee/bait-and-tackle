@@ -56,9 +56,11 @@
 //
 // The recording is saved in the game folder's User\Games, as the app saves
 // a round.
+#include <wh/assets/game_files/mission.hh>
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/maps/map.hh>
+#include <wh/assets/text/language.hh>
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/choice.hh>
 #include <wh/bot/hands.hh>
@@ -90,6 +92,7 @@
 #include <wh/match_engine/round_end.hh>
 #include <wh/match_setup/game_schemes.hh>
 #include <wh/match_setup/live_request.hh>
+#include <wh/match_setup/mission_request.hh>
 #include <wh/match_setup/online_request.hh>
 #include <wh/protocol/framing.hh>
 #include <wh/protocol/lobby/messages.hh>
@@ -565,6 +568,10 @@ int main(int argc, char** argv) {
     // The arsenal teams that try the rope's turns.
     std::array<bool, MOST_TEAMS + 1> rope{};
     ItemName item = ITEMS[0];
+    // With --training or --mission, the lesson or mission played from its
+    // .wam file; team 1 is the player's.
+    std::optional<wh::assets::MissionKind> mission_kind;
+    std::int32_t mission_number = 0;
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     bool understood = args.size() % 2 == 0;
     for (std::size_t index = 0; index + 1 < args.size(); index += 2) {
@@ -604,6 +611,10 @@ int main(int argc, char** argv) {
                     named_teams.at(team) = true;
                 }
             }
+        } else if ((args[index] == "--training" || args[index] == "--mission") && count) {
+            mission_kind =
+                args[index] == "--training" ? wh::assets::MissionKind::TRAINING : wh::assets::MissionKind::MISSION;
+            mission_number = static_cast<std::int32_t>(*count);
         } else if (args[index] == "--item" && named != ITEMS.end()) {
             item = *named;
         } else {
@@ -620,7 +631,7 @@ int main(int argc, char** argv) {
             stderr,
             "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
             "[--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] "
-            "[--display-hz N] [--difficulty easy|medium|hard]");
+            "[--display-hz N] [--difficulty easy|medium|hard] [--training N | --mission N]");
         return 2;
     }
 
@@ -655,6 +666,38 @@ int main(int argc, char** argv) {
 
             machines.push_back(std::make_unique<Machine>(std::move(made).value()));
         }
+    } else if (mission_kind) {
+        const auto file_bytes = folder.read(wh::assets::mission_file_path("DATA", *mission_kind, mission_number));
+        if (!file_bytes) {
+            std::println(stderr, "no such .wam file");
+            return 1;
+        }
+
+        const bool training = *mission_kind == wh::assets::MissionKind::TRAINING;
+        auto file = wh::assets::read_mission(
+            *file_bytes, {.kind = *mission_kind, .failed_attempts = training ? wh::assets::TRAINING_ATTEMPTS : 0});
+        if (!file) {
+            std::println(stderr, "the .wam file doesn't read");
+            return 1;
+        }
+
+        wh::assets::Team saved;
+        saved.name = wh::assets::make_team_name(bot_name(0));
+        const wh::match_setup::MissionChoices choices{
+            .kind = *mission_kind,
+            .file = std::move(*file),
+            .human = {.team = saved, .store_index = 0, .alliance = 0, .worm_count = 1, .handicap = 0},
+            .text = [](wh::assets::LanguageString id) { return std::string(wh::assets::language_key(id)); },
+            .speech_bank = "English",
+            .rolling_seed = seed * SEED_SPREAD,
+            .host = {}};
+        auto made = wh::game::Match::start_mission(choices, game_dir, *builtins, wh::controls::default_bindings());
+        if (!made) {
+            std::println(stderr, "the mission doesn't start: {}", made.error());
+            return 1;
+        }
+
+        machines.push_back(std::make_unique<Machine>(std::move(made).value()));
     } else {
         wh::game::LocalChoices choices{
             .scheme = scheme, .teams = {}, .map = wh::game::seeded_map(seed), .rolling_seed = seed * SEED_SPREAD};

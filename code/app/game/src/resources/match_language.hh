@@ -43,6 +43,10 @@ public:
 
     [[nodiscard]] std::string text(const sim::LineText& keys) override;
 
+    // A string of the language, its conditionals worked for the logic
+    // version.
+    [[nodiscard]] std::string words(assets::LanguageString key) const;
+
     // The Escape menu's words, its title with the rounds a team needs.
     [[nodiscard]] renderer::match_view::PauseMenuWords pause_menu_words(std::int32_t rounds_to_win) const;
 

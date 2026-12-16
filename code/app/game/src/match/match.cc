@@ -44,6 +44,7 @@
 #include <wh/match_engine/timing_phase.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/match_setup.hh>
+#include <wh/match_setup/mission_request.hh>
 #include <wh/match_setup/replay_map.hh>
 #include <wh/match_setup/replay_request.hh>
 #include <wh/math/fixed.hh>
@@ -1031,6 +1032,40 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
                                              std::move(heard_with), bindings, std::move(log));
     playing->offline.emplace(OfflineRound{
         .request = std::move(request->request), .launched = std::move(trace.launched), .named_map = live.named_map});
+    return Match(std::move(playing));
+}
+
+std::expected<Match, std::string> Match::start_mission(const match_setup::MissionChoices& choices,
+                                                       const std::filesystem::path& game_folder,
+                                                       const assets::BuiltinSchemes& builtins,
+                                                       const controls::BindingSet& bindings,
+                                                       const MatchLoadSteps& steps) {
+    auto request = match_setup::mission_request(choices, builtins);
+    if (!request) {
+        spdlog::warn("the mission isn't set up: {}", request.error().detail);
+        return std::unexpected("Bait & Tackle doesn't play this mission yet");
+    }
+
+    match_setup::SetupTrace trace;
+    auto set_up = match_setup::set_up_match(request->request, request->land, filesystem::GameFolder(game_folder),
+                                            match_setup::GfxArchive::GFX, &trace);
+    if (!set_up) {
+        spdlog::warn("the mission doesn't set up: {}", set_up.error().detail);
+        return std::unexpected("the game's files don't set it up");
+    }
+
+    spdlog::info("{} {} starts", choices.kind == assets::MissionKind::TRAINING ? "training lesson" : "mission",
+                 choices.file.description_name);
+    auto heard_with =
+        sound_loaded(request->request, set_up->built->settings, filesystem::GameFolder(game_folder), steps);
+    RoundLog log({.request = request->request,
+                  .map_block = match_setup::recorded_map_block(request->request.map),
+                  .started = sdl::utc_seconds().value_or(0),
+                  .kind = RecordingKind::OFFLINE,
+                  .before = 0});
+    auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
+                                             set_up->start_checksum, game_folder, std::move(set_up->land_dat),
+                                             std::move(heard_with), bindings, std::move(log));
     return Match(std::move(playing));
 }
 

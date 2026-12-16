@@ -22,6 +22,7 @@
 #include <pages/settings_page.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/team_steps.hh>
+#include <pages/training_page.hh>
 #include <pages/version_line.hh>
 #include <pages/welcome_page.hh>
 #include <screens/loading_screen.hh>
@@ -439,6 +440,10 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
         return std::unexpected(model.error());
     }
 
+    if (const auto model = add_training_model(*ui); !model) {
+        return std::unexpected(model.error());
+    }
+
     if (const auto model = add_sections_model(*ui); !model) {
         return std::unexpected(model.error());
     }
@@ -608,6 +613,7 @@ void RunningApp::follow_screen() {
     // marked as one that doesn't play.
     if (!std::holds_alternative<LoadingScreen>(screen_)) {
         follow_replays_page();
+        follow_training_page();
         follow_map_pages();
         follow_team_editor();
         follow_weapons_page();
@@ -673,6 +679,88 @@ void RunningApp::follow_replays_page() {
     }
 
     replays_shown_ = shown;
+}
+
+std::optional<RunningApp::LessonTeam> RunningApp::lesson_team() const {
+    if (!team_store_) {
+        return std::nullopt;
+    }
+
+    const auto teams = team_store_->teams();
+    const auto found = std::ranges::find_if(teams, [](const assets::Team& team) { return !game::computer_team(team); });
+    if (found == teams.end()) {
+        return std::nullopt;
+    }
+
+    return LessonTeam{.place = static_cast<std::int8_t>(std::distance(teams.begin(), found)), .team = *found};
+}
+
+void RunningApp::follow_training_page() {
+    const auto* menu = std::get_if<MenuScreen>(&screen_);
+    const bool shown = menu != nullptr && menu->page() == menu::MenuPage::TRAINING;
+    if (shown && !training_shown_) {
+        const bool has_game = has_game_files(game_folder_);
+        lessons_ =
+            has_game ? game::list_lessons(game_folder_, assets::MissionKind::TRAINING) : std::vector<game::Lesson>();
+        // The game reads the saved teams' file once.
+        if (has_game && !team_store_) {
+            if (auto read = game::TeamStore::read(game_folder_); read) {
+                team_store_ = std::move(*read);
+            } else {
+                spdlog::warn("no saved team plays a lesson: {}", read.error());
+            }
+        }
+
+        const auto team = lesson_team();
+        const std::string team_name = team ? std::string(assets::team_text(team->team.name)) : std::string();
+        show_training(ui_, {.has_game = has_game, .lessons = lessons_, .team_name = team_name},
+                      lessons_.empty() ? std::nullopt : std::optional<std::size_t>(0));
+        // The rows are there from the update after the list is set.
+        if (!lessons_.empty()) {
+            ui_.refresh();
+            if (!MenuScreen::focus(ui_, lesson_row_id(0))) {
+                spdlog::debug("the Training page's first lesson takes no focus");
+            }
+        }
+    }
+
+    training_shown_ = shown;
+}
+
+void RunningApp::play_lesson(std::size_t row) {
+    if (row >= lessons_.size()) {
+        return;
+    }
+
+    const auto refuse = [this](std::string_view reason) {
+        spdlog::warn("the lesson doesn't start: {}", reason);
+        toast_.show(ui_, {.heading = "This lesson doesn't start", .name = {}, .reason = sentence(reason)});
+    };
+
+    const auto& game_schemes = game_builtins();
+    if (!game_schemes) {
+        refuse(unread_schemes_text(game_schemes.error()));
+        return;
+    }
+
+    const auto team = lesson_team();
+    if (!team) {
+        refuse("make a team under Edit teams to play it.");
+        return;
+    }
+
+    load_match(
+        [lesson = lessons_[row], player = team->team, place = team->place, seed = sdl::random_bits(),
+         folder = game_folder_, builtins = *game_schemes, bindings = settings_.controls.bindings](
+            const game::MatchLoadSteps& steps) -> std::expected<game::Match, std::string> {
+            auto choices = game::lesson_choices(folder, lesson.kind, lesson.file_number, player, place, seed);
+            if (!choices) {
+                return std::unexpected(std::move(choices).error());
+            }
+
+            return game::Match::start_mission(*choices, folder, builtins, bindings, steps);
+        },
+        {.replay_row = std::nullopt, .next_round = false});
 }
 
 void RunningApp::follow_map_pages() {
@@ -860,6 +948,18 @@ void RunningApp::follow_lit_row() {
         if (shown.model == MATCH_SETUP_MODEL && shown.name == "about") {
             setup_lit = std::move(shown.text);
             continue;
+        }
+
+        if (training_shown_ && shown.model == TRAINING_MODEL && shown.name == "lit") {
+            if (const auto row = lesson_chosen(shown.text)) {
+                const auto team = lesson_team();
+                show_training_card(
+                    ui_,
+                    {.has_game = true,
+                     .lessons = lessons_,
+                     .team_name = team ? std::string(assets::team_text(team->team.name)) : std::string()},
+                    *row);
+            }
         }
 
         if (shown.model == JOIN_GAME_MODEL && shown.name == "lit") {
@@ -2176,6 +2276,15 @@ void RunningApp::handle_ui_requests() {
 
             host_game_.open(settings_.player.name, game_folder_, *builtins, sdl::random_bits(), ui_);
             carry_out(menu->apply_action(menu::OPEN_LOBBY, ui_));
+            continue;
+        }
+
+        if (const auto row = lesson_chosen(action)) {
+            play_lesson(*row);
+            if (!std::holds_alternative<MenuScreen>(screen_)) {
+                break;
+            }
+
             continue;
         }
 

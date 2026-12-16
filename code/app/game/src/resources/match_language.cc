@@ -176,6 +176,11 @@ MatchLanguage::MatchLanguage(const filesystem::GameFolder& folder, std::string_v
     long_views_.assign(long_names_.begin(), long_names_.end());
 }
 
+std::string MatchLanguage::words(assets::LanguageString key) const {
+    return assets::apply_conditionals(assets::localized_string(key, current_table(), english_table()), logic_version_,
+                                      false);
+}
+
 std::string MatchLanguage::text(const sim::LineText& keys) {
     return renderer::match_view::board_text(keys, {.current = current_table(),
                                                    .english = english_table(),

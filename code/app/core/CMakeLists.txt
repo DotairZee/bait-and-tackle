@@ -111,6 +111,8 @@ add_library(wh-app-core STATIC
     src/pages/team_editor_page.hh
     src/pages/team_steps.cc
     src/pages/team_steps.hh
+    src/pages/training_page.cc
+    src/pages/training_page.hh
     src/pages/team_texts.cc
     src/pages/team_texts.hh
     src/pages/version_line.cc
@@ -183,7 +185,7 @@ function(wh_app_files target)
                    ${folder}/pages/teams.rml ${folder}/pages/scheme-rules.rml ${folder}/pages/map-editor.rml
                    ${folder}/pages/map-library.rml
                    ${folder}/pages/scheme-weapons.rml ${folder}/pages/join-game.rml
-                   ${folder}/pages/host-game.rml ${folder}/pages/lobby.rml)
+                   ${folder}/pages/host-game.rml ${folder}/pages/lobby.rml ${folder}/pages/training.rml)
 endfunction()
 
 add_executable(wormhead main.cc)

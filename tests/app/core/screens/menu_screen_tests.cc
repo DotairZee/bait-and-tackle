@@ -1361,6 +1361,11 @@ TEST_CASE("the Game page opens on Local Game, and down goes through the kinds of
     CHECK(MenuScreen::focused(ui) == "kind-local");
     press(Key::RETURN);
     CHECK(ui.take_sounds() == Sounds{Sound::CLICK});
+    // Training asks for its lessons.
+    press(Key::DOWN);
+    CHECK(MenuScreen::focused(ui) == "kind-training");
+    press(Key::RETURN);
+    CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::CLICK});
     // WormNET asks for its games.
     press(Key::DOWN);
     CHECK(MenuScreen::focused(ui) == "kind-wormnet");
@@ -1372,7 +1377,7 @@ TEST_CASE("the Game page opens on Local Game, and down goes through the kinds of
     press(Key::RETURN);
     CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::REFUSED});
 
-    CHECK(ui.take_actions() == std::vector<std::string>{"game:play", "game:join"});
+    CHECK(ui.take_actions() == std::vector<std::string>{"game:play", "game:training", "game:join"});
 }
 
 TEST_CASE(
@@ -1723,7 +1728,7 @@ TEST_CASE("on the Game page the arrows go down the rows to PLAY and back up them
     };
 
     // Left and right of a row is nothing to go to.
-    for (const char* row : {"kind-local", "kind-wormnet", "kind-steam"}) {
+    for (const char* row : {"kind-local", "kind-training", "kind-wormnet", "kind-steam"}) {
         CHECK(MenuScreen::focused(ui) == row);
         press_in_vain(Key::LEFT);
         CHECK(MenuScreen::focused(ui) == row);
@@ -1739,8 +1744,11 @@ TEST_CASE("on the Game page the arrows go down the rows to PLAY and back up them
     CHECK(MenuScreen::focused(ui) == "kind-local");
     press(Key::DOWN);
     press(Key::DOWN);
+    press(Key::DOWN);
     press(Key::UP);
     CHECK(MenuScreen::focused(ui) == "kind-wormnet");
+    press(Key::UP);
+    CHECK(MenuScreen::focused(ui) == "kind-training");
     press(Key::UP);
     // Over the first row is the Game tab.
     press(Key::UP);
@@ -1843,18 +1851,21 @@ TEST_CASE("on a short window the Game page's rows close up around their words, a
         SKIP("no video driver or GPU device");
     }
 
-    // 1280 by 540 pixels, and 1280 by 720 at 1.5x, which is 853 by 480 dp:
-    // under 570 dp the rows close up, and under 520 their labels go.
+    // 1280 by 640 and 580 pixels, and 1280 by 720 at 1.5x, which is 853 by
+    // 480 dp: under 672 dp the rows close up, under 612 their labels go, and
+    // under 556 their notes.
     struct Short {
         int height;
         float scale;
         std::size_t lines;
     };
 
-    constexpr int CLOSED_UP_TALL = 540;
+    constexpr int CLOSED_UP_TALL = 640;
+    constexpr int NO_LABELS_TALL = 580;
     constexpr float LARGER = 1.5F;
     const auto [height, scale, lines] = GENERATE(Short{.height = CLOSED_UP_TALL, .scale = 1.0F, .lines = 3},
-                                                 Short{.height = TALL, .scale = LARGER, .lines = 2});
+                                                 Short{.height = NO_LABELS_TALL, .scale = 1.0F, .lines = 2},
+                                                 Short{.height = TALL, .scale = LARGER, .lines = 1});
     CAPTURE(height, scale);
     const wh::testing::Picture drawn = drawn_game_page(height, scale);
     const auto pixel = [scale](float dp) { return static_cast<std::uint32_t>(dp * scale); };
@@ -1893,8 +1904,8 @@ TEST_CASE("on a short window the Game page's rows close up around their words, a
         in_words = words;
     }
 
-    // Each row's label, title and note, or its title and note.
-    constexpr std::size_t ROWS = 3;
+    // Each row's label, title and note, its title and note, or its title.
+    constexpr std::size_t ROWS = 4;
     CHECK(shown == ROWS * lines);
     CHECK(crowded == 0);
 }
@@ -1924,7 +1935,7 @@ TEST_CASE("the Game page's rows are no taller closed up than at their own height
 
     // The shortest window with the rows at their own height, and one a dp
     // shorter, where they close up.
-    constexpr int OWN_HEIGHT_TALL = 570;
+    constexpr int OWN_HEIGHT_TALL = 672;
     const std::uint32_t own = row_height(OWN_HEIGHT_TALL);
     CHECK(own > 0);
     CHECK(row_height(OWN_HEIGHT_TALL - 1) <= own);

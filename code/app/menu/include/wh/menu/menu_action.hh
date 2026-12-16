@@ -140,6 +140,12 @@ struct OpenJoinGame {
     friend bool operator==(const OpenJoinGame&, const OpenJoinGame&) = default;
 };
 
+// The Game page's Training row: the game's training lessons. On another
+// page it does nothing.
+struct OpenTraining {
+    friend bool operator==(const OpenTraining&, const OpenTraining&) = default;
+};
+
 // A room's head on the WormNET page: Host a game, in that room. On another
 // page it does nothing.
 struct OpenHostGame {
@@ -161,14 +167,14 @@ inline constexpr std::string_view OPEN_LOBBY = "host:lobby";
 using MenuAction = std::variant<ChooseTab, PreviousTab, NextTab, PreviousSection, NextSection, ChooseSection, GoBack,
                                 Quit, ChangeGameFolder, SetWindow, UseFoundFolder, OpenMatchSetup, OpenTeams,
                                 OpenAddTeam, OpenTeamEditor, OpenSchemeRules, OpenMapEditor, OpenMapLibrary,
-                                OpenSchemeWeapons, OpenJoinGame, OpenHostGame, OpenLobby>;
+                                OpenSchemeWeapons, OpenJoinGame, OpenHostGame, OpenLobby, OpenTraining>;
 
 // The action a page's `action` attribute names: "quit"; "tab:" and the tab's
 // name, "game", "replays" or "settings"; "section:previous" or
 // "section:next"; "section:" and a section's name, "general", "display",
 // "match" or "sound"; "settings:game-folder"; "settings:window:" and
 // "windowed" or "fullscreen"; "welcome:use-folder"; "game:play";
-// "game:teams"; "game:join"; "match:add-team"; "match:rules";
+// "game:teams"; "game:join"; "game:training"; "match:add-team"; "match:rules";
 // "match:weapons"; "match:map-editor"; "match:map-library"; "editor:open";
 // "join:host"; or "host:lobby". None for any other name.
 [[nodiscard]] std::optional<MenuAction> action_named(std::string_view name);
