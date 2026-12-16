@@ -472,11 +472,7 @@ TEST_CASE("a weapon's search plans the thrown weapons, and weighs the plan's har
     range.run(WeaponSearchFrame{.weapon = 16});
     CHECK(range.computer.run.candidate[PLAN_KIND] == 5);
 
-    // The other searches are not ported; a weapon none plans finds nothing.
-    range.run(WeaponSearchFrame{.weapon = 27});
-    CHECK(range.found() == 0);
-    CHECK(range.world.state.unported.parts.size() == 1);
-    range.world.state.unported.parts.clear();
+    // A weapon no search plans finds nothing.
     range.run(WeaponSearchFrame{.weapon = 40});
     CHECK(range.found() == 0);
     CHECK(range.world.state.unported.parts.empty());
@@ -1169,4 +1165,281 @@ TEST_CASE("a placed search gives up where its worm does not fit, and may leave i
     CHECK(range.found() == 1);
     CHECK(worm.x == Fixed::from_int(284));
     CHECK(worm.y == Fixed::from_int(99));
+}
+
+namespace {
+
+// An Air Strike on team 2's worm from the spot at (from_x, 90): by
+// default five drops, each a blast 76 pixels across with 30 damage.
+struct StrikeBlast {
+    std::int32_t size = 380;
+    std::int32_t damage = 150;
+};
+
+StrikeAim strike_at(std::int32_t from_x, std::int32_t direction, std::int32_t slope = 0, StrikeBlast blast = {}) {
+    return {.from_x = from_x * PIXEL,
+            .from_y = 90 * PIXEL,
+            .at_x = 250 * PIXEL,
+            .at_y = 90 * PIXEL,
+            .slope = slope,
+            .size = blast.size,
+            .damage = blast.damage,
+            .direction = direction};
+}
+
+// What the strike search should find from the spots, the worm standing at
+// each: the run from the left, then from the right, the better kept.
+ComputerPlan expected_strike(Range& range, Weapon weapon, StrikeBlast blast = {}) {
+    MatchState& match = range.world.state;
+    const ComputerBlock& block = range.computer.block;
+    std::array<ComputerPlan, 2> runs{};
+    std::array<bool, 2> found{};
+    for (std::size_t run = 0; run < runs.size(); ++run) {
+        for (std::int32_t index = 0; index < block.spot_count; ++index) {
+            const ComputerSpot& spot = block.spots.at(static_cast<std::size_t>(index));
+            EntityBlock& worm = range.world.entity(range.me);
+            const Fixed stood_x = worm.x;
+            const Fixed stood_y = worm.y;
+            worm.x = Fixed::from_int(spot.x);
+            worm.y = Fixed::from_int(spot.y);
+            const std::optional<ComputerPlan> plan =
+                strike_plan(match, block, range.me, range.computer.run.picture, weapon,
+                            strike_at(spot.x, run == 0 ? -1 : 1, 0, blast));
+            worm.x = stood_x;
+            worm.y = stood_y;
+            if (plan.has_value() &&
+                (!found.at(run) || !plan_at_least_as_good(match, block, plan.value(), runs.at(run)))) {
+                runs.at(run) = plan.value();
+                runs.at(run)[TARGETED_SPOT] = index;
+            }
+
+            found.at(run) = found.at(run) || plan.has_value();
+        }
+    }
+
+    return !found[1] || plan_at_least_as_good(match, block, runs[1], runs[0]) ? runs[0] : runs[1];
+}
+
+}  // namespace
+
+TEST_CASE("a strike's drops fall from above the map to where they first meet the landscape", "[computer]") {
+    Range range;
+    MatchState& match = range.world.state;
+    const ComputerBlock& block = range.computer.block;
+    range.computer.run.picture = shot_picture(match, range.me);
+    const CollisionMask& picture = range.computer.run.picture;
+    const auto plan = [&](Weapon weapon, const StrikeAim& aim) {
+        return strike_plan(match, block, range.me, picture, weapon, aim);
+    };
+
+    // Without wind the plane flying left starts its row of drops (5 at 32
+    // pixels) 80 pixels to the right of the enemy, and 276 more: the 69
+    // frames the drops fall to its height, at 4 pixels a frame across. From
+    // (606, -208) the line meets the enemy's right side; WA.exe keeps the
+    // start as the wind's line would have it, over the enemy.
+    ComputerPlan words = plan(Weapon::AIR_STRIKE, strike_at(50, -1)).value();
+    ComputerPlan expected{};
+    expected[PLAN_WEAPON] = 27;
+    expected[PLAN_WEAPON_DEF] = 27;
+    expected[PLAN_KIND] = 4;
+    expected[PLAN_SIZE] = 380;
+    expected[TARGETED_DAMAGE] = 150;
+    expected[TARGETED_FROM_X] = 50 * PIXEL;
+    expected[TARGETED_FROM_Y] = 90 * PIXEL;
+    expected[TARGETED_AT_X] = 250 * PIXEL;
+    expected[TARGETED_AT_Y] = 90 * PIXEL;
+    expected[TARGETED_HIT_X] = 258 * PIXEL;
+    expected[TARGETED_HIT_Y] = 82 * PIXEL;
+    expected[TARGETED_RELEASE_X] = 250 * PIXEL;
+    expected[TARGETED_AIM_Y] = 90 * PIXEL;
+    expected[TARGETED_DIRECTION] = -1;
+    expected[TARGETED_SPOT] = -1;
+    const PlanDamage hurt = blast_damage(match, block, range.me, false, 258 * PIXEL, 82 * PIXEL, 380, 150);
+    CHECK(hurt.enemy > 0);
+    expected[PLAN_ENEMY_DAMAGE] = hurt.enemy;
+    expected[PLAN_OWN_DAMAGE] = hurt.own;
+    CHECK(words == expected);
+
+    // Flying right, from (-106, -208), it meets the enemy's left side.
+    words = plan(Weapon::AIR_STRIKE, strike_at(50, 1)).value();
+    CHECK(words[TARGETED_HIT_X] == 241 * PIXEL);
+    CHECK(words[TARGETED_HIT_Y] == 82 * PIXEL);
+    CHECK(words[TARGETED_RELEASE_X] == 250 * PIXEL);
+    CHECK(words[TARGETED_DIRECTION] == 1);
+
+    // The Mail Strike's drops feel the wind: half a pixel across for every
+    // pixel down starts the line 149 pixels to the left, whichever way the
+    // plane flies.
+    words = plan(Weapon::POSTAL_STRIKE, strike_at(50, 1, PIXEL / 2)).value();
+    CHECK(words[TARGETED_RELEASE_X] == 101 * PIXEL);
+    CHECK(words[TARGETED_HIT_X] == 245 * PIXEL);
+    CHECK(words[TARGETED_HIT_Y] == 81 * PIXEL);
+    CHECK(plan(Weapon::POSTAL_STRIKE, strike_at(50, -1, PIXEL / 2)).value()[TARGETED_HIT_X] == 245 * PIXEL);
+
+    // The line reaches the water first.
+    match.data.frame.water_level = 81;
+    CHECK_FALSE(plan(Weapon::AIR_STRIKE, strike_at(50, -1)).has_value());
+    match.data.frame.water_level = -209;
+    CHECK_FALSE(plan(Weapon::AIR_STRIKE, strike_at(50, -1)).has_value());
+    CHECK(match.unported.parts.empty());
+    match.data.frame.water_level = 900;
+
+    // With no gravity WA.exe never finds how far the drops fall.
+    match.world.water.gravity = 0;
+    CHECK_FALSE(plan(Weapon::AIR_STRIKE, strike_at(50, -1)).has_value());
+    CHECK(match.unported.parts.size() == 1);
+    match.unported.parts.clear();
+    // An enemy as high as the line starts needs no fall, and the line is
+    // level: WA.exe follows it for ever.
+    StrikeAim level = strike_at(50, -1);
+    level.at_y = -208 * PIXEL;
+    CHECK_FALSE(plan(Weapon::AIR_STRIKE, level).has_value());
+    CHECK(match.unported.parts.size() == 1);
+}
+
+TEST_CASE("a strike search tries the plane both ways and keeps the better run", "[computer]") {
+    Range range;
+    range.ammo(Weapon::AIR_STRIKE, 1);
+    range.spot(50, 90);
+    range.spot(60, 90);
+    range.spot(40, 90);
+    ComputerBlock& block = range.computer.block;
+    block.random = 7;
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    const ComputerPlan expected = expected_strike(range, Weapon::AIR_STRIKE);
+
+    range.computer.run.candidate[PLAN_KIND] = 3;
+    const StrikeSearchFrame frame = strike_search(range.computer, Weapon::AIR_STRIKE, PlanInto::CANDIDATE);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 0);
+    // A pause for the enemy in each run, after its draw.
+    CHECK(range.run(frame) == 2);
+    CHECK(range.found() == 1);
+    CHECK(block.random == stepped(7, 2));
+    CHECK(range.computer.run.candidate == expected);
+    // The run from the right is no better: the one from the left stays,
+    // from the spot farthest from the enemy.
+    CHECK(expected[TARGETED_DIRECTION] == -1);
+    CHECK(expected[TARGETED_SPOT] == 2);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(50));
+
+    // One small drop from here: a blast 36 pixels across with 10 damage.
+    change_strike_settings(range.weapon(Weapon::AIR_STRIKE), [](AirStrikeWeapon& strike) {
+        strike.drops = 1;
+        ShotSet shots = drop_shots(strike);
+        shots.first_shot.explosion_size = 10;
+        set_drop_shots(strike, shots);
+    });
+    const StrikeBlast small{.size = 36, .damage = 10};
+
+    // A wall right of the enemy stops the run from the left far from it;
+    // the run from the right is better.
+    range.world.solid(280, 0, 300, 90);
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    const ComputerPlan walled = expected_strike(range, Weapon::AIR_STRIKE, small);
+    CHECK(walled[TARGETED_DIRECTION] == 1);
+    range.run(strike_search(range.computer, Weapon::AIR_STRIKE, PlanInto::PLAN));
+    CHECK(range.found() == 1);
+    CHECK(block.plan == walled);
+
+    // The enemy out of the picture over a hole: the run from the right
+    // falls through it to the water and finds nothing.
+    range.world.state.landscape.mask = empty_mask(300, 200);
+    range.world.solid(0, 100, 240, 200);
+    range.world.solid(280, 0, 300, 90);
+    EntityBlock& enemy = range.world.entity(range.world.worm_id(2, 1));
+    enemy.x = Fixed::from_int(20);
+    enemy.y = Fixed::from_int(30);
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    enemy.x = Fixed::from_int(250);
+    enemy.y = Fixed::from_int(90);
+    CHECK_FALSE(strike_plan(range.world.state, block, range.me, range.computer.run.picture, Weapon::AIR_STRIKE,
+                            strike_at(50, 1, 0, small))
+                    .has_value());
+    const ComputerPlan holed = expected_strike(range, Weapon::AIR_STRIKE, small);
+    CHECK(holed[TARGETED_DIRECTION] == -1);
+    CHECK(range.run(strike_search(range.computer, Weapon::AIR_STRIKE, PlanInto::PLAN)) == 2);
+    CHECK(range.found() == 1);
+    CHECK(block.plan == holed);
+
+    // The weapon search plans the Air Strike with it.
+    range.run(WeaponSearchFrame{.weapon = 27});
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 4);
+}
+
+TEST_CASE("a strike's blast is its drops', and the wind is weighed by the strike", "[computer]") {
+    Range range;
+    range.spot(50, 90);
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    const auto search = [&](Weapon weapon) {
+        range.ammo(weapon, 1);
+        range.run(strike_search(range.computer, weapon, PlanInto::PLAN));
+        return range.computer.block.plan;
+    };
+
+    // Drops that break up: doubled across, their pieces' damage added.
+    for (const Fragments fragments : {Fragments::SECOND_SHOTS, Fragments::UNKNOWN_3}) {
+        change_strike_settings(range.weapon(Weapon::AIR_STRIKE), [&](AirStrikeWeapon& strike) {
+            ShotSet shots = drop_shots(strike);
+            shots.fragments[fragment::KIND] = static_cast<std::int32_t>(fragments);
+            shots.fragments[fragment::COUNT] = 3;
+            shots.second_shot.explosion_size = 10;
+            set_drop_shots(strike, shots);
+        });
+        const ComputerPlan plan = search(Weapon::AIR_STRIKE);
+        CHECK(plan[PLAN_SIZE] == 760);
+        CHECK(plan[TARGETED_DAMAGE] == 300);
+    }
+
+    // The Mail Strike weighs the wind double: a wind of a quarter makes the
+    // drops go half a pixel across for every pixel down.
+    range.world.state.world.water.wind = PIXEL / 4;
+    const ComputerPlan mail = search(Weapon::POSTAL_STRIKE);
+    CHECK(mail[TARGETED_RELEASE_X] == 101 * PIXEL);
+    CHECK(mail[PLAN_SIZE] == 5 * ((50 * 2) + 16));
+}
+
+TEST_CASE("a strike search finds nothing without spots, the weapon, an enemy, or a spot to call it from",
+          "[computer]") {
+    Range range;
+    range.ammo(Weapon::AIR_STRIKE, 1);
+    ComputerBlock& block = range.computer.block;
+    block.random = 7;
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    const auto search = [&](Weapon weapon) { return range.run(strike_search(range.computer, weapon, PlanInto::PLAN)); };
+
+    // No spots: the run from the right is not tried.
+    CHECK(search(Weapon::AIR_STRIKE) == 0);
+    CHECK(range.found() == 0);
+    range.spot(50, 90);
+    range.ammo(Weapon::AIR_STRIKE, 0);
+    CHECK(search(Weapon::AIR_STRIKE) == 0);
+    CHECK(range.found() == 0);
+    CHECK(block.random == 7);
+    range.ammo(Weapon::AIR_STRIKE, 1);
+
+    // A spot the worm does not fit at.
+    block.spots[0].y = 100;
+    CHECK(search(Weapon::AIR_STRIKE) == 1);
+    CHECK(range.found() == 0);
+    CHECK(block.plan[PLAN_KIND] == 0);
+    CHECK(block.random == stepped(7, 1));
+    block.spots[0].y = 90;
+
+    // The Concrete Donkey is not called in within 256 pixels across of the
+    // enemy.
+    range.ammo(Weapon::DONKEY, 1);
+    CHECK(search(Weapon::DONKEY) == 1);
+    CHECK(range.found() == 0);
+    range.stand(2, 1, 280, 90);
+    block.spots[0].x = 24;
+    range.stand(1, 1, 24, 90, layer_bit(Layer::LANDSCAPE) | layer_bit(Layer::STANDING_WORMS));
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    CHECK(search(Weapon::DONKEY) == 2);
+    CHECK(range.found() == 1);
+    CHECK(block.plan[PLAN_KIND] == 4);
+
+    // No enemy standing.
+    range.world.entity(range.world.worm_id(2, 1)).layer = Layer::MOVING_WORMS;
+    CHECK(search(Weapon::DONKEY) == 0);
+    CHECK(range.found() == 0);
 }

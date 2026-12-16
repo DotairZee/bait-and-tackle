@@ -6,6 +6,7 @@
 #include <wh/math/wrapping.hh>
 #include <wh/sim/state/layer.hh>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -114,16 +115,20 @@ bool picture_solid(const CollisionMask& picture, std::int32_t x, std::int32_t y)
     return x >= 0 && y >= 0 && x < picture.width && y < picture.height && bit(picture, x, y);
 }
 
-bool trace_hits(const CollisionMask& picture, std::int32_t& x, std::int32_t& y, std::int32_t to_x, std::int32_t to_y) {
+bool picture_solid_around(const CollisionMask& picture, std::int32_t x, std::int32_t y, std::int32_t reach) {
     struct Offset {
         std::int32_t x;
         std::int32_t y;
     };
 
-    // WA.exe tests the pixel left of the point twice and never the one
-    // right of it.
     static constexpr std::array<Offset, 8> AROUND{
-        {{-4, -4}, {0, -4}, {4, -4}, {-4, 0}, {0, 0}, {-4, 4}, {0, 4}, {4, 4}}};
+        {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {0, 0}, {-1, 1}, {0, 1}, {1, 1}}};
+    return std::ranges::any_of(
+        AROUND, [&](Offset at) { return picture_solid(picture, x + (at.x * reach), y + (at.y * reach)); });
+}
+
+bool trace_hits(const CollisionMask& picture, std::int32_t& x, std::int32_t& y, std::int32_t to_x, std::int32_t to_y) {
+    static constexpr std::int32_t REACH = 4;
     static constexpr std::int32_t SPACING = 6;
 
     const std::int32_t from_x = x;
@@ -142,12 +147,8 @@ bool trace_hits(const CollisionMask& picture, std::int32_t& x, std::int32_t& y, 
     for (std::int32_t point = 0; point <= points; ++point) {
         x = wrapping_add(along_x / points, from_x);
         y = wrapping_add(along_y / points, from_y);
-        const std::int32_t pixel_x = x >> 16;
-        const std::int32_t pixel_y = y >> 16;
-        for (const Offset& at : AROUND) {
-            if (picture_solid(picture, pixel_x + at.x, pixel_y + at.y)) {
-                return true;
-            }
+        if (picture_solid_around(picture, x >> 16, y >> 16, REACH)) {
+            return true;
         }
 
         along_x = wrapping_add(along_x, step_x);

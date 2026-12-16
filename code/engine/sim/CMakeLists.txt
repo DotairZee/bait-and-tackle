@@ -175,6 +175,7 @@ add_library(wh-sim STATIC
     src/computer/shot_picture.cc
     src/computer/shot_picture.hh
     src/computer/shot_search.cc
+    src/computer/strike_search.cc
     src/computer/shot_search.hh
     src/computer/throw_search.cc
     src/computer/throws.cc

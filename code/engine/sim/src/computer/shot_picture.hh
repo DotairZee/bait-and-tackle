@@ -22,6 +22,12 @@ namespace wh::sim {
 // Whether the picture is solid at the pixel; nothing is outside it.
 [[nodiscard]] bool picture_solid(const CollisionMask& picture, std::int32_t x, std::int32_t y);
 
+// Whether the picture is solid at any of 8 pixels around pixel (x, y),
+// `reach` apart: WA.exe tests the one left of it twice and never the one
+// right of it.
+[[nodiscard]] bool picture_solid_around(const CollisionMask& picture, std::int32_t x, std::int32_t y,
+                                        std::int32_t reach);
+
 // Traces a shot's step from (x, y) to (to_x, to_y), 16.16, a point every
 // 6 pixels or less, both ends included; around each point it tests 8 pixels
 // 4 apart (not the one right of it). At the first that is solid it gives

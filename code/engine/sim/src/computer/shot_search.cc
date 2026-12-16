@@ -161,7 +161,7 @@ constexpr std::array CLOSE_WEAPONS{Weapon::FIRE_PUNCH, Weapon::DRAGON_BALL, Weap
 // The placed weapons, which the placed search plans.
 constexpr std::array PLACED_WEAPONS{Weapon::DYNAMITE, Weapon::MINE, Weapon::MING_VASE};
 
-// The strikes, whose search is not ported yet.
+// The strikes, which the strike search plans.
 constexpr std::array STRIKES{Weapon::AIR_STRIKE,   Weapon::NAPALM_STRIKE, Weapon::POSTAL_STRIKE, Weapon::MB_BOMB,
                              Weapon::SHEEP_STRIKE, Weapon::CARPET_BOMB,   Weapon::DONKEY};
 
@@ -424,7 +424,8 @@ Flowed step(WeaponSearchFrame& frame, Computer& computer, MatchDelivery& deliver
         }
 
         if (std::ranges::contains(STRIKES, weapon)) {
-            match.unported.note("a computer player's search for a strike");
+            frame.at = 1;
+            return call(computer, strike_search(computer, weapon, frame.into));
         }
 
         return give(0);

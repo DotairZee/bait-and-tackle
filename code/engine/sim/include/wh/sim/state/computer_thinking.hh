@@ -8,11 +8,18 @@
 
 #include <wh/sim/stage/object_id.hh>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <variant>
 #include <vector>
 
 namespace wh::sim {
+
+// The plan the computer carries out: 0x18 words whose meaning after the
+// first seven depends on its kind (word 6, 1 to 5; 0 for none).
+inline constexpr std::size_t COMPUTER_PLAN_WORDS = 0x18;
+using ComputerPlan = std::array<std::int32_t, COMPUTER_PLAN_WORDS>;
 
 // The thinking's loop: a step, then the slice ends.
 struct ThinkLoopFrame {
@@ -199,9 +206,32 @@ struct PlacedSearchFrame {
     friend bool operator==(const PlacedSearchFrame&, const PlacedSearchFrame&) = default;
 };
 
-using ThinkFrame = std::variant<ThinkLoopFrame, ThinkStepFrame, DecideFrame, FindSpotsFrame, PathSearchFrame,
-                                PathWalkFrame, PathJumpFrame, ShotSearchFrame, WeaponListFrame, WeaponSearchFrame,
-                                ThrowSearchFrame, LineSearchFrame, CloseSearchFrame, PlacedSearchFrame>;
+// The search for a strike: the plane's run from the left, then from the
+// right into `other`, the better kept. For each enemy it pauses, then tries
+// every few of the spots from a random one.
+struct StrikeSearchFrame {
+    std::int32_t at = 0;
+    std::int32_t weapon = 0;
+    PlanInto into = PlanInto::CANDIDATE;
+    ObjectId worm = NO_OBJECT;
+    std::int32_t direction = 0;  // the way the plane flies: -1, then 1
+    std::int32_t found = 0;      // drops that made a plan this run
+    std::int32_t size = 0;       // the blast counted where the drops land
+    std::int32_t damage = 0;
+    std::int32_t slope = 0;      // how far across the wind takes a drop a pixel down, 16.16
+    std::int32_t target = 0;     // the enemy's slot in the world's list
+    std::int32_t target_x = 0;   // 16.16
+    std::int32_t target_y = 0;
+    std::int32_t first = 0;      // the first spot tried for this enemy
+    ComputerPlan other{};        // the run from the right's plan
+
+    friend bool operator==(const StrikeSearchFrame&, const StrikeSearchFrame&) = default;
+};
+
+using ThinkFrame =
+    std::variant<ThinkLoopFrame, ThinkStepFrame, DecideFrame, FindSpotsFrame, PathSearchFrame, PathWalkFrame,
+                 PathJumpFrame, ShotSearchFrame, WeaponListFrame, WeaponSearchFrame, ThrowSearchFrame, LineSearchFrame,
+                 CloseSearchFrame, PlacedSearchFrame, StrikeSearchFrame>;
 
 // A place on the search's path: pixels, and the move from it.
 struct PathEntry {

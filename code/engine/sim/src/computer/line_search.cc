@@ -22,7 +22,6 @@
 #include <wh/sim/state/match_setup.hh>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -65,25 +64,6 @@ constexpr std::int32_t TRY_SPOTS = 2;
 
 [[nodiscard]] std::int32_t fixed_mul(std::int32_t a, std::int32_t b) {
     return (Fixed::from_raw(a) * Fixed::from_raw(b)).raw();
-}
-
-// Whether the picture is solid around (x, y). WA.exe tests the point 3
-// pixels left twice and the one 3 pixels right never.
-[[nodiscard]] bool solid_near(const CollisionMask& picture, std::int32_t x, std::int32_t y) {
-    struct Offset {
-        std::int32_t x;
-        std::int32_t y;
-    };
-
-    static constexpr std::array<Offset, 8> AROUND{{{-REACH, -REACH},
-                                                   {0, -REACH},
-                                                   {REACH, -REACH},
-                                                   {-REACH, 0},
-                                                   {0, 0},
-                                                   {-REACH, REACH},
-                                                   {0, REACH},
-                                                   {REACH, REACH}}};
-    return std::ranges::any_of(AROUND, [&](Offset at) { return picture_solid(picture, x + at.x, y + at.y); });
 }
 
 // Whether a pixel is within the map and the distance past its edges a shot
@@ -137,7 +117,7 @@ std::optional<ComputerPlan> plan_line(const MatchState& match, const ComputerBlo
             return std::nullopt;
         }
 
-        if (solid_near(picture, pixel_x, pixel_y)) {
+        if (picture_solid_around(picture, pixel_x, pixel_y, REACH)) {
             break;
         }
 

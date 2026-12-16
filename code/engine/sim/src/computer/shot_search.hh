@@ -90,6 +90,32 @@ struct PlacedAim {
 // The placed search's frame for a weapon, its plan's kind cleared first.
 [[nodiscard]] PlacedSearchFrame placed_search(Computer& computer, Weapon weapon, PlanInto into);
 
+// A strike called in from the spot (from_x, from_y) on the enemy at
+// (at_x, at_y), all 16.16, the plane flying `direction` (-1 or 1); the
+// drops' blast is `size` pixels across with `damage`, and the wind takes
+// them `slope` across a pixel down.
+struct StrikeAim {
+    std::int32_t from_x;
+    std::int32_t from_y;
+    std::int32_t at_x;
+    std::int32_t at_y;
+    std::int32_t slope;
+    std::int32_t size;
+    std::int32_t damage;
+    std::int32_t direction;
+};
+
+// The strike's plan: the line its drops fall along, from 208 pixels above
+// the map down to the enemy, followed a pixel at a time to where the
+// picture is first solid. Nothing when the line reaches the water first, or
+// where WA.exe never ends (an unported note).
+[[nodiscard]] std::optional<ComputerPlan> strike_plan(MatchState& match, const ComputerBlock& block, ObjectId worm,
+                                                      const CollisionMask& picture, Weapon weapon,
+                                                      const StrikeAim& aim);
+
+// The strike search's frame for a weapon, its plan's kind cleared first.
+[[nodiscard]] StrikeSearchFrame strike_search(Computer& computer, Weapon weapon, PlanInto into);
+
 // A close-combat blow's plan from the 16.16 point, facing -1 left or 1
 // right: the box it reaches and the damage to the worms in it.
 [[nodiscard]] ComputerPlan close_plan(const MatchState& match, const ComputerBlock& block, ObjectId worm, Weapon weapon,

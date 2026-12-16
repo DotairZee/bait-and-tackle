@@ -91,6 +91,11 @@ TEST_CASE("the computer's thinking compares member by member", "[computer]") {
     each_member_counts<PlacedSearchFrame>(&PlacedSearchFrame::at, &PlacedSearchFrame::weapon, &PlacedSearchFrame::into,
                                           &PlacedSearchFrame::worm, &PlacedSearchFrame::saved_x,
                                           &PlacedSearchFrame::saved_y);
+    each_member_counts<StrikeSearchFrame>(
+        &StrikeSearchFrame::at, &StrikeSearchFrame::weapon, &StrikeSearchFrame::into, &StrikeSearchFrame::worm,
+        &StrikeSearchFrame::direction, &StrikeSearchFrame::found, &StrikeSearchFrame::size, &StrikeSearchFrame::damage,
+        &StrikeSearchFrame::slope, &StrikeSearchFrame::target, &StrikeSearchFrame::target_x,
+        &StrikeSearchFrame::target_y, &StrikeSearchFrame::first, &StrikeSearchFrame::other);
     each_member_counts<WeaponDraw>(&WeaponDraw::weapon, &WeaponDraw::weight);
     each_member_counts<PathEntry>(&PathEntry::x, &PathEntry::y, &PathEntry::move);
     each_member_counts<PathPlace>(&PathPlace::x, &PathPlace::y);

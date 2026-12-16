@@ -40,11 +40,6 @@ inline constexpr std::size_t COMPUTER_SPOTS = 0x80;
 inline constexpr std::size_t COMPUTER_ANSWER_WORDS = 0xE5;
 using ComputerAnswer = std::array<std::int32_t, COMPUTER_ANSWER_WORDS>;
 
-// The plan the computer carries out: 0x18 words whose meaning after the
-// first seven depends on its kind (word 6, 1 to 5; 0 for none).
-inline constexpr std::size_t COMPUTER_PLAN_WORDS = 0x18;
-using ComputerPlan = std::array<std::int32_t, COMPUTER_PLAN_WORDS>;
-
 // The plan's words the states read.
 inline constexpr std::size_t PLAN_WORM = 0;          // the turn's worm it was made for
 inline constexpr std::size_t PLAN_WEAPON = 1;

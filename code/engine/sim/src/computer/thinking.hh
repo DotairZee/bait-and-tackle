@@ -55,7 +55,7 @@ template <typename Frame>
 [[nodiscard]] Flowed step(PathJumpFrame& frame, Computer& computer, MatchDelivery& delivery);
 
 // The shot search (shot_search.cc, throw_search.cc, line_search.cc,
-// close_search.cc, placed_search.cc).
+// close_search.cc, placed_search.cc, strike_search.cc).
 [[nodiscard]] Flowed step(ShotSearchFrame& frame, Computer& computer, MatchDelivery& delivery);
 [[nodiscard]] Flowed step(WeaponListFrame& frame, Computer& computer, MatchDelivery& delivery);
 [[nodiscard]] Flowed step(WeaponSearchFrame& frame, Computer& computer, MatchDelivery& delivery);
@@ -63,6 +63,7 @@ template <typename Frame>
 [[nodiscard]] Flowed step(LineSearchFrame& frame, Computer& computer, MatchDelivery& delivery);
 [[nodiscard]] Flowed step(CloseSearchFrame& frame, Computer& computer, MatchDelivery& delivery);
 [[nodiscard]] Flowed step(PlacedSearchFrame& frame, Computer& computer, MatchDelivery& delivery);
+[[nodiscard]] Flowed step(StrikeSearchFrame& frame, Computer& computer, MatchDelivery& delivery);
 
 // Where a weapon's search puts its plan.
 [[nodiscard]] inline ComputerPlan& plan_into(Computer& computer, PlanInto into) {

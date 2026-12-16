@@ -69,6 +69,20 @@ inline constexpr std::size_t PLACED_FACING = 13;  // -1 left, 1 right: toward th
 inline constexpr std::size_t PLACED_SPOT = 14;    // the spot it is set down at, -1 for none
 inline constexpr std::size_t PLACED_ROUTE = 15;   // the place on the route run to, -1 for none
 
+// A strike's words: the spot the worm calls it in from, the enemy, where
+// the drops first meet the landscape, and where the plane starts its run.
+inline constexpr std::size_t TARGETED_DAMAGE = 8;
+inline constexpr std::size_t TARGETED_FROM_X = 9;  // the spot, 16.16
+inline constexpr std::size_t TARGETED_FROM_Y = 10;
+inline constexpr std::size_t TARGETED_AT_X = 11;  // the enemy, 16.16
+inline constexpr std::size_t TARGETED_AT_Y = 12;
+inline constexpr std::size_t TARGETED_HIT_X = 13;  // where the drops meet the landscape, whole pixels as 16.16
+inline constexpr std::size_t TARGETED_HIT_Y = 14;
+inline constexpr std::size_t TARGETED_RELEASE_X = 15;  // where the drops' line starts above the map, 16.16
+inline constexpr std::size_t TARGETED_AIM_Y = 16;      // the enemy's y once more
+inline constexpr std::size_t TARGETED_DIRECTION = 17;  // the way the plane flies: -1 or 1
+inline constexpr std::size_t TARGETED_SPOT = 18;       // the spot it is called in from, -1 for none
+
 // A close-combat blow's words: the box it reaches, in pixels from the
 // worm, and where the worm stands.
 inline constexpr std::size_t CLOSE_LEFT = 7;
