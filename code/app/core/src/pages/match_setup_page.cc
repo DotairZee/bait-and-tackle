@@ -275,15 +275,18 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         {"open_player", std::string()},
     };
     if (open) {
-        const match_setup::LiveTeam& team = in[*open];
-        values["open_row"] = std::format("#{}", team_row_id(*open));
+        // Read once: GCC takes a later read of the optional, past the calls
+        // between, for one that may be uninitialised.
+        const std::size_t index = *open;
+        const match_setup::LiveTeam& team = in[index];
+        values["open_row"] = std::format("#{}", team_row_id(index));
         values["open_name"] = team_name(team.team);
         values["open_colour"] = std::string(colour_name(team.alliance));
         values["open_worms"] = std::to_string(team.worm_count);
         values["fewest_worms"] = team.worm_count <= 1;
         values["most_worms"] = team.worm_count >= game::MOST_WORMS;
         values["open_handicap"] = std::string(handicap_text(team.handicap));
-        values["open_player"] = std::string(teams.played_by_bot(*open) ? BOT_PLAYER : OWN_PLAYER);
+        values["open_player"] = std::string(teams.played_by_bot(index) ? BOT_PLAYER : OWN_PLAYER);
     }
 
     return values;
