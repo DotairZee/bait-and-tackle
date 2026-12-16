@@ -5,7 +5,7 @@
 // a match that stays a plain recording of WA's.
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N]
-//                [--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N]
+//                [--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty easy|medium|hard]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
@@ -23,7 +23,8 @@
 // runs on in real time, and the match's frames come as a display of N
 // frames a second asks for them. A turn agrees with its rehearsal when it
 // leaves the teams the health the rehearsal said: the match ran on while
-// the bot thought, so its checksum differs.
+// the bot thought, so its checksum differs. The arsenal teams play at
+// Medium unless --difficulty says, with --display-hz or without.
 //
 // With --online 1 the match is an online round of two machines, the host's
 // and a guest's, a team each, joined by a connection inside the program; the
@@ -447,6 +448,25 @@ wh::match_setup::OnlineChoices online_choices(const wh::game::MatchScheme& schem
     return !state.setup.network || state.settings.roster.at(team - 1).player == state.settings.local_player;
 }
 
+// How far the worm of `turn` stands from the nearest enemy worm, and where;
+// the crates on the map and the nearest of them.
+std::string fight_distance(const wh::sim::MatchState& state, Turn turn) {
+    const wh::sim::Worm* const worm = wh::bot::worm_of(state, turn.team, turn.worm);
+    if (worm == nullptr) {
+        return "worm gone";
+    }
+
+    const wh::bot::Place at = wh::bot::place_of(*worm);
+    const std::vector<wh::bot::Place> crates = wh::bot::crates(state);
+    std::string crate_words = "no crate";
+    if (!crates.empty()) {
+        crate_words = std::format("{} crates, nearest {} px", crates.size(), wh::bot::nearest(at, crates));
+    }
+
+    return std::format("worm at {} {}, nearest enemy {} px; {}", at.x, at.y,
+                       wh::bot::nearest(at, wh::bot::enemies(state, turn.team)), crate_words);
+}
+
 // A machine of the match and what the bot keeps for it: its keys and
 // pointer, the turn it last saw, the plan its hands play and what the plan
 // is meant to leave.
@@ -458,6 +478,8 @@ struct Machine {
     std::uint32_t last_team = 0;
     // The team whose turn this frame's start saw.
     Turn turn;
+    // The turn whose end the next turn's start reports.
+    Turn reported;
     std::optional<Hands> playing;
     std::optional<Tried> expected;
     // With --trace, the chosen plan's rehearsal played beside the match, to
@@ -465,7 +487,61 @@ struct Machine {
     std::unique_ptr<Rehearsal> shadow;
     std::optional<Hands> shadow_hands;
     std::array<std::int64_t, 7> last_effects{};
+    // Where each living worm was last seen, by team and slot less one, and
+    // whether it lived as the reported turn started: a worm that dies at the
+    // water or past the map's sides was knocked off.
+    std::array<std::array<wh::bot::Place, wh::bot::MOST_WORMS>, wh::bot::MOST_TEAMS> seen_at{};
+    std::array<std::array<bool, wh::bot::MOST_WORMS>, wh::bot::MOST_TEAMS> lived{};
 };
+
+// Each living worm's place, kept in `machine` as each frame starts.
+void watch_worms(Machine& machine) {
+    const wh::sim::MatchState& state = machine.match.state();
+    for (std::uint32_t team = 1; team <= state.data.teams.team_count && team <= wh::bot::MOST_TEAMS; ++team) {
+        for (std::uint32_t slot = 1; slot <= wh::bot::MOST_WORMS; ++slot) {
+            const wh::sim::Worm* const worm = wh::bot::worm_of(state, team, slot);
+            if (worm != nullptr && wh::bot::health_of(state, team, slot) > 0) {
+                machine.seen_at.at(team - 1).at(slot - 1) = wh::bot::place_of(*worm);
+            }
+        }
+    }
+}
+
+// Which worms live now, kept in `machine` as a turn starts.
+void note_living(Machine& machine) {
+    const wh::sim::MatchState& state = machine.match.state();
+    for (std::uint32_t team = 1; team <= wh::bot::MOST_TEAMS; ++team) {
+        for (std::uint32_t slot = 1; slot <= wh::bot::MOST_WORMS; ++slot) {
+            machine.lived.at(team - 1).at(slot - 1) =
+                team <= state.data.teams.team_count && wh::bot::health_of(state, team, slot) > 0;
+        }
+    }
+}
+
+// The enemy worms of `team` that died since the turn started: how many were
+// knocked off, at the water or past the map's sides, and how many were not.
+std::string kills_of(const Machine& machine, std::uint32_t team) {
+    // A worm seen this near the water as it died went into it.
+    constexpr std::int32_t AT_WATER = 30;
+    const wh::sim::MatchState& state = machine.match.state();
+    std::int32_t knocked = 0;
+    std::int32_t other = 0;
+    for (std::uint32_t enemy = 1; enemy <= state.data.teams.team_count && enemy <= wh::bot::MOST_TEAMS; ++enemy) {
+        for (std::uint32_t slot = 1; slot <= wh::bot::MOST_WORMS; ++slot) {
+            if (enemy == team || !machine.lived.at(enemy - 1).at(slot - 1) ||
+                wh::bot::health_of(state, enemy, slot) > 0) {
+                continue;
+            }
+
+            const wh::bot::Place last = machine.seen_at.at(enemy - 1).at(slot - 1);
+            const bool off =
+                last.y >= state.data.frame.water_level - AT_WATER || last.x < 0 || last.x >= state.landscape.mask.width;
+            ++(off ? knocked : other);
+        }
+    }
+
+    return std::format("enemy worms knocked off {}, killed otherwise {}", knocked, other);
+}
 
 }  // namespace
 
@@ -478,6 +554,8 @@ int main(int argc, char** argv) {
     std::uint32_t online = 0;
     std::int64_t think_frames = wh::bot::DEFAULT_THINK_FRAMES;
     std::uint32_t display_hz = 0;
+    // With --display-hz, the level the player plays its teams at.
+    wh::bot::Difficulty difficulty = wh::bot::Difficulty::MEDIUM;
     // The teams (from 1) the arsenal planner plays; the others drill the item.
     std::array<bool, MOST_TEAMS + 1> arsenal{};
     // The arsenal teams that judge a turn by the nearest enemy worm alone.
@@ -495,6 +573,10 @@ int main(int argc, char** argv) {
         const std::optional<std::uint32_t> count = number(value);
         if (args[index] == "--game-dir") {
             game_dir = value;
+        } else if (args[index] == "--difficulty" && (value == "easy" || value == "medium" || value == "hard")) {
+            difficulty = value == "easy"     ? wh::bot::Difficulty::EASY
+                         : value == "medium" ? wh::bot::Difficulty::MEDIUM
+                                             : wh::bot::Difficulty::HARD;
         } else if (args[index] == "--seed" && count) {
             seed = *count;
         } else if (args[index] == "--teams" && count) {
@@ -538,7 +620,7 @@ int main(int argc, char** argv) {
             stderr,
             "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
             "[--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] "
-            "[--display-hz N]");
+            "[--display-hz N] [--difficulty easy|medium|hard]");
         return 2;
     }
 
@@ -606,6 +688,7 @@ int main(int argc, char** argv) {
         wh::bot::PlayerOptions options{.teams = {}, .think_frames = think_frames};
         for (std::size_t team = 1; team < arsenal.size(); ++team) {
             options.teams.at(team - 1) = arsenal.at(team);
+            options.difficulties.at(team - 1) = difficulty;
         }
 
         player.emplace(options);
@@ -630,6 +713,7 @@ int main(int argc, char** argv) {
 
         const Turn turn = replay ? Turn{} : turn_of(match.state());
         machine.turn = turn;
+        watch_worms(machine);
         if (turn.team == machine.last_team) {
             return;
         }
@@ -644,8 +728,9 @@ int main(int argc, char** argv) {
             const bool agrees = (player || wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
                                 healths(match.state()) == machine.expected->after;
             ++(agrees ? same : differ);
-            std::println("  health after: meant {}, was {}; the match {}", joined(machine.expected->after),
-                         joined(healths(match.state())), agrees ? "as rehearsed" : "differs <--");
+            std::println("  health after: meant {}, was {}; the match {}; {}; {}", joined(machine.expected->after),
+                         joined(healths(match.state())), agrees ? "as rehearsed" : "differs <--",
+                         fight_distance(match.state(), machine.reported), kills_of(machine, machine.reported.team));
             machine.expected.reset();
         }
 
@@ -659,9 +744,11 @@ int main(int argc, char** argv) {
             return;
         }
 
+        machine.reported = turn;
+        note_living(machine);
         if (player && turn.team < arsenal.size() && arsenal.at(turn.team)) {
-            std::println("turn {} (team {}, the app's bot): health {}", turns, turn.team,
-                         joined(healths(match.state())));
+            std::println("turn {} (team {}, the app's bot): health {}; {}", turns, turn.team,
+                         joined(healths(match.state())), fight_distance(match.state(), turn));
             return;
         }
 
@@ -672,7 +759,8 @@ int main(int argc, char** argv) {
                 {.most_frames = think_frames,
                  .judging = nearest.at(turn.team) ? wh::bot::Judging::NEAREST : wh::bot::Judging::POSITION,
                  .weigh_replies = replies.at(turn.team),
-                 .rope = rope.at(turn.team)});
+                 .rope = rope.at(turn.team),
+                 .difficulty = difficulty});
             const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
             std::println("turn {} (team {}, arsenal): health {}; {} plans, {} frames in {:.1f} s; {}: {}, value {}",
                          turns, turn.team, joined(healths(match.state())), thought.plans_tried, thought.frames, took,
@@ -794,8 +882,10 @@ int main(int argc, char** argv) {
             const bool agrees = (player || wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
                                 healths(match.state()) == machine.expected->after;
             ++(agrees ? same : differ);
-            std::println("  health as the round ends: meant {}, was {}; the match {}", joined(machine.expected->after),
-                         joined(healths(match.state())), agrees ? "as rehearsed" : "differs <--");
+            watch_worms(machine);
+            std::println("  health as the round ends: meant {}, was {}; the match {}; {}",
+                         joined(machine.expected->after), joined(healths(match.state())),
+                         agrees ? "as rehearsed" : "differs <--", kills_of(machine, machine.reported.team));
             machine.expected.reset();
             machine.playing.reset();
         }
