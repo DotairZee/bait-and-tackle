@@ -31,8 +31,8 @@ namespace wh::bot {
 
 [[nodiscard]] Step wait(std::int32_t frames) { return {.what = Do::WAIT, .a = frames}; }
 
-[[nodiscard]] Step keys(std::int32_t arrows, std::int32_t frames) {
-    return {.what = Do::KEYS, .a = frames, .b = arrows};
+[[nodiscard]] Step keys(std::int32_t arrows, std::int32_t frames, Key tapped) {
+    return {.what = Do::KEYS, .key = tapped, .a = frames, .b = arrows};
 }
 
 [[nodiscard]] Step wait_for(WormState state, std::int32_t frames) {

@@ -147,3 +147,32 @@ TEST_CASE("hands that start with arrows down find them, and let them up for a st
 
     CHECK(waiting.idle());
 }
+
+TEST_CASE("a key tapped with KEYS steps goes down and up while the arrows stay down", "[hands]") {
+    const testing::BotMatch match;
+    const Moment moment = match.moment();
+    wh::controls::MatchInput input = moment.input;
+    wh::controls::Devices devices = moment.devices;
+    Hands hands({.steps = {keys(ARROW_RIGHT, 2), keys(ARROW_RIGHT, 3, Key::RETURN), keys(ARROW_RIGHT, 1, Key::F1)},
+                 .words = {}},
+                match.turn);
+    std::vector<std::array<bool, 3>> down;
+    for (std::int32_t frame = 0; frame < 7; ++frame) {
+        hands.act(match.live->state(), input, devices);
+        down.push_back({devices.down(Key::RIGHT), devices.down(Key::RETURN), devices.down(Key::F1)});
+    }
+
+    // Return down in the third frame only; F1, a step of one frame, down in
+    // the sixth and up in the seventh, as the arrows of the plan's last KEYS
+    // step rest down.
+    CHECK(down == std::vector<std::array<bool, 3>>{{true, false, false},
+                                                   {true, false, false},
+                                                   {true, true, false},
+                                                   {true, false, false},
+                                                   {true, false, false},
+                                                   {true, false, true},
+                                                   {true, false, false}});
+    CHECK(devices.presses(Key::RIGHT) == 1);
+    CHECK(devices.presses(Key::RETURN) == 1);
+    CHECK(devices.presses(Key::F1) == 1);
+}

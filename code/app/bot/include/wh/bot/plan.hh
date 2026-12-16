@@ -65,7 +65,8 @@ enum class Do : std::uint8_t {
     WAIT_STATE,   // until the worm is in state `a`; the plan ends if `b` frames pass first
     WAIT,         // `a` frames
     KEYS,         // the arrow keys in mask `b` (ARROW_LEFT...) down for `a` frames: a key the next KEYS step
-                  // wants too stays down, and the next step starts at once
+                  // wants too stays down, and the next step starts at once; `key`, if any, is tapped as the
+                  // step starts (down its first frame, up its second)
 };
 
 struct Step {
@@ -104,7 +105,7 @@ struct Place {
 [[nodiscard]] Step point(Place place);
 [[nodiscard]] Step click();
 [[nodiscard]] Step wait(std::int32_t frames);
-[[nodiscard]] Step keys(std::int32_t arrows, std::int32_t frames);
+[[nodiscard]] Step keys(std::int32_t arrows, std::int32_t frames, Key tapped = Key::NONE);
 [[nodiscard]] Step wait_for(WormState state, std::int32_t frames);
 
 // "left" for a way below 0, else "right".

@@ -247,11 +247,22 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
 
         return;
     case Do::KEYS:
+        // A key tapped with the arrows goes down on the step's first frame
+        // and comes up on its second, the arrows held all the while.
         if (tries_ == 0) {
             set_arrows(devices, step.b);
+            if (step.key != Key::NONE) {
+                key(devices, step.key, true);
+            }
+        } else if (tries_ == 1 && step.key != Key::NONE) {
+            key(devices, step.key, false);
         }
 
         if (++tries_ >= step.a) {
+            if (step.a == 1 && step.key != Key::NONE) {
+                pending_up_ = step.key;
+            }
+
             next();
         }
 
