@@ -14,10 +14,12 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -58,6 +60,33 @@ constexpr std::int32_t AFTER_LANDING = 10;
 constexpr std::int32_t KNOCK_WATCH = 30;
 constexpr std::int32_t STRONG_KNOCK = 24;
 constexpr std::int32_t FAR_AWAY = 100'000;
+// The weapons fired from the rope, as players fire them: on the rope the
+// fire key drops a mine, and launches a bazooka's or a grenade's shot along
+// the way the worm swings, a 24th of its speed the power. A mine is tried
+// with an enemy below it (MINE_ACROSS pixels either side, MINE_BELOW down),
+// a grenade with one within GRENADE_REACH and not above, a bazooka with one
+// within BAZOOKA_REACH along the way the worm swings, at BAZOOKA_SLOWEST
+// 64ths of a pixel a frame or more: players' shots are mostly within these.
+constexpr std::array ROPE_SHOTS{std::pair{Weapon::BAZOOKA, "bazooka"}, std::pair{Weapon::GRENADE, "grenade"},
+                                std::pair{Weapon::MINE, "mine"}};
+constexpr std::int32_t MINE_ACROSS = 40;
+constexpr std::int32_t MINE_BELOW = 150;
+constexpr std::int32_t GRENADE_REACH = 200;
+constexpr std::int32_t GRENADE_ABOVE = 20;
+constexpr std::int32_t BAZOOKA_REACH = 500;
+constexpr std::int64_t BAZOOKA_SLOWEST = 64;
+// The along-the-way test: the shot's way and the enemy's within an angle
+// whose cosine is BAZOOKA_COSINE / BAZOOKA_COSINE_UNIT (about 40 degrees).
+constexpr std::int64_t BAZOOKA_COSINE = 3;
+constexpr std::int64_t BAZOOKA_COSINE_UNIT = 4;
+// A shot is fired at once or SHOT_LATER frames on, the swing's keys held;
+// at most SHOTS_EACH_MOVE shots are tried after each move.
+constexpr std::array SHOT_LATER{0, 3, 6, 9};
+constexpr std::size_t SHOTS_EACH_MOVE = 8;
+// The frames the worm climbs its rope after dropping a mine or a grenade.
+constexpr std::int32_t CLIMB_FRAMES = 60;
+// A weapon's group key is pressed at most this many times.
+constexpr std::int32_t MOST_GROUP_PRESSES = 6;
 // Each pixel a frame the worm swings toward the nearest enemy counts
 // SPEED_POINT: a worm swinging fast knocks the worms it hits.
 constexpr std::int64_t SPEED_POINT = 20;
@@ -135,7 +164,7 @@ public:
         }
 
         const std::vector<Plan> moves = rope_moves();
-        for (std::size_t level = 0; !beam.empty(); ++level) {
+        while (!beam.empty()) {
             beam = kept(std::move(beam), ROPE_FLOWN);
             for (Part& part : beam) {
                 if (!spent()) {
@@ -144,8 +173,14 @@ public:
             }
 
             beam = kept(std::move(beam), ROPE_BEAM);
-            if (level % ROPE_END_EVERY == 0 && !spent()) {
-                end(beam.front());
+            std::size_t shots = 0;
+            for (const Part& part : beam) {
+                for (const auto& [weapon, name] : ROPE_SHOTS) {
+                    if (shots < SHOTS_EACH_MOVE && !spent() && worth_a_shot(part.copy->state(), weapon)) {
+                        ++shots;
+                        shoot(part, weapon, name);
+                    }
+                }
             }
 
             std::vector<Part> next;
@@ -249,6 +284,108 @@ private:
         if (sent >= STRONG_KNOCK) {
             part.value += FLIGHT_KNOCK + (KNOCK_POINT * std::min(sent, KNOCK_MOST));
             end(part);
+        }
+    }
+
+    // Whether `weapon` fired from the rope where `state` leaves the worm
+    // could reach an enemy (ROPE_SHOTS).
+    [[nodiscard]] bool worth_a_shot(const sim::MatchState& state, Weapon weapon) const {
+        const sim::Worm* const worm = worm_of(state, turn_.team, turn_.worm);
+        if (worm == nullptr || !can_choose(state, turn_.team, weapon)) {
+            return false;
+        }
+
+        const Place at = place_of(*worm);
+        const std::int64_t speed_x = worm->entity.block.speed_x.raw() / SPEED_FRACTION;
+        const std::int64_t speed_y = worm->entity.block.speed_y.raw() / SPEED_FRACTION;
+        const std::int64_t speed_squared = (speed_x * speed_x) + (speed_y * speed_y);
+        return std::ranges::any_of(worms_, [&](const WormAt& other) {
+            const sim::Worm* const now = worm_of(state, other.team, other.slot);
+            if (other.team == turn_.team || now == nullptr || health_of(state, other.team, other.slot) <= 0) {
+                return false;
+            }
+
+            const Place there = place_of(*now);
+            const std::int32_t across = there.x - at.x;
+            const std::int32_t down = there.y - at.y;
+            switch (weapon) {
+            case Weapon::MINE:
+                return std::abs(across) <= MINE_ACROSS && down > 0 && down <= MINE_BELOW;
+            case Weapon::GRENADE:
+                return distance(at, there) <= GRENADE_REACH && down >= -GRENADE_ABOVE;
+            default: {
+                // cos(angle) >= 3/4, squared on both sides with the dot
+                // product positive.
+                const std::int64_t dot = (speed_x * across) + (speed_y * down);
+                const std::int64_t away = distance(at, there);
+                return speed_squared >= BAZOOKA_SLOWEST * BAZOOKA_SLOWEST && away <= BAZOOKA_REACH && dot > 0 &&
+                       (BAZOOKA_COSINE_UNIT * BAZOOKA_COSINE_UNIT * dot * dot) >=
+                           (BAZOOKA_COSINE * BAZOOKA_COSINE * speed_squared * away * away);
+            }
+            }
+        });
+    }
+
+    // `weapon` chosen and fired from where `part` hangs, the swing's keys
+    // held: its group key tapped until it is in hand, then the fire key at
+    // once or a few frames on; the worm hangs still after, and the turn is
+    // played to its end and judged.
+    void shoot(const Part& part, Weapon weapon, std::string_view name) {
+        const std::int32_t arrows = !part.steps.empty() && part.steps.back().what == Do::KEYS ? part.steps.back().b : 0;
+        const std::int32_t group =
+            from_.state.setup.weapons[static_cast<std::size_t>(std::to_underlying(weapon))].hotkey_group;
+        if (!grouped(weapon, group)) {
+            return;
+        }
+
+        const Key group_key = GROUP_KEYS.at(static_cast<std::size_t>(group));
+        Rehearsal chosen(part.copy->moment());
+        std::vector<Step> choose;
+        for (std::int32_t press = 0; press < MOST_GROUP_PRESSES && weapon_of(chosen.state(), turn_.team) != weapon;
+             ++press) {
+            const Step tap_key = keys(arrows, 2, group_key);
+            Hands hands({.steps = {tap_key}, .words = {}}, turn_);
+            for (std::int32_t frame = 0; frame < tap_key.a && chosen.playing(); ++frame) {
+                chosen.frame(hands);
+            }
+
+            frames_ += tap_key.a;
+            left_ -= tap_key.a;
+            choose.push_back(tap_key);
+        }
+
+        if (weapon_of(chosen.state(), turn_.team) != weapon ||
+            state_of(chosen.state(), turn_.team, turn_.worm) != WormState::NINJA_ROPE) {
+            return;
+        }
+
+        for (const std::int32_t later : SHOT_LATER) {
+            if (spent()) {
+                return;
+            }
+
+            std::vector<Step> fire;
+            if (later > 0) {
+                fire.push_back(keys(arrows, later));
+            }
+
+            // A mine or a grenade goes off below: the worm climbs its rope
+            // away from it, as players do.
+            fire.insert(fire.end(), {keys(arrows, 2, Key::RETURN),
+                                     keys(weapon == Weapon::BAZOOKA ? 0 : ARROW_UP, CLIMB_FRAMES), keys(0, 1)});
+            const Rehearsed done = rehearse(chosen.moment(), {.steps = fire, .words = {}}, turn_);
+            ++tried_;
+            frames_ += done.frames;
+            left_ -= std::max<std::int64_t>(done.frames, 1);
+            if (done.stopped) {
+                continue;
+            }
+
+            Plan plan{.steps = part.steps, .words = words_of(part.moves)};
+            plan.steps.insert(plan.steps.end(), choose.begin(), choose.end());
+            plan.steps.insert(plan.steps.end(), fire.begin(), fire.end());
+            plan.words += later > 0 ? std::format(", {} after {}", name, later) : std::format(", {}", name);
+            keep(judge_turn(weapon, before_, done.rehearsal->state(), turn_, options_.judging), std::move(plan));
         }
     }
 
@@ -391,8 +528,13 @@ private:
         Plan plan{.steps = part.steps, .words = words_of(part.moves)};
         plan.steps.insert(plan.steps.end(), ending.steps.begin(), ending.steps.end());
         plan.words += ending.steps.size() > 1 ? ", let go, then skip" : ", let go";
-        best_.emplace_back(judge_turn(Weapon::NINJA_ROPE, before_, done.rehearsal->state(), turn_, options_.judging),
-                           std::move(plan));
+        keep(judge_turn(Weapon::NINJA_ROPE, before_, done.rehearsal->state(), turn_, options_.judging),
+             std::move(plan));
+    }
+
+    // `plan`, judged `value`, among the best turns if it is one of them.
+    void keep(std::int64_t value, Plan&& plan) {
+        best_.emplace_back(value, std::move(plan));
         std::ranges::stable_sort(best_, [](const auto& one, const auto& other) { return one.first > other.first; });
         if (best_.size() > ROPE_BEST) {
             best_.resize(ROPE_BEST);
@@ -507,7 +649,11 @@ RopeEnd rope_end(const Moment& from, Turn turn) {
 }
 
 RopeTurns rope_turns(const Moment& from, Turn turn, const RopeOptions& options) {
-    if (!can_choose(from.state, turn.team, Weapon::NINJA_ROPE)) {
+    // A rope turn pays by what it fires: without a weapon fired from the
+    // rope, none is tried.
+    if (!can_choose(from.state, turn.team, Weapon::NINJA_ROPE) ||
+        std::ranges::none_of(
+            ROPE_SHOTS, [&from, turn](const auto& shot) { return can_choose(from.state, turn.team, shot.first); })) {
         return {};
     }
 

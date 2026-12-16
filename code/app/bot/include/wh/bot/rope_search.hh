@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::bot's turns on the Ninja Rope: a rope turn built a short move at a time,
 // each move played on in a copy of the match taken where the last one left
-// off, the best few kept after each move, and the best of them let go and
-// judged as any turn is. As players do, a turn may let go and throw the rope
-// again in the air, again and again, each swing short: a worm that swings
-// fast knocks the worms it hits.
+// off, and the best few kept after each move. As players do, a turn may let
+// go and throw the rope again in the air, again and again, each swing short,
+// and it ends with a weapon fired from the rope: a mine dropped on an enemy
+// below, a grenade or a bazooka shot launched along the swing. Where the
+// worm could reach an enemy with one, it is fired, the turn played to its
+// end and judged as any turn is. A worm let go that flies into an enemy
+// knocks it, and a strong knock is judged as a turn too.
 #pragma once
 
 #include <wh/bot/judge.hh>
@@ -35,9 +38,6 @@ inline constexpr std::int32_t ROPE_MOST_FRAMES = 750;
 // go in a copy to see where they would fly.
 inline constexpr std::size_t ROPE_BEAM = 4;
 inline constexpr std::size_t ROPE_FLOWN = 8;
-// After every ROPE_END_EVERY moves, the best rope turn kept is let go and
-// judged.
-inline constexpr std::size_t ROPE_END_EVERY = 3;
 // The best judged rope turns the search gives back.
 inline constexpr std::size_t ROPE_BEST = 2;
 
@@ -77,7 +77,8 @@ struct RopeTurns {
 };
 
 // The best rope turns for `turn`'s worm from `from`, within `options`: none
-// if the rope catches at no aim or the team cannot choose it.
+// if the rope catches at no aim, or the team cannot choose it or has no
+// bazooka, grenade or mine to fire from it.
 [[nodiscard]] RopeTurns rope_turns(const Moment& from, Turn turn, const RopeOptions& options);
 
 }  // namespace wh::bot

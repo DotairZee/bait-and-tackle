@@ -196,6 +196,56 @@ TEST_CASE("the rope's search stops when told, and finds nothing for a team with 
     CHECK(none.tried == 0);
 }
 
+TEST_CASE("the rope's search fires from the rope at an enemy within reach, choosing the weapon mid-swing", "[rope]") {
+    // In the test match an enemy stands 81 pixels from the turn's worm,
+    // within a grenade's reach of the rope.
+    const LedgeMatch ledge;
+    const Moment from = ledge.moment();
+    const RopeTurns turns = rope_turns(from, ledge.match.turn, {.most_frames = TEST_BUDGET / ROPE_SHARE});
+    REQUIRE_FALSE(turns.plans.empty());
+    const Plan& plan = turns.plans.front();
+    // Its words end with the weapon fired, and how many frames on.
+    const std::string last = plan.words.substr(plan.words.rfind(", ") + 2);
+    CHECK((last.starts_with("bazooka") || last.starts_with("grenade") || last.starts_with("mine")));
+
+    // The weapon's group key, then the fire key, each tapped in a KEYS
+    // step: the swing's arrows stay down through both.
+    const auto tapped = [&plan](Key key) {
+        return std::ranges::find_if(plan.steps,
+                                    [key](const Step& step) { return step.what == Do::KEYS && step.key == key; });
+    };
+    const auto fired = tapped(Key::RETURN);
+    REQUIRE(fired != plan.steps.end());
+    CHECK(std::ranges::any_of(plan.steps.begin(), fired, [](const Step& step) {
+        return step.what == Do::KEYS && std::ranges::find(GROUP_KEYS, step.key) != GROUP_KEYS.end();
+    }));
+
+    // Played from the turn's start, the shot costs the enemy health.
+    const Rehearsed done = rehearse(from, plan, ledge.match.turn);
+    REQUIRE_FALSE(done.stopped);
+    const std::vector<std::int32_t> before = healths(*ledge.state);
+    const std::vector<std::int32_t> after = healths(done.rehearsal->state());
+    const std::size_t enemy = ledge.match.turn.team == 1 ? 1 : 0;
+    CHECK(after.at(enemy) < before.at(enemy));
+}
+
+TEST_CASE("the rope's search finds nothing for a team with no weapon to fire from the rope", "[rope]") {
+    const LedgeMatch ledge;
+    auto unarmed = std::make_unique<sim::MatchState>(*ledge.state);
+    for (sim::AllianceInventory& inventory : unarmed->data.teams.inventories) {
+        for (const Weapon weapon : {Weapon::BAZOOKA, Weapon::GRENADE, Weapon::MINE}) {
+            inventory.counts[ids::weapon_index(weapon)] = 0;
+        }
+    }
+
+    const Moment live = ledge.moment();
+    const Moment without{.state = *unarmed, .input = live.input, .devices = live.devices, .now_ms = live.now_ms};
+    REQUIRE(can_choose(*unarmed, ledge.match.turn.team, Weapon::NINJA_ROPE));
+    const RopeTurns none = rope_turns(without, ledge.match.turn, {.most_frames = TEST_BUDGET});
+    CHECK(none.plans.empty());
+    CHECK(none.tried == 0);
+}
+
 TEST_CASE("a thought with the rope weighs the rope's turns with its other plans, within its budget", "[rope]") {
     const LedgeMatch ledge;
     const Moment from = ledge.moment();
