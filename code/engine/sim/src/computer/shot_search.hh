@@ -70,6 +70,26 @@ struct LineShot {
 [[nodiscard]] std::optional<ComputerPlan> plan_line(const MatchState& match, const ComputerBlock& block, ObjectId worm,
                                                     const CollisionMask& picture, Weapon weapon, const LineShot& shot);
 
+// A placed weapon set down at the spot (from_x, from_y) for the enemy at
+// (at_x, at_y), all 16.16, with a blast of `size` pixels and `damage`:
+// nothing when the spot is more than 8 pixels below the enemy or more than
+// 20 from it, across and up added. The worm faces the enemy; its own
+// worm's harm is not counted.
+struct PlacedAim {
+    std::int32_t from_x;
+    std::int32_t from_y;
+    std::int32_t at_x;
+    std::int32_t at_y;
+    std::int32_t size;
+    std::int32_t damage;
+};
+
+[[nodiscard]] std::optional<ComputerPlan> placed_plan(const MatchState& match, const ComputerBlock& block,
+                                                      ObjectId worm, Weapon weapon, const PlacedAim& aim);
+
+// The placed search's frame for a weapon, its plan's kind cleared first.
+[[nodiscard]] PlacedSearchFrame placed_search(Computer& computer, Weapon weapon, PlanInto into);
+
 // A close-combat blow's plan from the 16.16 point, facing -1 left or 1
 // right: the box it reaches and the damage to the worms in it.
 [[nodiscard]] ComputerPlan close_plan(const MatchState& match, const ComputerBlock& block, ObjectId worm, Weapon weapon,

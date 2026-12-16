@@ -13,6 +13,7 @@
 #include <weapons/weapon_settings.hh>
 
 #include <wh/math/angle.hh>
+#include <wh/sim/state/worm_state.hh>
 
 #include <support/test_world.hh>
 
@@ -21,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -471,7 +473,7 @@ TEST_CASE("a weapon's search plans the thrown weapons, and weighs the plan's har
     CHECK(range.computer.run.candidate[PLAN_KIND] == 5);
 
     // The other searches are not ported; a weapon none plans finds nothing.
-    range.run(WeaponSearchFrame{.weapon = 21});
+    range.run(WeaponSearchFrame{.weapon = 27});
     CHECK(range.found() == 0);
     CHECK(range.world.state.unported.parts.size() == 1);
     range.world.state.unported.parts.clear();
@@ -955,4 +957,216 @@ TEST_CASE("a close-combat search leaves its worm at the last spot when where it 
     range.world.solid(50, 90, 51, 91);
     CHECK(range.run(close_search(range.computer, Weapon::FIRE_PUNCH, PlanInto::CANDIDATE)) == 1);
     CHECK(range.world.entity(range.me).x == Fixed::from_int(40));
+}
+
+namespace {
+
+// The range with its worms standing on the floor, as the path search
+// needs them: one pixel each, team 1's (the computer's) idle at (50, 99),
+// team 2's at (60, 99); and Dynamite.
+void stand_on_floor(Range& range) {
+    range.world.place_worm(1, 1, 50, 99, layer_bit(Layer::LANDSCAPE) | layer_bit(Layer::STANDING_WORMS)).state =
+        static_cast<std::int32_t>(WormState::IDLE);
+    range.world.place_worm(2, 1, 60, 99);
+    range.ammo(Weapon::DYNAMITE, 1);
+}
+
+PlacedAim placed_at(std::int32_t from_x, std::int32_t from_y, std::int32_t at_x, std::int32_t at_y) {
+    return {.from_x = from_x * PIXEL,
+            .from_y = from_y * PIXEL,
+            .at_x = at_x * PIXEL,
+            .at_y = at_y * PIXEL,
+            .size = 166,
+            .damage = 75};
+}
+
+}  // namespace
+
+TEST_CASE("a placed weapon is planned at a spot within reach of the enemy, facing it", "[computer]") {
+    Range range;
+    stand_on_floor(range);
+    const MatchState& match = range.world.state;
+    const ComputerBlock& block = range.computer.block;
+    const std::optional<ComputerPlan> plan =
+        placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(45, 99, 60, 99));
+    REQUIRE(plan.has_value());
+    const ComputerPlan& words = plan.value();
+    CHECK(words[PLAN_WEAPON] == 21);
+    CHECK(words[PLAN_WEAPON_DEF] == 21);
+    CHECK(words[PLAN_KIND] == 1);
+    CHECK(words[PLAN_SIZE] == 166);
+    CHECK(words[PLACED_DAMAGE] == 75);
+    CHECK(words[PLACED_AT_X] == 45 * PIXEL);
+    CHECK(words[PLACED_AT_Y] == 99 * PIXEL);
+    CHECK(words[PLACED_FROM_X] == 45 * PIXEL);
+    CHECK(words[PLACED_FROM_Y] == 99 * PIXEL);
+    CHECK(words[PLACED_FACING] == 1);
+    CHECK(words[PLACED_SPOT] == -1);
+    CHECK(words[PLACED_ROUTE] == -1);
+    // Its own worm, 5 pixels off, is left out.
+    const PlanDamage hurt = blast_damage(match, block, range.me, true, 45 * PIXEL, 99 * PIXEL, 166, 75);
+    CHECK(hurt.enemy > 0);
+    CHECK(words[PLAN_ENEMY_DAMAGE] == hurt.enemy);
+    CHECK(words[PLAN_OWN_DAMAGE] == 0);
+
+    // Level with the enemy it faces left.
+    CHECK(placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(60, 99, 60, 99)).value()[PLACED_FACING] ==
+          -1);
+
+    // At most 8 pixels below the enemy, and 20 from it across and up.
+    CHECK(placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(60, 107, 60, 99)).has_value());
+    CHECK_FALSE(placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(60, 108, 60, 99)).has_value());
+    CHECK(placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(50, 89, 60, 99)).has_value());
+    CHECK_FALSE(placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(50, 88, 60, 99)).has_value());
+}
+
+TEST_CASE("a placed search sets the weapon down by the enemy and runs as far as the route goes", "[computer]") {
+    Range range;
+    stand_on_floor(range);
+    range.spot(45, 99);
+    range.spot(70, 99);
+    range.spot(150, 99);  // out of reach
+    range.spot(45, 99);   // as good as the first, which it does not replace
+    MatchState& match = range.world.state;
+    ComputerBlock& block = range.computer.block;
+    block.random = 7;
+
+    // What each spot in reach plans, and which is the better.
+    ComputerPlan best = placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(45, 99, 60, 99)).value();
+    best[PLACED_SPOT] = 0;
+    const ComputerPlan other = placed_plan(match, block, range.me, Weapon::DYNAMITE, placed_at(70, 99, 60, 99)).value();
+    if (!plan_at_least_as_good(match, block, other, best)) {
+        best = other;
+        best[PLACED_SPOT] = 1;
+    }
+
+    range.computer.run.candidate[PLAN_KIND] = 3;
+    const PlacedSearchFrame frame = placed_search(range.computer, Weapon::DYNAMITE, PlanInto::CANDIDATE);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 0);
+    // The route search pauses; the spots' search does not.
+    CHECK(range.run(frame) > 0);
+    CHECK(range.found() == 1);
+    CHECK(block.random == stepped(7, 1));
+
+    // It runs to the place on the route farthest from the blast, and the
+    // blast is counted again with it there.
+    const ComputerPlan& plan = range.computer.run.candidate;
+    REQUIRE(plan[PLACED_ROUTE] >= 0);
+    REQUIRE(plan[PLACED_ROUTE] < block.route_count);
+    const ComputerSpot& away = block.route.at(static_cast<std::size_t>(plan[PLACED_ROUTE]));
+    for (std::int32_t index = 0; index < block.route_count; ++index) {
+        const ComputerSpot& place = block.route.at(static_cast<std::size_t>(index));
+        CHECK(std::abs(place.x - (best[PLACED_AT_X] >> 16)) <= std::abs(away.x - (best[PLACED_AT_X] >> 16)));
+    }
+
+    EntityBlock& worm = range.world.entity(range.me);
+    CHECK(worm.x == Fixed::from_int(50));
+    worm.x = Fixed::from_int(away.x);
+    worm.y = Fixed::from_int(away.y);
+    const PlanDamage hurt = blast_damage(match, block, range.me, false, best[PLACED_AT_X], best[PLACED_AT_Y], 166, 75);
+    worm.x = Fixed::from_int(50);
+    worm.y = Fixed::from_int(99);
+    best[PLAN_ENEMY_DAMAGE] = hurt.enemy;
+    best[PLAN_OWN_DAMAGE] = hurt.own;
+    best[PLACED_ROUTE] = plan[PLACED_ROUTE];
+    CHECK(plan == best);
+
+    // The weapon search plans Dynamite with it.
+    range.computer.run.candidate[PLAN_KIND] = 0;
+    range.run(WeaponSearchFrame{.weapon = 21});
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 1);
+}
+
+TEST_CASE("a placed weapon's blast is its mine's or its shot's", "[computer]") {
+    Range range;
+    stand_on_floor(range);
+    range.spot(45, 99);
+    const auto search = [&](Weapon weapon) {
+        range.ammo(weapon, 1);
+        return range.run(placed_search(range.computer, weapon, PlanInto::PLAN));
+    };
+
+    const std::int32_t strength = weapon_settings<PlacedMineSettings>(range.weapon(Weapon::MINE)).mine.strength;
+    CHECK(search(Weapon::MINE) > 0);
+    CHECK(range.computer.block.plan[PLAN_SIZE] == (strength * 2) + 16);
+    CHECK(range.computer.block.plan[PLACED_DAMAGE] == strength);
+
+    // A dropped weapon whose shot breaks up: doubled, with its pieces.
+    for (const Fragments fragments : {Fragments::SECOND_SHOTS, Fragments::UNKNOWN_3}) {
+        change_weapon_settings<LaunchSettings>(range.weapon(Weapon::DYNAMITE), [&](LaunchSettings& settings) {
+            settings.shots.fragments[fragment::KIND] = static_cast<std::int32_t>(fragments);
+            settings.shots.fragments[fragment::COUNT] = 3;
+            settings.shots.second_shot.explosion_size = 10;
+        });
+        CHECK(search(Weapon::DYNAMITE) > 0);
+        CHECK(range.computer.block.plan[PLAN_SIZE] == 332);
+        CHECK(range.computer.block.plan[PLACED_DAMAGE] == 105);
+    }
+
+    // A timed charge is not planned.
+    change_weapon_settings<PlacedMineSettings>(range.weapon(Weapon::MINE), [](PlacedMineSettings& settings) {
+        settings.mode = static_cast<std::int32_t>(PlacingMode::TIMED_CHARGE);
+    });
+    CHECK(search(Weapon::MINE) == 0);
+    CHECK(range.found() == 0);
+}
+
+TEST_CASE("a placed search finds nothing without spots, the weapon, an enemy in reach, or a route", "[computer]") {
+    Range range;
+    stand_on_floor(range);
+    const auto search = [&] { return range.run(placed_search(range.computer, Weapon::DYNAMITE, PlanInto::PLAN)); };
+    range.computer.block.random = 7;
+    CHECK(search() == 0);
+    CHECK(range.found() == 0);
+
+    range.spot(150, 99);
+    CHECK(search() == 0);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.random == stepped(7, 1));
+
+    range.computer.block.spots[0].x = 45;
+    range.ammo(Weapon::DYNAMITE, 0);
+    CHECK(search() == 0);
+    CHECK(range.found() == 0);
+    range.ammo(Weapon::DYNAMITE, 1);
+
+    // A worm that is not standing still finds no route.
+    range.world.entity(range.me).state = static_cast<std::int32_t>(WormState::FALLING);
+    CHECK(search() == 0);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.plan[PLAN_KIND] == 0);
+}
+
+TEST_CASE("a placed search gives up where its worm does not fit, and may leave it there", "[computer]") {
+    Range range({2, 1});
+    stand_on_floor(range);
+    range.spot(45, 99);
+    const auto search = [&] { return range.run(placed_search(range.computer, Weapon::DYNAMITE, PlanInto::PLAN)); };
+
+    // Its other worm at the spot.
+    range.stand(1, 2, 45, 99);
+    CHECK(search() > 0);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.plan[PLAN_KIND] == 0);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(50));
+    range.stand(1, 2, 200, 50);
+
+    // Something in the crates' list at the end of the route, where it would
+    // run to: the route search leaves the crates out, the run does not.
+    EntityBlock& worm = range.world.entity(range.me);
+    worm.collides_with |= layer_bit(Layer::CRATES);
+    const ObjectId crate = range.world.add_stone(284, 99, layer_bit(Layer::LANDSCAPE), Layer::CRATES);
+    CHECK(search() > 0);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.route[15] ==
+          ComputerSpot{.x = 284, .y = 99, .walk = range.computer.block.route[15].walk});
+    CHECK(worm.x == Fixed::from_int(50));
+    range.world.state.objects.get<Gravestone>(crate).entity.block.targetable = 0;
+
+    // Where it stood filled in: it stays where it ran to.
+    range.world.solid(50, 99, 51, 100);
+    CHECK(search() > 0);
+    CHECK(range.found() == 1);
+    CHECK(worm.x == Fixed::from_int(284));
+    CHECK(worm.y == Fixed::from_int(99));
 }

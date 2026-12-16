@@ -58,6 +58,17 @@ inline constexpr std::size_t LINE_ANGLE = 16;   // the aim: 0 down, 0x8000 level
 inline constexpr std::size_t LINE_FACING = 17;  // -1 left, 1 right
 inline constexpr std::size_t LINE_SPOT = 18;    // the spot it is shot from, -1 for none
 
+// A placed weapon's words: where it is set down, twice, and the spot and
+// the place on the route the worm runs to.
+inline constexpr std::size_t PLACED_DAMAGE = 8;
+inline constexpr std::size_t PLACED_AT_X = 9;     // where it goes off, 16.16
+inline constexpr std::size_t PLACED_AT_Y = 10;
+inline constexpr std::size_t PLACED_FROM_X = 11;  // where the run away is measured from
+inline constexpr std::size_t PLACED_FROM_Y = 12;
+inline constexpr std::size_t PLACED_FACING = 13;  // -1 left, 1 right: toward the enemy
+inline constexpr std::size_t PLACED_SPOT = 14;    // the spot it is set down at, -1 for none
+inline constexpr std::size_t PLACED_ROUTE = 15;   // the place on the route run to, -1 for none
+
 // A close-combat blow's words: the box it reaches, in pixels from the
 // worm, and where the worm stands.
 inline constexpr std::size_t CLOSE_LEFT = 7;

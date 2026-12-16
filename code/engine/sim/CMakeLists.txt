@@ -167,6 +167,7 @@ add_library(wh-sim STATIC
     src/computer/decide.cc
     src/computer/line_search.cc
     src/computer/path_search.cc
+    src/computer/placed_search.cc
     src/computer/places.cc
     src/computer/places.hh
     src/computer/plans.cc

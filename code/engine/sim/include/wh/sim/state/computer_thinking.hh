@@ -186,9 +186,22 @@ struct CloseSearchFrame {
     friend bool operator==(const CloseSearchFrame&, const CloseSearchFrame&) = default;
 };
 
+// The search for a placed weapon: the best spot to set it down by an
+// enemy, then the place on the route from there to run to.
+struct PlacedSearchFrame {
+    std::int32_t at = 0;
+    std::int32_t weapon = 0;
+    PlanInto into = PlanInto::CANDIDATE;
+    ObjectId worm = NO_OBJECT;
+    std::int32_t saved_x = 0;  // where the worm stood, 16.16
+    std::int32_t saved_y = 0;
+
+    friend bool operator==(const PlacedSearchFrame&, const PlacedSearchFrame&) = default;
+};
+
 using ThinkFrame = std::variant<ThinkLoopFrame, ThinkStepFrame, DecideFrame, FindSpotsFrame, PathSearchFrame,
                                 PathWalkFrame, PathJumpFrame, ShotSearchFrame, WeaponListFrame, WeaponSearchFrame,
-                                ThrowSearchFrame, LineSearchFrame, CloseSearchFrame>;
+                                ThrowSearchFrame, LineSearchFrame, CloseSearchFrame, PlacedSearchFrame>;
 
 // A place on the search's path: pixels, and the move from it.
 struct PathEntry {
