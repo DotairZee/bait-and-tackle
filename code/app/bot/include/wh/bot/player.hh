@@ -53,6 +53,8 @@ struct PlayerOptions {
     // default: over the expert replays it hurt the enemy more in rope
     // fights and no less in weapon fights.
     bool rope = true;
+    // Whether the hands take a player's time (ThinkOptions::paced).
+    bool paced = true;
     // How lethal each team's worms are, by the team's number less one.
     std::array<Difficulty, MOST_TEAMS> difficulties{Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM,
                                                     Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM};

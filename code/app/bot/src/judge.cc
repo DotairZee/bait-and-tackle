@@ -49,7 +49,8 @@ std::int64_t finishing_value(const Before& before, const std::vector<std::int32_
             .landscape = wh::sim::landscape_checksum(state.landscape),
             .mines = mines(state).size(),
             .ammo = ammo_of(state, weapon),
-            .crates = crate_ids(state)};
+            .crates = crate_ids(state),
+            .crates_taken = crates_taken(state)};
 }
 
 [[nodiscard]] std::int64_t judge(Weapon weapon, Use use, const Before& before, const wh::sim::MatchState& after,
@@ -133,15 +134,21 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
         (own ? own_left : enemies_left) += alive[index];
     }
 
+    // During the team's turn only its worms take crates.
+    value += CRATE_VALUE * std::max(crates_taken(after) - before.crates_taken, 0);
+
     value += enemies_left == 0 ? SIDE_GONE : 0;
     value -= own_left == 0 ? SIDE_GONE : 0;
     const bool hard = difficulty == Difficulty::HARD;
     if (hard) {
-        value += finishing_value(before, worm_healths(after), turn);
+        value += finishing_value(before, worm_healths(after), turn) + danger_value(after, turn.team);
     }
 
     if (judging == Judging::POSITION) {
-        value += hard ? position_value(after, turn) / 2 : position_value(after, turn);
+        // Hard cares half as much where its worm stands, but not less about
+        // getting within reach of the enemy.
+        const std::int64_t approach = approach_value(after, turn);
+        value += hard ? ((position_value(after, turn) - approach) / 2) + approach : position_value(after, turn);
         value -= attacks_with(weapon) && !hurt ? WASTED_VALUE : 0;
         return value;
     }

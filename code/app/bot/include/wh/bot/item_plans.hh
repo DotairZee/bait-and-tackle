@@ -66,11 +66,36 @@ struct RopeAim {
 
 // The walks a turn that only moves tries, each way, in frames; and how long
 // a jump is given to land.
-inline constexpr std::array MOVE_WALKS{40, 100, 200};
+inline constexpr std::array MOVE_WALKS{40, 100, 200, 350, 600};
 inline constexpr std::int32_t JUMP_LANDING = 60;
 
-// The turns that only move `turn`'s worm: walks and jumps each way, each
-// ended with Skip Go where the team has it, else by the turn's time.
+// The places a worm that travels may end at: standing room on land, out of
+// the water's reach, from SPOT_NEAREST to SPOT_FARTHEST pixels from the
+// nearest enemy worm, the nearest SPOT_IDEAL first, at most MOST_SPOTS of
+// them and SPOT_SPACING apart.
+inline constexpr std::int32_t SPOT_NEAREST = 150;
+inline constexpr std::int32_t SPOT_FARTHEST = 500;
+inline constexpr std::int32_t SPOT_IDEAL = 320;
+inline constexpr std::size_t MOST_SPOTS = 10;
+inline constexpr std::int32_t SPOT_SPACING = 60;
+[[nodiscard]] std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team);
+
+// `plan` ended with Skip Go where the team has it, once the worm has had
+// time to land; else the turn's time ends it.
+[[nodiscard]] Plan skip_after(const sim::MatchState& state, Turn turn, Plan&& plan);
+
+// The turns that only move `turn`'s worm: walks, jumps and a walk with a
+// jump in it, each way, each ended by skip_after().
 [[nodiscard]] std::vector<Plan> move_plans(const sim::MatchState& state, Turn turn);
+
+// The turns that go for the crates within CRATE_REACH pixels of `turn`'s
+// worm, the nearest MOST_CRATES of them: walks toward each, with a jump on
+// the way or none, and the Teleport onto each; each ended by skip_after().
+inline constexpr std::int32_t CRATE_REACH = 450;
+inline constexpr std::size_t MOST_CRATES = 2;
+[[nodiscard]] std::vector<Plan> crate_plans(const sim::MatchState& state, Turn turn);
+
+// The Teleport to each of travel_spots(), which ends the turn.
+[[nodiscard]] std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn);
 
 }  // namespace wh::bot

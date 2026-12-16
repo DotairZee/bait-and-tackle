@@ -24,6 +24,7 @@
 #include <numbers>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -132,7 +133,7 @@ std::vector<Plan> neighbours(const Plan& plan) {
 
             break;
         case Do::WAIT:
-            if (step.a > KEY_GAP * 4) {
+            if (step.a > KEY_GAP * 4 && step.b != PACE_PAUSE) {
                 for (const std::int32_t frames : WAIT_TUNING) {
                     moved.a = std::max(step.a + frames, 1);
                     near.push_back(changed(plan, index, moved, std::format("wait {:+}", frames)));
@@ -201,6 +202,35 @@ std::vector<Plan> moves_around(const Plan& plan) {
     return around;
 }
 
+}  // namespace
+
+Plan paced(const Plan& plan) {
+    Plan slow{.steps = {}, .words = plan.words};
+    bool roping = false;
+    for (const Step& step : plan.steps) {
+        roping = roping || step.what == Do::KEYS;
+        const bool fires = (step.what == Do::TAP || step.what == Do::HOLD) && step.key == Key::SPACE;
+        if (!roping && (fires || step.what == Do::CLICK)) {
+            slow.steps.push_back({.what = Do::WAIT, .a = PACE_FIRE, .b = PACE_PAUSE});
+        }
+
+        slow.steps.push_back(step);
+        if (!roping && step.what == Do::SELECT) {
+            slow.steps.push_back({.what = Do::WAIT, .a = PACE_CHOSEN, .b = PACE_PAUSE});
+        }
+    }
+
+    return slow;
+}
+
+namespace {
+
+// The turn skipped.
+Plan skip_plan() {
+    return {.steps = {select(Weapon::SKIP_GO), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
+            .words = "skip the turn"};
+}
+
 // The items `turn`'s team can choose now that the planner attacks with,
 // each with its coarse plans.
 std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& state, Turn turn) {
@@ -225,36 +255,127 @@ std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& sta
     return all;
 }
 
-// The turns that only move the worm: walks and jumps (move_plans); a tunnel
-// burned with the Blowtorch or drilled down; a girder between the worm and
-// the nearest enemy worm.
-std::vector<Candidate> move_candidates(const sim::MatchState& state, Turn turn) {
-    std::vector<Candidate> moves;
-    for (Plan& plan : move_plans(state, turn)) {
-        moves.push_back({.plan = std::move(plan), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE, .moves = true});
+// Which way the nearest enemy worm is from the worm of `turn`: -1 left, 1
+// right; 1 with none.
+std::int32_t way_to_fight(const sim::MatchState& state, Turn turn) {
+    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    if (worm == nullptr) {
+        return 1;
     }
 
-    for (const Weapon tool : {Weapon::BLOW_TORCH, Weapon::PNEUMATIC_DRILL, Weapon::GIRDER}) {
+    const Place at = place_of(*worm);
+    std::optional<Place> nearest_one;
+    for (const Place enemy : enemies(state, turn.team)) {
+        if (!nearest_one || distance(at, enemy) < distance(at, *nearest_one)) {
+            nearest_one = enemy;
+        }
+    }
+
+    return nearest_one && nearest_one->x < at.x ? -1 : 1;
+}
+
+// Which way `plan` goes: its first facing or arrow held; 0 for neither.
+std::int32_t way_of(const Plan& plan) {
+    for (const Step& step : plan.steps) {
+        if (step.what == Do::FACE) {
+            return step.a;
+        }
+
+        if (step.what == Do::HOLD && (step.key == Key::LEFT || step.key == Key::RIGHT)) {
+            return step.key == Key::LEFT ? -1 : 1;
+        }
+    }
+
+    return 0;
+}
+
+// The turns that only move the worm, each kind on its own so that each has
+// its share of the search while the worm is out of reach of the fight, and
+// all of them together, the crates' first, within it: going for a crate near by (crate_plans); walks
+// and jumps (move_plans); a tunnel burned
+// with the Blowtorch or drilled down; a girder between the worm and the
+// nearest enemy worm; and the ways to travel: the Bungee, the Jet Pack and
+// the Parachute, each turn ended as a walk's is, and the Teleport to a place
+// within reach of an enemy worm.
+std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state, Turn turn) {
+    std::vector<std::vector<Candidate>> kinds(2);
+    for (Plan& plan : crate_plans(state, turn)) {
+        const Weapon weapon = plan.steps.front().what == Do::SELECT ? Weapon::TELEPORT : Weapon::SKIP_GO;
+        kinds.front().push_back({.plan = std::move(plan),
+                                 .weapon = weapon,
+                                 .use = weapon == Weapon::TELEPORT ? use_of(state, weapon) : Use::IN_PLACE,
+                                 .moves = true});
+    }
+
+    for (Plan& plan : move_plans(state, turn)) {
+        kinds[1].push_back({.plan = std::move(plan), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE, .moves = true});
+    }
+
+    for (const Weapon tool : {Weapon::BLOW_TORCH, Weapon::PNEUMATIC_DRILL, Weapon::GIRDER, Weapon::BUNGEE,
+                              Weapon::JET_PACK, Weapon::PARACHUTE, Weapon::TELEPORT}) {
         if (!can_choose(state, turn.team, tool)) {
             continue;
         }
 
-        if (tool == Weapon::PNEUMATIC_DRILL) {
+        const Use use = use_of(state, tool);
+        std::vector<Candidate>& moves = kinds.emplace_back();
+        switch (tool) {
+        case Weapon::PNEUMATIC_DRILL:
             moves.push_back({.plan = {.steps = {select(tool), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
                                       .words = "drill down"},
                              .weapon = tool,
                              .use = Use::IN_PLACE,
                              .moves = true});
-            continue;
-        }
+            break;
+        case Weapon::BUNGEE:
+        case Weapon::JET_PACK:
+        case Weapon::PARACHUTE:
+            for (Plan& plan : coarse_plans(tool, use, state, turn)) {
+                plan.steps.push_back(wait(JUMP_LANDING));
+                moves.push_back(
+                    {.plan = skip_after(state, turn, std::move(plan)), .weapon = tool, .use = use, .moves = true});
+            }
 
-        const Use use = use_of(state, tool);
-        for (Plan& plan : coarse_plans(tool, use, state, turn)) {
-            moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use, .moves = true});
+            break;
+        case Weapon::TELEPORT:
+            for (Plan& plan : teleport_travel_plans(state, turn)) {
+                moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use, .moves = true});
+            }
+
+            break;
+        default:
+            for (Plan& plan : coarse_plans(tool, use, state, turn)) {
+                moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use, .moves = true});
+            }
+
+            break;
         }
     }
 
-    return moves;
+    // A search that stops early has tried the moves toward the fight; those
+    // for a crate go the crate's way.
+    const std::int32_t toward = way_to_fight(state, turn);
+    for (std::vector<Candidate>& moves : std::span(kinds).subspan(1)) {
+        std::ranges::stable_partition(moves, [toward](const Candidate& move) { return way_of(move.plan) != -toward; });
+    }
+
+    std::erase_if(kinds, [](const std::vector<Candidate>& moves) { return moves.empty(); });
+    // Within reach of the fight the moves share one item's part of the
+    // search, the weapons having the rest; out of it, each way of moving
+    // has its own.
+    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    const std::vector<Place> others = enemies(state, turn.team);
+    if (worm != nullptr && !others.empty() && nearest(place_of(*worm), others) <= FAR_FROM_FIGHT && kinds.size() > 1) {
+        std::vector<Candidate> all;
+        for (std::vector<Candidate>& moves : kinds) {
+            std::ranges::move(moves, std::back_inserter(all));
+        }
+
+        kinds.clear();
+        kinds.push_back(std::move(all));
+    }
+
+    return kinds;
 }
 
 // The candidates taken in turn, one of each item's at a time, so that each
@@ -533,10 +654,7 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, const Think
     if (can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         Search skip(from, turn,
                     {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
-        skip.judge({.plan = {.steps = {select(Weapon::SKIP_GO), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
-                             .words = "skip the turn"},
-                    .weapon = Weapon::SKIP_GO,
-                    .use = Use::IN_PLACE});
+        skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
         tried += 1;
         frames += skip.frames();
         if (!skip.kept().empty()) {
@@ -628,7 +746,10 @@ std::optional<Thought> slipped(const Moment& from, Turn turn, const Judged& pick
 
 }  // namespace
 
-Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
+namespace {
+
+// The turn think() chooses, its keys as quick as the hands go.
+Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options) {
     const bool easy = options.difficulty == Difficulty::EASY;
     const bool replies = options.weigh_replies && options.judging == Judging::POSITION && !easy;
     ThinkOptions searching = options;
@@ -637,9 +758,7 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     Search search(from, turn, searching);
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
     if (options.judging == Judging::POSITION) {
-        if (std::vector<Candidate> moves = move_candidates(from.state, turn); !moves.empty()) {
-            items.push_back(std::move(moves));
-        }
+        std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
     }
 
     for (Candidate& candidate : interleaved(std::move(items))) {
@@ -648,7 +767,7 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
 
     // The best few tuned, a step at a time, until the budget runs out or
     // no step betters them; each tuned plan tried with a walk first and a
-    // retreat after once.
+    // retreat after once. The turns that only move are not tuned.
     std::set<std::string> moved;
     while (!easy && !search.spent()) {
         Judged* const next = search.untuned();
@@ -658,6 +777,12 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
 
         next->tuned = true;
         const Candidate base = next->candidate;
+        // A turn that only moves comes in lengths enough already: tuned, its
+        // waits and walks would take the weapons' share.
+        if (base.moves) {
+            continue;
+        }
+
         std::vector<Plan> tries = neighbours(base.plan);
         if (moved.insert(key_of(base.plan)).second && base.plan.steps.size() > 1) {
             std::ranges::move(moves_around(base.plan), std::back_inserter(tries));
@@ -695,10 +820,7 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     if ((best == nullptr || best->value < 0) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         Search skip(from, turn,
                     {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
-        skip.judge({.plan = {.steps = {select(Weapon::SKIP_GO), wait(KEY_GAP * 2), tap(Key::SPACE), wait(KEY_GAP * 2)},
-                             .words = "skip the turn"},
-                    .weapon = Weapon::SKIP_GO,
-                    .use = Use::IN_PLACE});
+        skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
         if (!skip.kept().empty() && (best == nullptr || skip.kept().front().value > best->value)) {
             const Judged& skipped = skip.kept().front();
             return {.plan = skipped.candidate.plan,
@@ -731,6 +853,30 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
             .checksum = best->checksum,
             .plans_tried = search.tried(),
             .frames = search.frames()};
+}
+
+}  // namespace
+
+Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
+    Thought thought = quick_thought(from, turn, options);
+    if (!options.paced || thought.plan.steps.empty()) {
+        return thought;
+    }
+
+    // At a player's pace the turn is rehearsed once more; should the pauses
+    // change how it ends (a mine went off, a worm slid), it is played as
+    // quick as the hands go.
+    Plan slow = paced(thought.plan);
+    const Rehearsed done = rehearse(from, slow, turn);
+    ++thought.plans_tried;
+    thought.frames += done.frames;
+    if (done.stopped || done.after != thought.after) {
+        return thought;
+    }
+
+    thought.plan = std::move(slow);
+    thought.checksum = done.checksum;
+    return thought;
 }
 
 }  // namespace wh::bot

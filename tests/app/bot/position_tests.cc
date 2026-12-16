@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <variant>
 #include <vector>
 
 namespace wh::bot {
@@ -49,7 +50,7 @@ std::int64_t in_sight(const sim::MatchState& state, Turn turn, Place at) {
 
 std::int64_t far_cost(const sim::MatchState& state, Turn turn, Place at) {
     const std::int32_t away = nearest(at, enemies(state, turn.team));
-    return away > FAR_FROM_FIGHT ? -((away - FAR_FROM_FIGHT) / 10) : 0;
+    return away > FAR_FROM_FIGHT ? -((away - FAR_FROM_FIGHT) / APPROACH_PIXELS) : 0;
 }
 
 }  // namespace
@@ -134,6 +135,59 @@ TEST_CASE("a worm in the open is seen by each enemy worm in range; a roof, a wal
 
     CHECK(position_value(*state, match.turn) == ROOF_VALUE + far_cost(*state, match.turn, at));
     CHECK(exposure_value(*state, match.turn) == 0);
+}
+
+TEST_CASE("far from the fight, each few pixels cost a point, and none within reach", "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    wh::sim::Worm* worm = nullptr;
+    for (auto& node : state->objects) {
+        if (auto* found = std::get_if<wh::sim::Worm>(&node.kind); found != nullptr && !node.removed &&
+                                                                  found->block.team == match.turn.team &&
+                                                                  found->block.slot == match.turn.worm) {
+            worm = found;
+        }
+    }
+
+    REQUIRE(worm != nullptr);
+    const std::vector<Place> others = enemies(*state, match.turn.team);
+    REQUIRE_FALSE(others.empty());
+
+    // Beside an enemy worm, within reach.
+    worm->entity.block.x = wh::math::Fixed::from_int(others.front().x + 50);
+    worm->entity.block.y = wh::math::Fixed::from_int(others.front().y);
+    CHECK(approach_value(*state, match.turn) == 0);
+
+    // Off at the map's far end from it.
+    const std::int32_t far_x =
+        others.front().x < state->landscape.mask.width / 2 ? state->landscape.mask.width - 10 : 10;
+    worm->entity.block.x = wh::math::Fixed::from_int(far_x);
+    const Place at = place_of(*worm);
+    const std::int64_t far = approach_value(*state, match.turn);
+    CHECK(far == far_cost(*state, match.turn, at));
+    CHECK(far <= 0);
+    CHECK(position_value(*state, match.turn) == in_sight(*state, match.turn, at) + far);
+    CHECK(approach_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
+}
+
+TEST_CASE("an enemy worm near the water is worth more the nearer it stands", "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    CHECK(danger_value(*state, match.turn.team) == 0);
+    const std::vector<Place> others = enemies(*state, match.turn.team);
+    REQUIRE_FALSE(others.empty());
+    const Place lowest = *std::ranges::max_element(others, {}, &Place::y);
+
+    // The water 50 pixels below the lowest enemy worm: 100 pixels inside the
+    // range for it, and as much for any other as near.
+    state->data.frame.water_level = lowest.y + 50;
+    std::int64_t expected = 0;
+    for (const Place enemy : others) {
+        expected += DANGER_POINT * std::clamp(DANGER_RANGE - (lowest.y + 50 - enemy.y), 0, DANGER_RANGE);
+    }
+
+    CHECK(expected >= DANGER_POINT * 100);
+    CHECK(danger_value(*state, match.turn.team) == expected);
 }
 
 TEST_CASE("a worm dead or gone stands nowhere", "[position]") {

@@ -49,7 +49,24 @@ struct ThinkOptions {
     // plays one of the better rough plans, not always the best, with a slip:
     // a few degrees of aim, a little power or a step of a walk off.
     Difficulty difficulty = Difficulty::MEDIUM;
+    // Whether the hands take their time as a player does: the turn is
+    // chosen as quick as the hands go, then played paced() if its rehearsal
+    // ends the same. Off for the tools that measure the bot against replays.
+    bool paced = false;
 };
+
+// A pause after an item is chosen, and before the fire key or the click
+// that uses it, in frames: a player's pace.
+inline constexpr std::int32_t PACE_CHOSEN = 35;
+inline constexpr std::int32_t PACE_FIRE = 15;
+// The mark a pause paced() adds carries in its Step::b: a player's pause,
+// which tuning leaves alone.
+inline constexpr std::int32_t PACE_PAUSE = 1;
+
+// `plan` at a player's pace: PACE_CHOSEN after each item chosen and
+// PACE_FIRE before each press of the fire key or the button, up to the
+// plan's first KEYS step (a rope chain's moves keep their timing).
+[[nodiscard]] Plan paced(const Plan& plan);
 
 // The rope's turns get this share of a thought's frames, besides the frames
 // the rest of the search has: one in this many.

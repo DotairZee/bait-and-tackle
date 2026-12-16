@@ -3,6 +3,7 @@
 #include <wh/bot/item_plans.hh>
 
 #include <wh/bot/match_facts.hh>
+#include <wh/bot/position.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
@@ -11,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <iterator>
 #include <limits>
@@ -636,17 +638,125 @@ std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& st
     return plans_for(weapon, use, state, turn, {});
 }
 
-std::vector<Plan> move_plans(const sim::MatchState& state, Turn turn) {
-    const bool skips = can_choose(state, turn.team, Weapon::SKIP_GO);
-    const auto ended = [skips](Plan&& plan) {
-        if (skips) {
-            plan.steps.insert(plan.steps.end(), {wait(KEY_GAP * 3), select(Weapon::SKIP_GO), wait(KEY_GAP * 2),
-                                                 tap(Key::SPACE), wait(KEY_GAP * 2)});
-            plan.words += ", then skip";
+Plan skip_after(const sim::MatchState& state, Turn turn, Plan&& plan) {
+    if (can_choose(state, turn.team, Weapon::SKIP_GO)) {
+        plan.steps.insert(plan.steps.end(), {wait(KEY_GAP * 3), select(Weapon::SKIP_GO), wait(KEY_GAP * 2),
+                                             tap(Key::SPACE), wait(KEY_GAP * 2)});
+        plan.words += ", then skip";
+    }
+
+    return std::move(plan);
+}
+
+std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team) {
+    // Each column read, this far apart; the air a worm needs above the land
+    // it stands on; how far above the land the worm is put.
+    constexpr std::int32_t COLUMN_STEP = 20;
+    constexpr std::int32_t HEADROOM = 24;
+    constexpr std::int32_t ABOVE_LAND = 10;
+    const std::vector<Place> others = enemies(state, team);
+    if (others.empty()) {
+        return {};
+    }
+
+    struct Spot {
+        Place place;
+        std::int32_t off;  // from SPOT_IDEAL
+    };
+
+    const sim::CollisionMask& mask = state.landscape.mask;
+    const std::int32_t lowest = std::min(mask.height, state.data.frame.water_level - WATER_MARGIN);
+    std::vector<Spot> found;
+    for (std::int32_t x = COLUMN_STEP / 2; x < mask.width; x += COLUMN_STEP) {
+        std::int32_t air = 0;
+        for (std::int32_t y = 0; y < lowest; ++y) {
+            if (!land_at(state, {.x = x, .y = y})) {
+                ++air;
+                continue;
+            }
+
+            if (air >= HEADROOM) {
+                const Place stand{.x = x, .y = y - ABOVE_LAND};
+                const std::int32_t away = nearest(stand, others);
+                if (away >= SPOT_NEAREST && away <= SPOT_FARTHEST) {
+                    found.push_back({.place = stand, .off = std::abs(away - SPOT_IDEAL)});
+                }
+            }
+
+            air = 0;
+        }
+    }
+
+    std::ranges::stable_sort(found, {}, &Spot::off);
+    std::vector<Place> spots;
+    for (const Spot& spot : found) {
+        if (spots.size() == MOST_SPOTS) {
+            break;
         }
 
-        return std::move(plan);
-    };
+        if (std::ranges::none_of(spots, [&spot](Place taken) { return distance(taken, spot.place) < SPOT_SPACING; })) {
+            spots.push_back(spot.place);
+        }
+    }
+
+    return spots;
+}
+
+std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn) {
+    std::vector<Plan> plans;
+    for (const Place spot : travel_spots(state, turn.team)) {
+        plans.push_back({.steps = {select(Weapon::TELEPORT), wait(4), point(spot), wait(2), click(), wait(10)},
+                         .words = std::format("teleport to {} {}", spot.x, spot.y)});
+    }
+
+    return plans;
+}
+
+std::vector<Plan> crate_plans(const sim::MatchState& state, Turn turn) {
+    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    if (worm == nullptr) {
+        return {};
+    }
+
+    const Place at = place_of(*worm);
+    std::vector<Place> near;
+    for (const Place crate : crates(state)) {
+        if (distance(at, crate) <= CRATE_REACH) {
+            near.push_back(crate);
+        }
+    }
+
+    std::ranges::sort(near, {}, [at](Place crate) { return distance(at, crate); });
+    if (near.size() > MOST_CRATES) {
+        near.resize(MOST_CRATES);
+    }
+
+    const bool teleports = can_choose(state, turn.team, Weapon::TELEPORT);
+    std::vector<Plan> plans;
+    for (const Place crate : near) {
+        if (teleports) {
+            plans.push_back({.steps = {select(Weapon::TELEPORT), wait(4), point(crate), wait(2), click(), wait(10)},
+                             .words = std::format("teleport onto the crate at {} {}", crate.x, crate.y)});
+        }
+
+        const std::int32_t way = crate.x < at.x ? -1 : 1;
+        const Key arrow = way < 0 ? Key::LEFT : Key::RIGHT;
+        for (const std::int32_t frames : MOVE_WALKS) {
+            plans.push_back(skip_after(state, turn,
+                                       {.steps = {hold(arrow, frames)},
+                                        .words = std::format("walk {} {} to the crate", way_name(way), frames)}));
+            plans.push_back(skip_after(
+                state, turn,
+                {.steps = {hold(arrow, frames), tap(Key::RETURN), wait(JUMP_LANDING), hold(arrow, MOVE_WALKS[1])},
+                 .words = std::format("walk {} {}, jump, walk on to the crate", way_name(way), frames)}));
+        }
+    }
+
+    return plans;
+}
+
+std::vector<Plan> move_plans(const sim::MatchState& state, Turn turn) {
+    const auto ended = [&state, turn](Plan&& plan) { return skip_after(state, turn, std::move(plan)); };
 
     std::vector<Plan> plans;
     for (const std::int32_t way : {-1, 1}) {
@@ -669,6 +779,13 @@ std::vector<Plan> move_plans(const sim::MatchState& state, Turn turn) {
                 leap.steps.push_back(wait(JUMP_LANDING));
                 plans.push_back(ended(std::move(leap)));
             }
+        }
+
+        // Up a step or over a gap on the way: a walk, a jump, and on.
+        for (const std::int32_t before : {MOVE_WALKS[1], MOVE_WALKS[3]}) {
+            plans.push_back(
+                ended({.steps = {hold(arrow, before), tap(Key::RETURN), wait(JUMP_LANDING), hold(arrow, MOVE_WALKS[2])},
+                       .words = std::format("walk {} {}, jump, walk on {}", way_name(way), before, MOVE_WALKS[2])}));
         }
     }
 

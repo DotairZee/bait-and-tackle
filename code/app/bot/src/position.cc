@@ -20,7 +20,6 @@ constexpr std::int32_t END_PIXELS = 12;
 constexpr std::int32_t LINE_STEP = 2;
 // The roof is looked for from just above the worm's head.
 constexpr std::int32_t HEAD_PIXELS = 12;
-constexpr std::int32_t PIXELS_A_POINT = 10;
 constexpr std::int32_t BITS_A_BYTE = 8;
 
 }  // namespace
@@ -96,12 +95,32 @@ std::int64_t position_value(const sim::MatchState& state, Turn turn) {
         value -= static_cast<std::int64_t>(WATER_MARGIN - std::max(above_water, 0)) * WATER_POINT;
     }
 
-    const std::int32_t away = nearest(at, others);
-    if (away > FAR_FROM_FIGHT) {
-        value -= (away - FAR_FROM_FIGHT) / PIXELS_A_POINT;
+    return value + approach_value(state, turn);
+}
+
+std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team) {
+    std::int64_t value = 0;
+    for (const Place enemy : enemies(state, team)) {
+        const std::int32_t above = state.data.frame.water_level - enemy.y;
+        value += DANGER_POINT * std::clamp(DANGER_RANGE - above, 0, DANGER_RANGE);
     }
 
     return value;
+}
+
+std::int64_t approach_value(const sim::MatchState& state, Turn turn) {
+    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
+        return 0;
+    }
+
+    const std::vector<Place> others = enemies(state, turn.team);
+    if (others.empty()) {
+        return 0;
+    }
+
+    const std::int32_t away = nearest(place_of(*worm), others);
+    return away > FAR_FROM_FIGHT ? -static_cast<std::int64_t>((away - FAR_FROM_FIGHT) / APPROACH_PIXELS) : 0;
 }
 
 }  // namespace wh::bot

@@ -70,6 +70,10 @@ struct CrateId {
 // The count of `weapon` the alliances have, the infinite ones left out.
 [[nodiscard]] std::int32_t ammo_of(const sim::MatchState& state, Weapon weapon);
 
+// The crates of items the worms have taken, of every team: weapon and
+// utility crates and those a team's last worm left, not health crates.
+[[nodiscard]] std::int32_t crates_taken(const sim::MatchState& state);
+
 // The health each team has, the first team's first.
 [[nodiscard]] std::vector<std::int32_t> healths(const sim::MatchState& state);
 

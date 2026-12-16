@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// How each item is used, and the plans the bot makes for each use.
+// How each item is used, the plans the bot makes for each use, and the
+// places a worm travels to.
 #include <bot_match.hh>
 
 #include <wh/bot/item_plans.hh>
+#include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
+#include <wh/sim/match.hh>
+#include <wh/sim/state/crate.hh>
+#include <wh/sim/state/worm.hh>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <vector>
 
 using namespace wh::bot;
@@ -74,6 +82,86 @@ TEST_CASE("every use but those that need a crate or a rope's catch has plans, ea
         REQUIRE(chosen != plan.steps.end());
         CHECK(chosen->weapon == weapon);
     }
+}
+
+TEST_CASE("a worm travels to standing room within reach of an enemy worm, the Teleport too", "[plans]") {
+    const testing::BotMatch match;
+    auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    wh::sim::CollisionMask& mask = state->landscape.mask;
+    // A flat floor across the map and nothing else; the water far below.
+    std::ranges::fill(mask.rows, std::uint8_t{0});
+    const std::int32_t floor = mask.height / 2;
+    for (std::int32_t x = 0; x < mask.width; ++x) {
+        const std::size_t at = (static_cast<std::size_t>(floor) * mask.stride) + static_cast<std::size_t>(x / 8);
+        mask.rows.at(at) = static_cast<std::uint8_t>(mask.rows.at(at) | (1U << (x % 8)));
+    }
+
+    state->data.frame.water_level = mask.height + 1000;
+    const std::vector<Place> others = enemies(*state, match.turn.team);
+    REQUIRE_FALSE(others.empty());
+    const std::vector<Place> spots = travel_spots(*state, match.turn.team);
+    REQUIRE_FALSE(spots.empty());
+    CHECK(spots.size() <= MOST_SPOTS);
+    for (std::size_t index = 0; index < spots.size(); ++index) {
+        INFO(spots[index].x);
+        CHECK(spots[index].y == floor - 10);
+        CHECK(nearest(spots[index], others) >= SPOT_NEAREST);
+        CHECK(nearest(spots[index], others) <= SPOT_FARTHEST);
+        for (std::size_t other = 0; other < index; ++other) {
+            CHECK(distance(spots[index], spots[other]) >= SPOT_SPACING);
+        }
+    }
+
+    const std::vector<Plan> teleports = teleport_travel_plans(*state, match.turn);
+    REQUIRE(teleports.size() == spots.size());
+    CHECK(teleports.front().steps.front().what == Do::SELECT);
+    CHECK(teleports.front().steps.front().weapon == Weapon::TELEPORT);
+    CHECK(teleports.front().steps[2].a == spots.front().x);
+
+    // Under the water there is no room to stand.
+    state->data.frame.water_level = 0;
+    CHECK(travel_spots(*state, match.turn.team).empty());
+}
+
+TEST_CASE("a crate within reach is gone for: walks its way, with a jump or none, and the Teleport onto it", "[plans]") {
+    const testing::BotMatch match;
+    auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    CHECK(crate_plans(*state, match.turn).empty());
+    const wh::sim::Worm* const worm = worm_of(*state, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    const Place at = place_of(*worm);
+    const std::int32_t way = at.x < state->landscape.mask.width / 2 ? 1 : -1;
+    const auto add_crate = [&state](Place place) {
+        wh::sim::Crate crate{};
+        crate.entity.block.x = wh::math::Fixed::from_int(place.x);
+        crate.entity.block.y = wh::math::Fixed::from_int(place.y);
+        crate.block.contents.kind = wh::sim::CrateKind::WEAPON;
+        crate.block.contents.weapon = Weapon::BANANA_BOMB;
+        static_cast<void>(state->objects.add(state->objects.root(), crate));
+    };
+
+    // One out of reach: nothing to go for.
+    add_crate({.x = at.x + (way * (CRATE_REACH + 100)), .y = at.y});
+    CHECK(crate_plans(*state, match.turn).empty());
+
+    add_crate({.x = at.x + (way * 150), .y = at.y});
+    const std::vector<Plan> plans = crate_plans(*state, match.turn);
+    const bool teleports = can_choose(*state, match.turn.team, Weapon::TELEPORT);
+    REQUIRE(plans.size() == (MOVE_WALKS.size() * 2) + (teleports ? 1 : 0));
+    const Key arrow = way < 0 ? Key::LEFT : Key::RIGHT;
+    for (const Plan& plan : plans) {
+        INFO(plan.words);
+        if (plan.steps.front().what == Do::SELECT) {
+            CHECK(plan.steps.front().weapon == Weapon::TELEPORT);
+            CHECK(plan.steps[2].a == at.x + (way * 150));
+        } else {
+            CHECK(plan.steps.front().what == Do::HOLD);
+            CHECK(plan.steps.front().key == arrow);
+            CHECK(plan.words.contains("crate"));
+        }
+    }
+
+    CHECK(crate_plans(*state, {.team = match.turn.team, .worm = 99}).empty());
 }
 
 TEST_CASE("the utilities from crates have no plan while no crate lies on the map", "[plans]") {

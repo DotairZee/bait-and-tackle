@@ -135,6 +135,17 @@ Place place_of(const sim::Worm& worm) { return {.x = worm.entity.block.x.whole()
     return total;
 }
 
+[[nodiscard]] std::int32_t crates_taken(const wh::sim::MatchState& state) {
+    std::int32_t taken = 0;
+    for (std::uint32_t team = 1; team <= state.data.teams.team_count; ++team) {
+        for (const wh::sim::WormRecord& worm : state.data.teams.teams[team - 1].worms) {
+            taken += worm.pickups_kind_1 + worm.pickups_kind_5;
+        }
+    }
+
+    return taken;
+}
+
 [[nodiscard]] std::vector<std::int32_t> healths(const wh::sim::MatchState& state) {
     std::vector<std::int32_t> all;
     for (std::uint32_t team = 1; team <= state.data.teams.team_count; ++team) {

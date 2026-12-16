@@ -26,9 +26,19 @@ inline constexpr std::int64_t ROOF_VALUE = 60;
 // would not hurt much drowns the worm.
 inline constexpr std::int32_t WATER_MARGIN = 80;
 inline constexpr std::int64_t WATER_POINT = 3;
-// Farther than this from the nearest enemy worm, each ten pixels more cost
-// a point, so the worm stays within reach of a shot next turn.
-inline constexpr std::int32_t FAR_FROM_FIGHT = 900;
+// Farther than this from the nearest enemy worm, each APPROACH_PIXELS more
+// cost a point: a worm out of reach can hurt no one next turn, so a turn
+// with no shot worth taking goes toward the fight. Three hundred pixels
+// nearer are worth about two-thirds of an enemy worm's clear line on it,
+// so the worm goes nearer by cover where it can.
+inline constexpr std::int32_t FAR_FROM_FIGHT = 450;
+inline constexpr std::int32_t APPROACH_PIXELS = 3;
+// On Hard, each enemy worm standing within DANGER_RANGE pixels above the
+// water earns DANGER_POINT for each pixel nearer it: the best players knock
+// worms off the map, and a worm pushed toward the water is one push from
+// it. Pushed all the way it is worth thirty points of damage.
+inline constexpr std::int32_t DANGER_RANGE = 150;
+inline constexpr std::int64_t DANGER_POINT = 2;
 
 // Whether the landscape is solid at `place`; outside the map, it is not.
 [[nodiscard]] bool land_at(const sim::MatchState& state, Place place);
@@ -40,6 +50,14 @@ inline constexpr std::int32_t FAR_FROM_FIGHT = 900;
 // What the enemy worms that see the worm of `turn` cost it: EXPOSED_VALUE
 // each, as position_value() counts them; 0 for a worm dead or gone.
 [[nodiscard]] std::int64_t exposure_value(const sim::MatchState& state, Turn turn);
+
+// What being far from the fight costs the worm of `turn`: 0 within
+// FAR_FROM_FIGHT of an enemy worm, or for a worm dead or gone.
+[[nodiscard]] std::int64_t approach_value(const sim::MatchState& state, Turn turn);
+
+// What the enemy worms of `team` standing near the water are worth (see
+// DANGER_RANGE).
+[[nodiscard]] std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team);
 
 // How well the worm of `turn` stands, as the sum of the costs above: 0 for a
 // worm no enemy sees, with no roof, out of the water's reach and near the

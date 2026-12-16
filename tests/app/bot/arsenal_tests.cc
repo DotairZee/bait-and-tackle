@@ -155,6 +155,9 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();
     const std::int64_t standing = position_value(state, match.turn);
+    // Hard halves what standing is worth, but not the pull toward the fight.
+    const std::int64_t approach = approach_value(state, match.turn);
+    const std::int64_t hard_standing = ((standing - approach) / 2) + approach + danger_value(state, match.turn.team);
     const std::uint32_t enemy = match.turn.team == 1 ? 2 : 1;
     const std::size_t first = (enemy - 1) * std::size_t{MOST_WORMS};
     const std::int32_t health = health_of(state, enemy, 1);
@@ -166,7 +169,7 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     hurt.worm_health[first] += 5;
     CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn) == (std::int64_t{10} * 5) + standing);
     CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn, Judging::POSITION, Difficulty::HARD) ==
-          (std::int64_t{10} * 5) + (FINISH_VALUE * 5 / (health + 5)) + (standing / 2));
+          (std::int64_t{10} * 5) + (FINISH_VALUE * 5 / (health + 5)) + hard_standing);
 
     // A worm of the enemy's with 10 points left was killed: all its health
     // was taken.
@@ -179,12 +182,12 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     killed.worm_health[last] = 10;
     CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn) == (std::int64_t{10} * 10) + 400 + standing);
     CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn, Judging::POSITION, Difficulty::HARD) ==
-          (std::int64_t{10} * 10) + 400 + FINISH_VALUE + HARD_KILLED + (standing / 2));
+          (std::int64_t{10} * 10) + 400 + FINISH_VALUE + HARD_KILLED + hard_standing);
 
     // The team's own worms are no worms to finish.
     Before own = before_of(state, Weapon::SKIP_GO);
     own.worm_health[(match.turn.team - 1) * std::size_t{MOST_WORMS}] += 5;
-    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, Judging::POSITION, Difficulty::HARD) == standing / 2);
+    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, Judging::POSITION, Difficulty::HARD) == hard_standing);
 }
 
 TEST_CASE("on Easy a turn plays one of the better rough plans, never refined, with a slip, the same each time",
@@ -215,7 +218,9 @@ TEST_CASE("each turn that only moves the worm plays to its end, and a walk takes
     REQUIRE(worm != nullptr);
     const Place start = place_of(*worm);
     const std::vector<Plan> plans = move_plans(from.state, match.turn);
-    CHECK(plans.size() == std::size_t{2} * (MOVE_WALKS.size() + 4));
+    // Each way: the walks, two jumps and two backflips, and two walks with a
+    // jump in them.
+    CHECK(plans.size() == std::size_t{2} * (MOVE_WALKS.size() + 4 + 2));
     for (const Plan& plan : plans) {
         INFO(plan.words);
         CHECK(plan.words.ends_with(", then skip"));
@@ -227,6 +232,61 @@ TEST_CASE("each turn that only moves the worm plays to its end, and a walk takes
             CHECK(place_of(*moved).x != start.x);
         }
     }
+}
+
+TEST_CASE("each crate of items taken is worth CRATE_VALUE", "[arsenal]") {
+    const testing::BotMatch match;
+    auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    const std::int64_t standing = position_value(*state, match.turn);
+    const Before before = before_of(*state, Weapon::SKIP_GO);
+    CHECK(before.crates_taken == 0);
+    CHECK(judge_turn(Weapon::SKIP_GO, before, *state, match.turn) == standing);
+    auto& worms = state->data.teams.teams.at(match.turn.team - 1).worms;
+    worms.at(match.turn.worm - 1).pickups_kind_1 = 1;
+    CHECK(crates_taken(*state) == 1);
+    CHECK(judge_turn(Weapon::SKIP_GO, before, *state, match.turn) == standing + CRATE_VALUE);
+    // A crate a team's last worm left counts as one; a health crate only as
+    // its health.
+    worms.at(match.turn.worm - 1).pickups_kind_5 = 1;
+    worms.at(match.turn.worm - 1).pickups_kind_2 = 1;
+    CHECK(crates_taken(*state) == 2);
+    CHECK(judge_turn(Weapon::SKIP_GO, before, *state, match.turn) == standing + (2 * CRATE_VALUE));
+}
+
+TEST_CASE("at a player's pace the hands wait after choosing and before firing, but not in a rope's chain",
+          "[arsenal]") {
+    const Plan quick{.steps = {select(Weapon::BAZOOKA), face(1), aim(AIM_LEVEL), hold(Key::SPACE, 20),
+                               keys(ARROW_LEFT, 8), select(Weapon::MINE), tap(Key::SPACE)},
+                     .words = "shot, then a rope's chain"};
+    const Plan slow = paced(quick);
+    CHECK(slow.words == quick.words);
+    REQUIRE(slow.steps.size() == quick.steps.size() + 2);
+    CHECK(slow.steps[0].what == Do::SELECT);
+    CHECK(slow.steps[1].what == Do::WAIT);
+    CHECK(slow.steps[1].a == PACE_CHOSEN);
+    CHECK(slow.steps[1].b == PACE_PAUSE);
+    CHECK(slow.steps[4].b == PACE_PAUSE);
+
+    CHECK(slow.steps[4].what == Do::WAIT);
+    CHECK(slow.steps[4].a == PACE_FIRE);
+    CHECK(slow.steps[5].what == Do::HOLD);
+    CHECK(slow.steps.back().what == Do::TAP);
+    CHECK(paced(Plan{.steps = {click()}, .words = ""}).steps.front().a == PACE_FIRE);
+
+    // A thought at a player's pace is the quick one, paced where its
+    // rehearsal ends the same, and plays as its rehearsal says.
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const Thought at_speed = think(from, match.turn, {.most_frames = TEST_BUDGET});
+    const Thought thought = think(from, match.turn, {.most_frames = TEST_BUDGET, .paced = true});
+    REQUIRE_FALSE(thought.plan.steps.empty());
+    CHECK(thought.plan.words == at_speed.plan.words);
+    CHECK(thought.after == at_speed.after);
+    CHECK(thought.plans_tried == at_speed.plans_tried + 1);
+    const bool slowed = std::ranges::any_of(
+        thought.plan.steps, [](const Step& step) { return step.what == Do::WAIT && step.b == PACE_PAUSE; });
+    CHECK((slowed || thought.plan.steps.size() == at_speed.plan.steps.size()));
+    CHECK(rehearse(from, thought.plan, match.turn).checksum == thought.checksum);
 }
 
 TEST_CASE("the enemy's reply costs the team what its worst shot takes, and the team's own turn costs nothing",

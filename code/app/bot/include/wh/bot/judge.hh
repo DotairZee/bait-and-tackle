@@ -24,6 +24,7 @@ struct Before {
     std::size_t mines = 0;
     std::int32_t ammo = 0;
     std::vector<CrateId> crates;
+    std::int32_t crates_taken = 0;  // as crates_taken() gives them
 };
 
 [[nodiscard]] Before before_of(const sim::MatchState& state, Weapon weapon);
@@ -71,15 +72,21 @@ enum class Difficulty : std::uint8_t {
 // of its own; 400 for each enemy worm killed, less 600 for each of its own;
 // 3000 once no enemy worm is left, less 3000 once none of its own is; less
 // SPENT_VALUE for using up one of `weapon`, an item the team has a count of;
-// and where the turn's worm ends, as `judging` says. On Hard, HARD_KILLED
+// CRATE_VALUE for each crate of items taken; and where the turn's worm
+// ends, as `judging` says. On Hard, HARD_KILLED
 // more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
-// share of its health it lost, and half the worth of where the worm ends.
+// share of its health it lost, danger_value() for the enemy worms pushed
+// toward the water, and half the worth of where the worm ends, all but its
+// approach_value().
 inline constexpr std::int64_t SPENT_VALUE = 40;
 // What each point of the team's own health, and each of its worms, lost
 // costs it.
 inline constexpr std::int64_t OWN_POINT = 15;
 inline constexpr std::int64_t OWN_KILLED = 600;
 inline constexpr std::int64_t WASTED_VALUE = 30;
+// What a turn earns for each crate of items its worm takes. A health crate
+// counts as the health it gives.
+inline constexpr std::int64_t CRATE_VALUE = 200;
 inline constexpr std::int64_t HARD_KILLED = 800;
 inline constexpr std::int64_t FINISH_VALUE = 600;
 

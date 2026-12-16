@@ -73,7 +73,8 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
             const ThinkOptions think{.most_frames = options_.think_frames,
                                      .stop = &stop_,
                                      .rope = options_.rope,
-                                     .difficulty = options_.difficulties.at(turn.team - 1)};
+                                     .difficulty = options_.difficulties.at(turn.team - 1),
+                                     .paced = options_.paced};
             thinking_ = std::async(std::launch::async, [copy = copy_.get(), turn, think, steps = options_.think_steps] {
                 // The match as the hands will find it.
                 auto ahead = std::make_unique<Rehearsal>(copy->moment());
