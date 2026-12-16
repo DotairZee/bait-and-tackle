@@ -76,20 +76,20 @@ TEST_CASE("the Training page lists a row a lesson, numbered from 1, each playing
 
 TEST_CASE("the Training card shows the lit lesson, with a way to play it only with a team", "[app]") {
     const TrainingShown shown{.has_game = true, .lessons = LESSONS, .team_name = "Lessons"};
-    CHECK(training_card_values(shown, 1) == PageValues{{"card", true},
-                                                       {"card_title", std::string("Shotgun")},
-                                                       {"card_briefing", std::string("Two shots.")},
-                                                       {"card_action", std::string("training:play:1")}});
+    CHECK(training_card_values(shown, std::size_t{1}) == PageValues{{"card", true},
+                                                                    {"card_title", std::string("Shotgun")},
+                                                                    {"card_briefing", std::string("Two shots.")},
+                                                                    {"card_action", std::string("training:play:1")}});
     const TrainingShown no_team{.has_game = true, .lessons = LESSONS, .team_name = ""};
-    CHECK(training_card_values(no_team, 0).at("card_action") == wh::rmlui::PageValue{std::string()});
-    CHECK(training_card_values(shown, 2).at("card") == wh::rmlui::PageValue{false});
+    CHECK(training_card_values(no_team, std::size_t{0}).at("card_action") == wh::rmlui::PageValue{std::string()});
+    CHECK(training_card_values(shown, std::size_t{2}).at("card") == wh::rmlui::PageValue{false});
     CHECK(training_card_values(shown, std::nullopt).at("card") == wh::rmlui::PageValue{false});
 }
 
 TEST_CASE("a lesson row's action names its row, and nothing else does", "[app]") {
     CHECK(lesson_row_id(3) == "lesson-3");
     CHECK(lesson_chosen("training:play:0") == std::optional<std::size_t>(std::size_t{0}));
-    CHECK(lesson_chosen("training:play:12") == std::optional<std::size_t>(12));
+    CHECK(lesson_chosen("training:play:12") == std::optional<std::size_t>(std::size_t{12}));
     CHECK_FALSE(lesson_chosen("training:play:"));
     CHECK_FALSE(lesson_chosen("training:play:1x"));
     CHECK_FALSE(lesson_chosen("replays:play:1"));
