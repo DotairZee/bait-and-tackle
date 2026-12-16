@@ -38,7 +38,9 @@ struct ThinkStepFrame {
 
 // The decision: what it knows is refreshed, then its state's work runs.
 struct DecideFrame {
-    std::int32_t at = 0;
+    std::int32_t at = 0;  // where the PLAN state's work stands, 0 before it
+    std::int32_t x = 0;   // its worm's place as the PLAN state's work began, 16.16
+    std::int32_t y = 0;
 
     friend bool operator==(const DecideFrame&, const DecideFrame&) = default;
 };
@@ -228,10 +230,23 @@ struct StrikeSearchFrame {
     friend bool operator==(const StrikeSearchFrame&, const StrikeSearchFrame&) = default;
 };
 
+// The search for a high place to teleport to: 50 random places, each
+// dropped to the ground, a pause before each. Its answer is the run's.
+struct HighPointFrame {
+    std::int32_t at = 0;
+    std::int32_t tries = 0;
+    std::int32_t found = 0;
+    std::int32_t best = 0;    // the best place's score
+    std::int32_t worm_x = 0;  // its worm's place as the search began, 16.16
+    std::int32_t worm_y = 0;
+
+    friend bool operator==(const HighPointFrame&, const HighPointFrame&) = default;
+};
+
 using ThinkFrame =
     std::variant<ThinkLoopFrame, ThinkStepFrame, DecideFrame, FindSpotsFrame, PathSearchFrame, PathWalkFrame,
                  PathJumpFrame, ShotSearchFrame, WeaponListFrame, WeaponSearchFrame, ThrowSearchFrame, LineSearchFrame,
-                 CloseSearchFrame, PlacedSearchFrame, StrikeSearchFrame>;
+                 CloseSearchFrame, PlacedSearchFrame, StrikeSearchFrame, HighPointFrame>;
 
 // A place on the search's path: pixels, and the move from it.
 struct PathEntry {

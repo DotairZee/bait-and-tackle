@@ -57,7 +57,7 @@ void each_member_counts(Member T::*... members) {
 TEST_CASE("the computer's thinking compares member by member", "[computer]") {
     each_member_counts<ThinkLoopFrame>(&ThinkLoopFrame::at, &ThinkLoopFrame::result);
     each_member_counts<ThinkStepFrame>(&ThinkStepFrame::at);
-    each_member_counts<DecideFrame>(&DecideFrame::at);
+    each_member_counts<DecideFrame>(&DecideFrame::at, &DecideFrame::x, &DecideFrame::y);
     each_member_counts<FindSpotsFrame>(&FindSpotsFrame::at, &FindSpotsFrame::x, &FindSpotsFrame::y,
                                        &FindSpotsFrame::route, &FindSpotsFrame::collides_with);
     each_member_counts<PathSearchFrame>(&PathSearchFrame::at, &PathSearchFrame::x, &PathSearchFrame::y,
@@ -96,6 +96,8 @@ TEST_CASE("the computer's thinking compares member by member", "[computer]") {
         &StrikeSearchFrame::direction, &StrikeSearchFrame::found, &StrikeSearchFrame::size, &StrikeSearchFrame::damage,
         &StrikeSearchFrame::slope, &StrikeSearchFrame::target, &StrikeSearchFrame::target_x,
         &StrikeSearchFrame::target_y, &StrikeSearchFrame::first, &StrikeSearchFrame::other);
+    each_member_counts<HighPointFrame>(&HighPointFrame::at, &HighPointFrame::tries, &HighPointFrame::found,
+                                       &HighPointFrame::best, &HighPointFrame::worm_x, &HighPointFrame::worm_y);
     each_member_counts<WeaponDraw>(&WeaponDraw::weapon, &WeaponDraw::weight);
     each_member_counts<PathEntry>(&PathEntry::x, &PathEntry::y, &PathEntry::move);
     each_member_counts<PathPlace>(&PathPlace::x, &PathPlace::y);
@@ -108,5 +110,6 @@ TEST_CASE("the computer's thinking compares member by member", "[computer]") {
     each_member_counts<ComputerCommand>(&ComputerCommand::id, &ComputerCommand::words, &ComputerCommand::size);
     each_member_counts<ComputerRun>(&ComputerRun::thinking, &ComputerRun::counted, &ComputerRun::going,
                                     &ComputerRun::stack, &ComputerRun::search, &ComputerRun::commands,
-                                    &ComputerRun::picture, &ComputerRun::choices, &ComputerRun::candidate);
+                                    &ComputerRun::picture, &ComputerRun::choices, &ComputerRun::candidate,
+                                    &ComputerRun::high_x, &ComputerRun::high_y);
 }

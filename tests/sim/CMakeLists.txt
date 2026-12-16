@@ -11,6 +11,7 @@ add_executable(wh-sim-tests
     computer/frames_tests.cc
     computer/path_search_tests.cc
     computer/places_tests.cc
+    computer/plan_state_tests.cc
     computer/plans_tests.cc
     computer/shot_search_tests.cc
     computer/throws_tests.cc

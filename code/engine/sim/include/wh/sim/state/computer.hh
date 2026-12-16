@@ -153,6 +153,9 @@ struct ComputerRun {
     CollisionMask picture;
     std::vector<WeaponDraw> choices;
     ComputerPlan candidate{};
+    // The high place the last high place search found, 16.16.
+    std::int32_t high_x = 0;
+    std::int32_t high_y = 0;
 
     friend bool operator==(const ComputerRun&, const ComputerRun&) = default;
 };

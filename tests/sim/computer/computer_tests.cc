@@ -436,7 +436,8 @@ TEST_CASE("the computer gives up when its team has no worm in its turn, the worm
     }
 }
 
-TEST_CASE("after ten frames the computer starts its planning, and ten frames later plans", "[computer]") {
+TEST_CASE("after ten frames the computer starts its planning, and ten frames later arms its worm's lock",
+          "[computer]") {
     TestMatch match({1});
     const ObjectId id = computer_turn(match);
     const ComputerBlock& block = match.state.objects.get<Computer>(id).block;
@@ -449,11 +450,43 @@ TEST_CASE("after ten frames the computer starts its planning, and ten frames lat
     CHECK(block.state == 123);
     CHECK(block.wait_frames == 10);
 
+    const WormBlock& worm = match.worm(1, 1).block;
     for (int frames = 0; frames < 11; ++frames) {
-        CHECK_FALSE(noted(match.state, "a computer player's decision"));
+        CHECK(block.state_counter == 0);
         frame(match, id);
     }
 
+    // Its first visit to the state arms the worm's position lock and waits
+    // 50 frames.
+    CHECK(block.state == 123);
+    CHECK(block.state_counter == 1);
+    CHECK(block.wait_frames == 50);
+    CHECK(worm.position_lock_state == PositionLock::ARMED);
+
+    // After the wait it plans for its worm: the search for where it can go
+    // pauses, and the decision goes on from there in the next frame.
+    for (int frames = 0; frames < 51; ++frames) {
+        CHECK(block.planning_worm == 0);
+        frame(match, id);
+    }
+
+    CHECK(block.planning_worm == 1);
+    CHECK(block.route_worm == 1);
+    for (int frames = 0; frames < 100 && block.state == 123; ++frames) {
+        frame(match, id);
+    }
+
+    CHECK(block.state != 123);
+    CHECK_FALSE(noted(match.state, "a computer player's decision"));
+}
+
+TEST_CASE("a computer in a state not yet ported notes it", "[computer]") {
+    TestMatch match({1});
+    const ObjectId id = computer_turn(match);
+    Computer& computer = match.state.objects.get<Computer>(id);
+    computer.block.state = 125;
+    computer.block.wait_frames = 0;
+    frame(match, id);
     CHECK(noted(match.state, "a computer player's decision"));
 }
 
