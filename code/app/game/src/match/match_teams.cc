@@ -60,7 +60,7 @@ bool MatchTeams::add(const assets::Team& team, std::int8_t store_index) {
                       .alliance = static_cast<std::int8_t>(std::distance(used.begin(), free)),
                       .worm_count = match_setup::LOBBY_WORM_COUNT,
                       .handicap = 0});
-    bots_.push_back(std::uint8_t{0});
+    bots_.emplace_back();
     return true;
 }
 
@@ -71,11 +71,24 @@ void MatchTeams::remove(std::size_t team) {
     }
 }
 
-bool MatchTeams::played_by_bot(std::size_t team) const { return team < bots_.size() && bots_[team] != 0; }
+bool MatchTeams::played_by_bot(std::size_t team) const { return team < bots_.size() && bots_[team].has_value(); }
 
 void MatchTeams::switch_player(std::size_t team) {
-    std::uint8_t& bot = bots_.at(team);
-    bot = bot != 0 ? std::uint8_t{0} : std::uint8_t{1};
+    std::optional<BotLevel>& bot = bots_.at(team);
+    bot = bot ? std::nullopt : std::optional{BotLevel::MEDIUM};
+}
+
+BotLevel MatchTeams::bot_level(std::size_t team) const {
+    return team < bots_.size() ? bots_[team].value_or(BotLevel::MEDIUM) : BotLevel::MEDIUM;
+}
+
+void MatchTeams::step_bot_level(std::size_t team, match_setup::StepWay way) {
+    std::optional<BotLevel>& bot = bots_.at(team);
+    if (bot) {
+        const auto level = static_cast<std::int8_t>(*bot);
+        bot = static_cast<BotLevel>(stepped(level, way, static_cast<std::int8_t>(BotLevel::EASY),
+                                            static_cast<std::int8_t>(BotLevel::HARD), false));
+    }
 }
 
 void MatchTeams::saved_again(std::int8_t store_index, const assets::Team& team) {

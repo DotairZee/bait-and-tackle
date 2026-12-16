@@ -70,11 +70,29 @@ void BotOpponent::stop() {
     bot_turn_ = false;
 }
 
+namespace {
+
+bot::Difficulty difficulty_of(game::BotLevel level) {
+    switch (level) {
+    case game::BotLevel::EASY:
+        return bot::Difficulty::EASY;
+    case game::BotLevel::HARD:
+        return bot::Difficulty::HARD;
+    case game::BotLevel::MEDIUM:
+        break;
+    }
+
+    return bot::Difficulty::MEDIUM;
+}
+
+}  // namespace
+
 std::optional<bot::PlayerOptions> bot_options(const game::MatchTeams& teams) {
     bot::PlayerOptions options;
     bool any = false;
     for (std::size_t team = 0; team < teams.teams().size() && team < options.teams.size(); ++team) {
         options.teams.at(team) = teams.played_by_bot(team);
+        options.difficulties.at(team) = difficulty_of(teams.bot_level(team));
         any = any || options.teams.at(team);
     }
 

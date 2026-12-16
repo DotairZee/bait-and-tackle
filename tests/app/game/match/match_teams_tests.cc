@@ -21,6 +21,7 @@
 #include <vector>
 
 using wh::assets::Team;
+using wh::game::BotLevel;
 using wh::game::MatchTeams;
 using wh::game::read_saved_teams;
 using wh::match_setup::StepWay;
@@ -216,4 +217,30 @@ TEST_CASE("a team goes in played by the player, and the bot can play it instead"
 
     teams.switch_player(0);
     CHECK_FALSE(teams.played_by_bot(0));
+}
+
+TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Hard without going round",
+          "[match-teams]") {
+    MatchTeams teams;
+    REQUIRE(teams.add(named("Red"), 0));
+    // A team the player plays has no level to step.
+    teams.step_bot_level(0, StepWay::UP);
+    CHECK(teams.bot_level(0) == BotLevel::MEDIUM);
+    CHECK(teams.bot_level(5) == BotLevel::MEDIUM);
+
+    teams.switch_player(0);
+    CHECK(teams.bot_level(0) == BotLevel::MEDIUM);
+    teams.step_bot_level(0, StepWay::UP);
+    CHECK(teams.bot_level(0) == BotLevel::HARD);
+    teams.step_bot_level(0, StepWay::UP);
+    CHECK(teams.bot_level(0) == BotLevel::HARD);
+    teams.step_bot_level(0, StepWay::DOWN);
+    teams.step_bot_level(0, StepWay::DOWN);
+    teams.step_bot_level(0, StepWay::DOWN);
+    CHECK(teams.bot_level(0) == BotLevel::EASY);
+
+    // Played by the player and by the bot again, it is at Medium.
+    teams.switch_player(0);
+    teams.switch_player(0);
+    CHECK(teams.bot_level(0) == BotLevel::MEDIUM);
 }

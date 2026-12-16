@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -19,6 +20,14 @@ namespace wh::game {
 // magenta and cyan.
 inline constexpr std::int8_t TEAM_COLOURS = 6;
 inline constexpr std::int8_t MOST_WORMS = 8;
+
+// How lethal the app's bot plays a team (wh::bot::Difficulty): its worms go
+// for damage clumsily, go for damage well, or go for the kill.
+enum class BotLevel : std::uint8_t {
+    EASY,
+    MEDIUM,
+    HARD
+};
 // A team's handicap takes a quarter of its worms' energy off, or adds it.
 inline constexpr std::int8_t LEAST_HANDICAP = -1;
 inline constexpr std::int8_t MOST_HANDICAP = 1;
@@ -60,15 +69,20 @@ public:
     // recording the team is a player's as any other. A team goes in played
     // by the player.
     [[nodiscard]] bool played_by_bot(std::size_t team) const;
-    // The bot plays the team from now on, or the player does again.
+    // The bot plays the team from now on, at Medium, or the player does
+    // again.
     void switch_player(std::size_t team);
+    // How lethal the bot plays the team: Medium for a team the player plays.
+    [[nodiscard]] BotLevel bot_level(std::size_t team) const;
+    // Easy, Medium and Hard, without going round.
+    void step_bot_level(std::size_t team, match_setup::StepWay way);
 
     bool operator==(const MatchTeams&) const = default;
 
 private:
     std::vector<match_setup::LiveTeam> teams_;
-    // One for each of teams_, in its order: the bot plays it.
-    std::vector<std::uint8_t> bots_;
+    // One for each of teams_, in its order: the bot's level, if it plays it.
+    std::vector<std::optional<BotLevel>> bots_;
 };
 
 // The teams saved in a game folder, and whether one of them can be saved

@@ -155,6 +155,7 @@ TEST_CASE("the Teams window shows each team's colour, name and line, and the ope
     CHECK(open.at("most_worms") == PageValue{false});
     CHECK(open.at("open_handicap") == PageValue{std::string("+25% energy")});
     CHECK(open.at("open_player") == PageValue{std::string("You")});
+    CHECK(open.at("open_bot") == PageValue{false});
 
     // A team past the last shows no controls.
     CHECK(wh::app::match_teams_values(teams, std::size_t{2}).at("team_open") == PageValue{false});
@@ -166,9 +167,26 @@ TEST_CASE("a team the bot plays says so on its row and in its controls", "[app]"
     const PageValues open = wh::app::match_teams_values(teams, std::size_t{1});
     const auto& rows = std::get<wh::rmlui::PageRows>(open.at("teams"));
     CHECK(rows[0].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap")});
-    CHECK(rows[1].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap · the bot plays")});
+    CHECK(rows[1].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap · the bot plays on Medium")});
     CHECK(open.at("open_player") == PageValue{std::string("The bot")});
+    CHECK(open.at("open_bot") == PageValue{true});
+    CHECK(open.at("open_difficulty") == PageValue{std::string("Medium")});
+    CHECK(open.at("easiest_level") == PageValue{false});
+    CHECK(open.at("hardest_level") == PageValue{false});
     CHECK(wh::app::match_teams_values(teams, std::nullopt).at("open_player") == PageValue{std::string()});
+    CHECK(wh::app::match_teams_values(teams, std::nullopt).at("open_bot") == PageValue{false});
+
+    teams.step_bot_level(1, StepWay::UP);
+    const PageValues hard = wh::app::match_teams_values(teams, std::size_t{1});
+    CHECK(hard.at("open_difficulty") == PageValue{std::string("Hard")});
+    CHECK(hard.at("hardest_level") == PageValue{true});
+    CHECK(std::get<wh::rmlui::PageRows>(hard.at("teams"))[1].at("line") ==
+          wh::rmlui::PageField{std::string("3 worms · no handicap · the bot plays on Hard")});
+    teams.step_bot_level(1, StepWay::DOWN);
+    teams.step_bot_level(1, StepWay::DOWN);
+    const PageValues easy = wh::app::match_teams_values(teams, std::size_t{1});
+    CHECK(easy.at("open_difficulty") == PageValue{std::string("Easy")});
+    CHECK(easy.at("easiest_level") == PageValue{true});
 }
 
 TEST_CASE("each colour, handicap and worm count reads as such", "[app]") {

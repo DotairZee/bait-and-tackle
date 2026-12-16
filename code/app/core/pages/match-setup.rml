@@ -231,6 +231,14 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="step-arrow" action="team:player:up">›</div>
 </div>
 </div>
+<div class="setting" focus-lights="" data-if="open_bot">
+<div class="setting-text">Difficulty</div>
+<div id="team-difficulty" class="face stepper" focus-shows="match.about=team-difficulty" data-attr-action="hardest_level ? '' : 'team:difficulty:up'" data-attr-step-left="easiest_level ? '' : 'team:difficulty:down'" data-attr-step-right="hardest_level ? '' : 'team:difficulty:up'">
+<div class="step-arrow" data-class-end="easiest_level" data-attr-action="easiest_level ? '' : 'team:difficulty:down'" data-attr-sound="easiest_level ? 'refused' : 'click'">‹</div>
+<div class="step-value">{{ open_difficulty }}</div>
+<div class="step-arrow" data-class-end="hardest_level" data-attr-action="hardest_level ? '' : 'team:difficulty:up'" data-attr-sound="hardest_level ? 'refused' : 'click'">›</div>
+</div>
+</div>
 <div class="setting remove-line"><div id="team-remove" class="face small-face remove-face" action="team:remove" focus-shows="match.about=team-remove">Take {{ open_name }} out</div></div>
 </div>
 <div class="drop big-drop start-drop"><div id="start-match" class="face play-face save-face" data-class-long="start_long" data-attr-action="start_action" focus-shows="match.about=start-match"><div id="start-match-words">{{ start_text }}</div></div></div>
@@ -285,6 +293,7 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="help" data-if="about == 'team-worms'">How many of the team's worms play.</div>
 <div class="help" data-if="about == 'team-handicap'">The team's worms start with a quarter less energy, or a quarter more.</div>
 <div class="help" data-if="about == 'team-player'">You play the team, or the bot plays it for you, pressing the keys on its turns. The recording is the same either way.</div>
+<div class="help" data-if="about == 'team-difficulty'">How deadly the bot's worms are each turn. Easy: they go for damage, but clumsily. Medium: they go for damage, and aim well. Hard: they go for the kill as fast as they can.</div>
 <div class="help" data-if="about == 'team-remove'">The team leaves the match and stays in your saved teams.</div>
 <div id="start-match-help" class="help" data-if="about == 'start-match'">{{ start_help }}</div>
 <div id="end-match-help" class="help" data-if="about == 'end-match'">The match ends here, every team's wins cleared, and Match setup opens for the next match.</div>

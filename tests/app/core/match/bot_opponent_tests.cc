@@ -86,6 +86,15 @@ TEST_CASE("the bot plays the teams Match setup gave it, by their places", "[bot-
     CHECK_FALSE(options.teams.at(0));
     CHECK(options.teams.at(1));
     CHECK_FALSE(options.teams.at(2));
+    CHECK(options.difficulties.at(1) == wh::bot::Difficulty::MEDIUM);
+
+    // Each team at the level Match setup gave it.
+    teams.switch_player(0);
+    teams.step_bot_level(0, wh::match_setup::StepWay::DOWN);
+    teams.step_bot_level(1, wh::match_setup::StepWay::UP);
+    const wh::bot::PlayerOptions levels = wh::app::bot_options(teams).value_or(wh::bot::PlayerOptions{});
+    CHECK(levels.difficulties.at(0) == wh::bot::Difficulty::EASY);
+    CHECK(levels.difficulties.at(1) == wh::bot::Difficulty::HARD);
 }
 
 TEST_CASE("the player's Escape goes down and up on the bot's keys too, its press taken on the player's",

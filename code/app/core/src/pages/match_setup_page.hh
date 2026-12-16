@@ -43,8 +43,10 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // none open), `open_name`, `open_colour` ("Red"), `open_worms` ("3"),
 // `fewest_worms` and `most_worms` at either end of them, and
 // `open_handicap` ("None", "-25% energy" or "+25% energy"), and
-// `open_player`, who plays it ("You" or "The bot"). A row's line ends with
-// " · the bot plays" when the bot plays its team.
+// `open_player`, who plays it ("You" or "The bot"), and for the bot's team
+// `open_bot`, `open_difficulty` ("Easy", "Medium" or "Hard"), and
+// `easiest_level` and `hardest_level` at either end. A row's line ends with
+// " · the bot plays on Medium" when the bot plays its team.
 // Between the rounds of an offline match (`rounds`), the rows are read only
 // and none opens: each shows its wins (pages/round_banner.hh, team_wins),
 // and `team_note` the wins the match needs ("First to 2 wins").

@@ -3196,6 +3196,15 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(MenuScreen::focused(ui) == "team-player");
     CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:player:up"});
     CHECK(screen.choices().teams.played_by_bot(1));
+    // The bot's team has its Difficulty below, at Medium.
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "team-difficulty");
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:difficulty:up"});
+    CHECK(screen.choices().teams.bot_level(1) == wh::game::BotLevel::HARD);
+    // At Hard Right asks for nothing.
+    CHECK(key(Key::RIGHT).empty());
+    CHECK(key(Key::UP).empty());
+    CHECK(MenuScreen::focused(ui) == "team-player");
     CHECK(key(Key::UP).empty());
     CHECK(MenuScreen::focused(ui) == "team-handicap");
 
@@ -3208,7 +3217,9 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(key(Key::RETURN) == std::vector<std::string>{"team:1:open"});
     CHECK(MenuScreen::focused(ui) == "team-1");
     CHECK(key(Key::RETURN) == std::vector<std::string>{"team:1:open"});
-    for (int down = 0; down < 4; ++down) {
+    // Colour, Worms, Handicap, Played by and the bot's Difficulty, then the
+    // button that takes the team out.
+    for (int down = 0; down < 5; ++down) {
         CHECK(key(Key::DOWN).empty());
     }
 

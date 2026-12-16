@@ -17,7 +17,8 @@ enum class TeamChange : std::uint8_t {
     COLOUR,  // the open team's steppers
     WORMS,
     HANDICAP,
-    PLAYER,  // the open team played by the bot, or by the player again
+    PLAYER,      // the open team played by the bot, or by the player again
+    DIFFICULTY,  // how lethal the bot plays the open team
     REMOVE,  // the open team taken out
 };
 
@@ -35,7 +36,8 @@ struct TeamStep {
 [[nodiscard]] std::string team_open_action(std::size_t team);
 
 // The step a Teams control's action asks for: "team:" and a team's number
-// and ":open"; "team:" and "colour", "worms", "handicap" or "player", then
+// and ":open"; "team:" and "colour", "worms", "handicap", "player" or
+// "difficulty", then
 // ":up" or ":down"; or "team:remove". None for any other action.
 [[nodiscard]] std::optional<TeamStep> team_step(std::string_view action);
 

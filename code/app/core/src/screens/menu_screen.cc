@@ -333,6 +333,9 @@ std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<st
     case TeamChange::PLAYER:
         teams.switch_player(*open);
         return std::nullopt;
+    case TeamChange::DIFFICULTY:
+        teams.step_bot_level(*open, step.way);
+        return std::nullopt;
     case TeamChange::REMOVE:
     case TeamChange::OPEN:
         break;

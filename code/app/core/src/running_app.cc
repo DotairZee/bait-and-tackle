@@ -296,7 +296,8 @@ std::optional<std::string> change_team(HostGame& game, const TeamStep& step, rml
         game.step_handicap(by, ui);
         break;
     case TeamChange::PLAYER:
-        // The bot plays only offline: the lobby has no such control.
+    case TeamChange::DIFFICULTY:
+        // The bot plays only offline: the lobby has no such controls.
         break;
     case TeamChange::REMOVE:
         return game.take_out_team(ui);

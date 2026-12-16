@@ -50,7 +50,9 @@ constexpr std::string_view TEAM_OPEN_CLASS = "team-open";
 // presses the keys for it on its turns.
 constexpr std::string_view OWN_PLAYER = "You";
 constexpr std::string_view BOT_PLAYER = "The bot";
-constexpr std::string_view BOT_LINE = " · the bot plays";
+constexpr std::string_view BOT_LINE = " · the bot plays on ";
+// How lethal the bot plays a team, by game::BotLevel.
+constexpr std::array<std::string_view, 3> BOT_LEVELS{"Easy", "Medium", "Hard"};
 
 constexpr std::string_view WINDOW_ACTION = "match:window:";
 
@@ -224,6 +226,18 @@ std::string name_text(const assets::TeamName& name) {
 
 std::string team_name(const assets::Team& team) { return name_text(team.name); }
 
+namespace {
+
+// The end of a row's line for who plays its team: " · the bot plays on
+// Medium", or nothing for the player.
+std::string bot_line(const game::MatchTeams& teams, std::size_t team) {
+    return teams.played_by_bot(team)
+               ? std::format("{}{}", BOT_LINE, BOT_LEVELS.at(static_cast<std::size_t>(teams.bot_level(team))))
+               : std::string();
+}
+
+}  // namespace
+
 std::string team_row_id(std::size_t team) { return std::format("{}{}", TEAM_ROW_ID, team); }
 
 rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optional<std::size_t> open,
@@ -244,14 +258,13 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
     for (std::size_t row = 0; row < in.size(); ++row) {
         const match_setup::LiveTeam& team = in[row];
         const bool last = row + 1 == in.size() && teams.full();
-        rmlui::PageFields fields{
-            {"name", team_name(team.team)},
-            {"line", std::format("{} · {}{}", worms_text(team.worm_count), handicap_line(team.handicap),
-                                 teams.played_by_bot(row) ? BOT_LINE : std::string_view())},
-            {"colour", std::format("team-{}", team.alliance)},
-            {"action", rounds != nullptr ? std::string() : team_open_action(row)},
-            {"open", open == row},
-            {"down", last ? past_rows : std::string(AUTO_NAVIGATION)}};
+        rmlui::PageFields fields{{"name", team_name(team.team)},
+                                 {"line", std::format("{} · {}{}", worms_text(team.worm_count),
+                                                      handicap_line(team.handicap), bot_line(teams, row))},
+                                 {"colour", std::format("team-{}", team.alliance)},
+                                 {"action", rounds != nullptr ? std::string() : team_open_action(row)},
+                                 {"open", open == row},
+                                 {"down", last ? past_rows : std::string(AUTO_NAVIGATION)}};
         fields.merge(
             team_wins(rounds != nullptr ? &rounds->played : nullptr, rounds != nullptr ? &round_rows[row] : nullptr));
         rows.push_back(std::move(fields));
@@ -273,6 +286,10 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         {"most_worms", false},
         {"open_handicap", std::string()},
         {"open_player", std::string()},
+        {"open_bot", false},
+        {"open_difficulty", std::string()},
+        {"easiest_level", false},
+        {"hardest_level", false},
     };
     if (open) {
         const match_setup::LiveTeam& team = in[*open];
@@ -284,6 +301,11 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         values["most_worms"] = team.worm_count >= game::MOST_WORMS;
         values["open_handicap"] = std::string(handicap_text(team.handicap));
         values["open_player"] = std::string(teams.played_by_bot(*open) ? BOT_PLAYER : OWN_PLAYER);
+        const game::BotLevel level = teams.bot_level(*open);
+        values["open_bot"] = teams.played_by_bot(*open);
+        values["open_difficulty"] = std::string(BOT_LEVELS.at(static_cast<std::size_t>(level)));
+        values["easiest_level"] = level == game::BotLevel::EASY;
+        values["hardest_level"] = level == game::BotLevel::HARD;
     }
 
     return values;
