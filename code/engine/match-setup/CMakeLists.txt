@@ -6,6 +6,7 @@ add_library(wh-match-setup STATIC
     include/wh/match_setup/game_data_loader.hh
     include/wh/match_setup/game_schemes.hh
     include/wh/match_setup/live_request.hh
+    include/wh/match_setup/mission_request.hh
     include/wh/match_setup/match_land.hh
     include/wh/match_setup/match_setup.hh
     include/wh/match_setup/online_request.hh
@@ -23,6 +24,9 @@ add_library(wh-match-setup STATIC
     src/live_request.cc
     src/match_land.cc
     src/match_setup.cc
+    src/mission_header.cc
+    src/mission_request.cc
+    src/mission_header.hh
     src/online_request.cc
     src/quick_options.cc
     src/replay_map.cc
@@ -35,6 +39,6 @@ add_library(wh-match-setup STATIC
 )
 target_include_directories(wh-match-setup PUBLIC include PRIVATE src)
 target_compile_features(wh-match-setup PUBLIC cxx_std_23)
-target_link_libraries(wh-match-setup PUBLIC wh-sim wh-assets wh-filesystem wh-protocol)
+target_link_libraries(wh-match-setup PUBLIC wh-sim wh-assets wh-filesystem wh-protocol wh-ids)
 wh_warnings(wh-match-setup)
 wh_source_groups(wh-match-setup)

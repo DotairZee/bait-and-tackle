@@ -91,7 +91,14 @@ TEST_CASE("the descriptor's kinds from 0 down carry a seed, a name or a number",
         REQUIRE(numbered.has_value());
         CHECK(numbered.value().number == 12);
         CHECK(wh::match_setup::map_request(descriptor({kind, 5})).error().blocker == SetupBlocker::NAMED_MAP);
-        CHECK(wh::match_setup::land_source(descriptor({kind, 5, 12})).error().blocker == SetupBlocker::NAMED_MAP);
+        // A mission's or a training lesson's map is its number; the setup
+        // reads the picture.
+        const auto land = wh::match_setup::land_source(descriptor({kind, 5, 12}));
+        REQUIRE(land.has_value());
+        CHECK(std::get<wh::assets::NumberedMap>(land.value()) ==
+              wh::assets::NumberedMap{
+                  .training = kind == 0xFFFFFFFCu, .number = 12, .picture = {}, .rolling_seed = 0, .cavern = false});
+        CHECK(wh::match_setup::land_source(descriptor({kind, 5})).error().blocker == SetupBlocker::NAMED_MAP);
     }
 
     CHECK(wh::match_setup::map_request(descriptor({0, 9})).value().seed == 9);

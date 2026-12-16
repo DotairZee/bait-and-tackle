@@ -2,6 +2,7 @@
 #include <wh/match_setup/match_land.hh>
 
 #include <wh/assets/dir_archive.hh>
+#include <wh/assets/game_files/mission.hh>
 #include <wh/assets/landgen/random_terrain.hh>
 #include <wh/assets/maps/land.hh>
 #include <wh/assets/maps/map.hh>
@@ -28,6 +29,29 @@ std::optional<assets::NamedMap> read_named_map(const filesystem::GameFolder& fol
     }
 
     return assets::NamedMap{.name = std::string(name), .picture = std::move(*picture), .rolling_seed = rolling_seed};
+}
+
+std::optional<assets::NumberedMap> read_numbered_map(const filesystem::GameFolder& folder, bool training,
+                                                     std::int32_t number, std::uint32_t rolling_seed) {
+    // Missions 17 and 27 had pictures of their own below logic version 33,
+    // whose replays are refused, so the current pictures are the ones.
+    constexpr std::int32_t CURRENT_PICTURES = 33;
+    const assets::MissionPicture picture = assets::mission_picture(
+        training ? assets::MissionKind::TRAINING : assets::MissionKind::MISSION, number, CURRENT_PICTURES, false);
+    if (picture.source == assets::MissionPictureSource::NONE) {
+        return std::nullopt;
+    }
+
+    auto bytes = folder.read(assets::mission_picture_path(assets::DEFAULT_DATA_ROOT, picture));
+    if (!bytes) {
+        return std::nullopt;
+    }
+
+    return assets::NumberedMap{.training = training,
+                               .number = number,
+                               .picture = std::move(*bytes),
+                               .rolling_seed = rolling_seed,
+                               .cavern = false};
 }
 
 namespace {
@@ -102,7 +126,8 @@ std::expected<BuiltLand, sim::setup::SetupStop> build_land(const assets::LandSou
     std::optional<std::string> path;
     if (thm != nullptr) {
         path = assets::land_level_archive_path(thm->type, thm->header.terrain().index);
-    } else if (std::holds_alternative<assets::NamedMap>(source)) {
+    } else if (std::holds_alternative<assets::NamedMap>(source) ||
+               std::holds_alternative<assets::NumberedMap>(source)) {
         path = assets::named_map_theme_directory() + "\\Level.dir";
     } else {
         path = assets::land_level_archive_path(assets::ThmType::GENERATED,

@@ -120,7 +120,7 @@ hyphens, and public headers are included as `<wh/<name>/x.hh>`.
 | `wh-renderer-match-view` | `renderer/match-view` | `wh::renderer::match_view` | What a match looks like, drawn from its state into a draw list, with the HUD | `wh-renderer`, `wh-sim`, `wh-assets`, `wh-math`, `wh-ids` |
 | `wh-audio` | `audio` | `wh::audio` | Sound banks, the director that starts voices, the integer mixer | `wh-assets`, `wh-ids`, `wh-sim`, `wh-math` |
 | `wh-protocol` | `protocol` | `wh::protocol` | Network and replay formats as byte functions: session, lobby, WormNET, LAN, `.WAgame` | `wh-ids` |
-| `wh-match-setup` | `match-setup` | `wh::match_setup` | The game folder's files, and a `.WAgame`'s header and map block, turned into what the simulation's setup takes | `wh-sim`, `wh-assets`, `wh-filesystem`, `wh-protocol` |
+| `wh-match-setup` | `match-setup` | `wh::match_setup` | The game folder's files, and a `.WAgame`'s header and map block, turned into what the simulation's setup takes | `wh-sim`, `wh-assets`, `wh-filesystem`, `wh-ids`, `wh-protocol` |
 | `wh-controls` | `controls` | `wh::controls` | Device-neutral input events, actions, bindings and contexts, turned into commands | `wh-sim`, `wh-assets`, `wh-ids`, `wh-math` |
 | `wh-match-engine` | `match-engine` | `wh::match_engine` | The engine around the simulation's step: command sources, sync, network frame, instant replay, playback and a `.WAgame`'s commands cut into steps | `wh-sim`, `wh-protocol`, `wh-math` |
 | `wh-highlights` | `highlights` | `wh::highlights` | The moments of a played match worth watching again | `wh-match-engine`, `wh-sim`, `wh-protocol`, `wh-ids`, `wh-math` |

@@ -10,6 +10,8 @@ add_executable(wh-match-setup-tests
     live_request_tests.cc
     match_land_tests.cc
     match_setup_tests.cc
+    mission_header_tests.cc
+    mission_request_tests.cc
     online_request_tests.cc
     pre_match_tests.cc
     quick_options_tests.cc

@@ -567,8 +567,7 @@ and the checksum hashes.
 ## 9. What the setup refuses
 
 `SetupBlocker` (`setup/setup_blocker.hh`) names every reason the setup stops,
-and `SetupStop` adds a detail. Among them: a mission (header kinds 2 and 3);
-a header below format 3, where the built-in scheme's index is whatever the
+and `SetupStop` adds a detail. Among them: a header below format 3, where the built-in scheme's index is whatever the
 process held before; a logic version older than the oldest stream layout the
 simulation reads; logic version -2's other manager; and anything WA.exe's
 own setup refuses too.

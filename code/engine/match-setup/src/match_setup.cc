@@ -85,6 +85,21 @@ std::expected<BuiltLand, setup::SetupStop> land_of(const sim::setup::MatchReques
         prepared.settings.map_flag = assets::named_map_cavern(named->name) ? 1 : 0;
     }
 
+    // A mission's or a training lesson's map is built the same way; it is a
+    // cavern when the settings have an indestructible border, which the
+    // replay reader keeps in the same byte.
+    if (auto* numbered = std::get_if<assets::NumberedMap>(&land_source)) {
+        auto read = read_numbered_map(folder, numbered->training, numbered->number, prepared.settings.map_seed);
+        if (!read) {
+            return std::unexpected(NAMED_MAP_MISSING);
+        }
+
+        *numbered = std::move(*read);
+        numbered->cavern = prepared.settings.indestructible_border != 0;
+        prepared.rolling_seed = assets::roll_seed(numbered->rolling_seed);
+        prepared.settings.map_flag = prepared.settings.indestructible_border;
+    }
+
     return build_land(land_source, setup::land_limits(request, prepared), folder);
 }
 

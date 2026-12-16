@@ -131,8 +131,18 @@ std::expected<assets::LandSource, setup::SetupStop> land_source(std::span<const 
     }
 
     if (sim::numbered_map(*kind)) {
-        return std::unexpected(setup::SetupStop{.blocker = setup::SetupBlocker::NAMED_MAP,
-                                                .detail = "a mission's or training's map (map library slots 4, 5)"});
+        // The number; the setup reads its picture and gives it the
+        // descriptor's seed.
+        auto request = map_request(descriptor);
+        if (!request) {
+            return std::unexpected(request.error());
+        }
+
+        return assets::LandSource{assets::NumberedMap{.training = *kind == sim::MapKind::NUMBER_4,
+                                                      .number = request->number,
+                                                      .picture = {},
+                                                      .rolling_seed = 0,
+                                                      .cavern = false}};
     }
 
     return std::unexpected(

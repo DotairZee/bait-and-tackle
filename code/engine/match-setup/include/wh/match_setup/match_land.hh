@@ -48,6 +48,13 @@ struct BuiltLand {
 [[nodiscard]] std::optional<assets::NamedMap> read_named_map(const filesystem::GameFolder& folder,
                                                              std::string_view name, std::uint32_t rolling_seed);
 
+// A mission's or a training lesson's map, as a match builds it: the picture
+// its number picks (assets::mission_picture) in `folder` and `rolling_seed`.
+// None when the number picks no picture or the file does not read. The
+// caller sets whether it is a cavern.
+[[nodiscard]] std::optional<assets::NumberedMap> read_numbered_map(const filesystem::GameFolder& folder, bool training,
+                                                                   std::int32_t number, std::uint32_t rolling_seed);
+
 // land.dat's facts. Stops on a file that does not read.
 [[nodiscard]] std::expected<LandRead, sim::setup::SetupStop> read_land_facts(std::span<const std::uint8_t> land_dat);
 

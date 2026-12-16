@@ -165,13 +165,7 @@ TEST_CASE("a built-in scheme brings its resource, and no stamp is build -1", "[r
               ->local_slot == 0);
 }
 
-TEST_CASE("a mission and a header below format 3 stop the request", "[replay request]") {
-    wagame::Header mission = small_header();
-    mission.setup = wagame::MissionSetup{};
-    CHECK(wh::match_setup::request_from_header(mission, HostSwitches{}, wh::assets::test::made_builtin_schemes())
-              .error()
-              .blocker == SetupBlocker::MISSION);
-
+TEST_CASE("a header below format 3 stops the request", "[replay request]") {
     wagame::Header old = small_header();
     old.prefix.format_version = 2;
     CHECK(wh::match_setup::request_from_header(old, HostSwitches{}, wh::assets::test::made_builtin_schemes())

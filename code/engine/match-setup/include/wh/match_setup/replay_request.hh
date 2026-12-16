@@ -15,8 +15,9 @@
 
 namespace wh::match_setup {
 
-// Stops on a mission (header kinds 2 and 3) and below header format 3,
-// where the built-in scheme index is whatever the process held before.
+// A mission's header (kinds 2 and 3) gives a request carrying its state.
+// Stops below header format 3, where the built-in scheme index is whatever
+// the process held before.
 // A built-in scheme is read from `builtins`, the player's game's. The map
 // descriptor is the caller's to add.
 [[nodiscard]] std::expected<sim::setup::MatchRequest, sim::setup::SetupStop> request_from_header(

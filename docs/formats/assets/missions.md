@@ -309,23 +309,24 @@ TypeOfEvent -> code, and what the match does with it:
 | 1 | 3 | places a weapon crate | PLACE_WEAPON_CRATE | both |
 | 2 | 4 | places a health crate | PLACE_HEALTH_CRATE | both |
 | 3 | 5 | places a target (crate type 3) | PLACE_TARGET | both |
-| 4 | 8 | messages WATER_RISE, FLASH, POISONED and a camera move | UNKNOWN_8 | events |
-| 5 | 9 | message EARTHQUAKE | UNKNOWN_9 | events |
-| 6 | 10 | message RAIN, the camera to the map's centre | UNKNOWN_10 | events |
+| 4 | 8 | the Nuclear Test's effects: messages WATER_RISE (the weapon's rise, 8 seconds), FLASH (8 seconds) and POISONED (the weapon's poison, bit 2, or bit 8 from logic version 168), and sound 7 | UNKNOWN_8 | events |
+| 5 | 9 | message EARTHQUAKE (8 seconds, no team) | UNKNOWN_9 | events |
+| 6 | 10 | message RAIN (100 Armageddon meteors, one every 166 ms), the camera to the map's centre | UNKNOWN_10 | events |
 | 7 | 11 | message SUDDEN_DEATH | UNKNOWN_11 | events |
-| 8 | 15 | waits on a value of the match (not decoded) | UNKNOWN_15 | sequences |
-| 9 | 16 | waits on another value of the match (not decoded) | UNKNOWN_16 | sequences |
-| 10 | 7 | shows the text on the message board | SHOW_TEXT | both |
+| 8 | 15 | waits until no marked crate (weapon or health) is on the map | UNKNOWN_15 | sequences |
+| 9 | 16 | waits until no marked target is on the map | UNKNOWN_16 | sequences |
+| 10 | 7 | shows the text on the message board, held three times as long as the match's own lines | SHOW_TEXT | both |
 | 11 | 19 | nothing | UNKNOWN_19 | neither |
 | 12 | 14 | jumps to a turn (turn = arg - 1, rescan) | JUMP_TO_TURN | events |
 | 13 | 1 | places a mine | PLACE_MINE | both |
 | 14 | 2 | places an oil drum | PLACE_DRUM | both |
 | 15 | 17 | starts the sequence again | RESTART_SEQUENCE | sequences |
-| 16 | 6 | ends the round | END_ROUND | both |
-| 17 | 12 | | SET_FLAG | events |
-| 18 | 13 | | CLEAR_FLAG | events |
+| 16 | 6 | ends the round: the game state becomes 5, and neither queue runs again | END_ROUND | both |
+| 17 | 12 | holds the sequence until CLEAR_FLAG | SET_FLAG | events |
+| 18 | 13 | lets the sequence run again | CLEAR_FLAG | events |
 
-Code 18 (WAIT_TURN, a sequence step) is unreachable from a file.
+Code 18 (WAIT_TURN, a sequence step: it waits until the turn count reaches its
+first payload word) is unreachable from a file.
 
 Payload keys (identical names in both queues). A replay's header carries
 the records as the match keeps them. An event's record is 0x88 bytes,
@@ -366,6 +367,25 @@ Order: entries are queued in section order and never sorted. The match
 skips an entry whose Turn is below the current turn and stops at one above
 it, so out-of-order Turns are not run in order (nine of the game's missions
 have them).
+
+When the match runs them (wh-sim's `manager/mission_script.cc`):
+
+- Between turns, once the message board is empty and no worm waits to be
+  placed, the match runs at most one event a frame, and that frame does
+  nothing else. With no event to run, the sequence runs if its call is
+  pending. During a turn the sequence runs every frame.
+- The sequence runs step after step until one waits or cannot run, while
+  SET_FLAG's flag is clear. A place the match picks (`XPosition` below 0)
+  that it cannot find makes the entry wait; it is tried again later.
+- Neither queue runs once the round's end is decided (any game state but
+  0).
+- A crate or a target with `OnGround` set is put on the ground below its
+  place, as far as the water, and falls no further; without it a weapon or
+  health crate drops and opens its parachute, and a target comes down on
+  its parachute. `Marked` ones are counted while they are on the map (codes
+  15 and 16 wait for the counts); a `Vital` one ends the round when it goes.
+- A mine or a drum draws its fuse first when the scheme's placed-mine fuse
+  is random, the drum too. A mine never turns out a dud.
 
 ### 5.6 LandFile
 
@@ -589,7 +609,32 @@ No file of the game has an entry of a type its queue drops, and none sets
 A caller reads the file's bytes and resolves the language strings itself.
 The tests are in `tests/assets/`, and the fuzz targets in `fuzz/assets/`.
 
-## 9. Not verified
+## 9. A mission as a match and as a replay
+
+`wh::match_setup::mission_request` (`wh/match_setup/mission_request.hh`)
+builds a mission's or a training lesson's match from a `MissionFile`:
+
+- the offline match first: built-in scheme 4 with the file's `[Options]`
+  (5.2), the player's team in alliance 0 and the computer teams after it
+  (5.3);
+- then the settings the file writes straight in (5.4), the worms (5.8), the
+  ammo and delays (5.7) and the two queues (5.5), each entry as the match
+  keeps its record;
+- the map is the lesson's or mission's picture (5.9), map descriptor kind -4
+  for training and -3 for a mission, built as a map-library map with no
+  spawn quota, a cavern when the settings have an indestructible border.
+
+The match then sets up from that state alone, as its replay does: a
+mission's replay header (kinds 2 and 3) carries the state in place of the
+scheme's expansion, and `request_from_header` reads it back into the same
+request. A recording of a lesson made here plays in WA.exe.
+
+WA.exe does not record what its computer teams do: it builds its own AI for
+each computer team as the turn starts and runs it again when the replay
+plays. A recording whose computer teams another program played therefore
+does not play back in WA.exe. The lessons have no computer teams.
+
+## 10. Not verified
 
 - Windows versions other than Windows 11 (build 26200), Wine, and system
   code pages other than 1252: bytes >= 0x80 in section/key names may fold or
@@ -597,7 +642,8 @@ The tests are in `tests/assets/`, and the fuzz targets in `fuzz/assets/`.
   UTF-16 test for BOM-less files is not reproduced.
 - That the match setup lists the roster as human team then CPUTeam1.. in
   file order (the loading writes worms and ammo assuming it).
-- The meanings of codes 8..11, 15, 16 and 19, SET_FLAG/CLEAR_FLAG, Score,
+- Codes 8..11, 15, 16 and SET_FLAG/CLEAR_FLAG were read in WA.exe's match
+  code, not yet watched in a match. The meanings of code 19, Score,
   JetPackTimeLimit, the three `menu_without_*` settings, the grave of a CPU
   team, and what a SoundBank that does not exist falls back to: named from
   their effect only.

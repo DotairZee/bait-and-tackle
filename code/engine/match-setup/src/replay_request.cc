@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/match_setup/replay_request.hh>
 
+#include <mission_header.hh>
+
 #include <wh/assets/game_files/builtin_schemes.hh>
 #include <wh/assets/game_files/scheme.hh>
 
@@ -181,6 +183,53 @@ wagame::AllianceSetup alliance_setup(const setup::AllianceChoice& choice, bool s
     return alliances;
 }
 
+void put_teams(wagame::Header& header, const setup::MatchRequest& request) {
+    for (std::size_t slot = 0; slot < request.teams.size(); ++slot) {
+        if (const auto& team = request.teams[slot]) {
+            header.teams[slot] = team_slot(*team);
+        }
+    }
+}
+
+// The prefix's fields a match request keeps.
+void put_prefix(setup::MatchRequest& request, const wagame::Header& header) {
+    const wagame::HeaderSummary& prefix = header.prefix;
+    request.logic_version = prefix.logic_version;
+    request.container_format = header.container_format;
+    request.header_format = prefix.format_version;
+    request.build = header.build_stamp ? static_cast<std::int32_t>(header.build_stamp->build()) : -1;
+    request.recorded_online = prefix.recorded_online;
+    request.peers = prefix.peers;
+    request.plays_recording = true;
+
+    // The game puts each record at the front of the history.
+    for (const wagame::TimeRecord& record : std::views::reverse(prefix.times)) {
+        request.history.push_back({.time = record.time, .kind = std::to_underlying(record.kind)});
+    }
+}
+
+// A mission's request: its teams, computer teams too, and its state; no
+// players and no alliance order. The scheme's extended options are WA.exe's
+// defaults, which its reader sets for a mission; nothing else of the scheme
+// is read.
+setup::MatchRequest mission_request(const wagame::Header& header, const wagame::MissionSetup& mission,
+                                    const setup::HostSwitches& host) {
+    setup::MatchRequest request;
+    put_prefix(request, header);
+    const auto extended = assets::default_extended_options();
+    std::ranges::copy(extended, request.scheme.begin() + assets::SCHEME_EXTENDED_OFFSET);
+
+    for (std::size_t slot = 0; slot < header.teams.size(); ++slot) {
+        if (const auto& team = header.teams[slot]) {
+            request.teams[slot] = team_of(*team);
+        }
+    }
+
+    request.mission = mission_choice(mission, header.prefix.kind);
+    request.host = host;
+    return request;
+}
+
 }  // namespace
 
 wagame::Header header_from_request(const setup::MatchRequest& request, std::uint32_t creation_time,
@@ -196,6 +245,14 @@ wagame::Header header_from_request(const setup::MatchRequest& request, std::uint
         .kind = wagame::BodyKind::MATCH,
         .size = CREATED_PREFIX_SIZE,
     };
+
+    if (request.mission) {
+        header.prefix.kind = mission_kind(*request.mission);
+        header.setup = mission_setup(*request.mission);
+        header.build_stamp = build_stamp;
+        put_teams(header, request);
+        return header;
+    }
 
     wagame::MatchSetup match;
     assets::SchemeBody body;
@@ -226,13 +283,7 @@ wagame::Header header_from_request(const setup::MatchRequest& request, std::uint
     header.setup = std::move(match);
 
     header.build_stamp = build_stamp;
-
-    for (std::size_t slot = 0; slot < request.teams.size(); ++slot) {
-        if (const auto& team = request.teams[slot]) {
-            header.teams[slot] = team_slot(*team);
-        }
-    }
-
+    put_teams(header, request);
     return header;
 }
 
@@ -241,7 +292,7 @@ std::expected<setup::MatchRequest, setup::SetupStop> request_from_header(const w
                                                                          const assets::BuiltinSchemes& builtins) {
     const auto* match = std::get_if<wagame::MatchSetup>(&header.setup);
     if (match == nullptr) {
-        return std::unexpected(setup::SetupStop{setup::SetupBlocker::MISSION, "header kinds 2 and 3"});
+        return mission_request(header, std::get<wagame::MissionSetup>(header.setup), host);
     }
 
     const wagame::HeaderSummary& prefix = header.prefix;
@@ -251,18 +302,7 @@ std::expected<setup::MatchRequest, setup::SetupStop> request_from_header(const w
     }
 
     setup::MatchRequest request;
-    request.logic_version = prefix.logic_version;
-    request.container_format = header.container_format;
-    request.header_format = prefix.format_version;
-    request.build = header.build_stamp ? static_cast<std::int32_t>(header.build_stamp->build()) : -1;
-    request.recorded_online = prefix.recorded_online;
-    request.peers = prefix.peers;
-    request.plays_recording = true;
-
-    // The game puts each record at the front of the history.
-    for (const wagame::TimeRecord& record : std::views::reverse(prefix.times)) {
-        request.history.push_back({.time = record.time, .kind = std::to_underlying(record.kind)});
-    }
+    put_prefix(request, header);
 
     const wagame::SchemeBlock& scheme = match->scheme;
     const auto body = assets::scheme_from_replay(builtins, scheme.builtin,

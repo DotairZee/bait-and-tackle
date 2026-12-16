@@ -8,7 +8,6 @@
 namespace wh::sim::setup {
 
 enum class SetupBlocker : std::uint8_t {
-    MISSION,                  // header kinds 2 and 3
     COMPUTER_TEAM,            // out of scope
     BUILTIN_BEFORE_FORMAT_3,  // below header format 3 the built-in index is the process's
     STREAM_LAYOUT,            // logic below first_stream_version
