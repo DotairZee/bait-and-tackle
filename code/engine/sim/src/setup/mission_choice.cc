@@ -17,10 +17,9 @@ namespace wh::sim::setup {
 
 namespace {
 
-// A roster worm's bytes the mission sets beyond its named fields: the
-// computer's weapon at the first, its action radius at the fifth and sixth.
+// A roster worm's byte the mission sets beyond its named fields: the
+// computer's weapon.
 constexpr std::size_t FIXED_WEAPON_BYTE = 0;
-constexpr std::size_t ACTION_RADIUS_BYTE = 4;
 constexpr std::size_t PARTICIPANT_NAME_LENGTH = 16;
 constexpr std::size_t MAX_PARTICIPANTS = 13;
 
@@ -35,8 +34,7 @@ void put_worm(RosterWorm& worm, const MissionWormChoice& choice) {
     worm.health = choice.health;
     worm.must_survive = choice.must_survive;
     worm.unused_1[FIXED_WEAPON_BYTE] = choice.fixed_weapon;
-    worm.unused_1[ACTION_RADIUS_BYTE] = static_cast<std::uint8_t>(choice.action_radius);
-    worm.unused_1[ACTION_RADIUS_BYTE + 1] = static_cast<std::uint8_t>(choice.action_radius >> 8);
+    worm.action_radius = choice.action_radius;
     worm.artillery = choice.artillery;
     worm.poison = choice.poison;
     worm.has_start = choice.has_start;
@@ -48,8 +46,7 @@ MissionWormChoice worm_of(const RosterWorm& worm) {
     return {.health = worm.health,
             .must_survive = worm.must_survive,
             .fixed_weapon = worm.unused_1[FIXED_WEAPON_BYTE],
-            .action_radius = static_cast<std::uint16_t>(worm.unused_1[ACTION_RADIUS_BYTE] |
-                                                        worm.unused_1[ACTION_RADIUS_BYTE + 1] << 8),
+            .action_radius = worm.action_radius,
             .artillery = worm.artillery,
             .poison = worm.poison,
             .has_start = worm.has_start,
@@ -79,7 +76,7 @@ void apply_mission(const MissionChoice& mission, PreMatch& match) {
 
     for (std::size_t team = 0; team < mission.worms.size(); ++team) {
         RosterRecord& roster = settings.roster[team];
-        roster.unused_1 = mission.team_bytes[team];
+        roster.spared = mission.team_bytes[team];
 
         for (std::size_t worm = 0; worm < roster.worms.size(); ++worm) {
             put_worm(roster.worms[worm], mission.worms[team][worm]);
@@ -144,7 +141,7 @@ MissionChoice mission_of(const SettingsBlock& settings) {
 
     for (std::size_t team = 0; team < mission.worms.size(); ++team) {
         const RosterRecord& roster = settings.roster[team];
-        mission.team_bytes[team] = roster.unused_1;
+        mission.team_bytes[team] = roster.spared;
 
         for (std::size_t worm = 0; worm < roster.worms.size(); ++worm) {
             mission.worms[team][worm] = worm_of(roster.worms[worm]);

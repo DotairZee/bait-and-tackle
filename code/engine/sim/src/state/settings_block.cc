@@ -26,10 +26,12 @@ void read_rosters(const SettingsBlock& block, Settings& settings) {
         roster.speech_bank = record.speech_bank;
         roster.passive = record.passive;
         roster.alliance = record.alliance;
+        roster.spared = record.spared;
         roster.worm_count = record.worm_count;
 
         for (std::size_t worm = 0; worm < roster.must_survive.size(); ++worm) {
             roster.must_survive[worm] = record.worms[worm].must_survive;
+            roster.action_radius[worm] = record.worms[worm].action_radius;
         }
     }
 

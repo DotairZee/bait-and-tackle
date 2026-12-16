@@ -7,6 +7,15 @@ add_executable(wh-sim-tests
     checksum/sync_hash_tests.cc
     checksum/sync_stream_reader_tests.cc
     checksum/sync_stream_tests.cc
+    computer/computer_tests.cc
+    computer/frames_tests.cc
+    computer/path_search_tests.cc
+    computer/places_tests.cc
+    computer/plans_tests.cc
+    computer/shot_search_tests.cc
+    computer/throws_tests.cc
+    computer/states_tests.cc
+    computer/walk_tests.cc
     match/fuzz_seeds_tests.cc
     effects/effects_tests.cc
     manager/lines_tests.cc

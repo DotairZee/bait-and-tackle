@@ -141,9 +141,12 @@ struct WeaponDef {
     // The rest, which each weapon reads its own way (weapons/weapon_settings.hh
     // in wh-sim's sources).
     std::array<std::uint8_t, 0x188> launch_data;
-    // Two values past the end of every weapon's settings.
-    std::int32_t unknown_1;
-    std::int32_t unknown_2;
+    // How much the computer player favours it when it draws a weapon to try,
+    // weighed by the count its team has.
+    std::int32_t computer_weight;
+    // Nonzero lets the computer player plan a throw of it that lands more
+    // than 32 pixels from where it was aimed.
+    std::int32_t computer_may_miss;
 
     friend bool operator==(const WeaponDef&, const WeaponDef&) = default;
 };

@@ -27,6 +27,7 @@ enum class KindTag : std::uint8_t {
     DRAGON_BALL = 26,
     LANDSCAPE_ENTITY = 28,
     OIL_DRUM = 30,
+    COMPUTER = 31,  // a team's computer player
 };
 
 }  // namespace wh::sim

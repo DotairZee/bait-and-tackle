@@ -293,6 +293,10 @@ private:
 
     static std::string name_of(const OilDrum&) { return "oil drum"; }
 
+    static std::string name_of(const Computer& computer) {
+        return std::format("computer of team {}", computer.block.team);
+    }
+
     static std::string name_of(const StrikeWorm& worm) {
         return std::format("strike worm {}.{}", worm.block.team, worm.block.slot);
     }
@@ -360,6 +364,14 @@ private:
         hashed_.byte(std::to_underlying(Manager::KIND_TAG));
         note(true, 4, sizeof(ManagerTurnBlock), "manager turn block");
         write_block(hashed_, manager.turn);
+    }
+
+    void write_kind(const Node& node, const Computer& computer) {
+        write_header_and_children(node, computer);
+        hashed_.byte(DATA_MARKER);
+        hashed_.byte(std::to_underlying(Computer::KIND_TAG));
+        note(true, 4, sizeof(ComputerBlock), "computer block");
+        write_block(hashed_, computer.block);
     }
 
     void write_kind(const Node& node, const EventListener& listener) {
@@ -716,6 +728,9 @@ private:
         case DragonBall::KIND_TAG:
             read_kind<DragonBall>(owner, depth);
             return;
+        case Computer::KIND_TAG:
+            read_kind<Computer>(owner, depth);
+            return;
         default:
             fail(StateError::UNSUPPORTED_KIND, tag);
             return;
@@ -856,6 +871,13 @@ private:
         read_entity_base(id, arrow.entity);
         expect(std::to_underlying(Arrow::KIND_TAG));
         arrow.block = read_block<ArrowBlock>(hashed_);
+    }
+
+    // A computer read back starts its thinking again.
+    void read_data(ObjectId, Computer& computer) {
+        expect(DATA_MARKER);
+        expect(std::to_underlying(Computer::KIND_TAG));
+        computer.block = read_block<ComputerBlock>(hashed_);
     }
 
     void read_data(ObjectId, Fire& fire) {

@@ -32,5 +32,6 @@ void receive(AirStrike& strike, const Message& message, MatchDelivery& delivery)
 void receive(DragonBall& ball, const Message& message, MatchDelivery& delivery);
 void receive(TimedCharge& charge, const Message& message, MatchDelivery& delivery);
 void receive(StrikeWorm& worm, const Message& message, MatchDelivery& delivery);
+void receive(Computer& computer, const Message& message, MatchDelivery& delivery);
 
 }  // namespace wh::sim

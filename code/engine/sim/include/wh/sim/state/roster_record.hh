@@ -27,7 +27,9 @@ struct RosterRecord {
     std::uint8_t speech_bank = 0;
     std::uint8_t passive = 0;
     std::int8_t alliance = 0;
-    std::uint8_t unused_1 = 0;
+    // A mission's byte for the team: the computer counts what it would do
+    // to a team with it set as harm to its own side.
+    std::uint8_t spared = 0;
     // The rounds of this match its alliance has won, from the team
     // selector; the front end adds one to every team of the winner's alliance
     // and ends the match once the winner has the scheme's number of wins.
@@ -35,7 +37,7 @@ struct RosterRecord {
     // The team's name, 16 bytes and a terminator; the roster builder
     // copies 16 (strncpy).
     std::array<std::uint8_t, 17> name{};
-    std::uint8_t unused_2 = 0;
+    std::uint8_t unused_1 = 0;
     // The gravestone plus one: a stock gravestone's number, or 0 for the
     // team's own picture.
     std::int32_t grave = 0;
@@ -48,17 +50,18 @@ struct RosterRecord {
     std::int32_t flames = 0;
     std::array<RosterWorm, 8> worms{};
     std::uint8_t worm_count = 0;
-    std::array<std::uint8_t, 3> unused_3{};
+    std::array<std::uint8_t, 3> unused_2{};
 
     friend bool operator==(const RosterRecord&, const RosterRecord&) = default;
 };
 
 static_assert(sizeof(RosterRecord) == 0xBB8);
 static_assert(StreamBlock<RosterRecord>);
-static_assert(offsetof(RosterRecord, alliance) == 0x03 && offsetof(RosterRecord, name) == 0x06 &&
-              offsetof(RosterRecord, grave) == 0x18 && offsetof(RosterRecord, grave_palette) == 0x1C &&
-              offsetof(RosterRecord, grave_pixels) == 0x31C && offsetof(RosterRecord, flag_palette) == 0x61C &&
-              offsetof(RosterRecord, flag_pixels) == 0x91C && offsetof(RosterRecord, flames) == 0xA70 &&
-              offsetof(RosterRecord, worms) == 0xA74 && offsetof(RosterRecord, worm_count) == 0xBB4);
+static_assert(offsetof(RosterRecord, alliance) == 0x03 && offsetof(RosterRecord, spared) == 0x04 &&
+              offsetof(RosterRecord, name) == 0x06 && offsetof(RosterRecord, grave) == 0x18 &&
+              offsetof(RosterRecord, grave_palette) == 0x1C && offsetof(RosterRecord, grave_pixels) == 0x31C &&
+              offsetof(RosterRecord, flag_palette) == 0x61C && offsetof(RosterRecord, flag_pixels) == 0x91C &&
+              offsetof(RosterRecord, flames) == 0xA70 && offsetof(RosterRecord, worms) == 0xA74 &&
+              offsetof(RosterRecord, worm_count) == 0xBB4);
 
 }  // namespace wh::sim

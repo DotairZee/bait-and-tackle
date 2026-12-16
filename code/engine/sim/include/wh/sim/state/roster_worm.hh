@@ -19,7 +19,11 @@ struct RosterWorm {
     // The name, 16 bytes and a terminator; the roster builder copies 16
     // (strncpy).
     std::array<std::uint8_t, 17> name{};
-    std::array<std::uint8_t, 6> unused_1{};
+    // A mission's: the computer's weapon in the first byte.
+    std::array<std::uint8_t, 4> unused_1{};
+    // A mission's: how far, in pixels across and down added, the
+    // computer's worm counts an enemy as one to hurt; 0 for any distance.
+    std::uint16_t action_radius = 0;
     std::uint8_t artillery = 0;  // the scheme's artillery mode
     std::uint8_t unused_2 = 0;
     std::uint16_t poison = 0;  // the poison the worm starts with
@@ -35,8 +39,8 @@ struct RosterWorm {
 static_assert(sizeof(RosterWorm) == 0x28);
 static_assert(StreamBlock<RosterWorm>);
 static_assert(offsetof(RosterWorm, must_survive) == 0x02 && offsetof(RosterWorm, name) == 0x03 &&
-              offsetof(RosterWorm, artillery) == 0x1A && offsetof(RosterWorm, poison) == 0x1C &&
-              offsetof(RosterWorm, has_start) == 0x1E && offsetof(RosterWorm, start_x) == 0x20 &&
-              offsetof(RosterWorm, start_y) == 0x24);
+              offsetof(RosterWorm, action_radius) == 0x18 && offsetof(RosterWorm, artillery) == 0x1A &&
+              offsetof(RosterWorm, poison) == 0x1C && offsetof(RosterWorm, has_start) == 0x1E &&
+              offsetof(RosterWorm, start_x) == 0x20 && offsetof(RosterWorm, start_y) == 0x24);
 
 }  // namespace wh::sim

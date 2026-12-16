@@ -95,7 +95,7 @@ TEST_CASE("a mission's choice sets the settings, and they give the same choice b
     CHECK(settings.match_seed == 77);
     CHECK(settings.participant_count == 1);
     CHECK(settings.roster[0].worms[0].health == 62);
-    CHECK(settings.roster[1].unused_1 == 4);
+    CHECK(settings.roster[1].spared == 4);
     CHECK(settings.alliances[0].opening_team == 2);
     CHECK(settings.event_queue_count == 1);
     CHECK(settings.setup_queue_count == 2);

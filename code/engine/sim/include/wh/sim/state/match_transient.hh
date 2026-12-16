@@ -117,6 +117,10 @@ struct TurnSync {
     std::uint32_t replay_requested = 0;
     std::uint32_t replaying = 0;
     std::uint32_t replay_slowdown_over = 0;
+    // A computer player's thinking counts here from its first slice until
+    // it stops: no snapshot is taken, and ready stays set, while it is not
+    // 0.
+    std::uint32_t computer_thinking = 0;
 
     friend bool operator==(const TurnSync&, const TurnSync&) = default;
 };
@@ -227,6 +231,8 @@ struct PlayerPresence {
     friend bool operator==(const PlayerPresence&, const PlayerPresence&) = default;
 };
 
+inline constexpr std::size_t COMPUTER_SCRATCH_SIZE = 0x400;
+
 struct MatchTransient {
     // Like the physics countdown, re-armed to 12 while something moves;
     // the turn's loss of control waits for it.
@@ -273,6 +279,11 @@ struct MatchTransient {
     // (FireBlock::registry_slot), the scheme's max_fires of them.
     std::vector<ObjectId> fires;
     CollisionCache collision_cache;
+    // Where a computer player's path search lays out a spot's walk before
+    // it is copied into the computer's path, 4-byte padding included: the
+    // padding keeps what longer walks left there. WA.exe keeps it for the
+    // whole match.
+    std::array<std::uint8_t, COMPUTER_SCRATCH_SIZE> computer_scratch{};
     // Where the camera is wanted (match/camera);
     // read only by a frontend.
     CameraFocus camera_focus;

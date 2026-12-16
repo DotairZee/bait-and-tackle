@@ -1,0 +1,831 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The computer's shot search: the weapon lists it tries, the weapons drawn
+// from them, each weapon's search, and the throw search that plans the
+// thrown and launched weapons.
+#include <computer/plans.hh>
+#include <computer/shot_picture.hh>
+#include <computer/shot_search.hh>
+#include <computer/thinking.hh>
+#include <computer/throws.hh>
+#include <match/draws.hh>
+#include <setup/weapon_defaults.hh>
+#include <teams/team_records.hh>
+#include <weapons/weapon_settings.hh>
+
+#include <wh/math/angle.hh>
+
+#include <support/test_world.hh>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace wh::sim;
+using wh::math::Fixed;
+using wh::sim::testing::empty_mask;
+using wh::sim::testing::fill;
+using wh::sim::testing::TestWorld;
+
+namespace {
+
+constexpr std::int32_t PIXEL = 0x10000;
+constexpr std::uint32_t WORM_SHAPE = 3;
+constexpr std::uint32_t MULTIPLIER = 0x19660D;
+constexpr std::uint32_t INCREMENT = 0x3C6EF35F;
+
+// The computer's generator after `steps` steps from `seed`.
+std::uint32_t stepped(std::uint32_t seed, std::int32_t steps) {
+    for (std::int32_t step = 0; step < steps; ++step) {
+        seed = seed * MULTIPLIER + INCREMENT;
+    }
+
+    return seed;
+}
+
+// A flat range 300 pixels wide with its floor at y 100: team 1's worm (the
+// computer's) at x 50, team 2's at x 250, both standing 10 pixels up, the
+// built-in weapons with the guns reaching across it, and team 1 with five
+// Grenades.
+struct Range {
+    TestWorld world;
+    Computer computer;
+    ObjectId me;
+
+    Range(std::initializer_list<int> worms = {1, 1}) : world(worms), me(world.worm_id(1, 1)) {
+        world.state.setup.map_width = 300;
+        world.state.setup.map_height = 200;
+        world.state.landscape.mask = empty_mask(300, 200);
+        world.solid(0, 100, 300, 200);
+        world.state.world.water.gravity = PIXEL / 8;
+        // The worms' shape, for the game's own: a 10-pixel square about
+        // the worm.
+        CollisionShape worm_shape{.hot_x = 5, .hot_y = 5, .mask = empty_mask(10, 10)};
+        fill(worm_shape.mask, 0, 0, 10, 10);
+        world.state.setup.shapes[WORM_SHAPE] = worm_shape;
+        stand(1, 1, 50, 90, layer_bit(Layer::LANDSCAPE) | layer_bit(Layer::STANDING_WORMS));
+        stand(2, 1, 250, 90);
+        team_record(world.state, 1).active_worm = 1;
+        setup::weapon_defaults::fill_defaults(world.state.setup.weapons, {.gun_range = 300});
+        ammo(Weapon::GRENADE, 5);
+        ComputerBlock& block = computer.block;
+        block.team = 1;
+        block.skill = 40;
+        block.worms_alive = 1;
+        block.worm_answer[0] = 1;
+        block.worm_answer[1] = 1;
+        block.team_answer[3] = 1;  // the team may choose its weapon
+    }
+
+    // Places a worm, standing, with the worms' shape.
+    EntityBlock& stand(std::uint32_t team, std::uint32_t slot, std::int32_t x, std::int32_t y,
+                       std::uint32_t collides_with = layer_bit(Layer::LANDSCAPE)) {
+        EntityBlock& block = world.place_worm(team, slot, x, y, collides_with);
+        block.shape = WORM_SHAPE;
+        return block;
+    }
+
+    void ammo(Weapon weapon, std::int32_t count) {
+        inventory_of(world.state, 1).counts[wh::ids::weapon_index(weapon)] = count;
+    }
+
+    WeaponDef& weapon(Weapon kind) { return weapon_def(world.state.setup, kind); }
+
+    void spot(std::int16_t x, std::int16_t y) {
+        ComputerBlock& block = computer.block;
+        block.spots.at(static_cast<std::size_t>(block.spot_count)) = ComputerSpot{.x = x, .y = y, .walk = 0};
+        ++block.spot_count;
+    }
+
+    // Runs the frame to its end: the frames it paused for.
+    template <typename Frame>
+    std::int32_t run(Frame frame) {
+        computer.run.stack.frames.emplace_back(frame);
+        std::int32_t pauses = 0;
+        bool paused = true;
+
+        while (paused) {
+            world.with_delivery([&](MatchDelivery& delivery) { paused = run_slice(computer, delivery); });
+            pauses += paused ? 1 : 0;
+        }
+
+        return pauses;
+    }
+
+    std::int32_t search_throw(Weapon weapon) {
+        computer.run.picture = shot_picture(world.state, me);
+        return run(throw_search(world.state, computer, weapon, PlanInto::CANDIDATE));
+    }
+
+    [[nodiscard]] std::int32_t found() const { return computer.run.stack.returned; }
+
+    // What the throw search should find from the spots at the enemy at
+    // (x, y), for a weapon that does not break up, worked out throw by
+    // throw: each spot's times in turn, a plan kept when it is the first or
+    // the best is not at least as good.
+    [[nodiscard]] std::optional<ComputerPlan> expected_throw(Weapon kind, std::int32_t x, std::int32_t y) {
+        const ThrowSearchFrame times = throw_search(world.state, computer, kind, PlanInto::CANDIDATE);
+        const ShotConfig& shot = weapon_settings<LaunchSettings>(weapon(kind)).shots.first_shot;
+        const Fixed pull_y =
+            Fixed::from_raw((shot.gravity_percent * PIXEL) / 100) * Fixed::from_raw(world.state.world.water.gravity);
+        EntityBlock& worm = world.entity(me);
+        const Fixed home_x = worm.x;
+        const Fixed home_y = worm.y;
+        const CollisionMask picture = shot_picture(world.state, me);
+        std::optional<ComputerPlan> best;
+        for (std::int32_t index = 0; index < computer.block.spot_count; ++index) {
+            const ComputerSpot& spot = computer.block.spots.at(static_cast<std::size_t>(index));
+            worm.x = Fixed::from_int(spot.x);
+            worm.y = Fixed::from_int(spot.y);
+            for (std::int32_t time = times.first_time; time <= times.last_time; time += times.time_step) {
+                const ThrowAim aim{.from_x = spot.x * PIXEL,
+                                   .from_y = spot.y * PIXEL,
+                                   .at_x = x * PIXEL,
+                                   .at_y = (y + 8) * PIXEL,
+                                   .pull_x = 0,
+                                   .pull_y = pull_y.raw(),
+                                   .frames = (time * 50) >> 16,
+                                   .radius = shot.explosion_size * 2 + 16,
+                                   .damage = shot.explosion_size,
+                                   .lands_anywhere = times.fused != 0};
+                std::optional<ComputerPlan> plan = plan_throw(world.state, computer.block, me, picture, kind, aim);
+                if (!plan.has_value() || !throw_kept(times, weapon(kind), plan.value(), time, spot.x, spot.y)) {
+                    continue;
+                }
+
+                if (!best.has_value() ||
+                    !plan_at_least_as_good(world.state, computer.block, plan.value(), best.value())) {
+                    plan.value()[THROW_SPOT] = index;
+                    best = plan;
+                }
+            }
+        }
+
+        worm.x = home_x;
+        worm.y = home_y;
+        return best;
+    }
+};
+
+ComputerPlan hit_plan(std::int32_t enemy, std::int32_t own) {
+    ComputerPlan plan{};
+    plan[PLAN_KIND] = static_cast<std::int32_t>(PlanKind::THROWN);
+    plan[PLAN_ENEMY_DAMAGE] = enemy;
+    plan[PLAN_OWN_DAMAGE] = own;
+    return plan;
+}
+
+}  // namespace
+
+TEST_CASE("a list's weapons are those its team can use, weighed by count and preference", "[computer]") {
+    Range range;
+    range.weapon(Weapon::BAZOOKA).computer_weight = 10;
+    range.weapon(Weapon::GRENADE).computer_weight = 7;
+    range.weapon(Weapon::SHOTGUN).computer_weight = 3;
+    range.weapon(Weapon::UZI).computer_weight = 0;
+    range.weapon(Weapon::MINE).computer_weight = -2;
+    range.ammo(Weapon::BAZOOKA, 3);
+    range.ammo(Weapon::GRENADE, -1);
+    range.ammo(Weapon::SHOTGUN, 25);
+    range.ammo(Weapon::UZI, 1);
+    range.ammo(Weapon::MINE, 1);
+    const std::array list{Weapon::DYNAMITE, Weapon::BAZOOKA, Weapon::UZI,
+                          Weapon::GRENADE,  Weapon::MINE,    Weapon::SHOTGUN};
+    std::vector<WeaponDraw> draws{{.weapon = 99, .weight = 1}};
+    gather_weapons(draws, range.world.state, 1, list);
+    CHECK(draws == std::vector<WeaponDraw>{
+                       {.weapon = 1, .weight = 40}, {.weapon = 6, .weight = 147}, {.weapon = 11, .weight = 63}});
+}
+
+TEST_CASE("a weapon is drawn by its share of the weights, and weights too high may draw none", "[computer]") {
+    CHECK_FALSE(draw_weapon({}, 0).has_value());
+    const std::vector<WeaponDraw> draws{{.weapon = 1, .weight = 1}, {.weapon = 6, .weight = 3}};
+    CHECK(draw_weapon(draws, 0x3FFF) == 1);
+    CHECK(draw_weapon(draws, 0x4000) == 6);
+    CHECK(draw_weapon(draws, 0x1233FFFF) == 6);
+    CHECK(draw_weapon(draws, 0x12340000) == 1);
+
+    // 0x10000 times 0x10000 wraps to 0, and 0x18000 times it to the most
+    // negative.
+    CHECK_FALSE(draw_weapon({{.weapon = 1, .weight = 0x10000}, {.weapon = 6, .weight = 0x8000}}, 0).has_value());
+}
+
+TEST_CASE("a plan's harm to its own side is cut by skill and level, and too much gives the plan up", "[computer]") {
+    ComputerBlock block{};
+    block.skill = 30;  // a whole of 130
+    block.level = 65;
+    block.worms_alive = 8;  // the enemies' harm over 2
+    ComputerPlan plan = hit_plan(30, 26);
+    CHECK(own_harm_allowed(block, plan));
+    CHECK(plan[PLAN_OWN_DAMAGE] == 13);
+
+    plan = hit_plan(30, 0);
+    CHECK(own_harm_allowed(block, plan));
+
+    block.level = 0;
+    plan = hit_plan(30, 26);
+    CHECK_FALSE(own_harm_allowed(block, plan));
+    CHECK(plan[PLAN_OWN_DAMAGE] == 26);
+    CHECK(plan[PLAN_KIND] == 0);
+
+    // With one worm left, the enemies' harm over 7.
+    block.worms_alive = 1;
+    plan = hit_plan(70, 9);
+    CHECK(own_harm_allowed(block, plan));
+    plan = hit_plan(70, 10);
+    CHECK_FALSE(own_harm_allowed(block, plan));
+}
+
+TEST_CASE("a throw search times a fused weapon by its fuse, others by their flight or their own fuse", "[computer]") {
+    Range range;
+    range.computer.run.candidate[PLAN_KIND] = 3;
+    range.computer.block.plan[PLAN_KIND] = 3;
+    const ThrowSearchFrame fused = throw_search(range.world.state, range.computer, Weapon::GRENADE, PlanInto::PLAN);
+    CHECK(range.computer.block.plan[PLAN_KIND] == 0);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 3);
+    CHECK(fused.weapon == 6);
+    CHECK(fused.into == PlanInto::PLAN);
+    CHECK(fused.first_time == 0x10000);
+    CHECK(fused.last_time == 0x50000);
+    CHECK(fused.time_step == 0x10000);
+    CHECK(fused.fused == 1);
+
+    // A fuse of its own, and a shot that explodes on the landscape.
+    WeaponDef& grenade = range.weapon(Weapon::GRENADE);
+    change_weapon_settings<LaunchSettings>(grenade, [](LaunchSettings& settings) {
+        settings.shots.first_shot.fuse_ms = 2500;
+        settings.shots.first_shot.hits = layer_bit(Layer::LANDSCAPE);
+    });
+    const ThrowSearchFrame flying =
+        throw_search(range.world.state, range.computer, Weapon::GRENADE, PlanInto::CANDIDATE);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 0);
+    CHECK(flying.first_time == 0x1999);
+    CHECK(flying.last_time == 0x30000);
+    CHECK(flying.time_step == 0x6666);
+    CHECK(flying.fused == 0);
+
+    change_weapon_settings<LaunchSettings>(grenade,
+                                           [](LaunchSettings& settings) { settings.shots.first_shot.hits = 0; });
+    const ThrowSearchFrame own = throw_search(range.world.state, range.computer, Weapon::GRENADE, PlanInto::CANDIDATE);
+    CHECK(own.first_time == 0x28000);
+    CHECK(own.last_time == 0x28000);
+    CHECK(own.time_step == 0x10000);
+    CHECK(own.fused == 1);
+}
+
+TEST_CASE("a throw is kept near its fuse, near its aim unless it may miss, and fire only where it spreads",
+          "[computer]") {
+    WeaponDef weapon{};
+    ThrowSearchFrame frame{};
+    ComputerPlan plan{};
+    plan[THROW_FLOWN] = 50;
+    plan[THROW_AT_X] = 100 * PIXEL;
+    plan[THROW_AT_Y] = 100 * PIXEL;
+    plan[THROW_HIT_X] = 100 * PIXEL;
+    plan[THROW_HIT_Y] = 100 * PIXEL;
+
+    // Unfused, the time is not looked at.
+    CHECK(throw_kept(frame, weapon, plan, 0x50000, 0, 0));
+    frame.fused = 1;
+    CHECK(throw_kept(frame, weapon, plan, 0x10000 + 0x4CCC, 0, 0));
+    CHECK(throw_kept(frame, weapon, plan, 0x10000 - 0x4CCC, 0, 0));
+    CHECK_FALSE(throw_kept(frame, weapon, plan, 0x10000 + 0x4CCD, 0, 0));
+
+    // 32 pixels off in all is near enough.
+    plan[THROW_HIT_X] = 120 * PIXEL;
+    plan[THROW_HIT_Y] = 112 * PIXEL;
+    CHECK(throw_kept(frame, weapon, plan, 0x10000, 0, 0));
+    plan[THROW_HIT_Y] = 112 * PIXEL + 1;
+    CHECK_FALSE(throw_kept(frame, weapon, plan, 0x10000, 0, 0));
+    weapon.computer_may_miss = 1;
+    CHECK(throw_kept(frame, weapon, plan, 0x10000, 0, 0));
+
+    // Fire from the spot at (100, 110): landing 10 above it, it must be at
+    // least that far to the side; and no more than 8 below its aim.
+    frame.fire = 1;
+    plan[THROW_HIT_X] = 110 * PIXEL;
+    plan[THROW_HIT_Y] = 100 * PIXEL;
+    CHECK(throw_kept(frame, weapon, plan, 0x10000, 100, 110));
+    plan[THROW_HIT_X] = 109 * PIXEL;
+    CHECK_FALSE(throw_kept(frame, weapon, plan, 0x10000, 100, 110));
+    plan[THROW_HIT_Y] = 108 * PIXEL;
+    CHECK(throw_kept(frame, weapon, plan, 0x10000, 100, 90));
+    plan[THROW_HIT_Y] = 109 * PIXEL;
+    CHECK_FALSE(throw_kept(frame, weapon, plan, 0x10000, 100, 90));
+}
+
+TEST_CASE("a throw search tries the spots at the enemy, pausing before every other, and puts the worm back",
+          "[computer]") {
+    Range range;
+    range.spot(40, 90);
+    range.spot(45, 90);
+    range.spot(60, 90);
+    range.world.entity(range.me).resting = 3;
+    const std::optional<ComputerPlan> expected = range.expected_throw(Weapon::GRENADE, 250, 90);
+    REQUIRE(expected.has_value());
+    range.computer.block.random = 7;
+
+    CHECK(range.search_throw(Weapon::GRENADE) == 2);
+    CHECK(range.found() == 1);
+    CHECK(range.computer.run.candidate == expected.value());
+    CHECK(range.computer.run.candidate[PLAN_WEAPON] == 6);
+    // One draw for the enemy: a start of 0, the only one with 3 spots.
+    CHECK(range.computer.block.random == stepped(7, 1));
+    const EntityBlock& worm = range.world.entity(range.me);
+    CHECK(worm.x == Fixed::from_int(50));
+    CHECK(worm.y == Fixed::from_int(90));
+    CHECK(worm.resting == 0);
+    CHECK(worm.collides_with == (layer_bit(Layer::LANDSCAPE) | layer_bit(Layer::STANDING_WORMS)));
+}
+
+TEST_CASE("a throw search draws a start for each enemy worm and passes over everything else", "[computer]") {
+    Range range({2, 1, 1});
+    // Team 1's other worm, a stone among the standing worms, an emptied
+    // slot, and team 3's worm moving: none is aimed at.
+    range.stand(1, 2, 150, 90);
+    range.world.add_stone(150, 50, 0, Layer::STANDING_WORMS);
+    const ObjectId gone = range.world.add_stone(150, 40, 0, Layer::STANDING_WORMS);
+    static_cast<void>(range.world.state.world.entities.empty_slot(gone));
+    range.stand(3, 1, 200, 90);
+    range.world.entity(range.world.worm_id(3, 1)).layer = Layer::MOVING_WORMS;
+    for (std::int16_t index = 0; index < 25; ++index) {
+        range.spot(static_cast<std::int16_t>(20 + index), 90);
+    }
+
+    // 25 spots: every second one, from the draw's start of 0 or 1.
+    range.computer.block.random = 7;
+    const std::int32_t start = static_cast<std::int32_t>((stepped(7, 1) >> 16) % 2);
+    const std::int32_t tried = (25 - start + 1) / 2;
+    CHECK(range.search_throw(Weapon::GRENADE) == (tried + 1) / 2);
+    CHECK(range.computer.block.random == stepped(7, 1));
+
+    // With team 3's worm standing, two draws, and the pauses run on.
+    range.world.entity(range.world.worm_id(3, 1)).layer = Layer::STANDING_WORMS;
+    range.computer.block.random = 7;
+    const std::int32_t second_start = static_cast<std::int32_t>((stepped(7, 2) >> 16) % 2);
+    const std::int32_t both = tried + (25 - second_start + 1) / 2;
+    CHECK(range.search_throw(Weapon::GRENADE) == (both + 1) / 2);
+    CHECK(range.computer.block.random == stepped(7, 2));
+}
+
+TEST_CASE("a throw search finds nothing without spots, without the weapon, or without an enemy", "[computer]") {
+    Range range;
+    range.computer.block.random = 7;
+    CHECK(range.search_throw(Weapon::GRENADE) == 0);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.random == 7);
+
+    range.spot(40, 90);
+    range.ammo(Weapon::GRENADE, 0);
+    CHECK(range.search_throw(Weapon::GRENADE) == 0);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.random == 7);
+
+    range.ammo(Weapon::GRENADE, 5);
+    range.world.entity(range.world.worm_id(2, 1)).layer = Layer::MOVING_WORMS;
+    CHECK(range.search_throw(Weapon::GRENADE) == 0);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.random == 7);
+}
+
+TEST_CASE("a spot the worm does not fit is passed over, and a worm that does not fit back stays", "[computer]") {
+    Range range;
+    range.spot(40, 100);  // in the floor
+    CHECK(range.search_throw(Weapon::GRENADE) == 1);
+    CHECK(range.found() == 0);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(50));
+
+    // Where the worm stood is filled in: it stays at the spot.
+    range.computer.block.spots[0].y = 90;
+    range.world.solid(50, 90, 51, 91);
+    CHECK(range.search_throw(Weapon::GRENADE) == 1);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(40));
+}
+
+TEST_CASE("a weapon that breaks up is aimed above its enemy, its pieces' damage counted", "[computer]") {
+    Range range;
+    range.ammo(Weapon::CLUSTER_BOMB, 5);
+    range.spot(40, 90);
+    range.spot(45, 90);
+    CHECK(range.search_throw(Weapon::CLUSTER_BOMB) == 1);
+    REQUIRE(range.found() == 1);
+    const LaunchSettings settings = weapon_settings<LaunchSettings>(range.weapon(Weapon::CLUSTER_BOMB));
+    const std::int32_t size = settings.shots.first_shot.explosion_size;
+    const ComputerPlan& plan = range.computer.run.candidate;
+    CHECK(plan[PLAN_SIZE] == (size * 2 + 16) * 2);
+    CHECK(plan[THROW_DAMAGE] == size + settings.shots.second_shot.explosion_size * settings.shots.fragments[2]);
+    CHECK(plan[THROW_AT_Y] == 50 * PIXEL);
+
+    // The other kind of pieces counts the same.
+    change_weapon_settings<LaunchSettings>(range.weapon(Weapon::CLUSTER_BOMB), [](LaunchSettings& changed) {
+        changed.shots.fragments[0] = static_cast<std::int32_t>(Fragments::UNKNOWN_3);
+    });
+    CHECK(range.search_throw(Weapon::CLUSTER_BOMB) == 1);
+    CHECK(range.computer.run.candidate[PLAN_SIZE] == (size * 2 + 16) * 2);
+
+    // Fire is marked; the wind pulls.
+    range.ammo(Weapon::PETROL_BOMB, 5);
+    range.world.state.world.water.wind = PIXEL / 100;
+    CHECK(range.search_throw(Weapon::PETROL_BOMB) == 1);
+}
+
+TEST_CASE("a weapon's search plans the thrown weapons, and weighs the plan's harm to its own side", "[computer]") {
+    Range range({2, 1});
+    range.spot(40, 90);
+    range.spot(45, 90);
+    range.run(WeaponSearchFrame{.weapon = 6});
+    CHECK(range.found() == 1);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 3);
+
+    // A gun is planned by the line search.
+    range.ammo(Weapon::SHOTGUN, 1);
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    range.run(WeaponSearchFrame{.weapon = 11});
+    CHECK(range.found() == 1);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 2);
+
+    // Its other worm beside the enemy, and a fuse of 3 seconds, so that
+    // every throw found hurts both: too much harm to its own side.
+    range.stand(1, 2, 252, 90);
+    change_weapon_settings<LaunchSettings>(range.weapon(Weapon::GRENADE),
+                                           [](LaunchSettings& settings) { settings.shots.first_shot.fuse_ms = 3000; });
+    range.run(WeaponSearchFrame{.weapon = 6});
+    CHECK(range.found() == 0);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 0);
+
+    // Nothing found.
+    range.ammo(Weapon::GRENADE, 0);
+    range.run(WeaponSearchFrame{.weapon = 6, .into = PlanInto::PLAN});
+    CHECK(range.found() == 0);
+
+    // The other searches are not ported; a weapon none plans finds nothing.
+    range.run(WeaponSearchFrame{.weapon = 16});
+    CHECK(range.found() == 0);
+    CHECK(range.world.state.unported.parts.size() == 1);
+    range.world.state.unported.parts.clear();
+    range.run(WeaponSearchFrame{.weapon = 40});
+    CHECK(range.found() == 0);
+    CHECK(range.world.state.unported.parts.empty());
+}
+
+TEST_CASE("a list draws up to four weapons; the first that plans is weighed against the plan", "[computer]") {
+    Range range;
+    range.spot(40, 90);
+    range.spot(45, 90);
+    ComputerBlock& block = range.computer.block;
+    block.game_answer[8] = 1;  // the turn's worm
+    block.random = 7;
+    range.run(WeaponListFrame{.list = 2, .random = 0x1234});
+    CHECK(block.plan[PLAN_KIND] == 3);
+    CHECK(block.plan[PLAN_RANDOM] == 0x1234);
+    CHECK(block.plan[PLAN_WORM] == 1);
+    // A draw for the list, one for the enemy.
+    CHECK(block.random == stepped(7, 2));
+
+    // A plan no better than the one it has is not kept.
+    block.plan[PLAN_ENEMY_DAMAGE] = 1000;
+    block.plan[PLAN_RANDOM] = 0;
+    range.run(WeaponListFrame{.list = 2, .random = 0x1234});
+    CHECK(block.plan[PLAN_RANDOM] == 0);
+
+    // With no enemy standing, weapons that find nothing: four drawn, each
+    // taken off the list.
+    range.world.entity(range.world.worm_id(2, 1)).layer = Layer::MOVING_WORMS;
+    range.ammo(Weapon::GRENADE, 0);
+    for (const Weapon weapon : {Weapon::UZI, Weapon::SHOTGUN, Weapon::HANDGUN, Weapon::MINIGUN, Weapon::FIRE_PUNCH}) {
+        range.ammo(weapon, 1);
+    }
+
+    block.random = 7;
+    range.run(WeaponListFrame{.list = 7});
+    CHECK(block.random == stepped(7, 4));
+    CHECK(range.computer.run.choices.size() == 1);
+
+    // An empty list draws once.
+    block.random = 7;
+    range.run(WeaponListFrame{.list = 6});
+    CHECK(block.random == stepped(7, 1));
+}
+
+TEST_CASE("the worm's own weapon is its list alone, and one past the table is not looked up", "[computer]") {
+    Range range;
+    range.spot(40, 90);
+    range.run(WeaponListFrame{.list = 0, .forced = 6});
+    CHECK(range.computer.block.plan[PLAN_WEAPON] == 6);
+
+    range.computer.block.random = 7;
+    range.run(WeaponListFrame{.list = 0, .forced = 71});
+    CHECK(range.computer.block.random == 7);
+    CHECK(range.world.state.unported.parts.size() == 1);
+    range.run(WeaponListFrame{.list = 0, .forced = -1});
+    CHECK(range.computer.block.random == 7);
+}
+
+TEST_CASE("the search waits for the weapon choice, and searches a weapon already taken into the plan", "[computer]") {
+    Range range;
+    range.spot(40, 90);
+    ComputerBlock& block = range.computer.block;
+    block.team_answer[3] = 0;
+    block.random = 7;
+    range.run(ShotSearchFrame{});
+    CHECK(block.random == 7);
+    CHECK(block.plan == ComputerPlan{});
+
+    block.team_answer[3] = 1;
+    block.team_answer[4] = 6;  // the Grenade
+    block.team_answer[5] = 1;
+    block.game_answer[8] = 1;
+    range.run(ShotSearchFrame{});
+    CHECK(block.plan[PLAN_WEAPON] == 6);
+    CHECK(block.plan[PLAN_RANDOM] == 7);
+    CHECK(block.plan[PLAN_WORM] == 1);
+    CHECK(range.computer.run.picture == CollisionMask{});
+
+    // A weapon taken that finds nothing leaves the plan's words.
+    block.plan = ComputerPlan{};
+    block.team_answer[4] = 40;
+    range.run(ShotSearchFrame{});
+    CHECK(block.plan == ComputerPlan{});
+}
+
+TEST_CASE("the search tries the worm's own weapon alone", "[computer]") {
+    Range range;
+    range.spot(40, 90);
+    ComputerBlock& block = range.computer.block;
+    block.worm_answer[15] = 6;
+    block.random = 7;
+    range.run(ShotSearchFrame{});
+    CHECK(block.plan[PLAN_WEAPON] == 6);
+    CHECK(block.random == stepped(7, 2));
+}
+
+TEST_CASE("the search tries its lists in WA.exe's order, stepping the match's generator twice", "[computer]") {
+    Range range;
+    range.ammo(Weapon::GRENADE, 0);
+    // Walls at both ends: no water to walk into either way.
+    range.world.solid(0, 0, 5, 100);
+    range.world.solid(295, 0, 300, 100);
+    ComputerBlock& block = range.computer.block;
+    MatchState& match = range.world.state;
+
+    // With no plan, every list once: the order's draw and one for each.
+    for (const std::uint32_t seed : {0U, 2U}) {
+        block.random = seed;
+        range.run(ShotSearchFrame{});
+        CHECK(block.random == stepped(seed, 8));
+    }
+
+    // A clean hit already, with no water near: the Fire Punch is passed over
+    // with a draw from the match's generator, and the Air Strike with one of
+    // its own; then no more.
+    const std::uint32_t match_random = match.data.random.match_random;
+    block.plan = hit_plan(10, 0);
+    block.random = 7;
+    range.run(ShotSearchFrame{});
+    CHECK(block.random == stepped(7, 6));
+    CHECK(match.data.random.match_random != match_random);
+
+    // A plan that hurts its own side is no clean hit: every list again.
+    block.plan = hit_plan(10, 5);
+    block.random = 7;
+    range.run(ShotSearchFrame{});
+    CHECK(block.random == stepped(7, 8));
+    block.plan = hit_plan(10, 0);
+
+    // In sudden death the Air Strike is tried all the same.
+    block.game_answer[3] = 1;
+    block.random = 7;
+    range.run(ShotSearchFrame{});
+    CHECK(block.random == stepped(7, 7));
+    block.game_answer[3] = 0;
+
+    // In the water the Fire Punch is tried.
+    match.data.frame.water_level = 50;
+    block.random = 7;
+    range.run(ShotSearchFrame{});
+    CHECK(block.random == stepped(7, 7));
+    match.data.frame.water_level = 900;
+
+    // A plan that hurts no enemy: the match's generator steps once, at the
+    // end, and every weapon is tried.
+    block.plan = hit_plan(0, 0);
+    block.random = 7;
+    MatchState copy = match;
+    range.run(ShotSearchFrame{});
+    CHECK(block.random == stepped(7, 8));
+    static_cast<void>(draw_match_random(copy));
+    CHECK(match.data.random.match_random == copy.data.random.match_random);
+}
+
+namespace {
+
+// The unit vector of an angle as the worm's aim turns it: half the angle,
+// turned a half turn more when facing left.
+void check_unit(wh::math::Fixed x, wh::math::Fixed y, std::uint16_t half) {
+    CHECK(x == wh::math::sine(wh::math::Angle{half}));
+    CHECK(y == wh::math::cosine(wh::math::Angle{half}));
+}
+
+// A shot from (from_x, from_y) at (to_x, to_y), whole pixels, with the
+// Shotgun's blast.
+LineShot shot_at(std::int32_t from_x, std::int32_t from_y, std::int32_t to_x, std::int32_t to_y) {
+    return {.from_x = from_x * PIXEL,
+            .from_y = from_y * PIXEL,
+            .to_x = to_x * PIXEL,
+            .to_y = to_y * PIXEL,
+            .radius = 58,
+            .damage = 25};
+}
+
+}  // namespace
+
+TEST_CASE("a gun is aimed along its line in the worm's steps, facing the way it goes", "[computer]") {
+    Range range;
+    const MatchState& match = range.world.state;
+    Fixed x = Fixed::from_int(10);
+    Fixed y = Fixed::from_int(0);
+    CHECK(aim_along(match, x, y) == LineAim{.angle = 0x8000, .facing = 1});
+    check_unit(x, y, 0x4000);
+
+    x = Fixed::from_int(-10);
+    y = Fixed::from_int(0);
+    CHECK(aim_along(match, x, y) == LineAim{.angle = 0x8000, .facing = -1});
+    check_unit(x, y, 0xC000);
+
+    x = Fixed::from_int(0);
+    y = Fixed::from_int(-10);
+    CHECK(aim_along(match, x, y) == LineAim{.angle = 0x10000, .facing = 1});
+    check_unit(x, y, 0x8000);
+
+    // Straight down faces left with the aim at 0: a whole turn, as none.
+    x = Fixed::from_int(0);
+    y = Fixed::from_int(10);
+    CHECK(aim_along(match, x, y) == LineAim{.angle = 0, .facing = -1});
+    check_unit(x, y, 0);
+
+    // A little below level rounds down to the step below.
+    x = Fixed::from_int(210);
+    y = Fixed::from_int(4);
+    CHECK(aim_along(match, x, y) == LineAim{.angle = 0x7E00, .facing = 1});
+    check_unit(x, y, 0x3F00);
+}
+
+TEST_CASE("a gun's shot goes along its aim until something is within 3 pixels of it", "[computer]") {
+    Range range;
+    MatchState& match = range.world.state;
+    const ComputerBlock& block = range.computer.block;
+    const CollisionMask picture = shot_picture(match, range.me);
+
+    // One step below level, the shot falls about a pixel in 40; the pixels
+    // 3 to its right meet the enemy's square at x 245, from x 242.
+    const std::optional<ComputerPlan> plan =
+        plan_line(match, block, range.me, picture, Weapon::SHOTGUN, shot_at(40, 90, 250, 94));
+    REQUIRE(plan.has_value());
+    const ComputerPlan& words = plan.value();
+    CHECK(words[PLAN_WEAPON] == 11);
+    CHECK(words[PLAN_WEAPON_DEF] == 11);
+    CHECK(words[PLAN_KIND] == 2);
+    CHECK(words[PLAN_SIZE] == 58);
+    CHECK(words[LINE_DAMAGE] == 25);
+    CHECK(words[LINE_LENGTH] == 202 * PIXEL);
+    CHECK(words[LINE_FROM_X] == 40 * PIXEL);
+    CHECK(words[LINE_FROM_Y] == 90 * PIXEL);
+    CHECK(words[LINE_AT_X] == 250 * PIXEL);
+    CHECK(words[LINE_AT_Y] == 94 * PIXEL);
+    CHECK(words[LINE_HIT_X] == 242 * PIXEL);
+    CHECK(words[LINE_HIT_Y] == 94 * PIXEL);
+    CHECK(words[LINE_ANGLE] == 0x7E00);
+    CHECK(words[LINE_FACING] == 1);
+    CHECK(words[LINE_SPOT] == -1);
+    const PlanDamage hurt = blast_damage(match, block, range.me, false, 242 * PIXEL, 94 * PIXEL, 58, 25);
+    CHECK(hurt.enemy > 0);
+    CHECK(words[PLAN_ENEMY_DAMAGE] == hurt.enemy);
+    CHECK(words[PLAN_OWN_DAMAGE] == hurt.own);
+}
+
+TEST_CASE("a gun's shot that runs out of range stops a pixel past its last", "[computer]") {
+    Range range;
+    MatchState& match = range.world.state;
+    change_weapon_settings<GunSettings>(range.weapon(Weapon::SHOTGUN), [](GunSettings& gun) { gun.range = 100; });
+    const CollisionMask picture = shot_picture(match, range.me);
+    const std::optional<ComputerPlan> plan =
+        plan_line(match, range.computer.block, range.me, picture, Weapon::SHOTGUN, shot_at(40, 90, 250, 94));
+    REQUIRE(plan.has_value());
+    CHECK(plan.value()[LINE_LENGTH] == 101 * PIXEL);
+    // The table's unit vector, made whole again, is a little longer than
+    // 1: 100 pixels takes it past x 140.
+    CHECK(plan.value()[LINE_HIT_X] == 140 * PIXEL);
+    CHECK(plan.value()[LINE_HIT_Y] == 92 * PIXEL);
+    CHECK(plan.value()[PLAN_ENEMY_DAMAGE] == 0);
+
+    // A gun with no range shoots nothing.
+    change_weapon_settings<GunSettings>(range.weapon(Weapon::SHOTGUN), [](GunSettings& gun) { gun.range = 0; });
+    CHECK_FALSE(plan_line(match, range.computer.block, range.me, picture, Weapon::SHOTGUN, shot_at(40, 90, 250, 94))
+                    .has_value());
+}
+
+TEST_CASE("a gun's shot that leaves the map, or is stopped where it starts, plans nothing", "[computer]") {
+    Range range;
+    MatchState& match = range.world.state;
+    const CollisionMask picture = shot_picture(match, range.me);
+    const auto plans = [&](const LineShot& shot) {
+        return plan_line(match, range.computer.block, range.me, picture, Weapon::SHOTGUN, shot).has_value();
+    };
+
+    CHECK_FALSE(plans(shot_at(40, 70, 250, 70)));  // over the enemy, out to the right
+    CHECK_FALSE(plans(shot_at(40, 90, 0, 90)));    // out to the left
+    CHECK_FALSE(plans(shot_at(40, 90, 40, 0)));    // out of the top
+    CHECK(plans(shot_at(40, 90, 40, 150)));        // into the floor
+    CHECK_FALSE(plans(shot_at(40, 98, 250, 98)));  // the floor 3 pixels below the start
+}
+
+TEST_CASE("a line search pauses for each enemy, tries every spot, and keeps the best", "[computer]") {
+    Range range({1, 1, 1});
+    range.stand(3, 1, 280, 90);
+    range.spot(40, 90);
+    range.spot(60, 90);
+    range.spot(45, 90);
+    range.world.entity(range.me).resting = 3;
+    MatchState& match = range.world.state;
+    range.computer.run.picture = shot_picture(match, range.me);
+    range.computer.run.candidate[PLAN_KIND] = 5;
+    range.computer.block.random = 7;
+
+    // What each spot plans, the worm standing there.
+    std::array<ComputerPlan, 3> plans{};
+    EntityBlock& worm = range.world.entity(range.me);
+    for (std::size_t index = 0; index < plans.size(); ++index) {
+        const ComputerSpot& spot = range.computer.block.spots.at(index);
+        worm.x = Fixed::from_int(spot.x);
+        const std::optional<ComputerPlan> plan =
+            plan_line(match, range.computer.block, range.me, range.computer.run.picture, Weapon::SHOTGUN,
+                      shot_at(spot.x, spot.y, 250, 94));
+        REQUIRE(plan.has_value());
+        plans.at(index) = plan.value();
+        plans.at(index)[LINE_SPOT] = static_cast<std::int32_t>(index);
+    }
+
+    worm.x = Fixed::from_int(50);
+    worm.resting = 3;
+    // The nearer spot is the better; the third is no better than it.
+    REQUIRE_FALSE(plan_at_least_as_good(match, range.computer.block, plans[1], plans[0]));
+    REQUIRE(plan_at_least_as_good(match, range.computer.block, plans[2], plans[1]));
+
+    range.ammo(Weapon::SHOTGUN, 1);
+    const LineSearchFrame frame = line_search(range.computer, Weapon::SHOTGUN, PlanInto::CANDIDATE);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 0);
+    CHECK(range.run(frame) == 2);
+    CHECK(range.found() == 1);
+    CHECK(range.computer.block.random == 7);
+    // Team 3's worm, behind team 2's, is shot at from the spots too; the
+    // best is the shot at team 2's from the nearest.
+    CHECK(range.computer.run.candidate == plans[1]);
+    CHECK(worm.x == Fixed::from_int(50));
+    CHECK(worm.y == Fixed::from_int(90));
+    CHECK(worm.resting == 0);
+}
+
+TEST_CASE("a line search finds nothing without spots, the gun, a shot, or an enemy", "[computer]") {
+    Range range;
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    const auto search = [&] { return range.run(line_search(range.computer, Weapon::SHOTGUN, PlanInto::PLAN)); };
+    CHECK(search() == 0);
+    CHECK(range.found() == 0);
+
+    range.spot(40, 100);  // in the floor
+    range.ammo(Weapon::SHOTGUN, 0);
+    CHECK(search() == 0);
+    CHECK(range.found() == 0);
+
+    range.ammo(Weapon::SHOTGUN, 1);
+    CHECK(search() == 1);
+    CHECK(range.found() == 0);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(50));
+
+    // A spot it fits, with the shot leaving the map: the worm goes back.
+    range.computer.block.spots[0] = ComputerSpot{.x = 40, .y = 90, .walk = 0};
+    change_weapon_settings<GunSettings>(range.weapon(Weapon::SHOTGUN), [](GunSettings& gun) { gun.range = 0; });
+    CHECK(search() == 1);
+    CHECK(range.found() == 0);
+    CHECK(range.computer.block.plan[PLAN_KIND] == 0);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(50));
+
+    range.world.entity(range.world.worm_id(2, 1)).layer = Layer::MOVING_WORMS;
+    CHECK(search() == 0);
+}
+
+TEST_CASE("a line search leaves its worm at the last spot when where it stood is filled", "[computer]") {
+    Range range;
+    range.ammo(Weapon::SHOTGUN, 1);
+    range.spot(40, 90);
+    range.computer.run.picture = shot_picture(range.world.state, range.me);
+    range.world.solid(50, 90, 51, 91);
+    CHECK(range.run(line_search(range.computer, Weapon::SHOTGUN, PlanInto::CANDIDATE)) == 1);
+    CHECK(range.found() == 1);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(40));
+}

@@ -6,6 +6,7 @@
 #include <wh/sim/stage/object_tree.hh>
 #include <wh/sim/state/air_strike.hh>
 #include <wh/sim/state/arrow.hh>
+#include <wh/sim/state/computer.hh>
 #include <wh/sim/state/crate.hh>
 #include <wh/sim/state/decor.hh>
 #include <wh/sim/state/deviations.hh>
@@ -41,8 +42,9 @@
 namespace wh::sim {
 
 // Every kind of object the stream carries so far.
-using Kind = std::variant<Manager, EventListener, Team, Worm, LandscapeEntity, Decor, Gravestone, Projectile, Crate,
-                          Mine, OilDrum, Fire, Arrow, GasCloud, AirStrike, DragonBall, TimedCharge, StrikeWorm>;
+using Kind =
+    std::variant<Manager, EventListener, Team, Worm, LandscapeEntity, Decor, Gravestone, Projectile, Crate, Mine,
+                 OilDrum, Fire, Arrow, GasCloud, AirStrike, DragonBall, TimedCharge, StrikeWorm, Computer>;
 
 // One entry of the tracked-object table the unhashed record ends with when
 // the scheme turns it on: two worms by registry key and a value.

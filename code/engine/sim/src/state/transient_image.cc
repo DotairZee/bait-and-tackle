@@ -31,6 +31,11 @@ void visit_fields(Fields& fields, const Visit& visit) {
     visit("collision cache layers", fields.collision_cache.collides_with);
     visit("collision cache x", fields.collision_cache.x);
     visit("collision cache y", fields.collision_cache.y);
+
+    for (std::size_t at = 0; at < fields.computer_scratch.size(); ++at) {
+        visit(std::format("computer scratch {}", at), fields.computer_scratch[at]);
+    }
+
     // The camera's boxes (not its level, which the frontend also moves).
     const auto box = [&](const std::string& name, auto& place) {
         visit(name + " used", place.used);
@@ -67,6 +72,7 @@ void visit_fields(Fields& fields, const Visit& visit) {
     visit("sync replay requested", sync.replay_requested);
     visit("sync replaying", sync.replaying);
     visit("sync replay slowdown over", sync.replay_slowdown_over);
+    visit("sync computer thinking", sync.computer_thinking);
     visit("replay log write", fields.replay_log.write);
     visit("replay log read", fields.replay_log.read);
     auto& active = fields.active_teams;

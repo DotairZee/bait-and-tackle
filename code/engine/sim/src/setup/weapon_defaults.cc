@@ -51,7 +51,7 @@ void common_values(WeaponDef& weapon) {
     weapon.ends_turn = 1;
     weapon.drop_weight = -1;
     weapon.crate_payload = 1;
-    weapon.unknown_1 = 100;
+    weapon.computer_weight = 100;
 }
 
 // What most shots share: a full push, full speed and gravity, and a
@@ -105,7 +105,7 @@ void bazooka(WeaponDef& weapon, const Choices& /*choose*/) {
     settings.shots.first_shot.bounce_percent = 1;
     settings.shots.first_shot.bounce_directions = 0x8U;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void homing_missile(WeaponDef& weapon, const Choices& choose) {
@@ -129,7 +129,7 @@ void homing_missile(WeaponDef& weapon, const Choices& choose) {
     set_homing(settings.shots.first_shot, {.homing = Homing::STRAIGHT, .delay_ms = 500, .left_ms = 4500});
     settings.shots.shape = 2;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void mortar(WeaponDef& weapon, const Choices& choose) {
@@ -175,7 +175,7 @@ void mortar(WeaponDef& weapon, const Choices& choose) {
     settings.shots.second_shot.bounce_percent = 1;
     settings.shots.second_shot.bounce_directions = 0x8U;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void homing_pigeon(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -200,7 +200,7 @@ void homing_pigeon(WeaponDef& weapon, const Choices& /*choose*/) {
     set_homing(settings.shots.first_shot, {.homing = Homing::AROUND_LAND, .delay_ms = 500, .left_ms = 4500});
     settings.shots.shape = 2;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void sheep_launcher(WeaponDef& weapon, const Choices& choose) {
@@ -271,7 +271,7 @@ void grenade(WeaponDef& weapon, const Choices& choose) {
     settings.shots.fuse_ticks = 1;
     settings.shots.shape = 2;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 70;
+    weapon.computer_may_miss = 70;
 }
 
 void cluster_bomb(WeaponDef& weapon, const Choices& choose) {
@@ -315,8 +315,8 @@ void cluster_bomb(WeaponDef& weapon, const Choices& choose) {
     settings.shots.second_shot.bounce_directions = 0x8U;
     set_bounce_sound(settings.shots.second_shot, sound(EffectSample::GRENADE_IMPACT));
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 25;
-    weapon.unknown_2 = 70;
+    weapon.computer_weight = 25;
+    weapon.computer_may_miss = 70;
 }
 
 void banana_bomb(WeaponDef& weapon, const Choices& choose) {
@@ -360,8 +360,8 @@ void banana_bomb(WeaponDef& weapon, const Choices& choose) {
     settings.shots.second_shot.bounce_directions = 0x8U;
     set_bounce_sound(settings.shots.second_shot, sound(EffectSample::BANANA_IMPACT));
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 25;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 25;
+    weapon.computer_may_miss = 100;
 }
 
 void axe(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -398,8 +398,8 @@ void shotgun(WeaponDef& weapon, const Choices& choose) {
     settings.blast_kind = BlastKind::SHOTGUN;
     settings.range = choose.gun_range;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 10;
-    weapon.unknown_2 = 20;
+    weapon.computer_weight = 10;
+    weapon.computer_may_miss = 20;
 }
 
 void handgun(WeaponDef& weapon, const Choices& choose) {
@@ -420,8 +420,8 @@ void handgun(WeaponDef& weapon, const Choices& choose) {
     settings.blast_kind = BlastKind::HANDGUN;
     settings.range = choose.gun_range;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 10;
-    weapon.unknown_2 = 10;
+    weapon.computer_weight = 10;
+    weapon.computer_may_miss = 10;
 }
 
 void uzi(WeaponDef& weapon, const Choices& choose) {
@@ -441,8 +441,8 @@ void uzi(WeaponDef& weapon, const Choices& choose) {
     settings.blast_kind = BlastKind::UZI;
     settings.range = choose.gun_range;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 10;
-    weapon.unknown_2 = 20;
+    weapon.computer_weight = 10;
+    weapon.computer_may_miss = 20;
 }
 
 void minigun(WeaponDef& weapon, const Choices& choose) {
@@ -461,8 +461,8 @@ void minigun(WeaponDef& weapon, const Choices& choose) {
     settings.damage = 5;
     settings.blast_kind = BlastKind::MINIGUN;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 10;
-    weapon.unknown_2 = 20;
+    weapon.computer_weight = 10;
+    weapon.computer_may_miss = 20;
 }
 
 void longbow(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -476,7 +476,7 @@ void longbow(WeaponDef& weapon, const Choices& /*choose*/) {
     settings.shots.shape = 15;
     settings.mode = std::to_underlying(FiringMode::FIXED_SPEED);
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void fire_punch(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -569,8 +569,8 @@ void dynamite(WeaponDef& weapon, const Choices& choose) {
     settings.shots.first_shot.bounce_directions = 0x8U;
     set_bounce_sound(settings.shots.first_shot, sound(EffectSample::GRENADE_IMPACT));
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 50;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 50;
+    weapon.computer_may_miss = 100;
 }
 
 void mine(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -588,7 +588,7 @@ void mine(WeaponDef& weapon, const Choices& /*choose*/) {
     settings.mine.unknown_2 = 100;
     settings.mine.strength = 50;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 50;
+    weapon.computer_weight = 50;
 }
 
 void sheep(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -753,8 +753,8 @@ void air_strike(WeaponDef& weapon, const Choices& /*choose*/) {
     shots.shape = 2;
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_2 = 100;
-    weapon.unknown_1 = 50;
+    weapon.computer_may_miss = 100;
+    weapon.computer_weight = 50;
 }
 
 void napalm_strike(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -790,7 +790,7 @@ void napalm_strike(WeaponDef& weapon, const Choices& /*choose*/) {
     shots.fragments[fire_fragment::LIFETIME_MS] = 5000;
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_1 = 1;
+    weapon.computer_weight = 1;
 }
 
 void postal_strike(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -824,8 +824,8 @@ void postal_strike(WeaponDef& weapon, const Choices& /*choose*/) {
     shots.first_shot.bounce_directions = 0x8U;
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_1 = 20;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 20;
+    weapon.computer_may_miss = 100;
 }
 
 void mine_strike(WeaponDef& weapon, const Choices& choose) {
@@ -849,8 +849,8 @@ void mine_strike(WeaponDef& weapon, const Choices& choose) {
     mine.unknown_2 = 100;
     set_drop_mines(strike, mine);
     set_strike_settings(weapon, strike);
-    weapon.unknown_1 = 50;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 50;
+    weapon.computer_may_miss = 100;
 }
 
 void mole_squadron(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -888,8 +888,8 @@ void mole_squadron(WeaponDef& weapon, const Choices& /*choose*/) {
     set_digging_sound(shots.first_shot, looping(EffectSample::MOLE_BOMB_DIGGING_LOOP));
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_1 = 50;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 50;
+    weapon.computer_may_miss = 100;
 }
 
 void blow_torch(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1039,7 +1039,7 @@ void super_banana(WeaponDef& weapon, const Choices& /*choose*/) {
     settings.shots.second_shot.bounce_directions = 0x8U;
     set_bounce_sound(settings.shots.second_shot, sound(EffectSample::BANANA_IMPACT));
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void holy_grenade(WeaponDef& weapon, const Choices& choose) {
@@ -1068,7 +1068,7 @@ void holy_grenade(WeaponDef& weapon, const Choices& choose) {
     settings.shots.first_shot.bounce_directions = 0x8U;
     set_bounce_sound(settings.shots.first_shot, sound(EffectSample::HOLY_GRENADE_IMPACT));
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 50;
+    weapon.computer_weight = 50;
 }
 
 void flame_thrower(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1083,7 +1083,7 @@ void flame_thrower(WeaponDef& weapon, const Choices& /*choose*/) {
     settings.spread_ms = 400;
     settings.lifetime_ms = 2000;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void sally_army(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1163,8 +1163,8 @@ void mb_bomb(WeaponDef& weapon, const Choices& /*choose*/) {
     shots.shape = 2;
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_2 = 100;
-    weapon.unknown_1 = 25;
+    weapon.computer_may_miss = 100;
+    weapon.computer_weight = 25;
 }
 
 void petrol_bomb(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1195,7 +1195,7 @@ void petrol_bomb(WeaponDef& weapon, const Choices& /*choose*/) {
     settings.shots.fragments[fire_fragment::LIFETIME_MS] = 5000;
     settings.shots.fragments[fire_fragment::LASTING] = 1;
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 25;
+    weapon.computer_weight = 25;
 }
 
 void skunk(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1290,8 +1290,8 @@ void ming_vase(WeaponDef& weapon, const Choices& choose) {
     settings.shots.second_shot.bounce_directions = 0x8U;
     set_bounce_sound(settings.shots.second_shot, sound(EffectSample::GRENADE_IMPACT));
     set_weapon_settings(weapon, settings);
-    weapon.unknown_1 = 50;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 50;
+    weapon.computer_may_miss = 100;
 }
 
 void sheep_strike(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1328,8 +1328,8 @@ void sheep_strike(WeaponDef& weapon, const Choices& /*choose*/) {
     shots.shape = 2;
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_1 = 10;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 10;
+    weapon.computer_may_miss = 100;
 }
 
 void carpet_bomb(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1363,8 +1363,8 @@ void carpet_bomb(WeaponDef& weapon, const Choices& /*choose*/) {
     shots.first_shot.bounces_left = 5;
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_1 = 10;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 10;
+    weapon.computer_may_miss = 100;
 }
 
 void mad_cow(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1450,8 +1450,8 @@ void donkey(WeaponDef& weapon, const Choices& /*choose*/) {
     set_bounce_sound(shots.first_shot, sound(EffectSample::HOLY_DONKEY_IMPACT));
     set_drop_shots(strike, shots);
     set_strike_settings(weapon, strike);
-    weapon.unknown_1 = 50;
-    weapon.unknown_2 = 100;
+    weapon.computer_weight = 50;
+    weapon.computer_may_miss = 100;
 }
 
 void nuclear_bomb(WeaponDef& weapon, const Choices& /*choose*/) {
@@ -1552,7 +1552,7 @@ void magic_bullet(WeaponDef& weapon, const Choices& /*choose*/) {
                      {.kind = sprite(Sprite::MEXHAUST), .rate = 50, .scale = 100, .bubble_rate = 50});
     set_homing(settings.shots.first_shot, {.homing = Homing::AROUND_LAND, .delay_ms = 100, .left_ms = 9900});
     set_weapon_settings(weapon, settings);
-    weapon.unknown_2 = 100;
+    weapon.computer_may_miss = 100;
 }
 
 void jet_pack(WeaponDef& weapon, const Choices& /*choose*/) {

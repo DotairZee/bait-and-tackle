@@ -157,10 +157,12 @@ Settings settings_at_offsets(std::span<const std::uint8_t> block) {
         roster.speech_bank = byte(record + 1);
         roster.passive = byte(record + 2);
         roster.alliance = signed_byte(record + 3);
+        roster.spared = byte(record + 4);
         roster.worm_count = byte(record + 0xBB4);
 
         for (std::size_t worm = 0; worm < roster.must_survive.size(); ++worm) {
             roster.must_survive[worm] = byte(record + 0xA76 + 40 * worm);
+            roster.action_radius[worm] = at<std::uint16_t>(block, record + 0xA8C + (40 * worm));
         }
     }
 
@@ -246,7 +248,7 @@ TEST_CASE("every recorded match's settings block reads into the struct and back 
         // The worms' count is WA.exe's byte: the three bytes above it, which
         // wh-sim once read with it, are clear in every recording.
         for (const RosterRecord& record : block.roster) {
-            CHECK(record.unused_3 == std::array<std::uint8_t, 3>{});
+            CHECK(record.unused_2 == std::array<std::uint8_t, 3>{});
         }
     }
 }

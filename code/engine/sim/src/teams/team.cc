@@ -2,6 +2,7 @@
 // A team object, the owner of its worms (the team's handler). Most
 // messages name a team in their first word; the team keeps those for its
 // own and passes them, or some of them, to its worm whose turn it is.
+#include <computer/computer.hh>
 #include <manager/lines.hh>
 #include <manager/turn.hh>
 #include <match/camera.hh>
@@ -431,6 +432,7 @@ void turn_starts(Team& team, const Message& message, MatchDelivery& delivery) {
 
     if (team.block.player < 0) {
         match.unported.note("a computer team's turn");
+        construct_computer(match, delivery.self());
         team.block.computer_level = team.block.computer_level < 15 ? 0 : team.block.computer_level - 15;
         team.block.computer_turn = 1;
         return;
@@ -502,6 +504,7 @@ void turn_ends(Team& team, const Message& message, MatchDelivery& delivery) {
     }
 
     hold_physics(match, frames);
+    end_computer_turn(match, block.team);
 
     if (block.player < 0) {
         match.unported.note("a computer team's end of turn");

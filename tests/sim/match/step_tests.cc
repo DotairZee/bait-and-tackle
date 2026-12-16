@@ -823,6 +823,22 @@ TEST_CASE("the announcement a step starts with is logged; a new snapshot empties
     CHECK(log.entries.empty());
 }
 
+TEST_CASE("while a computer thinks, a ready turn takes no snapshot and stays ready", "[step]") {
+    Fixture fixture;
+    TurnSync& sync = fixture.state.transient.sync;
+    sync.ready = 1;
+    sync.computer_thinking = 1;
+    step(fixture.state, {});
+    CHECK(sync.snapshot_taken == 0u);
+    CHECK(sync.ready == 1u);
+
+    // Once it stops, the next sync point takes it.
+    sync.computer_thinking = 0;
+    step(fixture.state, {});
+    CHECK(sync.snapshot_taken == 1u);
+    CHECK(sync.ready == 0u);
+}
+
 TEST_CASE("while the replay plays, each command taken moves the log's read; the last empties it", "[step]") {
     Fixture fixture;
     fixture.state.transient.sync.replaying = 1;

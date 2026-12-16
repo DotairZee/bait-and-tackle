@@ -827,6 +827,10 @@ public:
     // 252: the girder's picture stays above the water.
     [[nodiscard]] constexpr bool girder_above_water() const noexcept { return from(252); }
 
+    // 252: a computer player's path search that drops from its deepest place
+    // stops there; before, it wrote past its path and could fault the match.
+    [[nodiscard]] constexpr bool computer_search_depth_kept() const noexcept { return from(252); }
+
     // 31: the girder's reach is from the picture's middle, not its
     // corner.
     [[nodiscard]] constexpr bool girder_reach_from_middle() const noexcept { return from(31); }
@@ -1063,6 +1067,11 @@ public:
 
     // 90: the worms' order is loose whatever the participants.
     [[nodiscard]] constexpr bool worm_order_loose_for_all() const noexcept { return from(90); }
+
+    // 90: a computer player's path search knows a place it has walked by its
+    // pixel; before, it compared 16.16 places with pixels, and walked every
+    // place again.
+    [[nodiscard]] constexpr bool computer_search_knows_places() const noexcept { return from(90); }
 
     // 130: the standings weigh the worms' health whatever the
     // participants.

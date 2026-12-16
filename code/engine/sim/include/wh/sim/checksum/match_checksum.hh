@@ -28,9 +28,7 @@ namespace wh::sim {
 
 // Whether the step just run took a sync point: the game's snapshot branch,
 // which latches the snapshot at the frame the step ended on (step.cc's
-// sync_point). Its other gates are constant in wh-sim: counts the computer
-// player's nested thinking, which is out of scope and back to 0 by the
-// sync point, and a flag that is only ever cleared.
+// sync_point).
 [[nodiscard]] bool took_sync_point(const MatchState& state);
 
 }  // namespace wh::sim

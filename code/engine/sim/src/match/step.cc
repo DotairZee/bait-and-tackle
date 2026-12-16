@@ -349,7 +349,8 @@ void play_waiting_quits(MatchStage& stage, MatchState& state, ObjectId root) {
 // The sync point, as far as it changes the match. An instant replay that has
 // played all its commands is over; when Space cut its slow motion short the
 // manager hears message REPLAY_OVER first. A turn whose worm has acted takes its
-// snapshot, and the snapshot's frame is kept for the replay. The snapshot's
+// snapshot, and the snapshot's frame is kept for the replay, unless a
+// computer player is thinking. The snapshot's
 // copies and checksum, the replay's reload and its pacing are the engine's.
 void sync_point(MatchStage& stage, MatchState& state, ObjectId root) {
     TurnSync& sync = state.transient.sync;
@@ -362,14 +363,18 @@ void sync_point(MatchStage& stage, MatchState& state, ObjectId root) {
         sync.replay_slowdown_over = 0;
     }
 
-    if (sync.ready != 0 && sync.snapshot_taken == 0 && sync.replaying == 0 && sync.computer_turn == 0) {
+    if (sync.ready != 0 && sync.snapshot_taken == 0 && sync.replaying == 0 && sync.computer_thinking == 0 &&
+        sync.computer_turn == 0) {
         sync.snapshot_frame = state.data.frame.frame;
         sync.snapshot_taken = 1;
         state.transient.replay_log = {};
         sync.replay_slowdown_over = 0;
     }
 
-    sync.ready = 0;
+    // A computer player's thinking keeps ready set.
+    if (sync.computer_thinking == 0) {
+        sync.ready = 0;
+    }
 
     // A live engine arms the replay's reload.
     if (!state.settings.plays_recording && sync.replay_requested != 0 && sync.replaying == 0 &&

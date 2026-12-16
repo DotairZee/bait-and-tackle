@@ -105,6 +105,8 @@ add_library(wh-sim STATIC
     include/wh/sim/state/air_strike.hh
     include/wh/sim/state/alliance_row.hh
     include/wh/sim/state/arrow.hh
+    include/wh/sim/state/computer.hh
+    include/wh/sim/state/computer_thinking.hh
     include/wh/sim/state/camera_focus.hh
     include/wh/sim/state/crate.hh
     include/wh/sim/state/crate_kind.hh
@@ -159,6 +161,27 @@ add_library(wh-sim STATIC
     src/checksum/sync_hash.cc
     src/checksum/sync_stream.cc
     src/checksum/sync_stream_reader.cc
+    src/computer/computer.cc
+    src/computer/computer.hh
+    src/computer/decide.cc
+    src/computer/line_search.cc
+    src/computer/path_search.cc
+    src/computer/places.cc
+    src/computer/places.hh
+    src/computer/plans.cc
+    src/computer/plans.hh
+    src/computer/shot_picture.cc
+    src/computer/shot_picture.hh
+    src/computer/shot_search.cc
+    src/computer/shot_search.hh
+    src/computer/throw_search.cc
+    src/computer/throws.cc
+    src/computer/throws.hh
+    src/computer/states.cc
+    src/computer/states.hh
+    src/computer/thinking.cc
+    src/computer/thinking.hh
+    src/computer/walk.cc
     src/effects/decor.cc
     src/effects/decor_construct.cc
     src/effects/decor_construct.hh

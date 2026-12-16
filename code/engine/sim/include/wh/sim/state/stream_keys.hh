@@ -11,6 +11,7 @@ namespace wh::sim {
 enum class RegistryKind : std::int32_t {
     LANDSCAPE = 1,   // (0, 1)
     WORM = 2,        // (16 * team + worm, 2)
+    COMPUTER = 18,   // (team, 18): a team's computer player
     MANAGER = 20,    // (0, 20)
     TEAM = 21,       // (team, 21)
     FIRES = 23,      // (0, 23): what the fires burn under

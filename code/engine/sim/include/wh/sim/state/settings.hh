@@ -21,9 +21,15 @@ struct RosterTeam {
     // alliance loses with it.
     std::uint8_t passive = 0;
     std::int8_t alliance = 0;      // +3
+    // +4: a mission's; the computer counts what it would do to this team as
+    // harm to its own side.
+    std::uint8_t spared = 0;
     std::uint32_t worm_count = 0;
     // Per worm: the alliance loses when this worm dies.
     std::array<std::uint8_t, 8> must_survive{};
+    // Per worm, a mission's: how far, in pixels across and down added, the
+    // computer's worm counts an enemy as one to hurt; 0 for any distance.
+    std::array<std::uint16_t, 8> action_radius{};
 
     friend bool operator==(const RosterTeam&, const RosterTeam&) = default;
 };
