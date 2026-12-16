@@ -68,7 +68,10 @@ constexpr std::int64_t THOUSAND = 1000;
 
 std::vector<std::uint8_t> file_bytes(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    std::vector<std::uint8_t> bytes;
+    std::ranges::transform(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(),
+                           std::back_inserter(bytes), [](char byte) { return static_cast<std::uint8_t>(byte); });
+    return bytes;
 }
 
 std::string list(std::span<const std::int32_t> values) {

@@ -88,7 +88,7 @@ TEST_CASE("the Training card shows the lit lesson, with a way to play it only wi
 
 TEST_CASE("a lesson row's action names its row, and nothing else does", "[app]") {
     CHECK(lesson_row_id(3) == "lesson-3");
-    CHECK(lesson_chosen("training:play:0") == std::optional<std::size_t>(0));
+    CHECK(lesson_chosen("training:play:0") == std::optional<std::size_t>(std::size_t{0}));
     CHECK(lesson_chosen("training:play:12") == std::optional<std::size_t>(12));
     CHECK_FALSE(lesson_chosen("training:play:"));
     CHECK_FALSE(lesson_chosen("training:play:1x"));

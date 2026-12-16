@@ -178,7 +178,7 @@ TEST_CASE("a mission's line shows its own words on the board", "[match-view]") {
     MatchView view = view_of(fixture);
     sim::LineQueued line{.line = {.kind = -23}, .text = {.kind = sim::LineTextKind::SCRIPT_TEXT}, .slot = 0};
     constexpr std::string_view WORDS = "Collect the crate";
-    std::ranges::copy(WORDS, line.script_text.begin());
+    std::ranges::transform(WORDS, line.script_text.begin(), [](char c) { return static_cast<std::uint8_t>(c); });
     view.on_event(line, fixture.texts);
     CHECK(view.board_lines()[0].text == WORDS);
 }

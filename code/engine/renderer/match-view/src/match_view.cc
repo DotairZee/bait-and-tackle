@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
@@ -88,7 +89,8 @@ void MatchView::on_event(const sim::MatchEvent& event, BoardTexts& texts) {
         std::string words;
         if (joined->text.kind == sim::LineTextKind::SCRIPT_TEXT) {
             const auto end = std::ranges::find(joined->script_text, std::uint8_t{0});
-            words.assign(joined->script_text.begin(), end);
+            std::transform(joined->script_text.begin(), end, std::back_inserter(words),
+                           [](std::uint8_t byte) { return static_cast<char>(byte); });
         } else {
             words = texts.text(joined->text);
         }

@@ -56,8 +56,9 @@ Thought first_thought(const PlayerOptions& options) {
         live->frame(idle);
     }
 
-    REQUIRE(player.thought() != nullptr);
-    return *player.thought();
+    const wh::bot::Thought* thought = player.thought();
+    REQUIRE(thought != nullptr);
+    return thought != nullptr ? *thought : wh::bot::Thought{};
 }
 
 }  // namespace

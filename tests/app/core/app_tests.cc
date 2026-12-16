@@ -1372,7 +1372,9 @@ void install_training_lesson(const GameWithRecordings& game) {
         "[Teams]\r\nTeamsInMission=1\r\n[HumanTeam]\r\nNumberOfWorms=1\r\n"
         "Ammo_Grenade=-1\r\nWorm1_Energy=50\r\nWorm1_PlaceWorm=1\r\n"
         "Worm1_XPosition=100\r\nWorm1_YPosition=250\r\n";
-    game.game.write("DATA\\Mission\\Training1.wam", std::vector<std::uint8_t>(lesson.begin(), lesson.end()));
+    std::vector<std::uint8_t> bytes;
+    std::ranges::transform(lesson, std::back_inserter(bytes), [](char c) { return static_cast<std::uint8_t>(c); });
+    game.game.write("DATA\\Mission\\Training1.wam", bytes);
 }
 
 }  // namespace

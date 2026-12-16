@@ -712,9 +712,9 @@ void RunningApp::follow_training_page() {
         }
 
         const auto team = lesson_team();
-        const std::string team_name = team ? std::string(assets::team_text(team->team.name)) : std::string();
+        const std::string team_name = team ? assets::team_text(team->team.name) : std::string();
         show_training(ui_, {.has_game = has_game, .lessons = lessons_, .team_name = team_name},
-                      lessons_.empty() ? std::nullopt : std::optional<std::size_t>(0));
+                      lessons_.empty() ? std::nullopt : std::optional<std::size_t>(std::size_t{0}));
         // The rows are there from the update after the list is set.
         if (!lessons_.empty()) {
             ui_.refresh();
@@ -953,12 +953,11 @@ void RunningApp::follow_lit_row() {
         if (training_shown_ && shown.model == TRAINING_MODEL && shown.name == "lit") {
             if (const auto row = lesson_chosen(shown.text)) {
                 const auto team = lesson_team();
-                show_training_card(
-                    ui_,
-                    {.has_game = true,
-                     .lessons = lessons_,
-                     .team_name = team ? std::string(assets::team_text(team->team.name)) : std::string()},
-                    *row);
+                show_training_card(ui_,
+                                   {.has_game = true,
+                                    .lessons = lessons_,
+                                    .team_name = team ? assets::team_text(team->team.name) : std::string()},
+                                   *row);
             }
         }
 
