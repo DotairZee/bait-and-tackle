@@ -171,9 +171,24 @@ struct LineSearchFrame {
     friend bool operator==(const LineSearchFrame&, const LineSearchFrame&) = default;
 };
 
-using ThinkFrame =
-    std::variant<ThinkLoopFrame, ThinkStepFrame, DecideFrame, FindSpotsFrame, PathSearchFrame, PathWalkFrame,
-                 PathJumpFrame, ShotSearchFrame, WeaponListFrame, WeaponSearchFrame, ThrowSearchFrame, LineSearchFrame>;
+// The search for a close-combat blow: every spot, facing each way, once for
+// each enemy worm, pausing before each.
+struct CloseSearchFrame {
+    std::int32_t at = 0;
+    std::int32_t weapon = 0;
+    PlanInto into = PlanInto::CANDIDATE;
+    ObjectId worm = NO_OBJECT;
+    std::int32_t found = 0;   // blows that would hurt an enemy
+    std::int32_t damage = 0;
+    std::int32_t top = 0;     // how far up the blow reaches, in pixels (negative)
+    std::int32_t target = 0;  // the enemy's slot in the world's list
+
+    friend bool operator==(const CloseSearchFrame&, const CloseSearchFrame&) = default;
+};
+
+using ThinkFrame = std::variant<ThinkLoopFrame, ThinkStepFrame, DecideFrame, FindSpotsFrame, PathSearchFrame,
+                                PathWalkFrame, PathJumpFrame, ShotSearchFrame, WeaponListFrame, WeaponSearchFrame,
+                                ThrowSearchFrame, LineSearchFrame, CloseSearchFrame>;
 
 // A place on the search's path: pixels, and the move from it.
 struct PathEntry {

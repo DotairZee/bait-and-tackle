@@ -58,6 +58,17 @@ inline constexpr std::size_t LINE_ANGLE = 16;   // the aim: 0 down, 0x8000 level
 inline constexpr std::size_t LINE_FACING = 17;  // -1 left, 1 right
 inline constexpr std::size_t LINE_SPOT = 18;    // the spot it is shot from, -1 for none
 
+// A close-combat blow's words: the box it reaches, in pixels from the
+// worm, and where the worm stands.
+inline constexpr std::size_t CLOSE_LEFT = 7;
+inline constexpr std::size_t CLOSE_TOP = 8;
+inline constexpr std::size_t CLOSE_RIGHT = 9;
+inline constexpr std::size_t CLOSE_BOTTOM = 10;  // always 15
+inline constexpr std::size_t CLOSE_X = 12;       // 16.16
+inline constexpr std::size_t CLOSE_Y = 13;
+inline constexpr std::size_t CLOSE_FACING = 14;  // -1 left, 1 right
+inline constexpr std::size_t CLOSE_SPOT = 15;    // the spot it is struck from, -1 for none
+
 // The aim and power the worm can set for a launch speed, the speed they
 // give, and where the shot leaves the worm.
 struct Launch {

@@ -364,3 +364,116 @@ TEST_CASE("no throw is planned too weak, against the roof or a closed border, or
     inside.world.state.settings.roof_without_border = true;
     CHECK(inside.plan().has_value());
 }
+
+namespace {
+
+// Blows on a shelf 120 pixels long at y 40, a wall at its left end and the
+// water at y 90: a worm pushed right goes nearer the water. Team 1's worm
+// (the computer's) at (40, 38), team 2's at (50, 38).
+struct Push {
+    TestWorld world{{1, 1}};
+    ComputerBlock block{};
+    ObjectId me;
+
+    Push() : me(world.worm_id(1, 1)) {
+        world.state.setup.map_width = 200;
+        world.state.setup.map_height = 100;
+        world.state.landscape.mask = empty_mask(200, 100);
+        world.solid(0, 40, 120, 100);
+        world.solid(0, 0, 20, 100);
+        world.state.data.frame.water_level = 90;
+        world.place_worm(1, 1, 40, 38);
+        world.place_worm(2, 1, 50, 38);
+        block.team = 1;
+        block.skill = 40;
+        block.worm_answer[0] = 1;
+        block.worm_answer[1] = 1;
+    }
+
+    // A blow of 30 from the worm facing right, or left.
+    [[nodiscard]] PlanDamage right() const {
+        return push_damage(world.state, block, me, 40 * PIXEL, 38 * PIXEL, PushBox{.left = 0, .top = -30, .right = 20},
+                           30, 1);
+    }
+
+    [[nodiscard]] PlanDamage left() const {
+        return push_damage(world.state, block, me, 40 * PIXEL, 38 * PIXEL, PushBox{.left = -20, .top = -30, .right = 0},
+                           30, -1);
+    }
+
+    void enemy_at(std::int32_t x, std::int32_t y) { world.place_worm(2, 1, x, y); }
+};
+
+}  // namespace
+
+TEST_CASE("a blow hurts the worms in its box, twice those it pushes toward more water", "[computer]") {
+    Push push;
+    CHECK(push.right().enemy == 60);
+    CHECK(push.right().own == 0);
+    CHECK(push.left().enemy == 0);
+
+    // Pushed left, toward the wall.
+    push.enemy_at(30, 38);
+    CHECK(push.left().enemy == 30);
+    CHECK(push.right().enemy == 0);
+
+    // The box's edges: 20 pixels to the side, 30 up, 15 down.
+    push.enemy_at(60, 38);
+    CHECK(push.right().enemy != 0);
+    push.enemy_at(61, 38);
+    CHECK(push.right().enemy == 0);
+    push.enemy_at(50, 8);
+    CHECK(push.right().enemy != 0);
+    push.enemy_at(50, 7);
+    CHECK(push.right().enemy == 0);
+    push.enemy_at(50, 53);
+    CHECK(push.right().enemy != 0);
+    push.enemy_at(50, 54);
+    CHECK(push.right().enemy == 0);
+
+    // Its own worm, in the box, is never counted.
+    push.enemy_at(150, 38);
+    CHECK(push.right().own == 0);
+}
+
+TEST_CASE("a blow counts its own side's thrice or fivefold, and more for revenge and a player's team", "[computer]") {
+    Push push;
+    // An ally: 3 * 60, weighed by skill: (40 + 30) * 180 / 130.
+    push.world.set_alliance(2, 0);
+    CHECK(push.right().own == 96);
+    CHECK(push.right().enemy == 0);
+    push.world.set_alliance(2, 1);
+
+    // Spared, or farther than its worm's action radius: 5 * 60, weighed.
+    push.world.state.settings.roster[1].spared = 1;
+    CHECK(push.right().own == 161);
+    push.world.state.settings.roster[1].spared = 0;
+    push.world.state.settings.roster[0].action_radius[0] = 9;
+    CHECK(push.right().own == 161);
+    push.world.state.settings.roster[0].action_radius[0] = 10;
+    CHECK(push.right().enemy == 60);
+
+    push.block.revenge_team = 2;
+    push.block.revenge_worm = 1;
+    CHECK(push.right().enemy == 180);
+    push.block.revenge_worm = 2;
+    CHECK(push.right().enemy == 120);
+    push.block.revenge_team = 0;
+
+    push.world.state.settings.roster[2].player = 0;
+    CHECK(push.right().enemy == 120);
+}
+
+TEST_CASE("a blow passes over what is not a standing worm, and weighs nothing with no entity", "[computer]") {
+    Push push;
+    push.world.add_stone(50, 30, 0, Layer::STANDING_WORMS);
+    push.world.entity(push.world.worm_id(2, 1)).layer = Layer::GRAVESTONES;
+    CHECK(push.right().enemy == 0);
+
+    for (const ObjectId id : std::vector<ObjectId>(push.world.state.world.entities.slots().begin(),
+                                                   push.world.state.world.entities.slots().end())) {
+        static_cast<void>(push.world.state.world.entities.empty_slot(id));
+    }
+
+    CHECK(push.right().own == 0);
+}

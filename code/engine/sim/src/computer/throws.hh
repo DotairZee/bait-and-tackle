@@ -24,6 +24,22 @@ namespace wh::sim {
 [[nodiscard]] PlanDamage blast_damage(const MatchState& match, const ComputerBlock& block, ObjectId worm, bool skip_own,
                                       std::int32_t x, std::int32_t y, std::int32_t radius, std::int32_t damage);
 
+// The box a close-combat blow reaches: pixels from the worm, left, up and
+// right; it reaches 15 pixels down.
+struct PushBox {
+    std::int32_t left;
+    std::int32_t top;
+    std::int32_t right;
+};
+
+// The damage a blow of `damage` from the 16.16 point would do to the worms
+// in the box, as for a blast but with no reckoning of health or water and
+// none for eliminated teams; a worm with more water on the side it is
+// pushed to than the other counts twice. The computer's own worm is left
+// out.
+[[nodiscard]] PlanDamage push_damage(const MatchState& match, const ComputerBlock& block, ObjectId worm, std::int32_t x,
+                                     std::int32_t y, const PushBox& box, std::int32_t damage, std::int32_t facing);
+
 // A thrown shot's aim: where it starts and is to land, what pulls it each
 // frame, in how many frames it is to land, and its blast.
 struct ThrowAim {

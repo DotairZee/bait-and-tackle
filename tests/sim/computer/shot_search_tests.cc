@@ -463,8 +463,15 @@ TEST_CASE("a weapon's search plans the thrown weapons, and weighs the plan's har
     range.run(WeaponSearchFrame{.weapon = 6, .into = PlanInto::PLAN});
     CHECK(range.found() == 0);
 
-    // The other searches are not ported; a weapon none plans finds nothing.
+    // The Fire Punch is planned by the close-combat search.
+    range.ammo(Weapon::FIRE_PUNCH, 1);
+    range.stand(2, 1, 52, 90);
+    range.computer.block.spots[0].x = 30;
     range.run(WeaponSearchFrame{.weapon = 16});
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 5);
+
+    // The other searches are not ported; a weapon none plans finds nothing.
+    range.run(WeaponSearchFrame{.weapon = 21});
     CHECK(range.found() == 0);
     CHECK(range.world.state.unported.parts.size() == 1);
     range.world.state.unported.parts.clear();
@@ -827,5 +834,125 @@ TEST_CASE("a line search leaves its worm at the last spot when where it stood is
     range.world.solid(50, 90, 51, 91);
     CHECK(range.run(line_search(range.computer, Weapon::SHOTGUN, PlanInto::CANDIDATE)) == 1);
     CHECK(range.found() == 1);
+    CHECK(range.world.entity(range.me).x == Fixed::from_int(40));
+}
+
+TEST_CASE("a blow's plan is the box it reaches beside the worm and the damage there", "[computer]") {
+    Range range;
+    range.stand(2, 1, 60, 90);
+    const MatchState& match = range.world.state;
+    const ComputerBlock& block = range.computer.block;
+    const ComputerPlan right =
+        close_plan(match, block, range.me, Weapon::FIRE_PUNCH, 50 * PIXEL, 90 * PIXEL, -162, 30, 1);
+    CHECK(right[PLAN_WEAPON] == 16);
+    CHECK(right[PLAN_WEAPON_DEF] == 16);
+    CHECK(right[PLAN_KIND] == 5);
+    CHECK(right[CLOSE_LEFT] == 0);
+    CHECK(right[CLOSE_TOP] == -162);
+    CHECK(right[CLOSE_RIGHT] == 20);
+    CHECK(right[CLOSE_BOTTOM] == 15);
+    CHECK(right[CLOSE_X] == 50 * PIXEL);
+    CHECK(right[CLOSE_Y] == 90 * PIXEL);
+    CHECK(right[CLOSE_FACING] == 1);
+    CHECK(right[CLOSE_SPOT] == -1);
+    const PlanDamage hurt = push_damage(match, block, range.me, 50 * PIXEL, 90 * PIXEL,
+                                        PushBox{.left = 0, .top = -162, .right = 20}, 30, 1);
+    CHECK(hurt.enemy > 0);
+    CHECK(right[PLAN_ENEMY_DAMAGE] == hurt.enemy);
+    CHECK(right[PLAN_OWN_DAMAGE] == hurt.own);
+
+    const ComputerPlan left =
+        close_plan(match, block, range.me, Weapon::FIRE_PUNCH, 50 * PIXEL, 90 * PIXEL, -162, 30, -1);
+    CHECK(left[CLOSE_LEFT] == -20);
+    CHECK(left[CLOSE_RIGHT] == 0);
+    CHECK(left[CLOSE_FACING] == -1);
+    CHECK(left[PLAN_ENEMY_DAMAGE] == 0);
+}
+
+TEST_CASE("a close-combat search tries every spot facing each way, once for each enemy", "[computer]") {
+    Range range({1, 1, 1});
+    range.stand(2, 1, 60, 90);
+    range.stand(3, 1, 280, 90);
+    range.spot(50, 90);
+    range.spot(70, 90);
+    range.spot(150, 90);
+    range.ammo(Weapon::FIRE_PUNCH, 1);
+    range.world.entity(range.me).resting = 3;
+    MatchState& match = range.world.state;
+    const ComputerBlock& block = range.computer.block;
+
+    // The two blows that reach team 2's worm; the rise of 147 pixels puts
+    // the box's top 162 up.
+    const ComputerPlan from_left =
+        close_plan(match, block, range.me, Weapon::FIRE_PUNCH, 50 * PIXEL, 90 * PIXEL, -162, 30, 1);
+    const ComputerPlan from_right =
+        close_plan(match, block, range.me, Weapon::FIRE_PUNCH, 70 * PIXEL, 90 * PIXEL, -162, 30, -1);
+    REQUIRE(from_left[PLAN_ENEMY_DAMAGE] != 0);
+    REQUIRE(from_right[PLAN_ENEMY_DAMAGE] != 0);
+    ComputerPlan best = from_left;
+    best[CLOSE_SPOT] = 0;
+    if (!plan_at_least_as_good(match, block, from_right, best)) {
+        best = from_right;
+        best[CLOSE_SPOT] = 1;
+    }
+
+    range.computer.run.candidate[PLAN_KIND] = 3;
+    const CloseSearchFrame frame = close_search(range.computer, Weapon::FIRE_PUNCH, PlanInto::CANDIDATE);
+    CHECK(range.computer.run.candidate[PLAN_KIND] == 0);
+    CHECK(range.run(frame) == 2);
+    CHECK(range.found() == 1);
+    CHECK(range.computer.run.candidate == best);
+    const EntityBlock& worm = range.world.entity(range.me);
+    CHECK(worm.x == Fixed::from_int(50));
+    CHECK(worm.resting == 0);
+}
+
+TEST_CASE("a close-combat search plans the Fire Punch alone, with spots, the weapon and gravity", "[computer]") {
+    Range range;
+    range.stand(2, 1, 60, 90);
+    range.ammo(Weapon::FIRE_PUNCH, 1);
+    range.ammo(Weapon::PROD, 1);
+    const auto search = [&](Weapon weapon) { return range.run(close_search(range.computer, weapon, PlanInto::PLAN)); };
+
+    CHECK(search(Weapon::FIRE_PUNCH) == 0);  // no spots
+    CHECK(range.found() == 0);
+
+    range.spot(50, 90);
+    CHECK(search(Weapon::PROD) == 0);
+    CHECK(range.found() == 0);
+
+    range.ammo(Weapon::FIRE_PUNCH, 0);
+    CHECK(search(Weapon::FIRE_PUNCH) == 0);
+    CHECK(range.found() == 0);
+    range.ammo(Weapon::FIRE_PUNCH, 1);
+
+    // With no gravity WA.exe's punch rises for ever.
+    range.world.state.world.water.gravity = 0;
+    CHECK(search(Weapon::FIRE_PUNCH) == 0);
+    CHECK(range.world.state.unported.parts.size() == 1);
+
+    // A punch that does not rise reaches 15 pixels up, gravity or none.
+    change_weapon_settings<FirePunchSettings>(range.weapon(Weapon::FIRE_PUNCH),
+                                              [](FirePunchSettings& punch) { punch.rise = 0; });
+    CHECK(search(Weapon::FIRE_PUNCH) == 1);
+    CHECK(range.found() == 1);
+    CHECK(range.computer.block.plan[CLOSE_TOP] == -15);
+    CHECK(range.world.state.unported.parts.size() == 1);
+
+    // A spot it does not fit, and no enemy.
+    range.computer.block.spots[0].y = 100;
+    CHECK(search(Weapon::FIRE_PUNCH) == 1);
+    CHECK(range.found() == 0);
+    range.world.entity(range.world.worm_id(2, 1)).layer = Layer::MOVING_WORMS;
+    CHECK(search(Weapon::FIRE_PUNCH) == 0);
+}
+
+TEST_CASE("a close-combat search leaves its worm at the last spot when where it stood is filled", "[computer]") {
+    Range range;
+    range.stand(2, 1, 60, 90);
+    range.ammo(Weapon::FIRE_PUNCH, 1);
+    range.spot(40, 90);
+    range.world.solid(50, 90, 51, 91);
+    CHECK(range.run(close_search(range.computer, Weapon::FIRE_PUNCH, PlanInto::CANDIDATE)) == 1);
     CHECK(range.world.entity(range.me).x == Fixed::from_int(40));
 }

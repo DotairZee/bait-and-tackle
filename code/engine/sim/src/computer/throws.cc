@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <computer/throws.hh>
 
+#include <computer/places.hh>
 #include <computer/shot_picture.hh>
 #include <teams/team_records.hh>
 #include <world/entities.hh>
@@ -16,6 +17,7 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+#include <variant>
 
 namespace wh::sim {
 
@@ -44,6 +46,11 @@ constexpr std::int32_t PLAYER_TEAM_WEIGHT = 2;
 constexpr std::int32_t CAUTION_BIAS = 30;
 constexpr std::int32_t CAUTION_DIVISOR = 130;
 
+// A blow reaches 15 pixels below the worm; one that pushes a worm toward
+// the side with more water counts twice.
+constexpr std::int32_t PUSH_BOTTOM = 15 * ONE;
+constexpr std::int32_t WATER_SIDE_WEIGHT = 2;
+
 // The launch's power must be from 0x1999 to 1.0.
 constexpr std::uint32_t LEAST_POWER = 0x1999;
 constexpr std::uint32_t POWER_RANGE = ONE - LEAST_POWER;
@@ -59,6 +66,15 @@ constexpr std::int32_t DRIFT_DIVISOR = 15;
     const std::optional<std::int32_t> result = math::divide(a, b);
     assert(result.has_value());
     return result.value();
+}
+
+// -1, 0 or 1 by the sign.
+[[nodiscard]] std::int32_t sign_of(std::int32_t value) {
+    if (value < 0) {
+        return -1;
+    }
+
+    return value > 0 ? 1 : 0;
 }
 
 // Whether the team after this one in the roster has a player. WA.exe reads
@@ -130,6 +146,74 @@ PlanDamage blast_damage(const MatchState& match, const ComputerBlock& block, Obj
             hurt = 0;
         }
 
+        if (alliance_of(match, static_cast<std::uint32_t>(team)) ==
+            alliance_of(match, static_cast<std::uint32_t>(block.team))) {
+            total.own = wrapping_add(total.own, wrapping_mul(ALLY_WEIGHT, hurt));
+            continue;
+        }
+
+        const std::int32_t apart = wrapping_add(wrapping_abs(wrapping_sub(own.x.raw(), at.x.raw())),
+                                                wrapping_abs(wrapping_sub(own.y.raw(), at.y.raw())));
+        if (match.settings.roster.at(static_cast<std::size_t>(team) - 1).spared != 0 ||
+            (reach != 0 && (apart >> 16) > reach)) {
+            total.own = wrapping_add(total.own, wrapping_mul(SPARED_WEIGHT, hurt));
+            continue;
+        }
+
+        if (team == block.revenge_team) {
+            hurt = wrapping_mul(hurt, slot == block.revenge_worm ? REVENGE_WORM_WEIGHT : REVENGE_TEAM_WEIGHT);
+        }
+
+        if (next_team_has_player(match, team)) {
+            hurt = wrapping_mul(hurt, PLAYER_TEAM_WEIGHT);
+        }
+
+        total.enemy = wrapping_add(total.enemy, hurt);
+    }
+
+    if (any) {
+        total.own = wrapping_mul(block.skill + CAUTION_BIAS, total.own) / CAUTION_DIVISOR;
+    }
+
+    return total;
+}
+
+PlanDamage push_damage(const MatchState& match, const ComputerBlock& block, ObjectId worm, std::int32_t x,
+                       std::int32_t y, const PushBox& box, std::int32_t damage, std::int32_t facing) {
+    const EntityBlock& own = match.objects.get<Worm>(worm).entity.block;
+    const std::int32_t own_team = block.worm_answer.at(0);
+    const std::int32_t own_slot = block.worm_answer.at(1);
+    const std::int32_t reach = match.settings.roster.at(static_cast<std::size_t>(own_team) - 1)
+                                   .action_radius.at(static_cast<std::size_t>(own_slot) - 1);
+    PlanDamage total{.enemy = 0, .own = 0};
+
+    bool any = false;
+    for (const ObjectId id : match.world.entities.slots()) {
+        if (id == NO_OBJECT) {
+            continue;
+        }
+
+        any = true;
+        const auto* const other = std::get_if<Worm>(&match.objects.at(id).kind);
+        if (id == worm || other == nullptr || other->entity.block.layer != Layer::STANDING_WORMS) {
+            continue;
+        }
+
+        const EntityBlock& at = other->entity.block;
+        if (at.x.raw() < wrapping_add(x, to_fixed(box.left)) || at.y.raw() < wrapping_add(y, to_fixed(box.top)) ||
+            at.x.raw() > wrapping_add(x, to_fixed(box.right)) || at.y.raw() > wrapping_add(y, PUSH_BOTTOM)) {
+            continue;
+        }
+
+        std::int32_t hurt = damage;
+        const std::int32_t risk = wrapping_sub(water_risk(match, at.x.raw() >> 16, at.y.raw() >> 16, 1),
+                                               water_risk(match, at.x.raw() >> 16, at.y.raw() >> 16, -1));
+        if (sign_of(risk) == sign_of(facing)) {
+            hurt = wrapping_mul(damage, WATER_SIDE_WEIGHT);
+        }
+
+        const auto team = static_cast<std::int32_t>(other->block.team);
+        const auto slot = static_cast<std::int32_t>(other->block.slot);
         if (alliance_of(match, static_cast<std::uint32_t>(team)) ==
             alliance_of(match, static_cast<std::uint32_t>(block.team))) {
             total.own = wrapping_add(total.own, wrapping_mul(ALLY_WEIGHT, hurt));

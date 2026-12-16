@@ -70,6 +70,16 @@ struct LineShot {
 [[nodiscard]] std::optional<ComputerPlan> plan_line(const MatchState& match, const ComputerBlock& block, ObjectId worm,
                                                     const CollisionMask& picture, Weapon weapon, const LineShot& shot);
 
+// A close-combat blow's plan from the 16.16 point, facing -1 left or 1
+// right: the box it reaches and the damage to the worms in it.
+[[nodiscard]] ComputerPlan close_plan(const MatchState& match, const ComputerBlock& block, ObjectId worm, Weapon weapon,
+                                      std::int32_t x, std::int32_t y, std::int32_t top, std::int32_t damage,
+                                      std::int32_t facing);
+
+// The close-combat search's frame for a weapon, its plan's kind cleared
+// first. WA.exe plans the Fire Punch alone; the others find nothing.
+[[nodiscard]] CloseSearchFrame close_search(Computer& computer, Weapon weapon, PlanInto into);
+
 // The line search's frame for a gun, its plan's kind cleared first.
 [[nodiscard]] LineSearchFrame line_search(Computer& computer, Weapon weapon, PlanInto into);
 

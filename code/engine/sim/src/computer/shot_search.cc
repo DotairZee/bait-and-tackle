@@ -154,11 +154,14 @@ constexpr std::array THROWN_WEAPONS{Weapon::BAZOOKA,     Weapon::GRENADE,      W
 // The guns, which the line search plans.
 constexpr std::array GUNS{Weapon::SHOTGUN, Weapon::HANDGUN, Weapon::UZI, Weapon::MINIGUN};
 
+// The close-combat weapons, which the close-combat search plans.
+constexpr std::array CLOSE_WEAPONS{Weapon::FIRE_PUNCH, Weapon::DRAGON_BALL, Weapon::KAMIKAZE, Weapon::PROD,
+                                   Weapon::BASEBALL_BAT};
+
 // The weapons the other searches plan, not ported yet.
 constexpr std::array OTHERWISE_SEARCHED{
-    Weapon::FIRE_PUNCH,    Weapon::DRAGON_BALL, Weapon::KAMIKAZE,     Weapon::PROD,        Weapon::BASEBALL_BAT,
-    Weapon::DYNAMITE,      Weapon::MINE,        Weapon::MING_VASE,    Weapon::AIR_STRIKE,  Weapon::NAPALM_STRIKE,
-    Weapon::POSTAL_STRIKE, Weapon::MB_BOMB,     Weapon::SHEEP_STRIKE, Weapon::CARPET_BOMB, Weapon::DONKEY};
+    Weapon::DYNAMITE,      Weapon::MINE,    Weapon::MING_VASE,    Weapon::AIR_STRIKE,  Weapon::NAPALM_STRIKE,
+    Weapon::POSTAL_STRIKE, Weapon::MB_BOMB, Weapon::SHEEP_STRIKE, Weapon::CARPET_BOMB, Weapon::DONKEY};
 
 }  // namespace
 
@@ -408,8 +411,13 @@ Flowed step(WeaponSearchFrame& frame, Computer& computer, MatchDelivery& deliver
             return call(computer, line_search(computer, weapon, frame.into));
         }
 
+        if (std::ranges::contains(CLOSE_WEAPONS, weapon)) {
+            frame.at = 1;
+            return call(computer, close_search(computer, weapon, frame.into));
+        }
+
         if (std::ranges::contains(OTHERWISE_SEARCHED, weapon)) {
-            match.unported.note("a computer player's search for a weapon other than a thrown one or a gun");
+            match.unported.note("a computer player's search for a placed weapon or a strike");
         }
 
         return give(0);
