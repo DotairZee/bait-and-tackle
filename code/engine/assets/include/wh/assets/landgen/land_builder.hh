@@ -89,7 +89,22 @@ struct NamedMap {
     friend bool operator==(const NamedMap&, const NamedMap&) = default;
 };
 
-using LandSource = std::variant<ThmFile, SeededMap, NamedMap>;
+// A replay's map descriptor of kind -3 or -4: a mission's or a training
+// lesson's map by its [Description] Name, whose picture the caller reads
+// (mission_picture). The game builds it as it builds a named map but with no
+// spawn quota, and it is a cavern when the match's settings have an
+// indestructible border.
+struct NumberedMap {
+    bool training = false;  // kind -4
+    std::int32_t number = 0;
+    std::vector<std::uint8_t> picture;
+    std::uint32_t rolling_seed = 0;  // the descriptor's seed
+    bool cavern = false;
+
+    friend bool operator==(const NumberedMap&, const NumberedMap&) = default;
+};
+
+using LandSource = std::variant<ThmFile, SeededMap, NamedMap, NumberedMap>;
 
 struct LandArchives {
     // <theme directory>\Level.dir (land_level_archive_path): soil.img,

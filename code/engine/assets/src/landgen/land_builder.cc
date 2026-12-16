@@ -33,8 +33,9 @@ constexpr std::int32_t CHRISTMAS = 25;
 constexpr std::uint32_t CUSTOM_BITMAP_SEED = 0xFFFFFFFF;
 
 // A named map's island: no water, a spawn limit of 32 and, for a named map,
-// a quota of 18.
+// a quota of 18; a mission's or a training lesson's map has none.
 constexpr std::uint16_t NAMED_MAP_SPAWN_QUOTA = 18;
+constexpr std::uint16_t NUMBERED_MAP_SPAWN_QUOTA = 0;
 
 LandBuildFailure refused(LandBuildError error) {
     return LandBuildFailure{.error = error, .detail = {}, .write_error = std::nullopt};
@@ -176,6 +177,24 @@ std::expected<std::vector<std::uint8_t>, LandBuildFailure> build_named_map(const
     return build_named_island(map.picture, request, archives.level);
 }
 
+std::expected<std::vector<std::uint8_t>, LandBuildFailure> build_numbered_map(const NumberedMap& map,
+                                                                              const LandArchives& archives) {
+    if (!img_file(map.picture)) {
+        return std::unexpected(refused(LandBuildError::DRAWN_MAP_UNDECODED));
+    }
+
+    const IslandRequest request{
+        .theme_directory = named_map_theme_directory(archives.data_root),
+        .water_directory = land_water_directory(archives.data_root),
+        .water_percent = 0,
+        .object_seed = map.rolling_seed,
+        .border = map.cavern ? 1 : 0,
+        .spawn_limit = BASE_SPAWN_LIMIT,
+        .spawn_quota = NUMBERED_MAP_SPAWN_QUOTA,
+    };
+    return build_named_island(map.picture, request, archives.level);
+}
+
 }  // namespace
 
 std::string named_map_path(std::string_view name, std::string_view data_root) {
@@ -263,6 +282,10 @@ std::expected<std::vector<std::uint8_t>, LandBuildFailure> build_land_file(const
                                                                            const LandArchives& archives) {
     if (const auto* named = std::get_if<NamedMap>(&source)) {
         return build_named_map(*named, archives);
+    }
+
+    if (const auto* numbered = std::get_if<NumberedMap>(&source)) {
+        return build_numbered_map(*numbered, archives);
     }
 
     const ThmFile* map = std::get_if<ThmFile>(&source);

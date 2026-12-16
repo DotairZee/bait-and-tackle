@@ -28,6 +28,7 @@ using wh::assets::LandSource;
 using wh::assets::MapHeader;
 using wh::assets::MapPicture;
 using wh::assets::NamedMap;
+using wh::assets::NumberedMap;
 using wh::assets::TerrainRef;
 using wh::assets::ThmFile;
 using wh::assets::ThmType;
@@ -367,4 +368,33 @@ TEST_CASE("a named map is built as the game builds it", "[landgen]") {
         REQUIRE_FALSE(file);
         CHECK(file.error().error == LandBuildError::DRAWN_MAP_UNDECODED);
     }
+}
+
+TEST_CASE("a mission's or a training lesson's map is built as a named map with no spawn quota", "[landgen]") {
+    const DirArchive level = level_archive();
+    const auto ink = [](std::uint16_t, std::uint16_t y) { return static_cast<std::uint8_t>(y >= 300 ? 1 : 0); };
+    const std::vector<std::uint8_t> picture = img_file(640, 400, {{110, 70, 30}, {1, 2, 3}}, ink);
+
+    // A cavern when the settings have an indestructible border.
+    for (const bool cavern : {false, true}) {
+        CAPTURE(cavern);
+        const NumberedMap map{.training = true, .number = 3, .picture = picture, .rolling_seed = 77, .cavern = cavern};
+        const auto file = build_land_file(map, {.water_percent_cap = 0, .spawn_limit = 300}, {.level = level});
+        REQUIRE(file);
+        const IslandRequest request{.theme_directory = R"(Data\custom\snow)",
+                                    .water_directory = R"(Data\water\blue)",
+                                    .water_percent = 0,
+                                    .object_seed = 77,
+                                    .border = cavern ? 1 : 0,
+                                    .spawn_limit = 32,
+                                    .spawn_quota = 0};
+        CHECK(*file == wh::assets::build_named_island(picture, request, level).value());
+    }
+
+    // Only an .img picture.
+    const auto other = build_land_file(
+        NumberedMap{.training = false, .number = 1, .picture = {'B', 'M'}, .rolling_seed = 0, .cavern = false}, {},
+        {.level = level});
+    REQUIRE_FALSE(other);
+    CHECK(other.error().error == LandBuildError::DRAWN_MAP_UNDECODED);
 }
