@@ -48,6 +48,10 @@ struct PlayerOptions {
     std::int64_t think_frames = PLAYER_THINK_FRAMES;
     // More than STOP_MARGIN_STEPS, or the thought stops as it starts.
     std::uint32_t think_steps = PLAYER_THINK_STEPS;
+    // Whether the bot tries rope turns too (ThinkOptions::rope). On by
+    // default: over the expert replays it hurt the enemy more in rope
+    // fights and no less in weapon fights.
+    bool rope = true;
 };
 
 class Player {

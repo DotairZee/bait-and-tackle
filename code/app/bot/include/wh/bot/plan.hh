@@ -23,6 +23,11 @@ using sim::WormState;
 
 // Frames between two of the hands' key changes, so each is read on its own.
 inline constexpr std::int32_t KEY_GAP = 2;
+// The arrow keys of a KEYS step's mask.
+inline constexpr std::int32_t ARROW_LEFT = 1;
+inline constexpr std::int32_t ARROW_RIGHT = 2;
+inline constexpr std::int32_t ARROW_UP = 4;
+inline constexpr std::int32_t ARROW_DOWN = 8;
 // The aim, as the worm keeps it: 0 straight down, a quarter turn level, a
 // half turn straight up; one frame of an aim key moves it this much.
 inline constexpr std::int32_t AIM_LEVEL = 0x8000;
@@ -59,6 +64,9 @@ enum class Do : std::uint8_t {
     CLICK,        // the left button down for a frame
     WAIT_STATE,   // until the worm is in state `a`; the plan ends if `b` frames pass first
     WAIT,         // `a` frames
+    KEYS,         // the arrow keys in mask `b` (ARROW_LEFT...) down for `a` frames: a key the next KEYS step
+                  // wants too stays down, and the next step starts at once; `key`, if any, is tapped as the
+                  // step starts (down its first frame, up its second)
 };
 
 struct Step {
@@ -97,6 +105,7 @@ struct Place {
 [[nodiscard]] Step point(Place place);
 [[nodiscard]] Step click();
 [[nodiscard]] Step wait(std::int32_t frames);
+[[nodiscard]] Step keys(std::int32_t arrows, std::int32_t frames, Key tapped = Key::NONE);
 [[nodiscard]] Step wait_for(WormState state, std::int32_t frames);
 
 // "left" for a way below 0, else "right".

@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// How well a worm stands: the test match with its land cleared, then a roof,
+// a wall and the water put where the test wants them.
+#include <bot_match.hh>
+
+#include <wh/bot/match_facts.hh>
+#include <wh/bot/position.hh>
+#include <wh/sim/state/worm.hh>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace wh::bot {
+
+namespace {
+
+constexpr std::int32_t BITS_A_BYTE = 8;
+
+// The match as it stands, with no land left anywhere and the water far
+// below.
+std::unique_ptr<sim::MatchState> cleared(const sim::MatchState& state) {
+    auto copy = std::make_unique<sim::MatchState>(state);
+    std::ranges::fill(copy->landscape.mask.rows, std::uint8_t{0});
+    copy->data.frame.water_level = copy->landscape.mask.height + 1000;
+    return copy;
+}
+
+void set_land(sim::MatchState& state, Place place) {
+    sim::CollisionMask& mask = state.landscape.mask;
+    const std::size_t at =
+        (static_cast<std::size_t>(place.y) * mask.stride) + static_cast<std::size_t>(place.x / BITS_A_BYTE);
+    mask.rows.at(at) = static_cast<std::uint8_t>(mask.rows.at(at) | (1U << (place.x % BITS_A_BYTE)));
+}
+
+// What the enemy worms within range see, on open ground: each costs the same.
+std::int64_t in_sight(const sim::MatchState& state, Turn turn, Place at) {
+    std::int64_t value = 0;
+    for (const Place enemy : enemies(state, turn.team)) {
+        value -= distance(at, enemy) < EXPOSED_RANGE ? EXPOSED_VALUE : 0;
+    }
+
+    return value;
+}
+
+std::int64_t far_cost(const sim::MatchState& state, Turn turn, Place at) {
+    const std::int32_t away = nearest(at, enemies(state, turn.team));
+    return away > FAR_FROM_FIGHT ? -((away - FAR_FROM_FIGHT) / 10) : 0;
+}
+
+}  // namespace
+
+TEST_CASE("land is read off the mask, and outside the map there is none", "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    CHECK_FALSE(land_at(*state, {.x = 10, .y = 10}));
+    set_land(*state, {.x = 10, .y = 10});
+    CHECK(land_at(*state, {.x = 10, .y = 10}));
+    CHECK_FALSE(land_at(*state, {.x = 11, .y = 10}));
+    CHECK_FALSE(land_at(*state, {.x = -1, .y = 10}));
+    CHECK_FALSE(land_at(*state, {.x = 10, .y = state->landscape.mask.height}));
+
+    // A worm of the real map stands on land, not in it.
+    const wh::sim::Worm* const worm = worm_of(match.live->state(), match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    const Place at = place_of(*worm);
+    CHECK_FALSE(land_at(match.live->state(), at));
+    bool ground = false;
+    for (std::int32_t down = 1; down < 30; ++down) {
+        ground = ground || land_at(match.live->state(), {.x = at.x, .y = at.y + down});
+    }
+
+    CHECK(ground);
+}
+
+TEST_CASE("a line is clear unless land lies on it away from its ends", "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    const Place from{.x = 100, .y = 100};
+    const Place to{.x = 300, .y = 100};
+    CHECK(clear_between(*state, from, to));
+    CHECK(clear_between(*state, from, from));
+    // Land touching an end does not count: a worm stands on land.
+    set_land(*state, {.x = 105, .y = 100});
+    CHECK(clear_between(*state, from, to));
+    set_land(*state, {.x = 200, .y = 100});
+    CHECK_FALSE(clear_between(*state, from, to));
+    CHECK_FALSE(clear_between(*state, to, from));
+}
+
+TEST_CASE("a worm in the open is seen by each enemy worm in range; a roof, a wall and the water count", "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    const wh::sim::Worm* const worm = worm_of(*state, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    const Place at = place_of(*worm);
+    const std::int64_t open = in_sight(*state, match.turn, at) + far_cost(*state, match.turn, at);
+    CHECK(position_value(*state, match.turn) == open);
+    CHECK(exposure_value(*state, match.turn) == in_sight(*state, match.turn, at));
+
+    // A roof just above its head.
+    for (std::int32_t dx = -3; dx <= 3; ++dx) {
+        set_land(*state, {.x = at.x + dx, .y = at.y - 40});
+    }
+
+    CHECK(position_value(*state, match.turn) == open + ROOF_VALUE);
+
+    // The water 20 pixels below it: 60 pixels inside the margin.
+    state->data.frame.water_level = at.y + 20;
+    CHECK(position_value(*state, match.turn) == open + ROOF_VALUE - ((WATER_MARGIN - 20) * WATER_POINT));
+    state->data.frame.water_level = state->landscape.mask.height + 1000;
+
+    // A wall between it and every enemy worm in range hides it from them.
+    std::vector<Place> seen;
+    for (const Place enemy : enemies(*state, match.turn.team)) {
+        if (distance(at, enemy) < EXPOSED_RANGE) {
+            seen.push_back(enemy);
+        }
+    }
+
+    REQUIRE_FALSE(seen.empty());
+    for (const Place enemy : seen) {
+        const Place middle{.x = (at.x + enemy.x) / 2, .y = (at.y + enemy.y) / 2};
+        for (std::int32_t dy = -40; dy <= 40; ++dy) {
+            for (std::int32_t dx = -2; dx <= 2; ++dx) {
+                set_land(*state, {.x = middle.x + dx, .y = middle.y + dy});
+            }
+        }
+    }
+
+    CHECK(position_value(*state, match.turn) == ROOF_VALUE + far_cost(*state, match.turn, at));
+    CHECK(exposure_value(*state, match.turn) == 0);
+}
+
+TEST_CASE("a worm dead or gone stands nowhere", "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    CHECK(position_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
+    CHECK(exposure_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
+    for (auto& worm : state->data.teams.teams[match.turn.team - 1].worms) {
+        worm.health = 0;
+    }
+
+    CHECK(position_value(*state, match.turn) == 0);
+}
+
+}  // namespace wh::bot

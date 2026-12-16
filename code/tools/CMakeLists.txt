@@ -34,4 +34,12 @@ if(TARGET wh-app-game)
                 wh-protocol wh-sim)
     wh_warnings(wh-bot-proof)
     wh_source_groups(wh-bot-proof)
+
+    # The bot thinks each turn of players' replays through from the match as
+    # it stands, beside what the player did.
+    add_executable(wh-bot-turns bot_turns.cc)
+    target_link_libraries(wh-bot-turns PRIVATE wh-app-bot wh-controls wh-filesystem wh-match-engine wh-match-setup
+                                               wh-protocol wh-sim)
+    wh_warnings(wh-bot-turns)
+    wh_source_groups(wh-bot-turns)
 endif()

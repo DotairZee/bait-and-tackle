@@ -40,15 +40,32 @@ inline constexpr std::int64_t BUNGEE_HUNG = 5000;
 // or 2000 for one holding the item.
 [[nodiscard]] std::int64_t judge(Weapon weapon, Use use, const Before& before, const sim::MatchState& after, Turn turn);
 
+// How a turn counts where its worm ends.
+enum class Judging : std::uint8_t {
+    // By how well it stands (position.hh): out of the enemy's sight, under
+    // a roof, clear of the water, within reach of the fight; and an attack
+    // that hurts no enemy costs WASTED_VALUE, so a turn spent moving beats
+    // a shot at nothing.
+    POSITION,
+    // By how near the nearest enemy worm it is, wherever it stands: a point
+    // for each ten pixels. Kept to play the other against.
+    NEAREST,
+};
+
 // What a turn of a match earns for `turn`'s team, as the next turn starts:
 // ten for each point of health the other teams lost, less fifteen for each
 // of its own; 400 for each enemy worm killed, less 600 for each of its own;
 // 3000 once no enemy worm is left, less 3000 once none of its own is; less
 // SPENT_VALUE for using up one of `weapon`, an item the team has a count of;
-// and less a point for each ten pixels the turn's worm ends from the nearest
-// enemy worm, to come nearer when nothing can be hit from where it is.
+// and where the turn's worm ends, as `judging` says.
 inline constexpr std::int64_t SPENT_VALUE = 40;
+// What each point of the team's own health, and each of its worms, lost
+// costs it.
+inline constexpr std::int64_t OWN_POINT = 15;
+inline constexpr std::int64_t OWN_KILLED = 600;
+inline constexpr std::int64_t WASTED_VALUE = 30;
 
-[[nodiscard]] std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn);
+[[nodiscard]] std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn,
+                                      Judging judging = Judging::POSITION);
 
 }  // namespace wh::bot

@@ -636,4 +636,43 @@ std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& st
     return plans_for(weapon, use, state, turn, {});
 }
 
+std::vector<Plan> move_plans(const sim::MatchState& state, Turn turn) {
+    const bool skips = can_choose(state, turn.team, Weapon::SKIP_GO);
+    const auto ended = [skips](Plan&& plan) {
+        if (skips) {
+            plan.steps.insert(plan.steps.end(), {wait(KEY_GAP * 3), select(Weapon::SKIP_GO), wait(KEY_GAP * 2),
+                                                 tap(Key::SPACE), wait(KEY_GAP * 2)});
+            plan.words += ", then skip";
+        }
+
+        return std::move(plan);
+    };
+
+    std::vector<Plan> plans;
+    for (const std::int32_t way : {-1, 1}) {
+        const Key arrow = way < 0 ? Key::LEFT : Key::RIGHT;
+        for (const std::int32_t frames : MOVE_WALKS) {
+            plans.push_back(
+                ended({.steps = {hold(arrow, frames)}, .words = std::format("walk {} {}", way_name(way), frames)}));
+        }
+
+        for (const Key jump : {Key::RETURN, Key::BACKSPACE}) {
+            for (const std::int32_t frames : {0, MOVE_WALKS[1]}) {
+                Plan leap{.steps = {face(way)},
+                          .words = std::format("{}, walk {}, {}", way_name(way), frames,
+                                               jump == Key::RETURN ? "jump" : "backflip")};
+                if (frames > 0) {
+                    leap.steps.push_back(hold(arrow, frames));
+                }
+
+                leap.steps.push_back(tap(jump));
+                leap.steps.push_back(wait(JUMP_LANDING));
+                plans.push_back(ended(std::move(leap)));
+            }
+        }
+    }
+
+    return plans;
+}
+
 }  // namespace wh::bot

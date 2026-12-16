@@ -7,6 +7,7 @@
 #include <wh/bot/plan.hh>
 #include <wh/sim/state/match_state.hh>
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -62,5 +63,14 @@ struct RopeAim {
 // which every item the team has is tried: the aimed ones every 15 degrees,
 // at four powers, a thrown one on a fuse of three.
 [[nodiscard]] std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& state, Turn turn);
+
+// The walks a turn that only moves tries, each way, in frames; and how long
+// a jump is given to land.
+inline constexpr std::array MOVE_WALKS{40, 100, 200};
+inline constexpr std::int32_t JUMP_LANDING = 60;
+
+// The turns that only move `turn`'s worm: walks and jumps each way, each
+// ended with Skip Go where the team has it, else by the turn's time.
+[[nodiscard]] std::vector<Plan> move_plans(const sim::MatchState& state, Turn turn);
 
 }  // namespace wh::bot

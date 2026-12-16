@@ -37,7 +37,40 @@ PlayerOptions options_for(std::uint32_t team) {
     return options;
 }
 
+// The thought the player plays on its team's first turn of the test match,
+// the match waiting for it.
+Thought first_thought(const PlayerOptions& options) {
+    const testing::BotMatch match;
+    Player player(options);
+    auto live = std::make_unique<Rehearsal>(match.moment());
+    Hands idle({}, {});
+    for (std::int32_t frame = 0; frame < MOST_FRAMES && player.thought() == nullptr; ++frame) {
+        wh::controls::MatchInput input = live->moment().input;
+        static_cast<void>(player.act(live->moment(), input));
+        for (std::int64_t spin = 0; spin < MOST_SPINS && player.thinking(); ++spin) {
+            static_cast<void>(player.act(live->moment(), input));
+        }
+
+        live->frame(idle);
+    }
+
+    REQUIRE(player.thought() != nullptr);
+    return *player.thought();
+}
+
 }  // namespace
+
+TEST_CASE("the player tries rope turns too, unless its options say not to", "[player]") {
+    const testing::BotMatch match;
+    PlayerOptions options = options_for(match.turn.team);
+    CHECK(options.rope);
+    const Thought with_rope = first_thought(options);
+    options.rope = false;
+    const Thought without_rope = first_thought(options);
+    // The rope's turns take frames on top of the rest of the search's.
+    CHECK(with_rope.frames > without_rope.frames);
+    CHECK(with_rope.plans_tried > without_rope.plans_tried);
+}
 
 TEST_CASE("the player plays only the teams it is given", "[player]") {
     const Player player(options_for(2));
