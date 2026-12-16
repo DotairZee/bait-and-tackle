@@ -243,9 +243,11 @@ std::string team_row_id(std::size_t team) { return std::format("{}{}", TEAM_ROW_
 rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optional<std::size_t> open,
                                      const MatchRounds* rounds) {
     const auto in = teams.teams();
-    if (rounds != nullptr || (open && *open >= in.size())) {
-        open.reset();
-    }
+    // The open team's place, read once as a plain number: GCC 16 takes later
+    // reads of the optional, past the calls between, for ones that may be
+    // uninitialised.
+    const std::size_t place = open.value_or(in.size());
+    const bool shown = rounds == nullptr && place < in.size();
 
     const std::vector<RoundTeam> round_rows =
         rounds != nullptr ? round_teams(teams, *rounds) : std::vector<RoundTeam>();
@@ -253,7 +255,7 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
     // Down from the list's last control, a row or Add a team, goes to the
     // open team's steppers.
     // The search can't reach them from a list that scrolls.
-    const std::string past_rows = open ? std::format("#{}", OPEN_TEAM_ID) : std::string(AUTO_NAVIGATION);
+    const std::string past_rows = shown ? std::format("#{}", OPEN_TEAM_ID) : std::string(AUTO_NAVIGATION);
     rmlui::PageRows rows;
     for (std::size_t row = 0; row < in.size(); ++row) {
         const match_setup::LiveTeam& team = in[row];
@@ -263,7 +265,7 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
                                                       handicap_line(team.handicap), bot_line(teams, row))},
                                  {"colour", std::format("team-{}", team.alliance)},
                                  {"action", rounds != nullptr ? std::string() : team_open_action(row)},
-                                 {"open", open == row},
+                                 {"open", shown && place == row},
                                  {"down", last ? past_rows : std::string(AUTO_NAVIGATION)}};
         fields.merge(
             team_wins(rounds != nullptr ? &rounds->played : nullptr, rounds != nullptr ? &round_rows[row] : nullptr));
@@ -276,7 +278,7 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
                                         : std::format("{} of {}", in.size(), match_setup::LIVE_TEAM_SLOTS)},
         {"no_teams", in.empty()},
         {"can_add", !teams.full()},
-        {"team_open", open.has_value()},
+        {"team_open", shown},
         {"add_down", past_rows},
         {"open_row", std::string(AUTO_NAVIGATION)},
         {"open_name", std::string()},
@@ -291,18 +293,18 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         {"easiest_level", false},
         {"hardest_level", false},
     };
-    if (open) {
-        const match_setup::LiveTeam& team = in[*open];
-        values["open_row"] = std::format("#{}", team_row_id(*open));
+    if (shown) {
+        const match_setup::LiveTeam& team = in[place];
+        values["open_row"] = std::format("#{}", team_row_id(place));
         values["open_name"] = team_name(team.team);
         values["open_colour"] = std::string(colour_name(team.alliance));
         values["open_worms"] = std::to_string(team.worm_count);
         values["fewest_worms"] = team.worm_count <= 1;
         values["most_worms"] = team.worm_count >= game::MOST_WORMS;
         values["open_handicap"] = std::string(handicap_text(team.handicap));
-        values["open_player"] = std::string(teams.played_by_bot(*open) ? BOT_PLAYER : OWN_PLAYER);
-        const game::BotLevel level = teams.bot_level(*open);
-        values["open_bot"] = teams.played_by_bot(*open);
+        values["open_player"] = std::string(teams.played_by_bot(place) ? BOT_PLAYER : OWN_PLAYER);
+        const game::BotLevel level = teams.bot_level(place);
+        values["open_bot"] = teams.played_by_bot(place);
         values["open_difficulty"] = std::string(BOT_LEVELS.at(static_cast<std::size_t>(level)));
         values["easiest_level"] = level == game::BotLevel::EASY;
         values["hardest_level"] = level == game::BotLevel::HARD;
