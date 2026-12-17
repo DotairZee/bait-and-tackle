@@ -166,6 +166,27 @@ public:
 
 }  // namespace
 
+TEST_CASE("the instant replay's reload starts the world's looks over, as its objects come back under new numbers",
+          "[game]") {
+    World world;
+    const wh::sim::MatchState& before = world.match.built->state;
+    world.world.after_step(before);
+    world.tick(before);
+
+    // The reload numbers the objects anew: a worm's number is now a
+    // gravestone's (a blank one, never drawn: the display ticks alone read
+    // the looks kept by number).
+    wh::sim::MatchState after = before;
+    auto worm = std::ranges::find_if(after.objects,
+                                     [](const auto& node) { return std::holds_alternative<wh::sim::Worm>(node.kind); });
+    REQUIRE(worm != after.objects.end());
+    worm->kind = wh::sim::Gravestone{};
+    world.world.reloaded();
+    CHECK_NOTHROW(world.tick(after));
+    world.world.after_step(after);
+    CHECK_NOTHROW(world.tick(after));
+}
+
 TEST_CASE("a match's world fades in from black", "[game]") {
     World world;
     world.frame();

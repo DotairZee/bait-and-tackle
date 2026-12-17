@@ -309,6 +309,11 @@ void MatchWorld::after_step(const sim::MatchState& match) {
     fade_.after_step(match);
 }
 
+void MatchWorld::reloaded() {
+    view_.reloaded();
+    view_.renumbered();
+}
+
 void MatchWorld::display_tick(const sim::MatchState& match) {
     view_.presentation(match);
     fade_.tick(false);
