@@ -32,6 +32,7 @@ void read_rosters(const SettingsBlock& block, Settings& settings) {
         for (std::size_t worm = 0; worm < roster.must_survive.size(); ++worm) {
             roster.must_survive[worm] = record.worms[worm].must_survive;
             roster.action_radius[worm] = record.worms[worm].action_radius;
+            roster.computer_weapon[worm] = std::bit_cast<std::int32_t>(record.worms[worm].computer_weapon);
         }
     }
 

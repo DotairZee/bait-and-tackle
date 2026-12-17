@@ -33,7 +33,7 @@ std::span<std::uint8_t> queue_bytes(SettingsBlock& settings) { return settings.m
 void put_worm(RosterWorm& worm, const MissionWormChoice& choice) {
     worm.health = choice.health;
     worm.must_survive = choice.must_survive;
-    worm.unused_1[FIXED_WEAPON_BYTE] = choice.fixed_weapon;
+    worm.computer_weapon[FIXED_WEAPON_BYTE] = choice.fixed_weapon;
     worm.action_radius = choice.action_radius;
     worm.artillery = choice.artillery;
     worm.poison = choice.poison;
@@ -45,7 +45,7 @@ void put_worm(RosterWorm& worm, const MissionWormChoice& choice) {
 MissionWormChoice worm_of(const RosterWorm& worm) {
     return {.health = worm.health,
             .must_survive = worm.must_survive,
-            .fixed_weapon = worm.unused_1[FIXED_WEAPON_BYTE],
+            .fixed_weapon = worm.computer_weapon[FIXED_WEAPON_BYTE],
             .action_radius = worm.action_radius,
             .artillery = worm.artillery,
             .poison = worm.poison,

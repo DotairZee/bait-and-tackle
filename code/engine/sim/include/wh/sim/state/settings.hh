@@ -30,6 +30,9 @@ struct RosterTeam {
     // Per worm, a mission's: how far, in pixels across and down added, the
     // computer's worm counts an enemy as one to hurt; 0 for any distance.
     std::array<std::uint16_t, 8> action_radius{};
+    // Per worm, a mission's: the weapon the computer's worm always takes; 0
+    // for none.
+    std::array<std::int32_t, 8> computer_weapon{};
 
     friend bool operator==(const RosterTeam&, const RosterTeam&) = default;
 };

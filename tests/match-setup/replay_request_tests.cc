@@ -173,14 +173,17 @@ TEST_CASE("a header below format 3 stops the request", "[replay request]") {
               .blocker == SetupBlocker::BUILTIN_BEFORE_FORMAT_3);
 }
 
-TEST_CASE("a computer team stops the request", "[replay request]") {
+TEST_CASE("a computer team is set up as one", "[replay request]") {
     wagame::Header header = small_header();
     wagame::TeamSlot computer{};
     computer.player = -1;
     header.teams[0] = computer;
-    CHECK(wh::match_setup::request_from_header(header, HostSwitches{}, wh::assets::test::made_builtin_schemes())
-              .error()
-              .blocker == SetupBlocker::COMPUTER_TEAM);
+    const auto request =
+        wh::match_setup::request_from_header(header, HostSwitches{}, wh::assets::test::made_builtin_schemes());
+    REQUIRE(request.has_value());
+    const auto& team = request.value().teams[0];
+    REQUIRE(team.has_value());
+    CHECK(team.value().player == -1);
 }
 
 namespace {

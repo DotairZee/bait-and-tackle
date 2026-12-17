@@ -368,7 +368,7 @@ std::expected<void, SetupStop> build_teams_and_scheme(const MatchRequest& reques
             RosterWorm& worm = roster.worms[index];
             worm.health = static_cast<std::uint16_t>(bonus + energy);
             copy_name(worm.name, field_of(team->worm_names[index]), raw_names);
-            worm.unused_1 = {};
+            worm.computer_weapon = {};
             worm.action_radius = 0;
             worm.artillery = match.scheme[SCHEME_ARTILLERY_MODE];
             worm.unused_2 = 0;

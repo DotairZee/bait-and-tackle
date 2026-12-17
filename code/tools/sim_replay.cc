@@ -9,6 +9,7 @@
 //   wh-sim-replay [--game-dir DIR] [--max-steps N] --audio OUT.wav FILE.WAgame
 //   wh-sim-replay [--game-dir DIR] [--max-steps N] --sound-check FILE.WAgame|DIRECTORY...
 //   wh-sim-replay [--game-dir DIR] [--max-steps N] --facts OUT-DIR FILE.WAgame|DIRECTORY...
+//   wh-sim-replay [--game-dir DIR] [--max-steps N] --computer OUT.txt FILE.WAgame
 //
 // The game's folder is --game-dir's, else WA_GAME_DIR's, else the current
 // folder.
@@ -25,6 +26,13 @@
 //
 // --facts writes each replay's turns to OUT-DIR/NAME.jsonl, one turn a line
 // (TurnFacts).
+//
+// --computer plays one replay as above and writes every command the
+// computer players give the manager to OUT.txt, one a line: the frame, the
+// command and its payload's bytes in hex ("f=169 id=67 p=02000000"). A
+// computer-only match crafted from another recording keeps that recording's
+// start checksum, which no longer fits its teams, so wh-sim's own is put
+// in its place.
 //
 // --check plays recordings WA.exe made of replays (the recordings dataset,
 // WH_RECORDINGS_DIR) instead: from WA.exe's state before the
@@ -70,6 +78,7 @@
 #include <wh/sim/match.hh>
 #include <wh/sim/match_observer.hh>
 #include <wh/sim/recording/recording.hh>
+#include <wh/sim/state/computer.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/worm.hh>
@@ -374,6 +383,69 @@ struct SoundFindings {
     bool ok = false;
 };
 
+// --computer: the commands the computer players give the manager, each
+// written with the frame it was given in. A step's deliveries wait for its
+// end, when the match tells which senders were computers.
+class ComputerKeys final : public wh::sim::MatchObserver {
+public:
+    explicit ComputerKeys(std::ofstream& out) : out_(out) {}
+
+    void delivered(wh::sim::ObjectId id, const wh::sim::Message& message) noexcept override {
+        if (id != manager_ || message.sender == wh::sim::NO_OBJECT) {
+            return;
+        }
+
+        std::string bytes;
+        const auto size = static_cast<std::size_t>(std::max(message.size, 0));
+        for (std::size_t index = 0; index < size && index / 4 < message.payload.size(); ++index) {
+            const auto word = static_cast<std::uint32_t>(message.payload[index / 4]);
+            bytes += std::format("{:02x}", (word >> (8 * (index % 4))) & 0xFFU);
+        }
+
+        given_.push_back(
+            {.sender = message.sender, .line = std::format("id={} p={}", std::to_underlying(message.id), bytes)});
+    }
+
+    void after_step(const wh::sim::MatchState& state) {
+        manager_ = state.objects.root();
+        for (const auto& node : state.objects) {
+            if (std::holds_alternative<wh::sim::Computer>(node.kind)) {
+                computers_.insert(node.id);
+            }
+        }
+
+        for (const Given& given : given_) {
+            if (computers_.contains(given.sender)) {
+                std::println(out_, "f={} {}", frame_, given.line);
+                ++written_;
+            }
+        }
+
+        given_.clear();
+        frame_ = state.data.frame.frame;
+    }
+
+    void start(const wh::sim::MatchState& state) {
+        manager_ = state.objects.root();
+        frame_ = state.data.frame.frame;
+    }
+
+    [[nodiscard]] std::size_t written() const { return written_; }
+
+private:
+    struct Given {
+        wh::sim::ObjectId sender;
+        std::string line;
+    };
+
+    std::ofstream& out_;
+    wh::sim::ObjectId manager_ = wh::sim::NO_OBJECT;
+    std::uint32_t frame_ = 0;
+    std::set<wh::sim::ObjectId> computers_;
+    std::vector<Given> given_;
+    std::size_t written_ = 0;
+};
+
 // How a replay is heard: not at all, into a WAV file, or counted.
 class TurnFacts;
 
@@ -381,6 +453,7 @@ struct Hearing {
     fs::path audio{};                 // --audio's file
     SoundFindings* check = nullptr;  // --sound-check's findings
     TurnFacts* facts = nullptr;      // --facts' turns
+    ComputerKeys* computer = nullptr;  // --computer's commands
 };
 
 // Every observer a replay has, told in turn.
@@ -701,9 +774,26 @@ std::pair<std::string, std::string> play(const fs::path& path, const wh::filesys
     }
 
     const auto summary = wagame::summarize(file->header, file->container_format);
-    const auto commands = wagame::decode_body(file->body, wagame::replay_stream(file->container_format, *summary));
+    const auto stream = wagame::replay_stream(file->container_format, *summary);
+    auto commands = wagame::decode_body(file->body, stream);
+    // A body whose last command runs past its end is played up to that
+    // command.
+    if (!commands && commands.error().error == wh::protocol::commands::DecodeError::NEED_MORE_BYTES) {
+        commands = wagame::decode_body(std::span(file->body).first(commands.error().offset), stream);
+    }
+
     if (!commands) {
         return {"the body does not decode", "unreadable"};
+    }
+
+    if (hearing.computer != nullptr) {
+        for (wagame::RecordedCommand& recorded : *commands) {
+            if (recorded.command.id == wh::protocol::commands::Id::START_CHECKSUM) {
+                recorded.command.payload.set_word(0, static_cast<std::int32_t>(set_up->start_checksum));
+            }
+        }
+
+        hearing.computer->start(set_up->built->state);
     }
 
     std::optional<AudioRun> sound;
@@ -723,6 +813,7 @@ std::pair<std::string, std::string> play(const fs::path& path, const wh::filesys
     Observers observers;
     observers.add(sound ? &*sound : nullptr);
     observers.add(follower ? &*follower : nullptr);
+    observers.add(hearing.computer);
     wh::match_engine::PlaybackOptions options{
         .max_steps = max_steps,
         .stop_at_unported = true,
@@ -732,6 +823,10 @@ std::pair<std::string, std::string> play(const fs::path& path, const wh::filesys
             [&sound, &follower, &hearing](const wh::sim::MatchState& state) {
                 if (hearing.facts != nullptr) {
                     hearing.facts->after_step(state);
+                }
+
+                if (hearing.computer != nullptr) {
+                    hearing.computer->after_step(state);
                 }
 
                 if (sound) {
@@ -1012,6 +1107,7 @@ int main(int argc, char** argv) {
     bool sound_checking = false;
     fs::path audio;
     fs::path facts;
+    fs::path computer;
     const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
     for (std::size_t index = 1; index < arguments.size(); ++index) {
         const std::string_view argument = arguments[index];
@@ -1042,6 +1138,8 @@ int main(int argc, char** argv) {
             audio = arguments[++index];
         } else if (argument == "--facts" && index + 1 < arguments.size()) {
             facts = arguments[++index];
+        } else if (argument == "--computer" && index + 1 < arguments.size()) {
+            computer = arguments[++index];
         } else if (argument == "--sound-check") {
             sound_checking = true;
         } else if (argument.starts_with("--")) {
@@ -1078,6 +1176,7 @@ int main(int argc, char** argv) {
         std::println(std::cerr, "       wh-sim-replay [--game-dir DIR] [--max-steps N] --audio OUT.wav FILE.WAgame");
         std::println(std::cerr,
                      "       wh-sim-replay [--game-dir DIR] [--max-steps N] --sound-check FILE.WAgame|DIRECTORY...");
+        std::println(std::cerr, "       wh-sim-replay [--game-dir DIR] [--max-steps N] --computer OUT.txt FILE.WAgame");
         return 2;
     }
 
@@ -1112,12 +1211,21 @@ int main(int argc, char** argv) {
             turn_facts.emplace(facts_out);
         }
 
-        const auto [line, outcome] = sound_checking
-                                         ? sound_check(path, folder, max_steps)
-                                         : play(path, folder, max_steps, entities,
-                                                {.audio = audio, .facts = turn_facts ? &*turn_facts : nullptr});
-        std::println("{}: {}{}", path.filename().string(), line,
-                     turn_facts ? std::format("; {} turns written", turn_facts->turns()) : "");
+        std::ofstream computer_out;
+        std::optional<ComputerKeys> computer_keys;
+        if (!computer.empty()) {
+            computer_out.open(computer);
+            computer_keys.emplace(computer_out);
+        }
+
+        const auto [line, outcome] = sound_checking ? sound_check(path, folder, max_steps)
+                                                    : play(path, folder, max_steps, entities,
+                                                           {.audio = audio,
+                                                            .facts = turn_facts ? &*turn_facts : nullptr,
+                                                            .computer = computer_keys ? &*computer_keys : nullptr});
+        std::println("{}: {}{}{}", path.filename().string(), line,
+                     turn_facts ? std::format("; {} turns written", turn_facts->turns()) : "",
+                     computer_keys ? std::format("; {} computer commands written", computer_keys->written()) : "");
         ++outcomes[outcome];
     }
 

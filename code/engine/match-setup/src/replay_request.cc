@@ -335,11 +335,6 @@ std::expected<setup::MatchRequest, setup::SetupStop> request_from_header(const w
             continue;
         }
 
-        // A negative player is a computer team; its play is out of scope.
-        if (team->player < 0) {
-            return std::unexpected(setup::SetupStop{setup::SetupBlocker::COMPUTER_TEAM, "a computer team"});
-        }
-
         request.teams[slot] = team_of(*team);
     }
 

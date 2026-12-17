@@ -163,6 +163,7 @@ Settings settings_at_offsets(std::span<const std::uint8_t> block) {
         for (std::size_t worm = 0; worm < roster.must_survive.size(); ++worm) {
             roster.must_survive[worm] = byte(record + 0xA76 + 40 * worm);
             roster.action_radius[worm] = at<std::uint16_t>(block, record + 0xA8C + (40 * worm));
+            roster.computer_weapon[worm] = at<std::int32_t>(block, record + 0xA88 + (40 * worm));
         }
     }
 

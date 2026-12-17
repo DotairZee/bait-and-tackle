@@ -143,6 +143,17 @@ Weapon pick_weapon(const Team& team, const MatchState& match, std::int32_t worm)
     const auto available = [&](std::int32_t weapon) {
         return available_ammo(match, team_index, weapon_kind(weapon)) != 0;
     };
+    // A computer team's worm with a weapon of its own in the roster takes
+    // it while the team has one, and else takes none.
+    if (team.block.player < 0 && match.settings.rules().computer_team_chooses_weapon()) {
+        const std::int32_t own =
+            match.settings.roster[team_index - 1].computer_weapon[static_cast<std::size_t>(worm - 1)];
+        if (own != 0) {
+            return own > 0 && own < static_cast<std::int32_t>(WEAPON_COUNT) && available(own) ? weapon_kind(own)
+                                                                                              : Weapon::NONE;
+        }
+    }
+
     const WormState state =
         match.data.teams.teams[team_index - 1].worms[static_cast<std::size_t>(worm - 1)].control_state;
     if (keeps_weapon_control(state)) {
@@ -193,10 +204,6 @@ Weapon pick_weapon(const Team& team, const MatchState& match, std::int32_t worm)
 void give_worm_weapon(Team& team, MatchDelivery& delivery, std::int32_t worm) {
     MatchState& match = delivery.context();
     const auto team_index = static_cast<std::uint32_t>(team.block.team);
-    if (team.block.player < 0 && match.settings.rules().computer_team_chooses_weapon()) {
-        match.unported.note("a computer team's weapon choice");
-    }
-
     WormRecord& record = worm_record(match, team_index, static_cast<std::uint32_t>(worm));
     Weapon weapon = Weapon::NONE;
     if (record.control_state == WormState::AWAITING_SPAWN) {
@@ -431,7 +438,6 @@ void turn_starts(Team& team, const Message& message, MatchDelivery& delivery) {
     give_worm_weapon(team, delivery, team.block.worm);
 
     if (team.block.player < 0) {
-        match.unported.note("a computer team's turn");
         construct_computer(match, delivery.self());
         team.block.computer_level = team.block.computer_level < 15 ? 0 : team.block.computer_level - 15;
         team.block.computer_turn = 1;
@@ -505,10 +511,6 @@ void turn_ends(Team& team, const Message& message, MatchDelivery& delivery) {
 
     hold_physics(match, frames);
     end_computer_turn(match, block.team);
-
-    if (block.player < 0) {
-        match.unported.note("a computer team's end of turn");
-    }
 }
 
 // Message WEAPON_USED: the team's worm used its weapon; the weapon's ammo is owed,

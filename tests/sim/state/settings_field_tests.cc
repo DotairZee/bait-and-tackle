@@ -219,7 +219,6 @@ std::vector<Range> filler_ranges() {
 
         for (std::size_t worm = 0; worm < std::tuple_size_v<decltype(RosterRecord::worms)>; ++worm) {
             const std::size_t at = record + offsetof(RosterRecord, worms) + worm * sizeof(RosterWorm);
-            add(at + offsetof(RosterWorm, unused_1), sizeof(RosterWorm::unused_1));
             add(at + offsetof(RosterWorm, unused_2), sizeof(RosterWorm::unused_2));
             add(at + offsetof(RosterWorm, unused_3), sizeof(RosterWorm::unused_3));
         }

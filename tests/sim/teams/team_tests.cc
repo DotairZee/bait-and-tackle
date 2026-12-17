@@ -893,7 +893,7 @@ TEST_CASE("a turn whose worm is gone stops the match before the worm hears it or
     CHECK(other.team(1).block.has_turn == 0);
 }
 
-TEST_CASE("a computer team's turn is noted, eases its level by 15 and has no wait", "[team]") {
+TEST_CASE("a computer team's turn eases its level by 15 and has no wait", "[team]") {
     for (const auto& [before, after] : {std::pair{20, 5}, std::pair{10, 0}}) {
         TestMatch match({1});
         match.state.settings.ready_seconds = 3;
@@ -902,8 +902,7 @@ TEST_CASE("a computer team's turn is noted, eases its level by 15 and has no wai
         team.block.computer_level = before;
         team.transient.weapon_traits.shows_fuse = 1;
         send(match, 1, MessageId::TURN_STARTS, {1});
-        CHECK(noted(match.state, "a computer team's turn"));
-        CHECK(noted(match.state, "a computer team's weapon choice"));
+        CHECK(match.state.unported.parts.empty());
         CHECK(team.block.computer_level == after);
         CHECK(team.block.computer_turn == 1);
         CHECK(team.block.ready_countdown_ms == 0);
@@ -913,13 +912,37 @@ TEST_CASE("a computer team's turn is noted, eases its level by 15 and has no wai
     }
 }
 
-TEST_CASE("a computer team's weapon choice is noted only from logic version -2", "[team]") {
-    TestMatch match({1});
-    match.state.settings.logic_version = -3;
-    match.team(1).block.player = -1;
-    send(match, 1, MessageId::TURN_STARTS, {1});
-    CHECK(noted(match.state, "a computer team's turn"));
-    CHECK_FALSE(noted(match.state, "a computer team's weapon choice"));
+TEST_CASE("a computer team's worm takes its roster weapon while the team has one, and else none", "[team]") {
+    struct Case {
+        std::int32_t player;
+        std::int32_t logic_version;
+        std::int32_t own;
+        std::int32_t stock;
+        std::uint32_t taken;
+    };
+
+    for (const Case test : {
+             Case{-1, 0, 5, 1, 5},
+             Case{-1, 0, 5, 0, 0},
+             Case{-1, 0, static_cast<std::int32_t>(WEAPON_COUNT), 1, 0},
+             Case{-1, 0, -1, 1, 0},
+             // With none, the usual pick.
+             Case{-1, 0, 0, 1, 6},
+             // Before logic version -2, and for a player's team, the roster
+             // weapon means nothing.
+             Case{-1, -3, 5, 1, 6},
+             Case{0, 0, 5, 1, 6},
+         }) {
+        TestMatch match({1});
+        match.state.settings.logic_version = test.logic_version;
+        match.team(1).block.player = test.player;
+        match.state.settings.roster[0].computer_weapon[0] = test.own;
+        inventory(match).counts[5] = test.stock;
+        match.state.setup.weapons[6].kept = 1;
+        inventory(match).counts[6] = 1;
+        send(match, 1, MessageId::TURN_STARTS, {1});
+        CHECK(match.record(1, 1).kept_weapon == test.taken);
+    }
 }
 
 TEST_CASE("this machine's team forgets its weapon's traits at its turn's start; another machine's keeps them",
@@ -1283,7 +1306,6 @@ TEST_CASE("a team's turn ends: its worm hears it, its hands are emptied and the 
     CHECK(match.manager().turn.timer_frozen == 0u);
     CHECK(match.state.data.frame.physics_countdown == 100);
     CHECK(match.state.transient.lose_control_timer == 100);
-    CHECK_FALSE(noted(match.state, "a computer team's end of turn"));
 }
 
 TEST_CASE("a turn's end does not reach a worm that is gone, and a busy team keeps its pending effect", "[team]") {
@@ -1349,7 +1371,7 @@ TEST_CASE("from logic version 455 a worm in state IDLE_BLOCKED of a team in play
     CHECK(match.state.data.frame.physics_countdown == 100);
 }
 
-TEST_CASE("a computer team's turn end raises its level by 40, to at most 100, and is noted", "[team]") {
+TEST_CASE("a computer team's turn end raises its level by 40, to at most 100", "[team]") {
     struct Case {
         std::int32_t computer_flag;
         std::int32_t before;
@@ -1364,7 +1386,6 @@ TEST_CASE("a computer team's turn end raises its level by 40, to at most 100, an
         team.block.computer_level = test.before;
         send(match, 1, MessageId::TURN_ENDS, {1});
         CHECK(team.block.computer_level == test.after);
-        CHECK(noted(match.state, "a computer team's end of turn"));
     }
 
     // Another team's turn end is not this team's.

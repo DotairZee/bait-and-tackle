@@ -140,7 +140,7 @@ void put_worms(sim::RosterRecord& roster, std::span<const assets::MissionWorm> w
         worm.start_x = file.place_worm != 0 ? file.x : 0;
         worm.start_y = file.place_worm != 0 ? file.y : 0;
         worm.must_survive = file.vital;
-        worm.unused_1[0] = static_cast<std::uint8_t>(std::to_underlying(file.fixed_weapon));
+        worm.computer_weapon[0] = static_cast<std::uint8_t>(std::to_underlying(file.fixed_weapon));
         worm.action_radius = file.action_radius;
     }
 }
