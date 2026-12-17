@@ -308,8 +308,8 @@ bool light_window(rmlui::UI& ui, SetupWindow window, const game::MatchTeams& tea
 
 // The step done to `teams`, with `open` the team whose controls show: the
 // control the focus goes to after it, or none to stay.
-std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<std::size_t>& open, const TeamStep& step,
-                                       game::ComputerPlayer computer) {
+std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<std::size_t>& open,
+                                       const TeamStep& step) {
     const std::size_t count = teams.teams().size();
     if (step.change == TeamChange::OPEN) {
         if (step.team >= count) {
@@ -341,10 +341,10 @@ std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<st
         teams.step_handicap(*open, step.way);
         return std::nullopt;
     case TeamChange::PLAYER:
-        teams.switch_player(*open);
+        teams.step_player(*open, step.way);
         return std::nullopt;
     case TeamChange::DIFFICULTY:
-        if (teams.played_by(*open, computer) == game::ComputerPlayer::WA) {
+        if (teams.played_by(*open) == game::ComputerPlayer::WA) {
             teams.step_cpu_level(*open, step.way);
         } else {
             teams.step_bot_level(*open, step.way);
@@ -924,8 +924,8 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     }
 
     if (const auto step = team_step(action)) {
-        const std::optional<std::string> next = change_team(choices_.teams, open_team_, *step, choices_.computer);
-        show_match_teams(ui, choices_.teams, open_team_, nullptr, choices_.computer);
+        const std::optional<std::string> next = change_team(choices_.teams, open_team_, *step);
+        show_match_teams(ui, choices_.teams, open_team_, nullptr);
         // The controls the step showed are there from the next update.
         ui.refresh();
         // Focusing the opened team's row first scrolls it into view on a
@@ -1377,17 +1377,6 @@ bool MenuScreen::shows_saved_teams() const { return lists_saved_teams(menu_.page
 void MenuScreen::take_saved_teams(std::span<const assets::Team> saved, const game::TeamSlots& slots) {
     saved_.assign(saved.begin(), saved.end());
     choices_.slots = slots;
-}
-
-void MenuScreen::set_computer_player(game::ComputerPlayer computer, rmlui::UI& ui) {
-    if (choices_.computer == computer) {
-        return;
-    }
-
-    choices_.computer = computer;
-    if (page() == menu::MenuPage::MATCH_SETUP) {
-        show_match_teams(ui, choices_.teams, open_team_, rounds_ ? &*rounds_ : nullptr, computer);
-    }
 }
 
 void MenuScreen::team_saved(std::span<const assets::Team> saved, const game::TeamSlots& slots, rmlui::UI& ui) {
@@ -2082,7 +2071,7 @@ bool MenuScreen::back_between_rounds(const menu::MenuAction& action, rmlui::UI& 
 void MenuScreen::end_rounds(rmlui::UI& ui) {
     rounds_.reset();
     show_match_setup(ui, choices_.scheme);
-    show_match_teams(ui, choices_.teams, open_team_, nullptr, choices_.computer);
+    show_match_teams(ui, choices_.teams, open_team_, nullptr);
     show_match_rounds(ui, nullptr, choices_.teams);
     ui.refresh();
     if (!focus(ui, START_MATCH_ID)) {
@@ -2233,7 +2222,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
     // The model is the interface's, and an earlier menu's scheme may be in it.
     if (page == menu::MenuPage::MATCH_SETUP) {
         show_match_setup(ui, choices_.scheme);
-        show_match_teams(ui, choices_.teams, open_team_, rounds_ ? &*rounds_ : nullptr, choices_.computer);
+        show_match_teams(ui, choices_.teams, open_team_, rounds_ ? &*rounds_ : nullptr);
         show_match_rounds(ui, rounds_ ? &*rounds_ : nullptr, choices_.teams);
         show_map_kind(ui, choices_.map.value_or(game::seeded_map(0)));
     }

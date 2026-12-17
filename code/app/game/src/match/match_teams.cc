@@ -90,25 +90,42 @@ bool MatchTeams::played_by_computer(std::size_t team) const {
     return saved_computer(team) || (team < computers_.size() && computers_[team].has_value());
 }
 
-std::optional<ComputerPlayer> MatchTeams::played_by(std::size_t team, ComputerPlayer computer) const {
+std::optional<ComputerPlayer> MatchTeams::played_by(std::size_t team) const {
     if (saved_computer(team)) {
         return ComputerPlayer::WA;
     }
 
-    return played_by_computer(team) ? std::optional{computer} : std::nullopt;
+    if (team >= computers_.size()) {
+        return std::nullopt;
+    }
+
+    const std::optional<Computer>& chosen = computers_[team];
+    if (!chosen) {
+        return std::nullopt;
+    }
+
+    return chosen->player;
 }
 
-bool MatchTeams::played_by_bot(std::size_t team, ComputerPlayer computer) const {
-    return played_by(team, computer) == ComputerPlayer::BAIT_AND_TACKLE;
-}
+bool MatchTeams::played_by_bot(std::size_t team) const { return played_by(team) == ComputerPlayer::BAIT_AND_TACKLE; }
 
-void MatchTeams::switch_player(std::size_t team) {
+void MatchTeams::step_player(std::size_t team, match_setup::StepWay way) {
     std::optional<Computer>& chosen = computers_.at(team);
     if (saved_computer(team)) {
         return;
     }
 
-    chosen = chosen ? std::nullopt : std::optional{Computer{}};
+    // The player, the bot, WA's computer, and round again.
+    const bool up = way == match_setup::StepWay::UP;
+    if (!chosen) {
+        chosen = Computer{.player = up ? ComputerPlayer::BAIT_AND_TACKLE : ComputerPlayer::WA,
+                          .bot = BotLevel::MEDIUM,
+                          .cpu_level = FIRST_CPU_LEVEL};
+    } else if ((chosen->player == ComputerPlayer::BAIT_AND_TACKLE) == up) {
+        chosen->player = up ? ComputerPlayer::WA : ComputerPlayer::BAIT_AND_TACKLE;
+    } else {
+        chosen.reset();
+    }
 }
 
 BotLevel MatchTeams::bot_level(std::size_t team) const {
@@ -149,10 +166,10 @@ void MatchTeams::step_cpu_level(std::size_t team, match_setup::StepWay way) {
     }
 }
 
-std::vector<match_setup::LiveTeam> MatchTeams::live_teams(ComputerPlayer computer) const {
+std::vector<match_setup::LiveTeam> MatchTeams::live_teams() const {
     std::vector<match_setup::LiveTeam> live = teams_;
     for (std::size_t team = 0; team < live.size(); ++team) {
-        if (!saved_computer(team) && played_by(team, computer) == ComputerPlayer::WA) {
+        if (!saved_computer(team) && played_by(team) == ComputerPlayer::WA) {
             live[team].team.cpu_level = static_cast<std::uint8_t>(cpu_level(team));
         }
     }

@@ -87,7 +87,6 @@ TEST_CASE("a quick CPU match is the language's team against one computer team, o
     const wh::game::LocalChoices choices =
         quick_cpu_choices(temp.root(), wh::assets::test::made_builtin_schemes(), std::uint32_t{1});
     CHECK(choices.screen == wh::game::LocalScreen::QUICK_CPU);
-    CHECK(choices.computer == wh::game::ComputerPlayer::WA);
     CHECK(choices.scheme.builtin() == 2);
     CHECK(choices.scheme == wh::game::MatchScheme(wh::assets::test::made_builtin_schemes()));
     CHECK(choices.rolling_seed == wh::game::deathmatch_seed(1));
@@ -95,6 +94,9 @@ TEST_CASE("a quick CPU match is the language's team against one computer team, o
 
     const auto teams = choices.teams.teams();
     REQUIRE(teams.size() == 2);
+    // The player plays their team, and WA's computer the other.
+    CHECK_FALSE(choices.teams.played_by(0).has_value());
+    CHECK(choices.teams.played_by(1) == wh::game::ComputerPlayer::WA);
     const Team& player = teams[0].team;
     CHECK(teams[0].store_index == -1);
     CHECK(teams[0].alliance == 0);
@@ -127,7 +129,7 @@ TEST_CASE("a quick CPU match is the language's team against one computer team, o
     CHECK(computer.flag.pixels.front() == LEVEL_5_CORNER);
 
     // The lobby holds the computer team at -99, which no level gives.
-    const auto live = choices.teams.live_teams(choices.computer);
+    const auto live = choices.teams.live_teams();
     REQUIRE(live.size() == 2);
     CHECK(wh::match_setup::live_team(live[0]).player == 0);
     CHECK(wh::match_setup::live_team(live[1]).player == wh::game::QUICK_CPU_PLAYER);

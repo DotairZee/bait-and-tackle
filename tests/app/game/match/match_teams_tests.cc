@@ -86,20 +86,19 @@ TEST_CASE("a computer team is one WA's lobby takes as a computer player, and WA'
     CHECK(teams.saved_computer(0));
     CHECK_FALSE(teams.saved_computer(1));
     CHECK_FALSE(teams.saved_computer(2));
-    // Whichever computer the settings pick, and the player can't take it.
-    for (const ComputerPlayer setting : {ComputerPlayer::WA, ComputerPlayer::BAIT_AND_TACKLE}) {
-        CHECK(teams.played_by(0, setting) == ComputerPlayer::WA);
-        CHECK_FALSE(teams.played_by_bot(0, setting));
-    }
-
-    teams.switch_player(0);
+    // WA's computer plays it, whichever way the player steps it.
+    CHECK(teams.played_by(0) == ComputerPlayer::WA);
+    CHECK_FALSE(teams.played_by_bot(0));
+    teams.step_player(0, StepWay::UP);
+    teams.step_player(0, StepWay::DOWN);
+    CHECK(teams.played_by(0) == ComputerPlayer::WA);
     CHECK(teams.played_by_computer(0));
     // Its level is its own, and doesn't step.
     CHECK(teams.cpu_level(0) == static_cast<std::int8_t>(level));
     teams.step_cpu_level(0, StepWay::UP);
     teams.step_cpu_level(0, StepWay::DOWN);
     CHECK(teams.cpu_level(0) == static_cast<std::int8_t>(level));
-    const auto live = teams.live_teams(ComputerPlayer::BAIT_AND_TACKLE);
+    const auto live = teams.live_teams();
     CHECK(live[0].team.cpu_level == level);
     CHECK(live[1].team.cpu_level == 0);
 }
@@ -248,33 +247,45 @@ TEST_CASE("a team file the game can't read says why", "[match-teams]") {
     CHECK(read_saved_teams(folder.root()).error() == "User\\Teams\\WG.WGT can't be read: a team in it is cut short");
 }
 
-TEST_CASE("a team goes in played by the player, and the computer the settings pick can play it instead",
+TEST_CASE("a team goes in played by the player, and steps round the bot and WA's computer, team by team",
           "[match-teams]") {
-    constexpr ComputerPlayer BOT = ComputerPlayer::BAIT_AND_TACKLE;
     MatchTeams teams;
     REQUIRE(teams.add(named("Red"), 0));
     REQUIRE(teams.add(named("Blue"), 1));
-    CHECK_FALSE(teams.played_by_bot(0, BOT));
-    CHECK_FALSE(teams.played_by_bot(1, BOT));
-    CHECK_FALSE(teams.played_by_bot(2, BOT));
+    CHECK_FALSE(teams.played_by(0).has_value());
+    CHECK_FALSE(teams.played_by_bot(1));
+    CHECK_FALSE(teams.played_by_bot(2));
+    CHECK_FALSE(teams.played_by(2).has_value());
     CHECK_FALSE(teams.played_by_computer(2));
-    CHECK_FALSE(teams.played_by(0, ComputerPlayer::WA).has_value());
 
-    teams.switch_player(1);
-    CHECK_FALSE(teams.played_by_bot(0, BOT));
-    CHECK(teams.played_by_bot(1, BOT));
+    // Up: the bot, WA's computer, the player again.
+    teams.step_player(1, StepWay::UP);
+    CHECK_FALSE(teams.played_by(0).has_value());
+    CHECK(teams.played_by_bot(1));
     CHECK(teams.played_by_computer(1));
-    // With WA's computer picked, WA's plays it, and not the bot.
-    CHECK(teams.played_by(1, ComputerPlayer::WA) == ComputerPlayer::WA);
-    CHECK_FALSE(teams.played_by_bot(1, ComputerPlayer::WA));
+    teams.step_player(1, StepWay::UP);
+    CHECK(teams.played_by(1) == ComputerPlayer::WA);
+    CHECK_FALSE(teams.played_by_bot(1));
+    teams.step_player(1, StepWay::UP);
+    CHECK_FALSE(teams.played_by(1).has_value());
+    CHECK_FALSE(teams.played_by_computer(1));
 
-    // The flag goes with its team as another is taken out.
+    // Down goes the other way round, and each team has its own.
+    teams.step_player(1, StepWay::DOWN);
+    CHECK(teams.played_by(1) == ComputerPlayer::WA);
+    teams.step_player(0, StepWay::UP);
+    CHECK(teams.played_by_bot(0));
+    CHECK(teams.played_by(1) == ComputerPlayer::WA);
+    teams.step_player(1, StepWay::DOWN);
+    CHECK(teams.played_by_bot(1));
+    teams.step_player(1, StepWay::DOWN);
+    CHECK_FALSE(teams.played_by(1).has_value());
+    teams.step_player(1, StepWay::DOWN);
+
+    // Who plays it goes with its team as another is taken out.
     teams.remove(0);
-    CHECK(teams.played_by_bot(0, BOT));
-    CHECK_FALSE(teams.played_by_bot(1, BOT));
-
-    teams.switch_player(0);
-    CHECK_FALSE(teams.played_by_bot(0, BOT));
+    CHECK(teams.played_by(0) == ComputerPlayer::WA);
+    CHECK_FALSE(teams.played_by(1).has_value());
 }
 
 TEST_CASE(
@@ -289,7 +300,7 @@ TEST_CASE(
     CHECK(teams.cpu_level(0) == wh::game::FIRST_CPU_LEVEL);
     CHECK(teams.cpu_level(5) == wh::game::FIRST_CPU_LEVEL);
 
-    teams.switch_player(0);
+    teams.step_player(0, StepWay::DOWN);
     CHECK(teams.cpu_level(0) == 3);
     teams.step_cpu_level(0, StepWay::UP);
     teams.step_cpu_level(0, StepWay::UP);
@@ -303,12 +314,16 @@ TEST_CASE(
     teams.step_cpu_level(0, StepWay::UP);
 
     // WA's makes it a computer team at its level; the bot leaves it the
-    // player's to the match.
-    const auto wa = teams.live_teams(ComputerPlayer::WA);
+    // player's to the match, and the level stays for WA's again.
+    const auto wa = teams.live_teams();
     CHECK(wa[0].team.cpu_level == 2);
     CHECK(wa[0].team.lobby_player() == -40);
     CHECK(wa[1].team.cpu_level == 0);
-    CHECK(teams.live_teams(ComputerPlayer::BAIT_AND_TACKLE)[0].team.cpu_level == 0);
+    teams.step_player(0, StepWay::DOWN);
+    CHECK(teams.played_by_bot(0));
+    CHECK(teams.live_teams()[0].team.cpu_level == 0);
+    teams.step_player(0, StepWay::UP);
+    CHECK(teams.cpu_level(0) == 2);
     // The saved team itself is as it was.
     CHECK(teams.teams()[0].team.cpu_level == 0);
 }
@@ -322,7 +337,7 @@ TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Hard
     CHECK(teams.bot_level(0) == BotLevel::MEDIUM);
     CHECK(teams.bot_level(5) == BotLevel::MEDIUM);
 
-    teams.switch_player(0);
+    teams.step_player(0, StepWay::UP);
     CHECK(teams.bot_level(0) == BotLevel::MEDIUM);
     teams.step_bot_level(0, StepWay::UP);
     CHECK(teams.bot_level(0) == BotLevel::HARD);
@@ -334,7 +349,7 @@ TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Hard
     CHECK(teams.bot_level(0) == BotLevel::EASY);
 
     // Played by the player and by the bot again, it is at Medium.
-    teams.switch_player(0);
-    teams.switch_player(0);
+    teams.step_player(0, StepWay::DOWN);
+    teams.step_player(0, StepWay::UP);
     CHECK(teams.bot_level(0) == BotLevel::MEDIUM);
 }

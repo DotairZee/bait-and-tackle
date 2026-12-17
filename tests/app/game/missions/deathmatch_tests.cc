@@ -249,7 +249,7 @@ TEST_CASE("a deathmatch is the team against the line-up's computer teams, on Int
     CHECK(wh::assets::team_text(teams[2].team.worm_names[1]) == "Second Worm");
 
     // WA's computer plays the computer teams at their levels.
-    const auto live = choices->teams.live_teams(choices->computer);
+    const auto live = choices->teams.live_teams();
     REQUIRE(live.size() == 3);
     CHECK(live[0].team.lobby_player() == 0);
     CHECK(live[1].team.lobby_player() == -60);

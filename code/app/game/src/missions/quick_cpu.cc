@@ -72,7 +72,6 @@ LocalChoices quick_cpu_choices(const std::filesystem::path& game_folder, const a
     const std::uint32_t seed = deathmatch_seed(random);
     return LocalChoices{.scheme = MatchScheme(builtins),
                         .teams = std::move(teams),
-                        .computer = ComputerPlayer::WA,
                         .map = seeded_map(seed),
                         .rolling_seed = seed,
                         .screen = LocalScreen::QUICK_CPU};

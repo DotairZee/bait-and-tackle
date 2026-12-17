@@ -29,11 +29,11 @@ inline constexpr std::string_view SAVED_ROW_ID = "saved-";
 inline constexpr std::string_view NEW_TEAM_ID = "new-team";
 
 // What the page shows of the `saved` teams, with the match's `teams`, or
-// why none could be read: `rows`, a row each in the file's order, with its
-// `key` ("t0"), its row's `id` ("saved-0"), both by its place in
-// the file, `name`, a `line` for the list (its special weapon, "WA's
-// computer plays it, on level 3" for a computer team (game::computer_team),
-// or "Already in the match"), its `action` ("saved:0", or empty for a team in the match
+// why none could be read: `rows`, a row each in the file's order but for
+// the computer teams (game::computer_team), which the page doesn't list,
+// with its `key` ("t0"), its row's `id` ("saved-0"), both by its place in
+// the file, `name`, a `line` for the list (its special weapon, or "Already
+// in the match"), its `action` ("saved:0", or empty for a team in the match
 // or a full match), whether it is `taken`, `worm_1` to `worm_8`, its
 // `weapon`, its points as the lists show them (`points_text`, "270 pts",
 // game::team_points), and its points and statistics as WA's team info shows

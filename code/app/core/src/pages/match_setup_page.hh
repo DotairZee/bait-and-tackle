@@ -43,18 +43,17 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // none open), `open_name`, `open_colour` ("Red"), `open_worms` ("3"),
 // `fewest_worms` and `most_worms` at either end of them, and
 // `open_handicap` ("None", "-25% energy" or "+25% energy"), and
-// `open_player`, who plays it ("You" or "The bot"), and for the bot's team
-// `open_bot`, `open_difficulty` ("Easy", "Medium" or "Hard"), and
-// `easiest_level` and `hardest_level` at either end. A row's line ends with
-// " · the bot plays on Medium" when the bot plays its team.
+// `open_player`, who plays it ("You", "B&T bot" or "WA's computer"), and for
+// a team the computer plays `open_bot`, with `open_wa` for WA's, `open_difficulty` (the bot's "Easy",
+// "Medium" or "Hard", WA's level "1" to "5"), and `easiest_level` and
+// `hardest_level` at either end. A row's line ends with " · the B&T bot plays
+// on Medium" or " · WA's computer plays on level 3" when the computer plays
+// its team.
 // Between the rounds of an offline match (`rounds`), the rows are read only
 // and none opens: each shows its wins (pages/round_banner.hh, team_wins),
 // and `team_note` the wins the match needs ("First to 2 wins").
-// `computer` plays the teams the player gave the computer (Settings,
-// Match).
-[[nodiscard]] rmlui::PageValues match_teams_values(
-    const game::MatchTeams& teams, std::optional<std::size_t> open, const MatchRounds* rounds = nullptr,
-    game::ComputerPlayer computer = game::ComputerPlayer::BAIT_AND_TACKLE);
+[[nodiscard]] rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optional<std::size_t> open,
+                                                   const MatchRounds* rounds = nullptr);
 
 // The page's values between the rounds of an offline match of `teams`, as
 // the lobby's between an online match's rounds: `between`, `match_over`,
@@ -100,7 +99,7 @@ void show_setup_windows(rmlui::UI& ui, SetupWindow window);
 
 void show_match_setup(rmlui::UI& ui, const game::MatchScheme& scheme);
 void show_match_teams(rmlui::UI& ui, const game::MatchTeams& teams, std::optional<std::size_t> open,
-                      const MatchRounds* rounds, game::ComputerPlayer computer);
+                      const MatchRounds* rounds);
 void show_match_rounds(rmlui::UI& ui, const MatchRounds* rounds, const game::MatchTeams& teams);
 
 // What one of the scheme panel's steppers asks for: the scheme itself

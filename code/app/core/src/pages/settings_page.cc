@@ -87,12 +87,6 @@ constexpr std::string_view DETAIL_ACTION = "settings:match:detail:";
 constexpr std::string_view TAGS_ACTION = "settings:match:see-through-tags:";
 constexpr std::string_view REPLAY_INFO_ACTION = "settings:match:replay-info:";
 constexpr std::string_view DROP_SHADOW_ACTION = "settings:match:drop-shadow:";
-// The Computer player stepper's values.
-constexpr std::string_view WA_COMPUTER_NAME = "WA'S";
-constexpr std::string_view BAIT_AND_TACKLE_COMPUTER_NAME = "BAIT & TACKLE'S";
-// The Computer player stepper's actions.
-constexpr std::string_view WA_COMPUTER_ACTION = "settings:match:computer:wa";
-constexpr std::string_view BAIT_AND_TACKLE_COMPUTER_ACTION = "settings:match:computer:bait-and-tackle";
 
 // The General section's Reset all settings button's action.
 constexpr std::string_view RESET_ACTION = "settings:reset";
@@ -227,10 +221,6 @@ rmlui::PageValues settings_values(const Settings& settings) {
     values.emplace("see_through_tags", settings.match.see_through_tags);
     values.emplace("replay_info", settings.match.replay_info);
     values.emplace("drop_shadow", settings.match.drop_shadow);
-    values.emplace("wa_computer", settings.computer_player == game::ComputerPlayer::WA);
-    values.emplace("computer_player",
-                   std::string(settings.computer_player == game::ComputerPlayer::WA ? WA_COMPUTER_NAME
-                                                                                    : BAIT_AND_TACKLE_COMPUTER_NAME));
     values.emplace("cpu_draws", settings.window.backend == game::DrawBackend::CPU);
     return values;
 }
@@ -425,18 +415,6 @@ std::optional<bool> modern_loading_chosen(std::string_view action) { return swit
 std::optional<bool> in_background_chosen(std::string_view action) { return switched(action, IN_BACKGROUND_ACTION); }
 
 bool reset_pressed(std::string_view action) { return action == RESET_ACTION; }
-
-std::optional<game::ComputerPlayer> computer_player_chosen(std::string_view action) {
-    if (action == WA_COMPUTER_ACTION) {
-        return game::ComputerPlayer::WA;
-    }
-
-    if (action == BAIT_AND_TACKLE_COMPUTER_ACTION) {
-        return game::ComputerPlayer::BAIT_AND_TACKLE;
-    }
-
-    return std::nullopt;
-}
 
 std::optional<game::MatchLook> look_chosen(std::string_view action, const game::MatchLook& now) {
     game::MatchLook look = now;

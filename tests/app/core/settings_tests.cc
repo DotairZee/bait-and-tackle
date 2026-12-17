@@ -72,14 +72,13 @@ TEST_CASE(
     settings.updates = {.check = false, .automatic = true};
     settings.match = {
         .detail = 3, .see_through_tags = false, .replay_info = true, .energy_bars = false, .drop_shadow = false};
-    settings.computer_player = wh::game::ComputerPlayer::WA;
 
     REQUIRE(settings.save(file).has_value());
     CHECK(contents(file) ==
           "[game]\nfolder = \"\"\n\n"
           "[hosting]\nwormnat2 = false\n\n"
-          "[match]\ncomputer_player = \"wa\"\ndetail = 3\ndrop_shadow = false\nenergy_bars = false\nreplay_info = "
-          "true\nsee_through_tags = false\n\n"
+          "[match]\ndetail = 3\ndrop_shadow = false\nenergy_bars = false\nreplay_info = true\nsee_through_tags = "
+          "false\n\n"
           "[player]\nname = \"Skipper\"\n\n"
           "[sound]\ngame_music = 60\ngame_volume = 20\nin_background = true\nui_audio = 40\nui_music = 30\n\n"
           "[ui]\nscale = \"2.5x\"\n\n"
@@ -371,20 +370,15 @@ TEST_CASE("a match's look is WA's defaults with the drop shadow on, also when mi
     CHECK(logs.warnings().size() == warnings);
 }
 
-TEST_CASE("the computer player is the bot until the file says WA's, also when missing or of the wrong kind", "[app]") {
+TEST_CASE("a settings file that still names a computer player loads as any other", "[app]") {
     const TempFolder temp("wh-app-core-tests");
     const std::filesystem::path file = temp.root() / FILE_NAME;
     const CapturedLogs logs;
-    const auto [text, computer, warnings] = GENERATE(
-        std::tuple("", wh::game::ComputerPlayer::BAIT_AND_TACKLE, 0U),
-        std::tuple("[match]\ncomputer_player = \"bait_and_tackle\"\n", wh::game::ComputerPlayer::BAIT_AND_TACKLE, 0U),
-        std::tuple("[match]\ncomputer_player = \"wa\"\n", wh::game::ComputerPlayer::WA, 0U),
-        std::tuple("[match]\ncomputer_player = \"WA\"\n", wh::game::ComputerPlayer::BAIT_AND_TACKLE, 1U),
-        std::tuple("[match]\ncomputer_player = 1\n", wh::game::ComputerPlayer::BAIT_AND_TACKLE, 1U));
-    CAPTURE(text);
-    write(file, text);
-    CHECK(Settings::load(file).computer_player == computer);
-    CHECK(logs.warnings().size() == warnings);
+    // Match setup picks who plays each team; the file's old choice is
+    // passed over.
+    write(file, "[match]\ncomputer_player = \"wa\"\n");
+    CHECK(Settings::load(file) == Settings{});
+    CHECK(logs.warnings().empty());
 }
 
 TEST_CASE("the detail level loads from 0 to the most, and out of range takes the most", "[app]") {

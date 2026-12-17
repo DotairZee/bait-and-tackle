@@ -655,10 +655,11 @@ Played played(std::optional<wh::game::ComputerPlayer> computer, std::span<const 
     SyntheticGame game;
     wh::testing::install_match_files(game);
     LocalChoices chosen = choices(2);
+    // Up gives a team the bot, down WA's computer.
     if (computer) {
-        chosen.computer = *computer;
-        chosen.teams.switch_player(0);
-        chosen.teams.switch_player(1);
+        const auto way = *computer == wh::game::ComputerPlayer::WA ? StepWay::DOWN : StepWay::UP;
+        chosen.teams.step_player(0, way);
+        chosen.teams.step_player(1, way);
     }
     auto match = Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
                               wh::controls::default_bindings());

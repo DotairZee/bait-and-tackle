@@ -201,7 +201,6 @@ std::expected<LocalChoices, std::string> deathmatch_choices(const std::filesyste
     const std::uint32_t seed = deathmatch_seed(random);
     return LocalChoices{.scheme = MatchScheme(intermediate.builtin(), false, bytes),
                         .teams = std::move(teams),
-                        .computer = ComputerPlayer::WA,
                         .map = seeded_map(seed),
                         .rolling_seed = seed,
                         .screen = LocalScreen::DEATHMATCH};

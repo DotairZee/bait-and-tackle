@@ -28,7 +28,6 @@
 #include <variant>
 #include <vector>
 
-using wh::app::computer_player_chosen;
 using wh::app::in_background_chosen;
 using wh::app::look_chosen;
 using wh::app::modern_loading_chosen;
@@ -90,8 +89,6 @@ TEST_CASE(
                                                     {"see_through_tags", false},
                                                     {"replay_info", true},
                                                     {"drop_shadow", true},
-                                                    {"wa_computer", false},
-                                                    {"computer_player", std::string("BAIT & TACKLE'S")},
                                                     {"cpu_draws", false}});
 }
 
@@ -415,22 +412,6 @@ TEST_CASE("no other action, and no detail level out of range, is a look", "[app]
     CHECK_FALSE(look_chosen(action, MatchLook{}));
 }
 
-TEST_CASE("the Computer player stepper picks WA's computer or the bot, and nothing else is a pick", "[app]") {
-    CHECK(computer_player_chosen("settings:match:computer:wa") == wh::game::ComputerPlayer::WA);
-    CHECK(computer_player_chosen("settings:match:computer:bait-and-tackle") ==
-          wh::game::ComputerPlayer::BAIT_AND_TACKLE);
-    const char* action = GENERATE("settings:match:computer:", "settings:match:computer:WA",
-                                  "settings:match:computer:wa:", "settings:match:computer", "");
-    CAPTURE(action);
-    CHECK_FALSE(computer_player_chosen(action));
-
-    Settings settings;
-    settings.computer_player = wh::game::ComputerPlayer::WA;
-    const PageValues values = settings_values(settings);
-    CHECK(values.at("wa_computer") == PageValue{true});
-    CHECK(values.at("computer_player") == PageValue{std::string("WA'S")});
-}
-
 TEST_CASE("the Reset all settings button's press is its action, and no other", "[app]") {
     CHECK(reset_pressed("settings:reset"));
     const char* action =
@@ -506,7 +487,7 @@ TEST_CASE(
     "[app]") {
     const auto [file_name, controls] =
         GENERATE(std::pair("settings-sound.rml", Settings::Sound::VOLUMES.size() + 1),
-                 std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{5}),
+                 std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{4}),
                  std::pair("settings-general.rml", std::size_t{10}));
     CAPTURE(file_name);
     const auto base = wh::sdl::base_folder();

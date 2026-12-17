@@ -32,10 +32,10 @@ enum class BotLevel : std::uint8_t {
 inline constexpr std::int8_t LEAST_HANDICAP = -1;
 inline constexpr std::int8_t MOST_HANDICAP = 1;
 
-// Who plays the teams the player gives the computer in Match setup
-// (Settings, Match): WA's own computer, as WA.exe plays a computer team, or
-// the app's bot. WA's makes them computer teams in the match and its
-// recording; the bot presses a player's keys for them.
+// Who plays a team the player gives the computer in Match setup, chosen
+// team by team: WA's own computer, as WA.exe plays a computer team, or the
+// app's bot. WA's makes it a computer team in the match and its recording;
+// the bot presses a player's keys for it.
 enum class ComputerPlayer : std::uint8_t {
     WA,
     BAIT_AND_TACKLE
@@ -89,20 +89,20 @@ public:
     // the player gave it. A team goes in played by the player, but a saved
     // computer team.
     [[nodiscard]] bool played_by_computer(std::size_t team) const;
-    // Whether WA's computer plays the team whatever the setting: a saved
-    // computer team, at its saved level.
+    // Whether the team is a saved computer team, which WA's computer always
+    // plays, at its saved level.
     [[nodiscard]] bool saved_computer(std::size_t team) const;
-    // Which computer plays the team when `computer` plays the teams the
-    // player gives it; none for the player's team.
-    [[nodiscard]] std::optional<ComputerPlayer> played_by(std::size_t team, ComputerPlayer computer) const;
+    // Which computer plays the team; none for the player's team.
+    [[nodiscard]] std::optional<ComputerPlayer> played_by(std::size_t team) const;
     // Whether the app's bot plays the team, pressing the keys for it on its
     // turns. The match itself never hears of it: to the match and its
     // recording the team is a player's as any other.
-    [[nodiscard]] bool played_by_bot(std::size_t team, ComputerPlayer computer) const;
-    // The computer plays the team from now on, the bot at Medium and WA's
-    // at level 3, or the player does again. A saved computer team stays the
-    // computer's.
-    void switch_player(std::size_t team);
+    [[nodiscard]] bool played_by_bot(std::size_t team) const;
+    // Who plays the team steps round the player, the bot and WA's computer,
+    // up in that order. A team given the computer starts at Medium for the
+    // bot and level 3 for WA's, and keeps the levels chosen while a
+    // computer plays it. A saved computer team stays WA's.
+    void step_player(std::size_t team, match_setup::StepWay way);
     // How lethal the bot plays the team: Medium for a team the player plays.
     [[nodiscard]] BotLevel bot_level(std::size_t team) const;
     // Easy, Medium and Hard, without going round.
@@ -113,15 +113,17 @@ public:
     // 1 to 5, without going round; a saved computer team's stays.
     void step_cpu_level(std::size_t team, match_setup::StepWay way);
 
-    // The teams as the match takes them when `computer` plays the teams
-    // the player gives it: WA's makes each a computer team at its level.
-    [[nodiscard]] std::vector<match_setup::LiveTeam> live_teams(ComputerPlayer computer) const;
+    // The teams as the match takes them: each one WA's computer plays is a
+    // computer team at its level.
+    [[nodiscard]] std::vector<match_setup::LiveTeam> live_teams() const;
 
     bool operator==(const MatchTeams&) const = default;
 
 private:
-    // The levels the player chose for a team they gave the computer.
+    // Which computer the player gave a team, and the levels they chose for
+    // it.
     struct Computer {
+        ComputerPlayer player = ComputerPlayer::BAIT_AND_TACKLE;
         BotLevel bot = BotLevel::MEDIUM;
         std::int8_t cpu_level = FIRST_CPU_LEVEL;
 
@@ -129,8 +131,8 @@ private:
     };
 
     std::vector<match_setup::LiveTeam> teams_;
-    // One for each of teams_, in its order: the computer's levels, if the
-    // player gave it the team.
+    // One for each of teams_, in its order: the computer the player gave the
+    // team and its levels, if they gave it one.
     std::vector<std::optional<Computer>> computers_;
 };
 
