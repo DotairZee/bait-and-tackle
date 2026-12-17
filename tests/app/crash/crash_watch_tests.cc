@@ -31,7 +31,7 @@ std::string read(const std::filesystem::path& file) {
 // A user folder with this run's log, as the app has once its log has
 // started, and the watch's options for it.
 struct Watched {
-    Watched() { std::ofstream(log) << "the log's first line\n"; }
+    Watched() { std::ofstream(log, std::ios::binary) << "the log's first line\n"; }
 
     [[nodiscard]] wh::crash::CrashWatchOptions options(std::int32_t hang_after_ms = 0) const {
         return {.log = log,
