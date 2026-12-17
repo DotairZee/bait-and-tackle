@@ -851,7 +851,7 @@ TEST_CASE("a blow's plan is the box it reaches beside the worm and the damage th
     CHECK(right[CLOSE_BOTTOM] == 15);
     CHECK(right[CLOSE_X] == 50 * PIXEL);
     CHECK(right[CLOSE_Y] == 90 * PIXEL);
-    CHECK(right[CLOSE_FACING] == 1);
+    CHECK(right[CLOSE_FACING_WAY] == 1);
     CHECK(right[CLOSE_SPOT] == -1);
     const PlanDamage hurt = push_damage(match, block, range.me, 50 * PIXEL, 90 * PIXEL,
                                         PushBox{.left = 0, .top = -162, .right = 20}, 30, 1);
@@ -863,7 +863,7 @@ TEST_CASE("a blow's plan is the box it reaches beside the worm and the damage th
         close_plan(match, block, range.me, Weapon::FIRE_PUNCH, 50 * PIXEL, 90 * PIXEL, -162, 30, -1);
     CHECK(left[CLOSE_LEFT] == -20);
     CHECK(left[CLOSE_RIGHT] == 0);
-    CHECK(left[CLOSE_FACING] == -1);
+    CHECK(left[CLOSE_FACING_WAY] == -1);
     CHECK(left[PLAN_ENEMY_DAMAGE] == 0);
 }
 

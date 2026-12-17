@@ -299,7 +299,7 @@ std::optional<ComputerPlan> plan_throw(const MatchState& match, const ComputerBl
         quotient(wrapping_add(wrapping_abs(pixel_x - straight_x), wrapping_abs(pixel_y - straight_y)), flown);
 
     ComputerPlan plan{};
-    plan[PLAN_WEAPON] = static_cast<std::int32_t>(std::to_underlying(weapon));
+    plan[PLAN_WEAPON] = std::to_underlying(weapon);
     plan[PLAN_WEAPON_DEF] = plan[PLAN_WEAPON];
     plan[PLAN_KIND] = static_cast<std::int32_t>(PlanKind::THROWN);
     plan[PLAN_SIZE] = aim.radius;

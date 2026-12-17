@@ -184,7 +184,7 @@ void try_spot(ThrowSearchFrame& frame, Computer& computer, MatchState& match) {
 ThrowSearchFrame throw_search(const MatchState& match, Computer& computer, Weapon weapon, PlanInto into) {
     const WeaponDef& definition = weapon_def(match.setup, weapon);
     plan_into(computer, into)[PLAN_KIND] = 0;
-    ThrowSearchFrame frame{.weapon = static_cast<std::int32_t>(std::to_underlying(weapon)), .into = into};
+    ThrowSearchFrame frame{.weapon = std::to_underlying(weapon), .into = into};
     const ShotConfig& shot = weapon_settings<LaunchSettings>(definition).shots.first_shot;
     if (weapon_traits(definition).shows_fuse != 0) {
         frame.first_time = SHORTEST_FUSE;

@@ -191,7 +191,7 @@ std::optional<ComputerPlan> placed_plan(const MatchState& match, const ComputerB
     }
 
     ComputerPlan plan{};
-    plan[PLAN_WEAPON] = static_cast<std::int32_t>(std::to_underlying(weapon));
+    plan[PLAN_WEAPON] = std::to_underlying(weapon);
     plan[PLAN_WEAPON_DEF] = plan[PLAN_WEAPON];
     plan[PLAN_KIND] = static_cast<std::int32_t>(PlanKind::PLACED);
     plan[PLAN_SIZE] = aim.size;
@@ -211,7 +211,7 @@ std::optional<ComputerPlan> placed_plan(const MatchState& match, const ComputerB
 
 PlacedSearchFrame placed_search(Computer& computer, Weapon weapon, PlanInto into) {
     plan_into(computer, into)[PLAN_KIND] = 0;
-    return PlacedSearchFrame{.weapon = static_cast<std::int32_t>(std::to_underlying(weapon)), .into = into};
+    return PlacedSearchFrame{.weapon = std::to_underlying(weapon), .into = into};
 }
 
 // The search, with no pause of its own: the best spot, then the route

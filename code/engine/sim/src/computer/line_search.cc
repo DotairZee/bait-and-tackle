@@ -133,7 +133,7 @@ std::optional<ComputerPlan> plan_line(const MatchState& match, const ComputerBlo
     }
 
     ComputerPlan plan{};
-    plan[PLAN_WEAPON] = static_cast<std::int32_t>(std::to_underlying(weapon));
+    plan[PLAN_WEAPON] = std::to_underlying(weapon);
     plan[PLAN_WEAPON_DEF] = plan[PLAN_WEAPON];
     plan[PLAN_KIND] = static_cast<std::int32_t>(PlanKind::LINE);
     plan[PLAN_SIZE] = shot.radius;
@@ -157,7 +157,7 @@ std::optional<ComputerPlan> plan_line(const MatchState& match, const ComputerBlo
 
 LineSearchFrame line_search(Computer& computer, Weapon weapon, PlanInto into) {
     plan_into(computer, into)[PLAN_KIND] = 0;
-    return LineSearchFrame{.weapon = static_cast<std::int32_t>(std::to_underlying(weapon)), .into = into};
+    return LineSearchFrame{.weapon = std::to_underlying(weapon), .into = into};
 }
 
 namespace {

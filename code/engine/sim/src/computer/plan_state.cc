@@ -119,7 +119,7 @@ void backflip(ComputerBlock& block) {
 void teleport_to(const MatchState& match, ComputerBlock& block, std::int32_t x, std::int32_t y) {
     block.target_y = y >> 16;
     block.target_x = x >> 16;
-    block.plan[PLAN_WEAPON] = static_cast<std::int32_t>(std::to_underlying(Weapon::TELEPORT));
+    block.plan[PLAN_WEAPON] = std::to_underlying(Weapon::TELEPORT);
     if (match.settings.logic_version >= TARGET_WORD_VERSION) {
         block.target_word = 1;
     } else if (match.setup.team_state_rule == 0) {

@@ -184,7 +184,7 @@ void gather_weapons(std::vector<WeaponDraw>& draws, const MatchState& match, std
         // no list here repeats one or is that long.
         const std::int32_t weight = wrapping_mul(count + 1, weapon_def(match.setup, weapon).computer_weight);
         if (weight > 0) {
-            draws.push_back({.weapon = static_cast<std::int32_t>(std::to_underlying(weapon)), .weight = weight});
+            draws.push_back({.weapon = std::to_underlying(weapon), .weight = weight});
         }
     }
 }

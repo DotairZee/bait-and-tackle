@@ -378,7 +378,7 @@ void close_blow(ComputerBlock& block, MatchState& match) {
 // State CLOSE_FACING: while the worm can act, it turns toward the enemy,
 // then strikes.
 void close_facing(ComputerBlock& block, MatchState& match) {
-    if (!stands(block, match) || turning(block, CLOSE_FACING)) {
+    if (!stands(block, match) || turning(block, CLOSE_FACING_WAY)) {
         return;
     }
 

@@ -5,6 +5,7 @@
 
 #include <wh/utils/utf8.hh>
 
+#include <algorithm>
 #include <array>
 #include <chrono>  // NOLINT(portability-restrict-system-includes): a file's date, shown to the player
 #include <cstddef>
@@ -12,6 +13,8 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -55,9 +58,18 @@ std::optional<LocalTime> written_at(const std::filesystem::path& file) {
     return local_time_of(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now() + since));
 }
 
+// The text's bytes, each char taken as the byte it holds.
+std::vector<std::uint8_t> text_bytes(std::string_view text) {
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(text.size());
+    std::ranges::transform(text, std::back_inserter(bytes), [](char c) { return static_cast<std::uint8_t>(c); });
+    return bytes;
+}
+
 std::vector<std::uint8_t> file_bytes(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    return text_bytes(text);
 }
 
 bool unreserved(char each) {
@@ -113,7 +125,7 @@ std::expected<std::filesystem::path, std::string> make_report(const ReportOption
         about += std::format("{}: {}\n", name, part.written);
     }
 
-    entries.push_back({.name = std::string(ABOUT_FILE), .bytes = {about.begin(), about.end()}});
+    entries.push_back({.name = std::string(ABOUT_FILE), .bytes = text_bytes(about)});
     const auto zip = zip_bytes(entries, options.now);
     if (!zip) {
         return std::unexpected(zip.error());

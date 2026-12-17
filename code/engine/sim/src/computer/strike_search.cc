@@ -159,7 +159,7 @@ std::optional<ComputerPlan> strike_plan(MatchState& match, const ComputerBlock& 
     // WA.exe keeps the line the wind slants as the plane's start, with the
     // wind or without.
     ComputerPlan plan{};
-    plan[PLAN_WEAPON] = static_cast<std::int32_t>(std::to_underlying(weapon));
+    plan[PLAN_WEAPON] = std::to_underlying(weapon);
     plan[PLAN_WEAPON_DEF] = plan[PLAN_WEAPON];
     plan[PLAN_KIND] = static_cast<std::int32_t>(PlanKind::TARGETED);
     plan[PLAN_SIZE] = aim.size;
@@ -183,7 +183,7 @@ std::optional<ComputerPlan> strike_plan(MatchState& match, const ComputerBlock& 
 
 StrikeSearchFrame strike_search(Computer& computer, Weapon weapon, PlanInto into) {
     plan_into(computer, into)[PLAN_KIND] = 0;
-    return StrikeSearchFrame{.weapon = static_cast<std::int32_t>(std::to_underlying(weapon)), .into = into};
+    return StrikeSearchFrame{.weapon = std::to_underlying(weapon), .into = into};
 }
 
 namespace {

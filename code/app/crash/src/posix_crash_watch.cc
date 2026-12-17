@@ -336,15 +336,15 @@ void install_handlers() {
     struct sigaction crashed{};
     crashed.sa_handler = on_crash_signal;
     crashed.sa_flags = static_cast<int>(SA_ONSTACK | SA_RESETHAND);
-    ::sigemptyset(&crashed.sa_mask);
+    sigemptyset(&crashed.sa_mask);  // a macro on macOS, so not ::sigemptyset
     for (const int signal : CRASH_SIGNALS) {
         ::sigaction(signal, &crashed, nullptr);
     }
 
     struct sigaction hung{};
     hung.sa_handler = on_hang_signal;
-    hung.sa_flags = static_cast<int>(SA_ONSTACK | SA_RESTART);
-    ::sigemptyset(&hung.sa_mask);
+    hung.sa_flags = SA_ONSTACK | SA_RESTART;
+    sigemptyset(&hung.sa_mask);
     ::sigaction(HANG_SIGNAL, &hung, nullptr);
     std::set_terminate(on_terminate);
 }

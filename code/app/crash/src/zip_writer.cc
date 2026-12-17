@@ -68,7 +68,10 @@ private:
         return std::unexpected("zlib couldn't start");
     }
 
-    std::vector<std::uint8_t> packed(deflateBound(&stream, static_cast<uLong>(bytes.size())));
+    // uLong is size_t on 64-bit Linux and narrower on Windows: name the size
+    // first, so GCC sees no useless cast and MSVC no narrowing.
+    const std::size_t size = bytes.size();
+    std::vector<std::uint8_t> packed(deflateBound(&stream, static_cast<uLong>(size)));
     // zlib reads the input through a pointer to non-const bytes it never writes.
     stream.next_in = const_cast<Bytef*>(bytes.data());  // NOLINT(cppcoreguidelines-pro-type-const-cast): see above
     stream.avail_in = static_cast<uInt>(bytes.size());

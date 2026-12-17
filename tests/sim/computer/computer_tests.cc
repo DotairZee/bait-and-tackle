@@ -760,7 +760,7 @@ TEST_CASE("a close-combat weapon is chosen, and the worm faces the enemy and str
     CHECK(in_hand.block().command == 0);
 
     Fresh facing(ComputerState::CLOSE_FACING);
-    facing.block().plan[CLOSE_FACING] = 1;
+    facing.block().plan[CLOSE_FACING_WAY] = 1;
     facing.step();
     CHECK(facing.block().command == 103);
     facing.step();

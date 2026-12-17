@@ -219,16 +219,17 @@ TEST_CASE("basic training's lessons pass only when their script ends the round, 
     CHECK_FALSE(counted.stage.has_value());
 
     counted = count_training(file, 0, 3, timed(EndState::ENDED_BY_SCRIPT, 1));
-    CHECK(counted.stage == std::optional<std::int8_t>(1));
+    CHECK(counted.stage == std::optional<std::int8_t>(std::int8_t{1}));
     CHECK(stage == 1);
     // Passed again, it stays.
     CHECK_FALSE(count_training(file, 0, 3, timed(EndState::ENDED_BY_SCRIPT, 1)).stage.has_value());
 
-    CHECK(count_training(file, 0, 6, timed(EndState::ENDED_BY_SCRIPT, 1)).stage == std::optional<std::int8_t>(2));
+    CHECK(count_training(file, 0, 6, timed(EndState::ENDED_BY_SCRIPT, 1)).stage ==
+          std::optional<std::int8_t>(std::int8_t{2}));
     CHECK(stage == 2);
 
     counted = count_training(file, 0, 9, timed(EndState::ENDED_BY_SCRIPT, 1));
-    CHECK(counted.stage == std::optional<std::int8_t>(3));
+    CHECK(counted.stage == std::optional<std::int8_t>(std::int8_t{3}));
     CHECK(counted.unlocked == TeamUnlock::BLOOD);
     CHECK(counted.medal == Medal::NONE);
     CHECK(stage == 3);

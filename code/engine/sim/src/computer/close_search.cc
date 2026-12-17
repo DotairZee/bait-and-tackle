@@ -67,7 +67,7 @@ ComputerPlan close_plan(const MatchState& match, const ComputerBlock& block, Obj
     const PushBox box =
         facing < 0 ? PushBox{.left = -REACH, .top = top, .right = 0} : PushBox{.left = 0, .top = top, .right = REACH};
     ComputerPlan plan{};
-    plan[PLAN_WEAPON] = static_cast<std::int32_t>(std::to_underlying(weapon));
+    plan[PLAN_WEAPON] = std::to_underlying(weapon);
     plan[PLAN_WEAPON_DEF] = plan[PLAN_WEAPON];
     plan[PLAN_KIND] = static_cast<std::int32_t>(PlanKind::CLOSE);
     plan[CLOSE_LEFT] = box.left;
@@ -76,7 +76,7 @@ ComputerPlan close_plan(const MatchState& match, const ComputerBlock& block, Obj
     plan[CLOSE_BOTTOM] = BOTTOM;
     plan[CLOSE_X] = x;
     plan[CLOSE_Y] = y;
-    plan[CLOSE_FACING] = facing;
+    plan[CLOSE_FACING_WAY] = facing;
     plan[CLOSE_SPOT] = -1;
     const PlanDamage hurt = push_damage(match, block, worm, x, y, box, damage, facing);
     plan[PLAN_ENEMY_DAMAGE] = hurt.enemy;
@@ -86,7 +86,7 @@ ComputerPlan close_plan(const MatchState& match, const ComputerBlock& block, Obj
 
 CloseSearchFrame close_search(Computer& computer, Weapon weapon, PlanInto into) {
     plan_into(computer, into)[PLAN_KIND] = 0;
-    return CloseSearchFrame{.weapon = static_cast<std::int32_t>(std::to_underlying(weapon)), .into = into};
+    return CloseSearchFrame{.weapon = std::to_underlying(weapon), .into = into};
 }
 
 namespace {
