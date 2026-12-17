@@ -70,6 +70,10 @@ template <typename Frame>
 // it gives 1, the decision's own answer, or calls a search that pauses.
 [[nodiscard]] Flowed plan_step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery);
 
+// State CARRY_OUT's work (carry_out.cc), in the same way: it may find the
+// worm's spots and search again before it walks.
+[[nodiscard]] Flowed carry_out_step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery);
+
 // Where a weapon's search puts its plan.
 [[nodiscard]] inline ComputerPlan& plan_into(Computer& computer, PlanInto into) {
     return into == PlanInto::PLAN ? computer.block.plan : computer.run.candidate;

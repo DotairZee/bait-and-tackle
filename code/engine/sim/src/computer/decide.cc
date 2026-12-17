@@ -132,11 +132,14 @@ std::int32_t refresh(Computer& computer, MatchState& match) {
 }  // namespace
 
 // The decision gives -1 when the computer gives up, 0 when it waits this
-// frame, else 1. After each change of state it waits ten frames. State
-// PLAN's work may pause in its searches, and goes on from there.
+// frame, else 1. After each change of state it waits ten frames. The work
+// of states PLAN and CARRY_OUT may pause in their searches, and goes on from
+// there.
 Flowed step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery) {
     if (frame.at != 0) {
-        return plan_step(frame, computer, delivery);
+        return computer.block.state == static_cast<std::int32_t>(ComputerState::CARRY_OUT)
+                   ? carry_out_step(frame, computer, delivery)
+                   : plan_step(frame, computer, delivery);
     }
 
     MatchState& match = delivery.context();
@@ -178,6 +181,8 @@ Flowed step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery) {
         break;
     case ComputerState::PLAN:
         return plan_step(frame, computer, delivery);
+    case ComputerState::CARRY_OUT:
+        return carry_out_step(frame, computer, delivery);
     case ComputerState::NEXT_WORM:
         press_next_worm(block);
         break;

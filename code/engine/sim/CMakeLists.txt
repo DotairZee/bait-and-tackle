@@ -161,6 +161,7 @@ add_library(wh-sim STATIC
     src/checksum/sync_hash.cc
     src/checksum/sync_stream.cc
     src/checksum/sync_stream_reader.cc
+    src/computer/carry_out.cc
     src/computer/close_search.cc
     src/computer/computer.cc
     src/computer/computer.hh

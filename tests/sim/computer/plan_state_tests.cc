@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The computer's PLAN state: running from danger, climbing out of rising
 // water, carrying out a plan or searching for one, and the search for a
-// high place to teleport to.
+// high place to teleport to. Then its CARRY_OUT state, which walks to the
+// plan's spot.
 #include <computer/places.hh>
 #include <computer/plans.hh>
 #include <computer/states.hh>
@@ -93,6 +94,7 @@ struct Field {
         block.worm_answer[1] = 1;
         block.team_answer[3] = 1;  // the team may choose its weapon
         block.game_answer[4] = 60000;
+        block.game_answer[8] = 1;  // the turn's worm
     }
 
     void ammo(Weapon weapon, std::int32_t count) {
@@ -101,14 +103,18 @@ struct Field {
 
     ComputerBlock& block() { return computer.block; }
 
-    // Runs the state's work to its end, each search it calls with it,
-    // counting the pauses.
-    void plan() {
+    // Runs a state's work to its end, each search it calls with it,
+    // counting the pauses. After a search the decision goes on from where
+    // it stood.
+    template <typename Work>
+    void drive(Work work) {
         DecideFrame frame{};
         pauses = 0;
         for (;;) {
             Flowed flowed{};
-            world.with_delivery([&](MatchDelivery& delivery) { flowed = plan_step(frame, computer, delivery); });
+            world.with_delivery([&](MatchDelivery& delivery) {
+                flowed = frame.at == 0 ? work(frame, computer, delivery) : step(frame, computer, delivery);
+            });
             REQUIRE(flowed.flow != Flow::PAUSE);
             if (flowed.flow == Flow::RETURN) {
                 CHECK(flowed.value == 1);
@@ -121,6 +127,17 @@ struct Field {
                 pauses += paused ? 1 : 0;
             }
         }
+    }
+
+    void plan() { drive(plan_step); }
+
+    void carry_out() { drive(carry_out_step); }
+
+    // Where a state's walk leads: the state after the walk, or the state
+    // itself when the walk is empty.
+    [[nodiscard]] std::int32_t walks_on_to() {
+        const ComputerBlock& block = computer.block;
+        return block.state == state_of(ComputerState::WALK) ? block.next_state : block.state;
     }
 
     // Runs the high place search alone: what it gave.
@@ -523,4 +540,118 @@ TEST_CASE("for a new worm, the computer searches for a shot and carries it out o
             CHECK(field.block().state == state_of(now ? ComputerState::CARRY_OUT : ComputerState::NEXT_WORM));
         }
     }
+}
+
+TEST_CASE("the computer carries out a plan made for another worm by selecting that worm first", "[computer]") {
+    Field field;
+    ComputerBlock& block = field.block();
+    block.state = state_of(ComputerState::CARRY_OUT);
+    block.plan[PLAN_WORM] = 2;
+    block.plan[PLAN_KIND] = 1;
+    field.carry_out();
+    CHECK(block.state == state_of(ComputerState::NEXT_WORM));
+    CHECK(block.next_state == state_of(ComputerState::CARRY_OUT));
+    CHECK(block.wait_frames == 10);
+    CHECK(block.state_counter == 0);
+}
+
+TEST_CASE("the computer walks to its plan's spot and on to the state that fires its kind of weapon", "[computer]") {
+    struct Kind {
+        PlanKind kind;
+        std::size_t spot_word;
+        ComputerState then;
+    };
+
+    for (const Kind kind : {Kind{PlanKind::PLACED, PLACED_SPOT, ComputerState::PLACE_WEAPON},
+                            Kind{PlanKind::LINE, LINE_SPOT, ComputerState::AIM_LINE},
+                            Kind{PlanKind::THROWN, THROW_SPOT, ComputerState::PREPARE_SHOT},
+                            Kind{PlanKind::TARGETED, TARGETED_SPOT, ComputerState::AIM_STRIKE},
+                            Kind{PlanKind::CLOSE, CLOSE_SPOT, ComputerState::CLOSE_BLOW}}) {
+        Field field;
+        ComputerBlock& block = field.block();
+        block.state = state_of(ComputerState::CARRY_OUT);
+        block.plan[PLAN_WORM] = 1;
+        block.route_worm = 1;
+        block.plan[PLAN_KIND] = static_cast<std::int32_t>(kind.kind);
+        block.plan[kind.spot_word] = 1;
+        block.spots[1] = ComputerSpot{.x = 30, .y = 99, .walk = 0};
+        field.carry_out();
+        CHECK(block.state == state_of(kind.then));
+        CHECK(block.state_counter == 0);
+    }
+
+    // With no plan it starts again.
+    Field field;
+    ComputerBlock& block = field.block();
+    block.state = state_of(ComputerState::CARRY_OUT);
+    block.plan[PLAN_WORM] = 1;
+    block.route_worm = 1;
+    field.carry_out();
+    CHECK(block.state == state_of(ComputerState::START));
+    CHECK(block.wait_frames == 10);
+}
+
+TEST_CASE("back at its plan's worm, the computer arms the lock, then finds its spots and plans again", "[computer]") {
+    Field field;
+    field.world.place_worm(2, 1, 40, 99);
+    field.ammo(Weapon::DYNAMITE, 1);
+    ComputerBlock& block = field.block();
+    block.worm_answer[15] = 21;
+    block.game_answer[4] = 10000;
+    field.plan();
+    REQUIRE(block.state == state_of(ComputerState::CARRY_OUT));
+    REQUIRE(block.plan[PLAN_KIND] == static_cast<std::int32_t>(PlanKind::PLACED));
+    const ComputerPlan made = block.plan;
+
+    // Planning for another worm in between moved its spots on.
+    block.route_worm = 2;
+    block.state_counter = 0;
+    block.random = 7;
+    block.spot_count = 0;
+    field.carry_out();
+    CHECK(block.state == state_of(ComputerState::CARRY_OUT));
+    CHECK(block.state_counter == 1);
+    CHECK(block.wait_frames == 50);
+    CHECK(block.route_worm == 2);
+
+    // Its spots found again and the search run again from the plan's
+    // generator, it makes the same plan and walks to set it down.
+    field.carry_out();
+    CHECK(block.route_worm == 1);
+    CHECK(block.spot_count > 0);
+    CHECK(block.plan == made);
+    CHECK(field.walks_on_to() == state_of(ComputerState::PLACE_WEAPON));
+    CHECK(field.pauses > 0);
+}
+
+TEST_CASE("back at its plan's worm, the computer gives up with nowhere to go and starts again with no plan",
+          "[computer]") {
+    // Nowhere to go: the worm is not standing.
+    Field stuck;
+    ComputerBlock& block = stuck.block();
+    block.state = state_of(ComputerState::CARRY_OUT);
+    block.plan[PLAN_WORM] = 1;
+    block.plan[PLAN_KIND] = 1;
+    block.route_worm = 2;
+    stuck.world.entity(stuck.me).state = 0;
+    stuck.carry_out();
+    CHECK(block.route_worm == 1);
+    CHECK(block.state == state_of(ComputerState::NEXT_WORM));
+    CHECK(block.next_state == state_of(ComputerState::GIVE_UP));
+    CHECK(block.plan[PLAN_KIND] == 1);
+
+    // No shot found again: it starts again, the generator the plan's.
+    Field unarmed;
+    ComputerBlock& again = unarmed.block();
+    again.state = state_of(ComputerState::CARRY_OUT);
+    again.plan[PLAN_WORM] = 1;
+    again.plan[PLAN_KIND] = 1;
+    again.plan[PLAN_RANDOM] = 3;
+    again.route_worm = 2;
+    again.team_answer[3] = 0;
+    unarmed.carry_out();
+    CHECK(again.route_worm == 1);
+    CHECK(again.plan[PLAN_KIND] == 0);
+    CHECK(again.random == 3);
+    CHECK(again.state == state_of(ComputerState::START));
 }

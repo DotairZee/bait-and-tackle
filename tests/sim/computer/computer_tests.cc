@@ -484,7 +484,7 @@ TEST_CASE("a computer in a state not yet ported notes it", "[computer]") {
     TestMatch match({1});
     const ObjectId id = computer_turn(match);
     Computer& computer = match.state.objects.get<Computer>(id);
-    computer.block.state = 125;
+    computer.block.state = 108;
     computer.block.wait_frames = 0;
     frame(match, id);
     CHECK(noted(match.state, "a computer player's decision"));
@@ -549,6 +549,13 @@ TEST_CASE("each frame the computer's state takes its step", "[computer]") {
     Fresh target(ComputerState::TARGET);
     frame(target.match, target.id);
     CHECK(target.block().state == static_cast<std::int32_t>(ComputerState::TARGET_CHOSEN));
+
+    // A plan made for another worm: that worm is selected first.
+    Fresh carry_out(ComputerState::CARRY_OUT);
+    carry_out.block().plan[0] = 2;
+    frame(carry_out.match, carry_out.id);
+    CHECK(carry_out.block().state == static_cast<std::int32_t>(ComputerState::NEXT_WORM));
+    CHECK(carry_out.block().next_state == static_cast<std::int32_t>(ComputerState::CARRY_OUT));
 
     Fresh next(ComputerState::NEXT_WORM);
     next.block().next_state = static_cast<std::int32_t>(ComputerState::GIVE_UP);

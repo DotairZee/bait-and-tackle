@@ -19,8 +19,12 @@ enum class ComputerState : std::int32_t {
     CHARGE = 105,         // it holds fire until the power is reached
     SHOT = 106,           // the shot is fired
     WAIT_STILL = 107,     // until its worm stands still
+    AIM_LINE = 108,       // a straight shot's aim strays by its skill
+    PLACE_WEAPON = 111,   // it sets a placed weapon down
+    AIM_STRIKE = 114,     // a strike's target strays by its skill
     TARGET = 117,         // it chooses its weapon and the cursor's target
     TARGET_CHOSEN = 118,
+    CLOSE_BLOW = 120,     // it strikes a close-combat blow
     PLAN = 123,           // it decides what to do
     NEXT_WORM = 124,      // it presses the worm select key
     CARRY_OUT = 125,      // it carries out its plan
