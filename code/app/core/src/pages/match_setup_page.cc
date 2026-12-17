@@ -46,11 +46,13 @@ constexpr std::string_view ABOUT = "about";
 constexpr std::string_view AUTO_NAVIGATION = "auto";
 // The pages' class while a team is open.
 constexpr std::string_view TEAM_OPEN_CLASS = "team-open";
-// Who plays a team: the player at the machine, or the app's bot, which
-// presses the keys for it on its turns.
+// Who plays a team: the player at the machine, the app's bot, which
+// presses the keys for it on its turns, or WA's computer.
 constexpr std::string_view OWN_PLAYER = "You";
 constexpr std::string_view BOT_PLAYER = "The bot";
+constexpr std::string_view WA_PLAYER = "WA's computer";
 constexpr std::string_view BOT_LINE = " · the bot plays on ";
+constexpr std::string_view WA_LINE = " · WA's computer plays on level ";
 // How lethal the bot plays a team, by game::BotLevel.
 constexpr std::array<std::string_view, 3> BOT_LEVELS{"Easy", "Medium", "Hard"};
 
@@ -229,11 +231,18 @@ std::string team_name(const assets::Team& team) { return name_text(team.name); }
 namespace {
 
 // The end of a row's line for who plays its team: " · the bot plays on
-// Medium", or nothing for the player.
-std::string bot_line(const game::MatchTeams& teams, std::size_t team) {
-    return teams.played_by_bot(team)
-               ? std::format("{}{}", BOT_LINE, BOT_LEVELS.at(static_cast<std::size_t>(teams.bot_level(team))))
-               : std::string();
+// Medium", " · WA's computer plays on level 3", or nothing for the player.
+std::string computer_line(const game::MatchTeams& teams, std::size_t team, game::ComputerPlayer computer) {
+    const std::optional<game::ComputerPlayer> player = teams.played_by(team, computer);
+    if (player == game::ComputerPlayer::WA) {
+        return std::format("{}{}", WA_LINE, teams.cpu_level(team));
+    }
+
+    if (player == game::ComputerPlayer::BAIT_AND_TACKLE) {
+        return std::format("{}{}", BOT_LINE, BOT_LEVELS.at(static_cast<std::size_t>(teams.bot_level(team))));
+    }
+
+    return {};
 }
 
 }  // namespace
@@ -241,7 +250,7 @@ std::string bot_line(const game::MatchTeams& teams, std::size_t team) {
 std::string team_row_id(std::size_t team) { return std::format("{}{}", TEAM_ROW_ID, team); }
 
 rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optional<std::size_t> open,
-                                     const MatchRounds* rounds) {
+                                     const MatchRounds* rounds, game::ComputerPlayer computer) {
     const auto in = teams.teams();
     // The open team's place, read once as a plain number: GCC 16 takes later
     // reads of the optional, past the calls between, for ones that may be
@@ -260,13 +269,14 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
     for (std::size_t row = 0; row < in.size(); ++row) {
         const match_setup::LiveTeam& team = in[row];
         const bool last = row + 1 == in.size() && teams.full();
-        rmlui::PageFields fields{{"name", team_name(team.team)},
-                                 {"line", std::format("{} · {}{}", worms_text(team.worm_count),
-                                                      handicap_line(team.handicap), bot_line(teams, row))},
-                                 {"colour", std::format("team-{}", team.alliance)},
-                                 {"action", rounds != nullptr ? std::string() : team_open_action(row)},
-                                 {"open", shown && place == row},
-                                 {"down", last ? past_rows : std::string(AUTO_NAVIGATION)}};
+        rmlui::PageFields fields{
+            {"name", team_name(team.team)},
+            {"line", std::format("{} · {}{}", worms_text(team.worm_count), handicap_line(team.handicap),
+                                 computer_line(teams, row, computer))},
+            {"colour", std::format("team-{}", team.alliance)},
+            {"action", rounds != nullptr ? std::string() : team_open_action(row)},
+            {"open", shown && place == row},
+            {"down", last ? past_rows : std::string(AUTO_NAVIGATION)}};
         fields.merge(
             team_wins(rounds != nullptr ? &rounds->played : nullptr, rounds != nullptr ? &round_rows[row] : nullptr));
         rows.push_back(std::move(fields));
@@ -302,21 +312,32 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         values["fewest_worms"] = team.worm_count <= 1;
         values["most_worms"] = team.worm_count >= game::MOST_WORMS;
         values["open_handicap"] = std::string(handicap_text(team.handicap));
-        values["open_player"] = std::string(teams.played_by_bot(place) ? BOT_PLAYER : OWN_PLAYER);
-        const game::BotLevel level = teams.bot_level(place);
-        values["open_bot"] = teams.played_by_bot(place);
-        values["open_difficulty"] = std::string(BOT_LEVELS.at(static_cast<std::size_t>(level)));
-        values["easiest_level"] = level == game::BotLevel::EASY;
-        values["hardest_level"] = level == game::BotLevel::HARD;
+        const std::optional<game::ComputerPlayer> player = teams.played_by(place, computer);
+        values["open_bot"] = player.has_value();
+        if (player == game::ComputerPlayer::WA) {
+            // A saved computer team's level is its own: neither way steps it.
+            const std::int8_t level = teams.cpu_level(place);
+            const bool fixed = teams.saved_computer(place);
+            values["open_player"] = std::string(WA_PLAYER);
+            values["open_difficulty"] = std::to_string(level);
+            values["easiest_level"] = fixed || level <= game::LEAST_CPU_LEVEL;
+            values["hardest_level"] = fixed || level >= game::MOST_CPU_LEVEL;
+        } else {
+            const game::BotLevel level = teams.bot_level(place);
+            values["open_player"] = std::string(player ? BOT_PLAYER : OWN_PLAYER);
+            values["open_difficulty"] = std::string(BOT_LEVELS.at(static_cast<std::size_t>(level)));
+            values["easiest_level"] = level == game::BotLevel::EASY;
+            values["hardest_level"] = level == game::BotLevel::HARD;
+        }
     }
 
     return values;
 }
 
 void show_match_teams(rmlui::UI& ui, const game::MatchTeams& teams, std::optional<std::size_t> open,
-                      const MatchRounds* rounds) {
+                      const MatchRounds* rounds, game::ComputerPlayer computer) {
     ui.set_page_class(TEAM_OPEN_CLASS, rounds == nullptr && open.has_value() && *open < teams.teams().size());
-    for (const auto& [name, value] : match_teams_values(teams, open, rounds)) {
+    for (const auto& [name, value] : match_teams_values(teams, open, rounds, computer)) {
         if (const auto set = ui.set_value(MATCH_SETUP_MODEL, name, value); !set) {
             spdlog::error("Match setup can't show {}: {}", name, set.error());
         }

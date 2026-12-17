@@ -50,15 +50,20 @@ const PageFields& row(const PageValues& values, std::size_t at) { return std::ge
 
 }  // namespace
 
-TEST_CASE("Add a team lists the saved teams with their worms and their weapon, and no computer team", "[app]") {
+TEST_CASE("Add a team lists the saved teams with their worms and their weapon, a computer team with its level",
+          "[app]") {
     const std::vector<Team> saved{saved_team("CPU 1", 3, wh::assets::TeamWeapon::SUPER_SHEEP),
                                   saved_team("1-UP", 0, wh::assets::TeamWeapon::FLAME_THROWER),
                                   saved_team("CPU 2", wh::assets::MAX_CPU_LEVEL, wh::assets::TeamWeapon::MOLE_BOMB),
                                   saved_team("2-UP", 0, wh::assets::TeamWeapon::SUPER_SHEEP)};
     const PageValues values = saved_teams_values(saved, MatchTeams(), {}, true, TeamSlots());
-    REQUIRE(std::get<PageRows>(values.at("rows")).size() == 2);
+    REQUIRE(std::get<PageRows>(values.at("rows")).size() == 4);
+    // A computer team's line says who plays it.
+    CHECK(row(values, 0).at("line") == PageField{std::string("WA's computer plays it, on level 3")});
+    CHECK(row(values, 0).at("action") == PageField{std::string("saved:0")});
+    CHECK(row(values, 2).at("line") == PageField{std::string("WA's computer plays it, on level 5")});
     // A row keeps the team's place in the file.
-    CHECK(row(values, 0) == PageFields{{"key", std::string("t1")},
+    CHECK(row(values, 1) == PageFields{{"key", std::string("t1")},
                                        {"id", std::string("saved-1")},
                                        {"name", std::string("1-UP")},
                                        {"line", std::string("Flame Thrower")},
@@ -80,20 +85,19 @@ TEST_CASE("Add a team lists the saved teams with their worms and their weapon, a
                                        {"worm_6", std::string("1-UP 6")},
                                        {"worm_7", std::string("1-UP 7")},
                                        {"worm_8", std::string("1-UP 8")}});
-    CHECK(row(values, 1).at("key") == PageField{std::string("t3")});
-    CHECK(row(values, 1).at("id") == PageField{std::string("saved-3")});
-    CHECK(row(values, 1).at("action") == PageField{std::string("saved:3")});
-    CHECK(row(values, 1).at("weapon") == PageField{std::string("Super Sheep")});
-    CHECK(values.at("count_note") == PageValue{std::string("2 saved teams · 6 places left in the match")});
+    CHECK(row(values, 3).at("key") == PageField{std::string("t3")});
+    CHECK(row(values, 3).at("id") == PageField{std::string("saved-3")});
+    CHECK(row(values, 3).at("action") == PageField{std::string("saved:3")});
+    CHECK(row(values, 3).at("weapon") == PageField{std::string("Super Sheep")});
+    CHECK(values.at("count_note") == PageValue{std::string("4 saved teams · 6 places left in the match")});
     CHECK(values.at("none") == PageValue{false});
     CHECK(values.at("problem") == PageValue{std::string()});
 
-    // A file of computer teams alone lists none.
-    const std::vector<Team> computers{saved_team("CPU 1", 1, wh::assets::TeamWeapon::MOLE_BOMB)};
-    const PageValues only = saved_teams_values(computers, MatchTeams(), {}, true, TeamSlots());
-    CHECK(std::get<PageRows>(only.at("rows")).empty());
-    CHECK(only.at("none") == PageValue{true});
-    CHECK(only.at("count_note") == PageValue{std::string("0 saved teams · 6 places left in the match")});
+    // A computer team in the match already says so instead.
+    MatchTeams in;
+    REQUIRE(in.add(saved[0], 0));
+    const PageValues taken = saved_teams_values(saved, in, {}, true, TeamSlots());
+    CHECK(row(taken, 0).at("line") == PageField{std::string("Already in the match")});
 }
 
 TEST_CASE("a saved team's row shows its points and the figures WA's team info shows", "[app]") {

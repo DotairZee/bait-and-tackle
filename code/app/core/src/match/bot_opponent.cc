@@ -26,15 +26,15 @@ BotOpponent::BotOpponent(BotOpponent&&) noexcept = default;
 
 BotOpponent& BotOpponent::operator=(BotOpponent&&) noexcept = default;
 
-controls::Devices& BotOpponent::keys(game::Match& match, const game::MatchTeams& teams, controls::Devices& own,
-                                     std::uint64_t now_ms) {
+controls::Devices& BotOpponent::keys(game::Match& match, const game::MatchTeams& teams, game::ComputerPlayer computer,
+                                     controls::Devices& own, std::uint64_t now_ms) {
     controls::MatchInput* input = match.input();
     if (input == nullptr || match.online() || match.escape_menu() != game::EscapeMenuShown::NONE) {
         return own;
     }
 
     if (!player_) {
-        const std::optional<bot::PlayerOptions> options = bot_options(teams);
+        const std::optional<bot::PlayerOptions> options = bot_options(teams, computer);
         if (!options) {
             return own;
         }
@@ -87,11 +87,11 @@ bot::Difficulty difficulty_of(game::BotLevel level) {
 
 }  // namespace
 
-std::optional<bot::PlayerOptions> bot_options(const game::MatchTeams& teams) {
+std::optional<bot::PlayerOptions> bot_options(const game::MatchTeams& teams, game::ComputerPlayer computer) {
     bot::PlayerOptions options;
     bool any = false;
     for (std::size_t team = 0; team < teams.teams().size() && team < options.teams.size(); ++team) {
-        options.teams.at(team) = teams.played_by_bot(team);
+        options.teams.at(team) = teams.played_by_bot(team, computer);
         options.difficulties.at(team) = difficulty_of(teams.bot_level(team));
         any = any || options.teams.at(team);
     }

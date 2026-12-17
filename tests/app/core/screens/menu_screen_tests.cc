@@ -658,8 +658,8 @@ TEST_CASE("in Settings > Match the arrows move between its controls, and never r
     }
 
     // The detail level, at the most, steps down only, as Enter goes round to
-    // none; the tags, off, to on only, and the replay info and the drop
-    // shadow, on, to off only.
+    // none; the tags, off, to on only, the replay info and the drop shadow,
+    // on, to off only, and the computer player, the bot, to WA's only.
     SettingsArrows::check(
         "section:match",
         {{{}, {"settings:match:detail:0"}},
@@ -674,7 +674,11 @@ TEST_CASE("in Settings > Match the arrows move between its controls, and never r
          {{Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:drop-shadow:off"}},
          {{Key::DOWN, Key::DOWN, Key::DOWN, Key::LEFT},
           {"settings:match:drop-shadow:off", "settings:match:drop-shadow:off"}},
-         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:drop-shadow:off"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:computer:wa"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::LEFT},
+          {"settings:match:computer:wa", "settings:match:computer:wa"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::RIGHT}, {"settings:match:computer:wa"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:computer:wa"}},
          {{Key::DOWN, Key::DOWN, Key::UP}, {"settings:match:see-through-tags:on"}}});
 }
 
@@ -2900,7 +2904,8 @@ TEST_CASE("Add a team lists the saved teams, and Enter adds the lit one and goes
     CHECK(screen.choices().teams.teams().empty());
 }
 
-TEST_CASE("Add a team and Your teams list no computer team, and a row is its team's place in the file", "[app]") {
+TEST_CASE("Add a team lists the computer teams but lights the player's own, and a row is its team's place in the file",
+          "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
@@ -2934,11 +2939,10 @@ TEST_CASE("Add a team and Your teams list no computer team, and a row is its tea
     list_teams(screen, with_computers(), ui);
     ui.update({.width = WIDE, .height = TALL});
     CHECK(MenuScreen::focused(ui) == "saved-1");
-    CHECK_FALSE(MenuScreen::focus(ui, "saved-0"));
-    CHECK_FALSE(MenuScreen::focus(ui, "saved-2"));
-    CHECK(MenuScreen::focused(ui) == "saved-1");
-    // Up from the first row is Create a new team, as with no computer team,
-    // and up from there the Game tab.
+    // Up from it is the computer team before it, then Create a new team, and
+    // up from there the Game tab.
+    CHECK(key(Key::UP).empty());
+    CHECK(MenuScreen::focused(ui) == "saved-0");
     CHECK(key(Key::UP).empty());
     CHECK(MenuScreen::focused(ui) == "new-team");
     CHECK(key(Key::UP).empty());
@@ -2954,22 +2958,19 @@ TEST_CASE("Add a team and Your teams list no computer team, and a row is its tea
     ui.update({.width = WIDE, .height = TALL});
     CHECK(MenuScreen::focused(ui) == "saved-1");
 
-    // Down goes past the computer team to the next one, which Enter adds.
+    // Down is the computer team after it, which Enter adds, WA's computer
+    // playing it at its level.
     CHECK(key(Key::DOWN).empty());
-    CHECK(MenuScreen::focused(ui) == "saved-3");
-    CHECK(key(Key::RETURN) == std::vector<std::string>{"saved:3"});
+    CHECK(MenuScreen::focused(ui) == "saved-2");
+    CHECK(key(Key::RETURN) == std::vector<std::string>{"saved:2"});
     CHECK(screen.page() == MenuPage::MATCH_SETUP);
     REQUIRE(screen.choices().teams.teams().size() == 1);
-    CHECK(screen.choices().teams.teams()[0].store_index == 3);
+    CHECK(screen.choices().teams.teams()[0].store_index == 2);
+    CHECK(screen.choices().teams.saved_computer(0));
+    CHECK(screen.choices().teams.cpu_level(0) == static_cast<std::int8_t>(wh::assets::MAX_CPU_LEVEL));
 
-    // A computer team asked for by its place doesn't go in either.
+    // A file of computer teams alone lights Create a new team.
     CHECK(screen.apply_action("match:add-team", ui) == ScreenRequest::LIST_SAVED_TEAMS);
-    list_teams(screen, with_computers(), ui);
-    CHECK(screen.apply_action("saved:2", ui) == ScreenRequest::NONE);
-    CHECK(screen.page() == MenuPage::ADD_TEAM);
-    CHECK(screen.choices().teams.teams().size() == 1);
-
-    // A file of computer teams alone lights no row.
     std::vector<wh::assets::Team> computers = saved_teams(1);
     computers[0].cpu_level = 1;
     list_teams(screen, std::move(computers), ui);
@@ -3206,13 +3207,25 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(key(Key::DOWN).empty());
     CHECK(MenuScreen::focused(ui) == "team-player");
     CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:player:up"});
-    CHECK(screen.choices().teams.played_by_bot(1));
+    CHECK(screen.choices().teams.played_by_bot(1, wh::game::ComputerPlayer::BAIT_AND_TACKLE));
     // The bot's team has its Difficulty below, at Medium.
     CHECK(key(Key::DOWN).empty());
     CHECK(MenuScreen::focused(ui) == "team-difficulty");
     CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:difficulty:up"});
     CHECK(screen.choices().teams.bot_level(1) == wh::game::BotLevel::HARD);
     // At Hard Right asks for nothing.
+    CHECK(key(Key::RIGHT).empty());
+    // With WA's computer picked in the settings, the same stepper steps
+    // WA's level, from 3; the bot's stays as it was.
+    screen.set_computer_player(wh::game::ComputerPlayer::WA, ui);
+    screen.set_computer_player(wh::game::ComputerPlayer::WA, ui);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(key(Key::LEFT) == std::vector<std::string>{"team:difficulty:down"});
+    CHECK(screen.choices().teams.cpu_level(1) == 2);
+    CHECK(screen.choices().computer == wh::game::ComputerPlayer::WA);
+    screen.set_computer_player(wh::game::ComputerPlayer::BAIT_AND_TACKLE, ui);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(screen.choices().teams.bot_level(1) == wh::game::BotLevel::HARD);
     CHECK(key(Key::RIGHT).empty());
     CHECK(key(Key::UP).empty());
     CHECK(MenuScreen::focused(ui) == "team-player");

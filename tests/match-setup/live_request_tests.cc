@@ -319,7 +319,17 @@ TEST_CASE("an offline match takes a scheme file without a built-in resource", "[
     CHECK(live.value().request.builtin_resource.empty());
 }
 
-TEST_CASE("an offline match stops on no teams, seven, a computer team or a refused map", "[live request]") {
+TEST_CASE("an offline match's computer team plays as one, at its level", "[live request]") {
+    LiveChoices computer = two_teams();
+    computer.teams[1].team.cpu_level = 3;
+    const auto live = wh::match_setup::live_request(computer, wh::assets::test::made_builtin_schemes());
+    REQUIRE(live.has_value());
+    const auto& team = live.value().request.teams[1];
+    REQUIRE(team.has_value());
+    CHECK(team.value().player == -60);
+}
+
+TEST_CASE("an offline match stops on no teams, seven or a refused map", "[live request]") {
     LiveChoices none = two_teams();
     none.teams.clear();
     CHECK(wh::match_setup::live_request(none, wh::assets::test::made_builtin_schemes()).error().blocker ==
@@ -328,10 +338,6 @@ TEST_CASE("an offline match stops on no teams, seven, a computer team or a refus
     seven.teams.resize(7, seven.teams.front());
     CHECK(wh::match_setup::live_request(seven, wh::assets::test::made_builtin_schemes()).error().blocker ==
           SetupBlocker::UNPORTED);
-    LiveChoices computer = two_teams();
-    computer.teams[1].team.cpu_level = 3;
-    CHECK(wh::match_setup::live_request(computer, wh::assets::test::made_builtin_schemes()).error().blocker ==
-          SetupBlocker::COMPUTER_TEAM);
     LiveChoices unknown_map = two_teams();
     unknown_map.map_thm = {9, 0, 0, 0};
     CHECK(wh::match_setup::live_request(unknown_map, wh::assets::test::made_builtin_schemes()).error().blocker ==

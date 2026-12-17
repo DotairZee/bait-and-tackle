@@ -50,8 +50,11 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // Between the rounds of an offline match (`rounds`), the rows are read only
 // and none opens: each shows its wins (pages/round_banner.hh, team_wins),
 // and `team_note` the wins the match needs ("First to 2 wins").
-[[nodiscard]] rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optional<std::size_t> open,
-                                                   const MatchRounds* rounds = nullptr);
+// `computer` plays the teams the player gave the computer (Settings,
+// Match).
+[[nodiscard]] rmlui::PageValues match_teams_values(
+    const game::MatchTeams& teams, std::optional<std::size_t> open, const MatchRounds* rounds = nullptr,
+    game::ComputerPlayer computer = game::ComputerPlayer::BAIT_AND_TACKLE);
 
 // The page's values between the rounds of an offline match of `teams`, as
 // the lobby's between an online match's rounds: `between`, `match_over`,
@@ -97,7 +100,7 @@ void show_setup_windows(rmlui::UI& ui, SetupWindow window);
 
 void show_match_setup(rmlui::UI& ui, const game::MatchScheme& scheme);
 void show_match_teams(rmlui::UI& ui, const game::MatchTeams& teams, std::optional<std::size_t> open,
-                      const MatchRounds* rounds);
+                      const MatchRounds* rounds, game::ComputerPlayer computer);
 void show_match_rounds(rmlui::UI& ui, const MatchRounds* rounds, const game::MatchTeams& teams);
 
 // What one of the scheme panel's steppers asks for: the scheme itself

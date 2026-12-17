@@ -45,6 +45,7 @@
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/settings_block.hh>
+#include <wh/sim/state/worm.hh>
 #include <wh/sound/match_sound.hh>
 #include <wh/sound/sound_rate.hh>
 #include <wh/sound/volume.hh>
@@ -624,6 +625,83 @@ TEST_CASE("a shown match's sounds are heard from where its camera is", "[game]")
     std::array<std::int16_t, 2> frame{};
     sound->mix_into(frame);
     CHECK(frame[0] > frame[1]);
+}
+
+namespace {
+
+// Where each worm of a match is, in the order the match holds them.
+std::vector<std::pair<std::int32_t, std::int32_t>> worm_places(const wh::sim::MatchState& state) {
+    std::vector<std::pair<std::int32_t, std::int32_t>> places;
+    for (const auto& node : state.objects) {
+        if (const auto* worm = std::get_if<wh::sim::Worm>(&node.kind); worm != nullptr && !node.removed) {
+            places.emplace_back(worm->entity.block.x.whole(), worm->entity.block.y.whole());
+        }
+    }
+
+    return places;
+}
+
+// A match of two teams after `played_ms`: its checksum and where its worms
+// are. `computer` plays both teams, or the player with none, the player
+// pressing `pressed` down and up on every other frame, or nothing with no
+// keys.
+struct Played {
+    std::uint32_t checksum = 0;
+    std::vector<std::pair<std::int32_t, std::int32_t>> worms;
+};
+
+Played played(std::optional<wh::game::ComputerPlayer> computer, std::span<const wh::controls::Key> pressed,
+              std::uint64_t played_ms, const wh::testing::CapturedLogs& logs) {
+    SyntheticGame game;
+    wh::testing::install_match_files(game);
+    LocalChoices chosen = choices(2);
+    if (computer) {
+        chosen.computer = *computer;
+        chosen.teams.switch_player(0);
+        chosen.teams.switch_player(1);
+    }
+    auto match = Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                              wh::controls::default_bindings());
+    REQUIRE(match.has_value());
+    Devices devices;
+    bool down = false;
+    for (std::uint64_t now = 0; now <= played_ms; now += FrameClock::FRAME_MS) {
+        down = !down;
+        for (const wh::controls::Key key : pressed) {
+            static_cast<void>(devices.apply(wh::controls::KeyEvent{.key = key, .down = down}));
+        }
+
+        match->advance(now, devices);
+    }
+
+    for (const wh::testing::Logged& warning : logs.warnings()) {
+        UNSCOPED_INFO(warning.text);
+    }
+
+    CHECK(match->steps() == played_ms / FrameClock::FRAME_MS);
+    CHECK_FALSE(match->end());
+    return {.checksum = match->checksum(), .worms = worm_places(match->state())};
+}
+
+}  // namespace
+
+TEST_CASE("WA's computer plays its teams' turns, and the player's keys don't move them", "[game]") {
+    // Long enough for the first turn's worm to have moved and fired.
+    constexpr std::uint64_t PLAYED_MS = 40'000;
+    constexpr std::array KEYS{wh::controls::Key::LEFT, wh::controls::Key::SPACE, wh::controls::Key::UP,
+                              wh::controls::Key::RETURN, wh::controls::Key::TAB};
+
+    const wh::testing::CapturedLogs logs;
+    const Played still = played(wh::game::ComputerPlayer::WA, {}, PLAYED_MS, logs);
+    CHECK(played(wh::game::ComputerPlayer::WA, KEYS, PLAYED_MS, logs).checksum == still.checksum);
+    // The same keys move the player's own teams, and the computer moves
+    // its: worms are elsewhere than in a match nobody plays.
+    const Played idle = played(std::nullopt, {}, PLAYED_MS, logs);
+    REQUIRE_FALSE(idle.worms.empty());
+    CHECK(played(std::nullopt, KEYS, PLAYED_MS, logs).worms != idle.worms);
+    CHECK(still.worms.size() == idle.worms.size());
+    CHECK(still.worms != idle.worms);
+    CHECK(logs.warnings().empty());
 }
 
 TEST_CASE("a gamepad's START in a match this machine plays opens the Escape menu", "[game]") {

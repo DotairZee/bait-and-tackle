@@ -227,7 +227,7 @@ match_setup::LiveChoices live_choices(const LocalChoices& local) {
     match_setup::LiveChoices choices;
     std::ranges::copy(local.scheme.bytes(), choices.scheme.begin());
     choices.builtin_scheme = static_cast<std::int8_t>(local.scheme.builtin());
-    choices.teams.assign(local.teams.teams().begin(), local.teams.teams().end());
+    choices.teams = local.teams.live_teams(local.computer);
     choices.rolling_seed = local.rolling_seed;
     if (const auto* library = std::get_if<LibraryMap>(&local.map)) {
         choices.named_map = library->name;

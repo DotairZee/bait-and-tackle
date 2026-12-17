@@ -67,6 +67,8 @@ struct MatchChoices {
     // The match's map (game::build_match_map), once the app has rolled one
     // or the Map editor made one.
     std::optional<game::MatchMapSource> map;
+    // Who plays the teams the player gives the computer (Settings, Match).
+    game::ComputerPlayer computer = game::ComputerPlayer::BAIT_AND_TACKLE;
 
     bool operator==(const MatchChoices&) const = default;
 };
@@ -165,6 +167,10 @@ public:
     [[nodiscard]] ScreenRequest apply_action(std::string_view action, rmlui::UI& ui);
 
     [[nodiscard]] menu::MenuPage page() const { return menu_.page(); }
+
+    // The computer the settings pick for the teams given it; Match setup
+    // shows its levels from now on.
+    void set_computer_player(game::ComputerPlayer computer, rmlui::UI& ui);
 
     // Whether the Game tab is on the lobby, or on Add a team over it
     // (menu::Menu::holds_lobby): the game hosted stays open meanwhile.

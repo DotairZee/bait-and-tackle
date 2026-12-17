@@ -6,8 +6,8 @@
 <!--
 The teams saved in the game folder's User\Teams\WG.WGT, from the data model
 "saved" (made by the app, pages/add_team_page.cc): a row each, in the file's
-order, but none for a computer team, which WORMHEAD doesn't play, with its
-special weapon or why it can't go in (`line`), which Enter or a click adds
+order (in an online game's lobby, none for a computer team), with its
+special weapon, who plays a computer team, or why it can't go in (`line`), which Enter or a click adds
 to the match, and Match setup shows again.
 A team in the match already, or every team once the match is full, asks for
 nothing. The lit row's `focus-shows` names its key in `lit`, and the card

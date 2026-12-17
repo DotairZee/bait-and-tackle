@@ -29,11 +29,11 @@ inline constexpr std::string_view SAVED_ROW_ID = "saved-";
 inline constexpr std::string_view NEW_TEAM_ID = "new-team";
 
 // What the page shows of the `saved` teams, with the match's `teams`, or
-// why none could be read: `rows`, a row each in the file's order but for
-// the computer teams, which WORMHEAD doesn't play (game::computer_team),
-// with its `key` ("t0"), its row's `id` ("saved-0"), both by its place in
-// the file, `name`, a `line` for the list (its special weapon, or "Already
-// in the match"), its `action` ("saved:0", or empty for a team in the match
+// why none could be read: `rows`, a row each in the file's order, with its
+// `key` ("t0"), its row's `id` ("saved-0"), both by its place in
+// the file, `name`, a `line` for the list (its special weapon, "WA's
+// computer plays it, on level 3" for a computer team (game::computer_team),
+// or "Already in the match"), its `action` ("saved:0", or empty for a team in the match
 // or a full match), whether it is `taken`, `worm_1` to `worm_8`, its
 // `weapon`, its points as the lists show them (`points_text`, "270 pts",
 // game::team_points), and its points and statistics as WA's team info shows
@@ -50,7 +50,8 @@ inline constexpr std::string_view NEW_TEAM_ID = "new-team";
                                                    std::string_view problem, bool can_edit,
                                                    const game::TeamSlots& slots);
 // The same over the lobby of the game the player hosts, which holds the
-// `lobby` teams and is full with six: a saved team of the name of one in it
+// `lobby` teams and is full with six, without the computer teams, which an
+// online game doesn't take yet: a saved team of the name of one in it
 // asks for nothing ("Already in the lobby"); `count_note` counts the lobby's
 // places, `can_edit`, `new_row` and `store_full` are false and `in_lobby`
 // true.
@@ -59,7 +60,7 @@ inline constexpr std::string_view NEW_TEAM_ID = "new-team";
                                                    std::string_view problem);
 
 // The place in `saved` of the first team the page lists that isn't in the
-// match's `teams` yet, named by their `slots`: the row the page lights as
+// match's `teams` yet, and not a computer team, named by their `slots`: the row the page lights as
 // its list comes. None when every team listed is in, or none is listed.
 [[nodiscard]] std::optional<std::size_t> first_free_team(std::span<const assets::Team> saved,
                                                          const game::MatchTeams& teams, const game::TeamSlots& slots);

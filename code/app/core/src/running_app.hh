@@ -431,6 +431,8 @@ private:
     // Matches load in the modern way, or on WA's loading screen, from the
     // next one on.
     void set_modern_loading(bool modern);
+    // WA's computer or the bot plays the teams given the computer.
+    void set_computer_player(game::ComputerPlayer computer);
     // The window moved to the screen `name` names, kept, saved and shown. A
     // window that can't move stays where it is, and a toast says why.
     void set_screen(const std::string& name);

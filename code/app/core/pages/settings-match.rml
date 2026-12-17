@@ -4,13 +4,15 @@
 <link type="text/template" href="menu-frame.rml"/>
 </head>
 <!--
-How a match is drawn, from the data model "settings" (made by the app,
-pages/settings_page.cc), on four steppers. The detail level's: Left and
+How a match is drawn and who plays the teams given the computer, from the
+data model "settings" (made by the app, pages/settings_page.cc), on five
+steppers. The detail level's: Left and
 Right step to the level under and over it, but at either end, and a press
 to the next one, from the most round to none. The name tags', the replay
 info's and the drop shadow's: Left asks for off and Right for on, each but
 at its own end, and a press for the other; a note by the drop shadow's says
-when the CPU draws the worlds, which then have none. The card on the right
+when the CPU draws the worlds, which then have none. The computer player's:
+Left asks for WA's and Right for Bait & Tackle's, a press for the other. The card on the right
 tells about the lit stepper, which sets `about` as it takes the focus. The
 page opens with the focus on the detail level's.
 -->
@@ -22,7 +24,7 @@ page opens with the focus on the detail level's.
 </div>
 <div class="window-drop beside-card" data-model="settings">
 <div class="window-face">
-<div class="window-head"><div class="window-title">Match</div><div class="note">4 settings</div></div>
+<div class="window-head"><div class="window-title">Match</div><div class="note">5 settings</div></div>
 <div class="well">
 <div class="setting" focus-lights="">
 <div class="setting-text">Detail</div>
@@ -59,6 +61,14 @@ page opens with the focus on the detail level's.
 <div class="step-arrow" data-class-end="drop_shadow" data-attr-action="drop_shadow ? '' : 'settings:match:drop-shadow:on'" data-attr-sound="drop_shadow ? 'refused' : 'click'">›</div>
 </div>
 </div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Computer player</div>
+<div id="computer-player" class="face stepper" focus-shows="settings.about=computer-player" data-attr-action="wa_computer ? 'settings:match:computer:bait-and-tackle' : 'settings:match:computer:wa'" data-attr-step-left="wa_computer ? '' : 'settings:match:computer:wa'" data-attr-step-right="wa_computer ? 'settings:match:computer:bait-and-tackle' : ''">
+<div class="step-arrow" data-class-end="wa_computer" data-attr-action="wa_computer ? '' : 'settings:match:computer:wa'" data-attr-sound="wa_computer ? 'refused' : 'click'">‹</div>
+<div class="step-value">{{ computer_player }}</div>
+<div class="step-arrow" data-class-end="!wa_computer" data-attr-action="wa_computer ? 'settings:match:computer:bait-and-tackle' : ''" data-attr-sound="wa_computer ? 'click' : 'refused'">›</div>
+</div>
+</div>
 </div>
 <div class="note window-foot">Settings are kept for the next run.</div>
 </div>
@@ -80,6 +90,10 @@ page opens with the focus on the detail level's.
 <div data-if="about == 'drop-shadow'">
 <div class="about-title">Drop shadow</div>
 <div class="about-text">The land, the worms and everything else in the world cast a shadow on the sky and the scenery behind them. Only an SDL renderer draws it, chosen in Display; the CPU draws a match the way Worms Armageddon does.</div>
+</div>
+<div data-if="about == 'computer-player'">
+<div class="about-title">Computer player</div>
+<div class="about-text">Who plays the teams you give the computer in Match setup. WA's plays them as Worms Armageddon's computer does, on levels 1 to 5, and the match is recorded as Worms Armageddon records a computer team. Bait &amp; Tackle's bot plays them on Easy, Medium or Hard by pressing the keys a player would. Either way, Worms Armageddon can play the recording back. Computer teams saved in your team file are always played by WA's computer.</div>
 </div>
 </div>
 <div class="page-foot">

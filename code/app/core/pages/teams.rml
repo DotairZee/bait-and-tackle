@@ -6,8 +6,8 @@
 <!--
 The teams saved in the game folder's User\Teams\WG.WGT, to edit, from the
 data model "saved" Add a team reads too (made by the app,
-pages/add_team_page.cc): a row each, in the file's order, but none for a
-computer team, which WORMHEAD doesn't play, with its special weapon
+pages/add_team_page.cc): a row each, in the file's order, with its special
+weapon
 (`weapon`), which Enter or a click opens in the Team editor, as do Y or F5
 and a click on the foot hint (marked `extra`), as on Add a team, unless the
 file holds more than the game keeps (`can_edit`), where a note says so and

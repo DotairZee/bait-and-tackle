@@ -217,6 +217,33 @@ std::string_view backend_name(game::DrawBackend backend) {
     return backend == game::DrawBackend::CPU ? CPU_BACKEND : SDL_BACKEND;
 }
 
+// The settings file's names for who plays the teams given the computer.
+constexpr std::string_view WA_COMPUTER = "wa";
+constexpr std::string_view BAIT_AND_TACKLE_COMPUTER = "bait_and_tackle";
+
+std::string_view computer_name(game::ComputerPlayer computer) {
+    return computer == game::ComputerPlayer::WA ? WA_COMPUTER : BAIT_AND_TACKLE_COMPUTER;
+}
+
+game::ComputerPlayer computer_choice(const toml::table& table, std::string_view path, game::ComputerPlayer fallback) {
+    if (missing(table, path, computer_name(fallback))) {
+        return fallback;
+    }
+
+    const std::optional<std::string> text = table.at_path(path).value_exact<std::string>();
+    if (text == WA_COMPUTER) {
+        return game::ComputerPlayer::WA;
+    }
+
+    if (text == BAIT_AND_TACKLE_COMPUTER) {
+        return game::ComputerPlayer::BAIT_AND_TACKLE;
+    }
+
+    spdlog::warn("settings: {} should be \"{}\" or \"{}\"; using {}", path, WA_COMPUTER, BAIT_AND_TACKLE_COMPUTER,
+                 computer_name(fallback));
+    return fallback;
+}
+
 game::DrawBackend backend(const toml::table& table, std::string_view path, game::DrawBackend fallback) {
     if (missing(table, path, backend_name(fallback))) {
         return fallback;
@@ -397,6 +424,7 @@ Settings Settings::load(const std::filesystem::path& file) {
     settings.match.replay_info = flag(table, "match.replay_info", look.replay_info);
     settings.match.drop_shadow = flag(table, "match.drop_shadow", look.drop_shadow);
     settings.match.energy_bars = flag(table, "match.energy_bars", look.energy_bars);
+    settings.computer_player = computer_choice(table, "match.computer_player", Settings{}.computer_player);
     settings.controls.bindings = bindings(table);
     return settings;
 }
@@ -461,6 +489,7 @@ std::expected<void, std::string> Settings::save(const std::filesystem::path& fil
                 {"replay_info", match.replay_info},
                 {"drop_shadow", match.drop_shadow},
                 {"energy_bars", match.energy_bars},
+                {"computer_player", computer_name(computer_player)},
             },
         },
     };

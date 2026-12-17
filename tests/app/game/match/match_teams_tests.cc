@@ -22,6 +22,7 @@
 
 using wh::assets::Team;
 using wh::game::BotLevel;
+using wh::game::ComputerPlayer;
 using wh::game::MatchTeams;
 using wh::game::read_saved_teams;
 using wh::match_setup::StepWay;
@@ -70,7 +71,8 @@ TEST_CASE("a team added goes in last, in the first free colour, with three worms
     CHECK(colours(teams) == std::vector{0, 2, 1});
 }
 
-TEST_CASE("a computer team is one WA's lobby takes as a computer player, and the match takes none", "[match-teams]") {
+TEST_CASE("a computer team is one WA's lobby takes as a computer player, and WA's computer plays it at its level",
+          "[match-teams]") {
     Team computer = named("CPU 1");
     CHECK_FALSE(wh::game::computer_team(computer));
     const std::uint8_t level = GENERATE(std::uint8_t{1}, std::uint8_t{3}, wh::assets::MAX_CPU_LEVEL);
@@ -79,10 +81,27 @@ TEST_CASE("a computer team is one WA's lobby takes as a computer player, and the
     CHECK(wh::game::computer_team(computer));
 
     MatchTeams teams;
-    CHECK_FALSE(teams.add(computer, 0));
-    CHECK(teams.teams().empty());
+    CHECK(teams.add(computer, 0));
     CHECK(teams.add(named("1-UP"), 1));
-    CHECK(teams.teams().size() == 1);
+    CHECK(teams.saved_computer(0));
+    CHECK_FALSE(teams.saved_computer(1));
+    CHECK_FALSE(teams.saved_computer(2));
+    // Whichever computer the settings pick, and the player can't take it.
+    for (const ComputerPlayer setting : {ComputerPlayer::WA, ComputerPlayer::BAIT_AND_TACKLE}) {
+        CHECK(teams.played_by(0, setting) == ComputerPlayer::WA);
+        CHECK_FALSE(teams.played_by_bot(0, setting));
+    }
+
+    teams.switch_player(0);
+    CHECK(teams.played_by_computer(0));
+    // Its level is its own, and doesn't step.
+    CHECK(teams.cpu_level(0) == static_cast<std::int8_t>(level));
+    teams.step_cpu_level(0, StepWay::UP);
+    teams.step_cpu_level(0, StepWay::DOWN);
+    CHECK(teams.cpu_level(0) == static_cast<std::int8_t>(level));
+    const auto live = teams.live_teams(ComputerPlayer::BAIT_AND_TACKLE);
+    CHECK(live[0].team.cpu_level == level);
+    CHECK(live[1].team.cpu_level == 0);
 }
 
 TEST_CASE("a saved team goes in once, and six teams fill the match", "[match-teams]") {
@@ -198,25 +217,69 @@ TEST_CASE("a team file the game can't read says why", "[match-teams]") {
     CHECK(read_saved_teams(folder.root()).error() == "User\\Teams\\WG.WGT can't be read: a team in it is cut short");
 }
 
-TEST_CASE("a team goes in played by the player, and the bot can play it instead", "[match-teams]") {
+TEST_CASE("a team goes in played by the player, and the computer the settings pick can play it instead",
+          "[match-teams]") {
+    constexpr ComputerPlayer BOT = ComputerPlayer::BAIT_AND_TACKLE;
     MatchTeams teams;
     REQUIRE(teams.add(named("Red"), 0));
     REQUIRE(teams.add(named("Blue"), 1));
-    CHECK_FALSE(teams.played_by_bot(0));
-    CHECK_FALSE(teams.played_by_bot(1));
-    CHECK_FALSE(teams.played_by_bot(2));
+    CHECK_FALSE(teams.played_by_bot(0, BOT));
+    CHECK_FALSE(teams.played_by_bot(1, BOT));
+    CHECK_FALSE(teams.played_by_bot(2, BOT));
+    CHECK_FALSE(teams.played_by_computer(2));
+    CHECK_FALSE(teams.played_by(0, ComputerPlayer::WA).has_value());
 
     teams.switch_player(1);
-    CHECK_FALSE(teams.played_by_bot(0));
-    CHECK(teams.played_by_bot(1));
+    CHECK_FALSE(teams.played_by_bot(0, BOT));
+    CHECK(teams.played_by_bot(1, BOT));
+    CHECK(teams.played_by_computer(1));
+    // With WA's computer picked, WA's plays it, and not the bot.
+    CHECK(teams.played_by(1, ComputerPlayer::WA) == ComputerPlayer::WA);
+    CHECK_FALSE(teams.played_by_bot(1, ComputerPlayer::WA));
 
     // The flag goes with its team as another is taken out.
     teams.remove(0);
-    CHECK(teams.played_by_bot(0));
-    CHECK_FALSE(teams.played_by_bot(1));
+    CHECK(teams.played_by_bot(0, BOT));
+    CHECK_FALSE(teams.played_by_bot(1, BOT));
 
     teams.switch_player(0);
-    CHECK_FALSE(teams.played_by_bot(0));
+    CHECK_FALSE(teams.played_by_bot(0, BOT));
+}
+
+TEST_CASE(
+    "WA's computer plays a team given it at level 3, stepping from 1 to 5 without going round, and the match "
+    "takes the team as a computer team",
+    "[match-teams]") {
+    MatchTeams teams;
+    REQUIRE(teams.add(named("Red"), 0));
+    REQUIRE(teams.add(named("Blue"), 1));
+    // A team the player plays has no level to step.
+    teams.step_cpu_level(0, StepWay::UP);
+    CHECK(teams.cpu_level(0) == wh::game::FIRST_CPU_LEVEL);
+    CHECK(teams.cpu_level(5) == wh::game::FIRST_CPU_LEVEL);
+
+    teams.switch_player(0);
+    CHECK(teams.cpu_level(0) == 3);
+    teams.step_cpu_level(0, StepWay::UP);
+    teams.step_cpu_level(0, StepWay::UP);
+    teams.step_cpu_level(0, StepWay::UP);
+    CHECK(teams.cpu_level(0) == 5);
+    for (int step = 0; step < 6; ++step) {
+        teams.step_cpu_level(0, StepWay::DOWN);
+    }
+
+    CHECK(teams.cpu_level(0) == 1);
+    teams.step_cpu_level(0, StepWay::UP);
+
+    // WA's makes it a computer team at its level; the bot leaves it the
+    // player's to the match.
+    const auto wa = teams.live_teams(ComputerPlayer::WA);
+    CHECK(wa[0].team.cpu_level == 2);
+    CHECK(wa[0].team.lobby_player() == -40);
+    CHECK(wa[1].team.cpu_level == 0);
+    CHECK(teams.live_teams(ComputerPlayer::BAIT_AND_TACKLE)[0].team.cpu_level == 0);
+    // The saved team itself is as it was.
+    CHECK(teams.teams()[0].team.cpu_level == 0);
 }
 
 TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Hard without going round",

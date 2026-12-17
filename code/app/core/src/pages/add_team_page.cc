@@ -83,14 +83,17 @@ bool in_match(const game::MatchTeams& teams, const game::TeamSlots& slots, std::
     return teams.has(slots.slot(place));
 }
 
+// A saved computer team's line in the match's list, before its level.
+constexpr std::string_view COMPUTER_LINE = "WA's computer plays it, on level ";
+
 // Whether a team of `team`'s name is in the lobby already.
 bool in_lobby(std::span<const wormnet::LobbyTeamRow> lobby, const assets::Team& team) {
     const std::string name = team_name(team);
     return std::ranges::any_of(lobby, [&name](const wormnet::LobbyTeamRow& row) { return row.name == name; });
 }
 
-// The place of the first saved team listed, not a computer team, that
-// `taken` doesn't say is in already.
+// The place of the first saved team, not a computer team, that `taken`
+// doesn't say is in already: the page lights the player's own teams first.
 template <std::predicate<std::size_t> Taken>
 std::optional<std::size_t> first_free(std::span<const assets::Team> saved, Taken taken) {
     for (std::size_t place = 0; place < saved.size(); ++place) {
@@ -131,12 +134,14 @@ rmlui::PageValues saved_teams_values(std::span<const assets::Team> saved, const 
                                      std::string_view problem, bool can_edit, const game::TeamSlots& slots) {
     rmlui::PageRows rows;
     for (std::size_t place = 0; place < saved.size(); ++place) {
-        if (game::computer_team(saved[place])) {
-            continue;
+        const bool taken = in_match(teams, slots, place);
+        rmlui::PageFields row = row_of(saved[place], place, taken ? "Already in the match" : "", teams.full());
+        // A saved computer team is WA's computer's, at its level.
+        if (!taken && game::computer_team(saved[place])) {
+            row["line"] = std::format("{}{}", COMPUTER_LINE, saved[place].cpu_level);
         }
 
-        const bool taken = in_match(teams, slots, place);
-        rows.push_back(row_of(saved[place], place, taken ? "Already in the match" : "", teams.full()));
+        rows.push_back(std::move(row));
     }
 
     const std::size_t left = match_setup::LIVE_TEAM_SLOTS - teams.teams().size();

@@ -69,8 +69,8 @@ public:
     // game, as WA.exe's player does: the place it takes once the host takes
     // it, the first free one. None when it can't go now (not in the lobby, a
     // team on its way, the lobby full, a team of its name there), and for a
-    // computer team, which WORMHEAD doesn't play (game::computer_team), as
-    // the host's own lobby takes none.
+    // computer team (game::computer_team), which an online game doesn't
+    // take yet, as the host's own lobby takes none.
     [[nodiscard]] std::optional<std::size_t> bring_team(std::size_t place, const assets::Team& team,
                                                         rmlui::UI& ui) override;
     // The player takes its team in slot `slot` back out of the game.

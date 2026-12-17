@@ -292,8 +292,9 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="help" data-if="about == 'team-colour'">Teams of one colour play as allies.</div>
 <div class="help" data-if="about == 'team-worms'">How many of the team's worms play.</div>
 <div class="help" data-if="about == 'team-handicap'">The team's worms start with a quarter less energy, or a quarter more.</div>
-<div class="help" data-if="about == 'team-player'">You play the team, or the bot plays it for you, pressing the keys on its turns. The recording is the same either way.</div>
-<div class="help" data-if="about == 'team-difficulty'">How deadly the bot's worms are each turn. Easy: they go for damage, but clumsily. Medium: they go for damage, and aim well. Hard: they go for the kill as fast as they can.</div>
+<div class="help" data-if="about == 'team-player'">You play the team, or the computer plays it: the bot or WA's computer, as Settings, Match picks. A computer team from your team file is always WA's computer's.</div>
+<div class="help" data-if="about == 'team-difficulty' &amp;&amp; open_player == 'The bot'">How deadly the bot's worms are each turn. Easy: they go for damage, but clumsily. Medium: they go for damage, and aim well. Hard: they go for the kill as fast as they can.</div>
+<div class="help" data-if="about == 'team-difficulty' &amp;&amp; open_player != 'The bot'">WA's computer's level, from 1 to 5, as Worms Armageddon's team editor sets it. A computer team from your team file keeps its own.</div>
 <div class="help" data-if="about == 'team-remove'">The team leaves the match and stays in your saved teams.</div>
 <div id="start-match-help" class="help" data-if="about == 'start-match'">{{ start_help }}</div>
 <div id="end-match-help" class="help" data-if="about == 'end-match'">The match ends here, every team's wins cleared, and Match setup opens for the next match.</div>

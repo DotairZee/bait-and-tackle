@@ -227,6 +227,11 @@ void put_queues(setup::MissionChoice& mission, const MissionChoices& choices) {
 std::expected<LiveRequest, setup::SetupStop> mission_request(const MissionChoices& choices,
                                                              const assets::BuiltinSchemes& builtins) {
     const assets::MissionFile& file = choices.file;
+    // The player plays a mission's own team: a computer team can't.
+    if (choices.human.team.lobby_player() < 0) {
+        return std::unexpected(setup::SetupStop{setup::SetupBlocker::COMPUTER_TEAM, "a computer team"});
+    }
+
     // The offline screen's match first: the missions' scheme, the player's
     // team for alliance 0 and the computer teams.
     LiveChoices live;
@@ -243,12 +248,9 @@ std::expected<LiveRequest, setup::SetupStop> mission_request(const MissionChoice
     // A placeholder map; the mission's is set below.
     live.named_map = std::string();
 
-    auto offline = live_request(live, builtins);
-    if (!offline) {
-        return std::unexpected(offline.error());
-    }
-
-    setup::MatchRequest& request = offline->request;
+    // One team and a named map, which the offline setup always takes.
+    LiveRequest offline = live_request(live, builtins).value();
+    setup::MatchRequest& request = offline.request;
 
     for (std::size_t team = 0; team < file.cpu_teams.size() && team + 1 < request.teams.size(); ++team) {
         request.teams[team + 1] = computer_team(file.cpu_teams[team], choices);
@@ -304,12 +306,12 @@ std::expected<LiveRequest, setup::SetupStop> mission_request(const MissionChoice
     request.builtin_scheme = -1;
     request.builtin_resource.clear();
     request.alliances = {};
-    offline->land = assets::NumberedMap{.training = choices.kind == assets::MissionKind::TRAINING,
-                                        .number = file.description_name,
-                                        .picture = {},
-                                        .rolling_seed = 0,
-                                        .cavern = false};
-    return std::move(*offline);
+    offline.land = assets::NumberedMap{.training = choices.kind == assets::MissionKind::TRAINING,
+                                       .number = file.description_name,
+                                       .picture = {},
+                                       .rolling_seed = 0,
+                                       .cavern = false};
+    return offline;
 }
 
 }  // namespace wh::match_setup

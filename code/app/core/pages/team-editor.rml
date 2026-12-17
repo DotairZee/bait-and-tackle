@@ -21,8 +21,8 @@ TEAM beside it, which asks first in a window (`asking`), unless the team is
 in the match (`in_match`), as the game's lobby keeps its teams from the
 editor, naming the team as
 the file holds it (`saved_name`); a new team (`is_new`), which isn't in the
-file yet, has none. Nothing makes the team a
-computer team, which WORMHEAD doesn't play. While a name
+file yet, has none. A computer team stays one, at its
+level, and no other becomes one. While a name
 can't be saved the window says why (`problem`) and SAVE TEAM asks for
 nothing. The footer tells about the lit control, which sets `about` as it
 takes the focus. The page opens with the focus on the team's name.

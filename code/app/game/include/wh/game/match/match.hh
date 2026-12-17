@@ -69,6 +69,8 @@ enum class MatchEnd : std::uint8_t {
 struct LocalChoices {
     MatchScheme scheme;
     MatchTeams teams;
+    // Who plays the teams the player gave the computer (Settings, Match).
+    ComputerPlayer computer = ComputerPlayer::BAIT_AND_TACKLE;
     MatchMapSource map;
     // WA's rolling seed as the match starts, which the match's random draws
     // start from: the machine's random bits. A map of the map library takes its

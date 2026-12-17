@@ -26,8 +26,8 @@ inline constexpr std::int8_t BUILT_IN_GRAVES = 6;
 
 // A saved team as the Team editor changes it: its names as typed in, its
 // special weapon and its grave, one of the game's or one of User\Graves's.
-// Everything else it keeps as it was read, its CPU level too: WORMHEAD makes
-// no computer team (computer_team).
+// Everything else it keeps as it was read, its CPU level too: a computer team
+// (computer_team) stays one at its level, and no other becomes one.
 class TeamEdit {
 public:
     // The team at `place` in the team file, as it was read.

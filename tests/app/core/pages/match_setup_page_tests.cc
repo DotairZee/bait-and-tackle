@@ -189,6 +189,46 @@ TEST_CASE("a team the bot plays says so on its row and in its controls", "[app]"
     CHECK(easy.at("easiest_level") == PageValue{true});
 }
 
+TEST_CASE("a team WA's computer plays says so with its level, and a saved computer team's level stays", "[app]") {
+    constexpr auto WA = wh::game::ComputerPlayer::WA;
+    wh::game::MatchTeams teams = two_teams();
+    teams.switch_player(1);
+    const PageValues open = wh::app::match_teams_values(teams, std::size_t{1}, nullptr, WA);
+    const auto& rows = std::get<wh::rmlui::PageRows>(open.at("teams"));
+    CHECK(rows[0].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap")});
+    CHECK(rows[1].at("line") ==
+          wh::rmlui::PageField{std::string("3 worms · no handicap · WA's computer plays on level 3")});
+    CHECK(open.at("open_player") == PageValue{std::string("WA's computer")});
+    CHECK(open.at("open_bot") == PageValue{true});
+    CHECK(open.at("open_difficulty") == PageValue{std::string("3")});
+    CHECK(open.at("easiest_level") == PageValue{false});
+    CHECK(open.at("hardest_level") == PageValue{false});
+    // The player's own team is still theirs.
+    CHECK(wh::app::match_teams_values(teams, std::size_t{0}, nullptr, WA).at("open_player") ==
+          PageValue{std::string("You")});
+
+    teams.step_cpu_level(1, StepWay::UP);
+    teams.step_cpu_level(1, StepWay::UP);
+    CHECK(wh::app::match_teams_values(teams, std::size_t{1}, nullptr, WA).at("hardest_level") == PageValue{true});
+    for (int step = 0; step < 4; ++step) {
+        teams.step_cpu_level(1, StepWay::DOWN);
+    }
+
+    CHECK(wh::app::match_teams_values(teams, std::size_t{1}, nullptr, WA).at("easiest_level") == PageValue{true});
+
+    // A saved computer team is WA's whatever the setting, its level fixed.
+    wh::assets::Team computer = teams.teams()[0].team;
+    computer.cpu_level = 4;
+    wh::game::MatchTeams saved;
+    REQUIRE(saved.add(computer, 7));
+    const PageValues fixed =
+        wh::app::match_teams_values(saved, std::size_t{0}, nullptr, wh::game::ComputerPlayer::BAIT_AND_TACKLE);
+    CHECK(fixed.at("open_player") == PageValue{std::string("WA's computer")});
+    CHECK(fixed.at("open_difficulty") == PageValue{std::string("4")});
+    CHECK(fixed.at("easiest_level") == PageValue{true});
+    CHECK(fixed.at("hardest_level") == PageValue{true});
+}
+
 TEST_CASE("each colour, handicap and worm count reads as such", "[app]") {
     wh::game::MatchTeams teams;
     CHECK(teams.add(saved_team("1-UP"), 0));

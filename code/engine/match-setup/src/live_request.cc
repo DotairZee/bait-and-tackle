@@ -140,11 +140,8 @@ std::expected<LiveRequest, setup::SetupStop> live_request(const LiveChoices& cho
     // No player slots, and this machine's slot 0.
     request.local_slot = 0;
 
+    // A computer team keeps its player byte: WA.exe's computer plays it.
     for (std::size_t slot = 0; slot < choices.teams.size(); ++slot) {
-        if (choices.teams[slot].team.lobby_player() < 0) {
-            return std::unexpected(setup::SetupStop{setup::SetupBlocker::COMPUTER_TEAM, "a computer team"});
-        }
-
         request.teams[slot] = live_team(choices.teams[slot]);
     }
 

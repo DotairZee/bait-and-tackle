@@ -74,15 +74,17 @@ struct Offline {
     Match match;
 };
 
+constexpr wh::game::ComputerPlayer BOT = wh::game::ComputerPlayer::BAIT_AND_TACKLE;
+
 }  // namespace
 
 TEST_CASE("the bot plays the teams Match setup gave it, by their places", "[bot-opponent]") {
     MatchTeams teams = two_teams();
-    CHECK_FALSE(wh::app::bot_options(teams));
+    CHECK_FALSE(wh::app::bot_options(teams, BOT));
 
     teams.switch_player(1);
-    REQUIRE(wh::app::bot_options(teams).has_value());
-    const wh::bot::PlayerOptions options = wh::app::bot_options(teams).value_or(wh::bot::PlayerOptions{});
+    REQUIRE(wh::app::bot_options(teams, BOT).has_value());
+    const wh::bot::PlayerOptions options = wh::app::bot_options(teams, BOT).value_or(wh::bot::PlayerOptions{});
     CHECK_FALSE(options.teams.at(0));
     CHECK(options.teams.at(1));
     CHECK_FALSE(options.teams.at(2));
@@ -92,9 +94,15 @@ TEST_CASE("the bot plays the teams Match setup gave it, by their places", "[bot-
     teams.switch_player(0);
     teams.step_bot_level(0, wh::match_setup::StepWay::DOWN);
     teams.step_bot_level(1, wh::match_setup::StepWay::UP);
-    const wh::bot::PlayerOptions levels = wh::app::bot_options(teams).value_or(wh::bot::PlayerOptions{});
+    const wh::bot::PlayerOptions levels = wh::app::bot_options(teams, BOT).value_or(wh::bot::PlayerOptions{});
     CHECK(levels.difficulties.at(0) == wh::bot::Difficulty::EASY);
     CHECK(levels.difficulties.at(1) == wh::bot::Difficulty::HARD);
+}
+
+TEST_CASE("with WA's computer picked, the bot plays only the teams it is given, none", "[bot-opponent]") {
+    MatchTeams teams = two_teams();
+    teams.switch_player(1);
+    CHECK_FALSE(wh::app::bot_options(teams, wh::game::ComputerPlayer::WA));
 }
 
 TEST_CASE("the player's Escape goes down and up on the bot's keys too, its press taken on the player's",
@@ -123,7 +131,7 @@ TEST_CASE("a match whose teams are all the player's reads the player's keys", "[
     Devices own;
     std::uint64_t now = 0;
     for (std::int32_t frame = 0; frame < MOST_FRAMES; ++frame) {
-        REQUIRE(&bot.keys(offline.match, teams, own, now) == &own);
+        REQUIRE(&bot.keys(offline.match, teams, BOT, own, now) == &own);
         offline.match.advance(now, own);
         now += FRAME_MS;
     }
@@ -140,7 +148,7 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
     std::uint64_t now = 0;
     bool bot_turn = false;
     for (std::int32_t frame = 0; frame < MOST_FRAMES && !bot_turn; ++frame) {
-        Devices& keys = bot.keys(offline.match, teams, own, now);
+        Devices& keys = bot.keys(offline.match, teams, BOT, own, now);
         bot_turn = &keys != &own;
         offline.match.advance(now, keys);
         now += FRAME_MS;
@@ -148,7 +156,7 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
 
     REQUIRE(bot_turn);
     const auto play_frame = [&] {
-        offline.match.advance(now, bot.keys(offline.match, teams, own, now));
+        offline.match.advance(now, bot.keys(offline.match, teams, BOT, own, now));
         now += FRAME_MS;
     };
     static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = true}));
@@ -158,7 +166,7 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
     // held doesn't close it.
     play_frame();
     play_frame();
-    CHECK(&bot.keys(offline.match, teams, own, now) == &own);
+    CHECK(&bot.keys(offline.match, teams, BOT, own, now) == &own);
     CHECK(offline.match.escape_menu() == wh::game::EscapeMenuShown::MENU);
     static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = false}));
     play_frame();
@@ -172,7 +180,7 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
     bot.stop();
     bool again = false;
     for (std::int32_t frame = 0; frame < MOST_FRAMES && !again; ++frame) {
-        Devices& keys = bot.keys(offline.match, teams, own, now);
+        Devices& keys = bot.keys(offline.match, teams, BOT, own, now);
         again = &keys != &own;
         offline.match.advance(now, keys);
         now += FRAME_MS;

@@ -25,11 +25,12 @@ public:
     BotOpponent& operator=(BotOpponent&&) noexcept;
 
     // The devices `match`, an offline match of `teams`, reads this frame:
-    // the bot's on its teams' turns, else the player's own. While the
+    // the bot's on its teams' turns (those it plays when `computer` plays
+    // the teams given the computer), else the player's own. While the
     // Escape menu shows, the player's: the match waits for it. A recording
     // or an online match is the player's alone.
-    [[nodiscard]] controls::Devices& keys(game::Match& match, const game::MatchTeams& teams, controls::Devices& own,
-                                          std::uint64_t now_ms);
+    [[nodiscard]] controls::Devices& keys(game::Match& match, const game::MatchTeams& teams,
+                                          game::ComputerPlayer computer, controls::Devices& own, std::uint64_t now_ms);
     // The match is gone: the bot stops thinking, and the next match starts
     // it again.
     void stop();
@@ -39,9 +40,11 @@ private:
     bool bot_turn_ = false;
 };
 
-// The bot's options for a match of `teams`: none when it plays none of
-// them. A team's number in the match is its place in `teams`, from 1.
-[[nodiscard]] std::optional<bot::PlayerOptions> bot_options(const game::MatchTeams& teams);
+// The bot's options for a match of `teams` when `computer` plays the teams
+// given the computer: none when it plays none of them. A team's number in
+// the match is its place in `teams`, from 1.
+[[nodiscard]] std::optional<bot::PlayerOptions> bot_options(const game::MatchTeams& teams,
+                                                            game::ComputerPlayer computer);
 
 // The player's Escape, down or up, on `bot` too: on the bot's turns the
 // player can still open the Escape menu. A press passed is taken on `own`

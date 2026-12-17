@@ -5,6 +5,7 @@
 
 #include <wh/app/settings.hh>
 #include <wh/game/match/match_look.hh>
+#include <wh/game/match/match_teams.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
@@ -164,6 +165,11 @@ struct RendererChosen {
 // Whether `action` is a press of the General section's Reset all settings
 // button, which asks on its first press and resets on the one after.
 [[nodiscard]] bool reset_pressed(std::string_view action);
+
+// The computer the Match section's Computer player stepper picked: WA's
+// ("settings:match:computer:wa") or the app's bot
+// ("settings:match:computer:bait-and-tackle").
+[[nodiscard]] std::optional<game::ComputerPlayer> computer_player_chosen(std::string_view action);
 
 // The look one of the Match section's steppers asks for: `now` with its
 // setting changed. None for any other action, and for a detail level out of

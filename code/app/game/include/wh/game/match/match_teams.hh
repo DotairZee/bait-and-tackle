@@ -32,9 +32,24 @@ enum class BotLevel : std::uint8_t {
 inline constexpr std::int8_t LEAST_HANDICAP = -1;
 inline constexpr std::int8_t MOST_HANDICAP = 1;
 
+// Who plays the teams the player gives the computer in Match setup
+// (Settings, Match): WA's own computer, as WA.exe plays a computer team, or
+// the app's bot. WA's makes them computer teams in the match and its
+// recording; the bot presses a player's keys for them.
+enum class ComputerPlayer : std::uint8_t {
+    WA,
+    BAIT_AND_TACKLE
+};
+
+// WA's computer's levels, as its team editor sets them: 1 to 5. A team the
+// player gives it starts in the middle.
+inline constexpr std::int8_t LEAST_CPU_LEVEL = 1;
+inline constexpr std::int8_t MOST_CPU_LEVEL = 5;
+inline constexpr std::int8_t FIRST_CPU_LEVEL = 3;
+
 // Whether `team` is a computer team, one WA's lobby takes as a computer
-// player (Team::lobby_player below zero). WORMHEAD plays no computer team:
-// the menu lists none and a match takes none.
+// player (Team::lobby_player below zero). WA's computer plays it, at the
+// level saved with it.
 [[nodiscard]] bool computer_team(const assets::Team& team);
 
 // The teams Match setup puts in the match, from the saved teams, as WA's
@@ -50,7 +65,7 @@ public:
 
     // The saved team at `store_index` goes in last, as WA's lobby adds one: in
     // the first colour no team has, with three worms and no handicap. False
-    // when the match is full, the team is in already or it is a computer team.
+    // when the match is full or the team is in already.
     bool add(const assets::Team& team, std::int8_t store_index);
     void remove(std::size_t team);
     // The saved team at `store_index`, saved again as `team`: the match's copy
@@ -64,25 +79,53 @@ public:
     void step_worms(std::size_t team, match_setup::StepWay way);
     void step_handicap(std::size_t team, match_setup::StepWay way);
 
+    // Whether the computer plays the team: a saved computer team, or one
+    // the player gave it. A team goes in played by the player, but a saved
+    // computer team.
+    [[nodiscard]] bool played_by_computer(std::size_t team) const;
+    // Whether WA's computer plays the team whatever the setting: a saved
+    // computer team, at its saved level.
+    [[nodiscard]] bool saved_computer(std::size_t team) const;
+    // Which computer plays the team when `computer` plays the teams the
+    // player gives it; none for the player's team.
+    [[nodiscard]] std::optional<ComputerPlayer> played_by(std::size_t team, ComputerPlayer computer) const;
     // Whether the app's bot plays the team, pressing the keys for it on its
     // turns. The match itself never hears of it: to the match and its
-    // recording the team is a player's as any other. A team goes in played
-    // by the player.
-    [[nodiscard]] bool played_by_bot(std::size_t team) const;
-    // The bot plays the team from now on, at Medium, or the player does
-    // again.
+    // recording the team is a player's as any other.
+    [[nodiscard]] bool played_by_bot(std::size_t team, ComputerPlayer computer) const;
+    // The computer plays the team from now on, the bot at Medium and WA's
+    // at level 3, or the player does again. A saved computer team stays the
+    // computer's.
     void switch_player(std::size_t team);
     // How lethal the bot plays the team: Medium for a team the player plays.
     [[nodiscard]] BotLevel bot_level(std::size_t team) const;
     // Easy, Medium and Hard, without going round.
     void step_bot_level(std::size_t team, match_setup::StepWay way);
+    // The level WA's computer plays the team on: a saved computer team's
+    // own, or the one the player chose; 3 for a team the player plays.
+    [[nodiscard]] std::int8_t cpu_level(std::size_t team) const;
+    // 1 to 5, without going round; a saved computer team's stays.
+    void step_cpu_level(std::size_t team, match_setup::StepWay way);
+
+    // The teams as the match takes them when `computer` plays the teams
+    // the player gives it: WA's makes each a computer team at its level.
+    [[nodiscard]] std::vector<match_setup::LiveTeam> live_teams(ComputerPlayer computer) const;
 
     bool operator==(const MatchTeams&) const = default;
 
 private:
+    // The levels the player chose for a team they gave the computer.
+    struct Computer {
+        BotLevel bot = BotLevel::MEDIUM;
+        std::int8_t cpu_level = FIRST_CPU_LEVEL;
+
+        bool operator==(const Computer&) const = default;
+    };
+
     std::vector<match_setup::LiveTeam> teams_;
-    // One for each of teams_, in its order: the bot's level, if it plays it.
-    std::vector<std::optional<BotLevel>> bots_;
+    // One for each of teams_, in its order: the computer's levels, if the
+    // player gave it the team.
+    std::vector<std::optional<Computer>> computers_;
 };
 
 // The teams saved in a game folder, and whether one of them can be saved

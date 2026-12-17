@@ -1138,6 +1138,7 @@ void RunningApp::start_match() {
     if (!next_round) {
         offline_.emplace(game::LocalChoices{.scheme = choices.scheme,
                                             .teams = choices.teams,
+                                            .computer = settings_.computer_player,
                                             .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
                                             .rolling_seed = sdl::random_bits()});
     }
@@ -1691,9 +1692,9 @@ void RunningApp::advance(std::uint64_t now_ms) {
     if (auto* match = std::get_if<MatchScreen>(&screen_)) {
         // The camera stays the player's; on the bot's turns the match reads
         // the bot's keys.
-        controls::Devices& keys =
-            offline_ ? bot_.keys(match->match(), offline_->choices().teams, game_input_.devices(), now_ms)
-                     : game_input_.devices();
+        controls::Devices& keys = offline_ ? bot_.keys(match->match(), offline_->choices().teams,
+                                                       offline_->choices().computer, game_input_.devices(), now_ms)
+                                           : game_input_.devices();
         match->hold_zoom(game_input_.devices());
         match->scroll(game_input_.devices(), now_ms);
         match->advance(now_ms, keys);
@@ -2081,6 +2082,9 @@ void RunningApp::handle_ui_requests() {
         for (const ui::Sound sound : menu->take_sounds()) {
             sound_.play(sound);
         }
+
+        // Every menu, however made, shows the settings' computer.
+        menu->set_computer_player(settings_.computer_player, ui_);
     }
 
     // The sound's sliders and its stepper, the interface's scale, V-sync, the
@@ -2147,6 +2151,11 @@ void RunningApp::handle_ui_requests() {
 
         if (const auto look = look_chosen(action, settings_.match)) {
             set_match_look(*look);
+            continue;
+        }
+
+        if (const auto computer = computer_player_chosen(action)) {
+            set_computer_player(*computer);
             continue;
         }
 
@@ -2896,6 +2905,14 @@ void RunningApp::set_vsync(bool vsync) {
 
     spdlog::info("vsync {}", vsync ? "on" : "off");
     settings_.window.vsync = vsync;
+    settings_changed_ = true;
+    show_settings(ui_, shown_settings());
+}
+
+void RunningApp::set_computer_player(game::ComputerPlayer computer) {
+    spdlog::info("{} plays the teams given the computer",
+                 computer == game::ComputerPlayer::WA ? "WA's computer" : "the bot");
+    settings_.computer_player = computer;
     settings_changed_ = true;
     show_settings(ui_, shown_settings());
 }

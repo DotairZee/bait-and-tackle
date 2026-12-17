@@ -4,6 +4,7 @@
 #include <wh/controls/actions/binding_set.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/game/match/match_look.hh>
+#include <wh/game/match/match_teams.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/sound/volume.hh>
 
@@ -218,6 +219,9 @@ public:
     // How a match is drawn: WA's display options as WA has them out of the
     // box, and the drop shadow on, until the player sets them.
     game::MatchLook match;
+    // Who plays the teams the player gives the computer in Match setup: the
+    // app's bot, until the player picks WA's.
+    game::ComputerPlayer computer_player = game::ComputerPlayer::BAIT_AND_TACKLE;
     Controls controls;
 };
 
