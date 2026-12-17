@@ -84,14 +84,18 @@ std::expected<match_setup::MissionChoices, std::string> lesson_choices(
     // long as the choices are.
     auto language =
         std::make_shared<const MatchLanguage>(folder, assets::BASE_LANGUAGE, match_setup::LIVE_LOGIC_VERSION);
-    return match_setup::MissionChoices{
-        .kind = kind,
-        .file = std::move(*file),
-        .human = {.team = team, .store_index = store_index, .alliance = 0, .worm_count = 1, .handicap = 0},
-        .text = [language](assets::LanguageString key) { return language->words(key); },
-        .speech_bank = std::string(assets::BASE_LANGUAGE),
-        .rolling_seed = rolling_seed,
-        .host = {}};
+    return match_setup::MissionChoices{.kind = kind,
+                                       .file = std::move(*file),
+                                       .human = {.team = team,
+                                                 .store_index = store_index,
+                                                 .alliance = 0,
+                                                 .worm_count = 1,
+                                                 .handicap = 0,
+                                                 .player = std::nullopt},
+                                       .text = [language](assets::LanguageString key) { return language->words(key); },
+                                       .speech_bank = std::string(assets::BASE_LANGUAGE),
+                                       .rolling_seed = rolling_seed,
+                                       .host = {}};
 }
 
 }  // namespace wh::game

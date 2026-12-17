@@ -67,12 +67,14 @@ enum class MatchEnd : std::uint8_t {
 };
 
 // The screen a match this machine plays starts from: Match setup, as WA's
-// offline screen, or the Single player page's Deathmatch, whose match
-// counts for the team's rank and whose Escape menu leaves out the draw,
-// sudden death and the wins.
+// offline screen; the Single player page's Deathmatch, whose match counts
+// for the team's rank and whose Escape menu leaves out the draw, sudden death
+// and the wins; or its Quick CPU, whose match counts for nothing and whose
+// Escape menu leaves out the draw and the wins.
 enum class LocalScreen : std::uint8_t {
     MATCH_SETUP,
     DEATHMATCH,
+    QUICK_CPU,
 };
 
 // What Match setup chose for a match this machine plays.
@@ -306,6 +308,8 @@ public:
     [[nodiscard]] std::optional<sim::RoundResults> deathmatch_results() const;
     // Whether it is a Deathmatch match (LocalScreen::DEATHMATCH).
     [[nodiscard]] bool is_deathmatch() const;
+    // Whether it is a Quick CPU match (LocalScreen::QUICK_CPU).
+    [[nodiscard]] bool is_quick_cpu() const;
 
     // An offline round's end, as WA's offline screen takes it after the match:
     // the round counted (sim::setup::count_round), and where the match goes. A

@@ -248,14 +248,29 @@ std::vector<std::uint8_t> map_block(const sim::setup::MatchRequest::MapRequest& 
     return map.descriptor_kind == sim::MapKind{} ? std::move(thm) : match_setup::recorded_map_block(map);
 }
 
-// The Escape menu leaves out the draw, sudden death and the wins, as WA's
-// mission and Deathmatch screens set it after the match's set-up.
-void leave_out_of_menu(sim::setup::BuiltMatch& built) {
+// The Escape menu leaves out the draw and the wins, and sudden death unless
+// `sudden_death_kept`, as WA's Deathmatch screen (all three) and its Quick
+// CPU (sudden death kept) set it after the match's set-up.
+void leave_out_of_menu(sim::setup::BuiltMatch& built, bool sudden_death_kept) {
     built.settings.menu_without_draw = 1;
-    built.settings.menu_without_sudden_death = 1;
+    built.settings.menu_without_sudden_death = sudden_death_kept ? 0 : 1;
     built.settings.menu_without_wins = 1;
     built.state.settings.menu_without_draw = true;
-    built.state.settings.menu_without_sudden_death = true;
+    built.state.settings.menu_without_sudden_death = !sudden_death_kept;
+}
+
+// The word the recording's name gives for the screen.
+RecordingKind recording_kind(LocalScreen screen) {
+    switch (screen) {
+    case LocalScreen::DEATHMATCH:
+        return RecordingKind::DEATHMATCH;
+    case LocalScreen::QUICK_CPU:
+        return RecordingKind::QUICK_CPU;
+    case LocalScreen::MATCH_SETUP:
+        break;
+    }
+
+    return RecordingKind::OFFLINE;
 }
 
 // The match's map, for the log.
@@ -597,8 +612,8 @@ struct Match::Playing {
     std::optional<MatchEnd> end;
     // Whether it is a mission or a training lesson (start_mission).
     bool lesson = false;
-    // Whether it is a Deathmatch match (LocalScreen::DEATHMATCH).
-    bool deathmatch = false;
+    // The screen a match this machine plays started from (start_local).
+    LocalScreen screen = LocalScreen::MATCH_SETUP;
     // What wh-controls doesn't do yet was warned of.
     bool input_warned = false;
     bool minimized = false;
@@ -1037,24 +1052,24 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
         return std::unexpected("the game's files don't set it up");
     }
 
-    const bool deathmatch = choices.screen == LocalScreen::DEATHMATCH;
-    if (deathmatch) {
-        // WA's Deathmatch screen sets these as it starts the match: they are
-        // no byte of its request.
-        leave_out_of_menu(*set_up->built);
+    if (choices.screen != LocalScreen::MATCH_SETUP) {
+        // WA's Deathmatch screen and its Quick CPU set these as they start
+        // the match: they are no byte of its request.
+        leave_out_of_menu(*set_up->built, choices.screen == LocalScreen::QUICK_CPU);
     }
 
     spdlog::info("{} of {} teams starts on {}, scheme {}",
-                 before != nullptr ? std::format("round {}", rounds_before + 1)
-                 : deathmatch      ? std::string("a deathmatch")
-                                   : std::string("a match"),
+                 before != nullptr                           ? std::format("round {}", rounds_before + 1)
+                 : choices.screen == LocalScreen::DEATHMATCH ? std::string("a deathmatch")
+                 : choices.screen == LocalScreen::QUICK_CPU  ? std::string("a quick match against the computer")
+                                                             : std::string("a match"),
                  choices.teams.teams().size(), local_map_text(choices.map), choices.scheme.name());
     auto heard_with =
         sound_loaded(request->request, set_up->built->settings, filesystem::GameFolder(game_folder), steps);
     RoundLog log({.request = request->request,
                   .map_block = map_block(request->request.map, std::move(live.map_thm)),
                   .started = sdl::utc_seconds().value_or(0),
-                  .kind = RecordingKind::OFFLINE,
+                  .kind = recording_kind(choices.screen),
                   .before = rounds_before});
 
     auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
@@ -1062,7 +1077,7 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
                                              std::move(heard_with), bindings, std::move(log));
     playing->offline.emplace(OfflineRound{
         .request = std::move(request->request), .launched = std::move(trace.launched), .named_map = live.named_map});
-    playing->deathmatch = deathmatch;
+    playing->screen = choices.screen;
     return Match(std::move(playing));
 }
 
@@ -1089,11 +1104,12 @@ std::expected<Match, std::string> Match::start_mission(const match_setup::Missio
                  choices.file.description_name);
     auto heard_with =
         sound_loaded(request->request, set_up->built->settings, filesystem::GameFolder(game_folder), steps);
-    RoundLog log({.request = request->request,
-                  .map_block = match_setup::recorded_map_block(request->request.map),
-                  .started = sdl::utc_seconds().value_or(0),
-                  .kind = RecordingKind::OFFLINE,
-                  .before = 0});
+    RoundLog log(
+        {.request = request->request,
+         .map_block = match_setup::recorded_map_block(request->request.map),
+         .started = sdl::utc_seconds().value_or(0),
+         .kind = choices.kind == assets::MissionKind::TRAINING ? RecordingKind::TRAINING : RecordingKind::MISSION,
+         .before = 0});
     auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
                                              set_up->start_checksum, game_folder, std::move(set_up->land_dat),
                                              std::move(heard_with), bindings, std::move(log));
@@ -1462,11 +1478,13 @@ bool Match::typing() const { return playing_->keys != nullptr && playing_->keys-
 
 bool Match::is_lesson() const { return playing_->lesson; }
 
-bool Match::is_deathmatch() const { return playing_->deathmatch; }
+bool Match::is_deathmatch() const { return playing_->screen == LocalScreen::DEATHMATCH; }
+
+bool Match::is_quick_cpu() const { return playing_->screen == LocalScreen::QUICK_CPU; }
 
 std::optional<sim::RoundResults> Match::deathmatch_results() const {
     const Playing& playing = *playing_;
-    if (!playing.deathmatch || playing.end == MatchEnd::UNPORTED_STEP) {
+    if (playing.screen != LocalScreen::DEATHMATCH || playing.end == MatchEnd::UNPORTED_STEP) {
         return std::nullopt;
     }
 

@@ -152,8 +152,12 @@ inline match_setup::LiveRequest offline_request(std::uint32_t rolling_seed = ROL
             team.worm_names.at(worm) = assets::make_team_name(std::format("Worm {}", worm));
         }
 
-        choices.teams.push_back(
-            {.team = team, .store_index = alliance, .alliance = alliance, .worm_count = worms, .handicap = 0});
+        choices.teams.push_back({.team = team,
+                                 .store_index = alliance,
+                                 .alliance = alliance,
+                                 .worm_count = worms,
+                                 .handicap = 0,
+                                 .player = std::nullopt});
     }
 
     choices.map_thm = {2, 0, 0, 0};

@@ -241,7 +241,8 @@ Outcome record(const wh::filesystem::GameFolder& folder, const std::vector<asset
                                  .store_index = slot->store_index,
                                  .alliance = slot->alliance,
                                  .worm_count = slot->worm_count,
-                                 .handicap = slot->handicap});
+                                 .handicap = slot->handicap,
+                                 .player = std::nullopt});
     }
 
     choices.map_thm = file.value().map_descriptor;

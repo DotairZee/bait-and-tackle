@@ -56,7 +56,7 @@ void copy_picture(const assets::TeamPicture<Width, Height>& picture, std::span<s
 setup::TeamChoice live_team(const LiveTeam& lobby) {
     const assets::Team& team = lobby.team;
     setup::TeamChoice choice{
-        .player = team.lobby_player(),
+        .player = lobby.player.value_or(team.lobby_player()),
         .alliance = lobby.alliance,
         .wins = 0,
         .name = text_bytes(assets::team_text(team.name)),

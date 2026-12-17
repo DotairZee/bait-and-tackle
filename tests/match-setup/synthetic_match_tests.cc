@@ -106,8 +106,12 @@ wh::match_setup::LiveRequest offline_match() {
             team.worm_names[worm] = assets::make_team_name(std::format("Worm {}", worm));
         }
 
-        choices.teams.push_back(
-            {.team = team, .store_index = alliance, .alliance = alliance, .worm_count = 2, .handicap = 0});
+        choices.teams.push_back({.team = team,
+                                 .store_index = alliance,
+                                 .alliance = alliance,
+                                 .worm_count = 2,
+                                 .handicap = 0,
+                                 .player = std::nullopt});
     }
 
     choices.map_thm = {2, 0, 0, 0};

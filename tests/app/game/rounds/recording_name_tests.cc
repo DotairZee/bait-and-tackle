@@ -42,6 +42,13 @@ TEST_CASE("a recording is named for when its round started, its kind and its tea
     CHECK(recording_name(STARTED, RecordingKind::OFFLINE, teams) == "2026-07-03 02.04.05 [Offline] 2-UP, 3-UP.WAgame");
     CHECK(recording_name(STARTED, RecordingKind::ONLINE, teams) == "2026-07-03 02.04.05 [Online] 2-UP, 3-UP.WAgame");
     CHECK(recording_name(STARTED, RecordingKind::OFFLINE, {}) == "2026-07-03 02.04.05 [Offline] .WAgame");
+    CHECK(recording_name(STARTED, RecordingKind::MISSION, teams) == "2026-07-03 02.04.05 [Mission] 2-UP, 3-UP.WAgame");
+    CHECK(recording_name(STARTED, RecordingKind::TRAINING, teams) ==
+          "2026-07-03 02.04.05 [Training] 2-UP, 3-UP.WAgame");
+    CHECK(recording_name(STARTED, RecordingKind::DEATHMATCH, teams) ==
+          "2026-07-03 02.04.05 [Deathmatch] 2-UP, 3-UP.WAgame");
+    CHECK(recording_name(STARTED, RecordingKind::QUICK_CPU, teams) ==
+          "2026-07-03 02.04.05 [Quick CPU] 2-UP, 3-UP.WAgame");
 }
 
 TEST_CASE("a recording's name has '_' for what no file name takes, and for the signs WA's code page row drops",

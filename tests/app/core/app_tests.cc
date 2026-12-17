@@ -1550,6 +1550,44 @@ TEST_CASE("the Single player page's Deathmatch row lists the teams, and a deathm
     CHECK(again.value().contains("2 of 40"));
 }
 
+TEST_CASE("the Single player page's Quick CPU row plays a match at once, which counts for nothing", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const GameWithRecordings game;
+    save_teams(game, {"Saved"});
+    const wh::assets::TeamFile before = saved_team_file(game);
+    App app = hidden_app(game.settings());
+    REQUIRE(app.draw().has_value());
+
+    // Single player, then its fourth row: Enter plays the match.
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(app.draw().has_value());
+    for (int row = 0; row < 3; ++row) {
+        press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    }
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    AppAccess::finish_loading(app);
+    REQUIRE(std::holds_alternative<MatchScreen>(AppAccess::screen(app)));
+    const wh::game::Match& match = std::get<MatchScreen>(AppAccess::screen(app)).match();
+    CHECK(match.is_quick_cpu());
+    CHECK_FALSE(match.is_deathmatch());
+    app.advance(0);
+    app.advance(FrameClock::FRAME_MS);
+
+    // Left through the Escape menu, the menu opens on Single player with the
+    // row lit, and the saved teams are as they were.
+    escape_match(app, 2 * FrameClock::FRAME_MS);
+    REQUIRE(std::holds_alternative<MenuScreen>(AppAccess::screen(app)));
+    CHECK(menu_of(app).page() == MenuPage::SINGLE_PLAYER);
+    CHECK(MenuScreen::focused(AppAccess::ui(app)) == "single-quick-cpu");
+    CHECK(saved_team_file(game) == before);
+}
+
 TEST_CASE("the Replays card's PLAY REPLAY plays the lit row, which Right reaches", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");

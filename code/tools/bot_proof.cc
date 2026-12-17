@@ -686,7 +686,12 @@ int main(int argc, char** argv) {
         const wh::match_setup::MissionChoices choices{
             .kind = *mission_kind,
             .file = std::move(*file),
-            .human = {.team = saved, .store_index = 0, .alliance = 0, .worm_count = 1, .handicap = 0},
+            .human = {.team = saved,
+                      .store_index = 0,
+                      .alliance = 0,
+                      .worm_count = 1,
+                      .handicap = 0,
+                      .player = std::nullopt},
             .text = [](wh::assets::LanguageString id) { return std::string(wh::assets::language_key(id)); },
             .speech_bank = "English",
             .rolling_seed = seed * SEED_SPREAD,

@@ -23,6 +23,7 @@ add_executable(wh-app-game-tests
     menu/stage_worm_tests.cc
     missions/deathmatch_tests.cc
     missions/lesson_results_tests.cc
+    missions/quick_cpu_tests.cc
     recorded_match.hh
     replays/replay_facts_tests.cc
     replays/replay_list_tests.cc

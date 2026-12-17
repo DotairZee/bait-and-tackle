@@ -43,7 +43,7 @@ std::vector<std::uint8_t> name_bytes(const sim::setup::TeamChoice::Name& name) {
 std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
     const sim::setup::MatchRequest& request = round_.request;
     std::vector<std::vector<std::uint8_t>> names;
-    if (round_.kind == RecordingKind::OFFLINE) {
+    if (round_.kind != RecordingKind::ONLINE) {
         for (const auto& team : request.teams) {
             if (team) {
                 names.push_back(name_bytes(team->name));

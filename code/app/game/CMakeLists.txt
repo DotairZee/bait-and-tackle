@@ -13,6 +13,7 @@ add_library(wh-app-game STATIC
     include/wh/game/missions/deathmatch.hh
     include/wh/game/missions/lesson_results.hh
     include/wh/game/missions/lessons.hh
+    include/wh/game/missions/quick_cpu.hh
     include/wh/game/match/match_look.hh
     include/wh/game/match/match_statistics.hh
     include/wh/game/match/match_teams.hh
@@ -71,6 +72,9 @@ add_library(wh-app-game STATIC
     src/missions/deathmatch.cc
     src/missions/lesson_results.cc
     src/missions/lessons.cc
+    src/missions/quick_cpu.cc
+    src/missions/single_player_teams.cc
+    src/missions/single_player_teams.hh
     src/match/match_loading.cc
     src/match/match_sound_load.cc
     src/match/match_sound_load.hh

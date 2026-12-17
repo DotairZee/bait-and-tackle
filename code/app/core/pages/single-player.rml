@@ -7,8 +7,8 @@
 The games played on your own, behind the Game page's Single player row, a
 row each down the page as the Game page's kinds are. Training opens the
 game's training lessons, Missions its missions and Deathmatch the saved
-teams' ranks against the computer. Quick CPU comes later, so its row refuses
-a press. While a row is lit the footer's
+teams' ranks against the computer. Quick CPU starts a match at once, one
+team against the computer, as WA's does. While a row is lit the footer's
 hint says the key chooses it. The page opens with the focus on Training.
 -->
 <body template="menu" class="on-game">
@@ -42,18 +42,17 @@ hint says the key chooses it. The page opens with the focus on Training.
 <div class="kind-note">Rise through the ranks against the computer</div>
 </div>
 </div></div>
-<div class="kind-drop"><div id="single-quick-cpu" class="face kind later" sound="refused">
+<div class="kind-drop"><div id="single-quick-cpu" class="face kind" action="single:quick-cpu">
 <div class="kind-art"><img src="kind-local.png"/></div>
 <div class="kind-words">
 <div class="eyebrow">ONE MATCH</div>
 <div class="kind-title">Quick CPU</div>
 <div class="kind-note">A quick match against the computer</div>
 </div>
-<div class="later-tag">LATER</div>
 </div></div>
 </div>
 <div class="page-foot">
-<div class="help">Up and down pick a game. Quick CPU comes later.</div>
+<div class="help">Up and down pick a game.</div>
 <div class="hint"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
 <div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to Game</div></div>
 </div>

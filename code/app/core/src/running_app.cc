@@ -52,6 +52,7 @@
 #include <wh/game/match/match_statistics.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/menu/menu_stage.hh>
+#include <wh/game/missions/quick_cpu.hh>
 #include <wh/game/replays/replay_facts.hh>
 #include <wh/game/replays/replay_list.hh>
 #include <wh/game/rounds/offline_round.hh>
@@ -127,6 +128,8 @@ constexpr const char* LOADING_SPINNER_PAGE = "pages/loading-spinner.rml";
 // A match on this machine needs two teams, as the Game page says.
 constexpr std::size_t MATCH_LEAST_TEAMS = 2;
 // Why a match stopped where the sim did a step it doesn't do yet.
+// The Single player page's Quick CPU row.
+constexpr std::string_view QUICK_CPU_ACTION = "single:quick-cpu";
 constexpr std::string_view UNPORTED_REASON = "Something happened in it that Bait & Tackle doesn't play yet.";
 
 // `reason` as a sentence, from a capital letter.
@@ -1524,6 +1527,10 @@ void RunningApp::leave_match() {
     if (!lessons_page) {
         lessons_page = count_deathmatch();
     }
+
+    if (!lessons_page) {
+        lessons_page = count_quick_cpu();
+    }
     std::optional<MatchRounds> rounds = live && !lessons_page ? count_offline_round(std::move(saved)) : std::nullopt;
     auto menu = MenuScreen::create(ui_, {.folder = pages_folder_,
                                          .tab = live ? menu::MenuTab::GAME : menu::MenuTab::REPLAYS,
@@ -1706,6 +1713,36 @@ void RunningApp::play_deathmatch(std::size_t row) {
             return game::Match::start(*choices, folder, builtins, bindings, steps);
         },
         {.replay_row = std::nullopt, .next_round = false});
+}
+
+void RunningApp::play_quick_cpu() {
+    const auto& game_schemes = game_builtins();
+    if (!game_schemes) {
+        const std::string reason = unread_schemes_text(game_schemes.error());
+        spdlog::warn("the quick match doesn't start: {}", reason);
+        toast_.show(ui_, {.heading = "This match doesn't start", .name = {}, .reason = sentence(reason)});
+        return;
+    }
+
+    quick_cpu_played_ = true;
+    load_match(
+        [seed = sdl::random_bits(), folder = game_folder_, builtins = *game_schemes,
+         bindings = settings_.controls.bindings](
+            const game::MatchLoadSteps& steps) -> std::expected<game::Match, std::string> {
+            return game::Match::start(game::quick_cpu_choices(folder, builtins, seed), folder, builtins, bindings,
+                                      steps);
+        },
+        {.replay_row = std::nullopt, .next_round = false});
+}
+
+std::optional<menu::MenuPage> RunningApp::count_quick_cpu() {
+    const bool played = std::exchange(quick_cpu_played_, false);
+    const game::Match& left = std::get<MatchScreen>(screen_).match();
+    if (!played || !left.live() || !left.is_quick_cpu()) {
+        return std::nullopt;
+    }
+
+    return menu::MenuPage::SINGLE_PLAYER;
 }
 
 std::optional<menu::MenuPage> RunningApp::count_deathmatch() {
@@ -2614,6 +2651,15 @@ void RunningApp::handle_ui_requests() {
 
         if (const auto row = deathmatch_chosen(action)) {
             play_deathmatch(*row);
+            if (!std::holds_alternative<MenuScreen>(screen_)) {
+                break;
+            }
+
+            continue;
+        }
+
+        if (action == QUICK_CPU_ACTION) {
+            play_quick_cpu();
             if (!std::holds_alternative<MenuScreen>(screen_)) {
                 break;
             }

@@ -27,7 +27,8 @@ namespace wh::game {
 namespace {
 
 // The kind's text for each kind, in its order.
-constexpr std::array<std::string_view, 2> KIND_TEXT{"Offline", "Online"};
+constexpr std::array<std::string_view, 6> KIND_TEXT{"Offline",  "Online",     "Mission",
+                                                    "Training", "Deathmatch", "Quick CPU"};
 constexpr std::string_view KIND_END = "] ";
 constexpr std::string_view EXTENSION = ".WAgame";
 constexpr std::string_view BETWEEN_PARTICIPANTS = ", ";

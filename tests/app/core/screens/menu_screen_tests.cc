@@ -1385,8 +1385,7 @@ TEST_CASE("the Game page opens on Local Game, and down goes through the kinds of
 }
 
 TEST_CASE(
-    "the Single player page's rows ask for Training, Missions and Deathmatch, Quick CPU refuses, and back is the Game "
-    "page",
+    "the Single player page's rows ask for Training, Missions, Deathmatch and Quick CPU, and back is the Game page",
     "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
@@ -1421,13 +1420,14 @@ TEST_CASE(
     press(Key::DOWN);
     CHECK(MenuScreen::focused(ui) == "single-quick-cpu");
     press(Key::RETURN);
-    CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::REFUSED});
+    CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::CLICK});
 
     // Nothing is under the last row; over the first is the Game tab.
     std::ignore = ui.apply(KeyChanged{.key = Key::DOWN, .down = true});
     std::ignore = ui.apply(KeyChanged{.key = Key::DOWN, .down = false});
     CHECK(MenuScreen::focused(ui) == "single-quick-cpu");
-    CHECK(ui.take_actions() == std::vector<std::string>{"single:training", "single:missions", "single:deathmatch"});
+    CHECK(ui.take_actions() ==
+          std::vector<std::string>{"single:training", "single:missions", "single:deathmatch", "single:quick-cpu"});
     for (int up = 0; up < 3; ++up) {
         press(Key::UP);
     }

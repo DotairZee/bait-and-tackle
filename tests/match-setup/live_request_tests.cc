@@ -114,8 +114,18 @@ LiveChoices two_teams() {
     const assets::SchemeBody intermediate = wh::assets::test::made_builtin_schemes().load(2);
     std::ranges::copy(intermediate.bytes, choices.scheme.begin());
     choices.builtin_scheme = 2;
-    choices.teams.push_back({.team = edited_team(), .store_index = 4, .alliance = 0, .worm_count = 3, .handicap = 0});
-    choices.teams.push_back({.team = edited_team(), .store_index = 7, .alliance = 1, .worm_count = 8, .handicap = 2});
+    choices.teams.push_back({.team = edited_team(),
+                             .store_index = 4,
+                             .alliance = 0,
+                             .worm_count = 3,
+                             .handicap = 0,
+                             .player = std::nullopt});
+    choices.teams.push_back({.team = edited_team(),
+                             .store_index = 7,
+                             .alliance = 1,
+                             .worm_count = 8,
+                             .handicap = 2,
+                             .player = std::nullopt});
     choices.map_thm = generated_thm();
     choices.rolling_seed = 0xDEADBEEF;
     return choices;
@@ -124,8 +134,12 @@ LiveChoices two_teams() {
 }  // namespace
 
 TEST_CASE("a lobby team is the store's record with the lobby's alliance, worms and handicap", "[live request]") {
-    const TeamChoice team = wh::match_setup::live_team(
-        {.team = edited_team(), .store_index = 9, .alliance = 4, .worm_count = 6, .handicap = -1});
+    const TeamChoice team = wh::match_setup::live_team({.team = edited_team(),
+                                                        .store_index = 9,
+                                                        .alliance = 4,
+                                                        .worm_count = 6,
+                                                        .handicap = -1,
+                                                        .player = std::nullopt});
     CHECK(team.player == 0);
     CHECK(team.alliance == 4);
     CHECK(team.wins == 0);
@@ -154,6 +168,17 @@ TEST_CASE("a lobby team is the store's record with the lobby's alliance, worms a
     CHECK(std::ranges::all_of(team.grave_pixels, [](std::uint8_t byte) { return byte == 0; }));
 }
 
+TEST_CASE("a lobby team takes a player byte its screen gives over its computer level's", "[live request]") {
+    assets::Team team = edited_team();
+    team.cpu_level = 5;
+    CHECK(wh::match_setup::live_team(
+              {.team = team, .store_index = -1, .alliance = 1, .worm_count = 4, .handicap = 0, .player = std::nullopt})
+              .player == -100);
+    CHECK(wh::match_setup::live_team(
+              {.team = team, .store_index = -1, .alliance = 1, .worm_count = 4, .handicap = 0, .player = -99})
+              .player == -99);
+}
+
 TEST_CASE("a lobby team with its own grave carries the grave's picture", "[live request]") {
     assets::Team team = edited_team();
     team.grave = -1;
@@ -161,8 +186,8 @@ TEST_CASE("a lobby team with its own grave carries the grave's picture", "[live 
     grave.picture.palette[2] = {.colour = {.red = 7, .green = 8, .blue = 9}, .unused = 0};
     grave.picture.pixels[767] = 2;
     team.custom_grave = grave;
-    const TeamChoice choice =
-        wh::match_setup::live_team({.team = team, .store_index = 0, .alliance = 0, .worm_count = 3, .handicap = 0});
+    const TeamChoice choice = wh::match_setup::live_team(
+        {.team = team, .store_index = 0, .alliance = 0, .worm_count = 3, .handicap = 0, .player = std::nullopt});
     CHECK(choice.gravestone == -1);
     CHECK(choice.grave_palette[8] == 7);
     CHECK(choice.grave_palette[10] == 9);
@@ -170,8 +195,8 @@ TEST_CASE("a lobby team with its own grave carries the grave's picture", "[live 
 
     // Changed to one of the game's graves, the record keeps the picture.
     team.grave = 4;
-    const TeamChoice kept =
-        wh::match_setup::live_team({.team = team, .store_index = 0, .alliance = 0, .worm_count = 3, .handicap = 0});
+    const TeamChoice kept = wh::match_setup::live_team(
+        {.team = team, .store_index = 0, .alliance = 0, .worm_count = 3, .handicap = 0, .player = std::nullopt});
     CHECK(kept.gravestone == 4);
     CHECK(kept.grave_palette[8] == 7);
     CHECK(kept.grave_pixels[767] == 2);
@@ -395,7 +420,8 @@ TEST_CASE("WA.exe's offline matches set up from the team file give their recorde
                                      .store_index = slot->store_index,
                                      .alliance = slot->alliance,
                                      .worm_count = slot->worm_count,
-                                     .handicap = slot->handicap});
+                                     .handicap = slot->handicap,
+                                     .player = std::nullopt});
         }
 
         choose_recorded_map(choices, file.value().map_descriptor, match.seed);

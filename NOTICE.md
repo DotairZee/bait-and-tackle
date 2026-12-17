@@ -24,8 +24,9 @@ Some tables in the libraries list the game's own file names, ids and values
 as WA.exe 3.8.1 has them: the weapons' built-in definitions and the scheme
 tables of code/engine/sim, the ids and the logic versions' modes of
 code/engine/ids, and the language, map, mission, scheme, sound and sprite
-tables of code/engine/assets, and the campaign's medal, unlock and
-Deathmatch tables of code/app/game. They are there so that WORMHEAD behaves as the
+tables of code/engine/assets, and the campaign's medal, unlock,
+Deathmatch and Quick CPU tables of code/app/game, with the flags the lobby
+gives the computer's teams. They are there so that WORMHEAD behaves as the
 game does and can play its replays and network matches.
 
 ## Steam

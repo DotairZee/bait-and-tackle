@@ -734,8 +734,11 @@ the game's words) and picks the line-up:
 The player's team is in alliance 0 and the computer teams all share
 alliance 1. The computer team in place n (from 1) is named
 `TEAM_COMP_n_NAME` and its worms `TEAM_COMP_n_WORM_1` to `_8` in the game's
-words. It speaks with the language's own voice and plays the game's
-`scifisynth.wav` fanfare. The match is on the built-in Intermediate scheme,
+words, a name only for each worm it has. It speaks with the voice of the
+player's country (section 12) and plays the game's `scifisynth.wav` fanfare. Its flag is the one the
+lobby gives a computer team: for player byte p (minus 20 times the level),
+level (-p + 19) / 20 picks `User\Flags\Default\cpuflag<level>.bww`, a BMP
+read as any flag. A flag that does not read stays blank. The match is on the built-in Intermediate scheme,
 with one win needed, on a random map. Its seed, which also starts the rolling
 seed, is the time's remainder by 210516, times 10201, plus 10200. The
 Escape menu offers no draw, sudden death, or win, as in an online game.
@@ -768,7 +771,41 @@ all 8 of its worms to its own shots:
   ended, nor when its screens were left. WORMHEAD saves the team as soon as
   the match ends. The statistics saved are the same.
 
-## 12. Not verified
+## 12. Quick CPU
+
+WA.exe's Quick CPU, on the Single player screen, starts a match at once: no
+saved team plays. `wh/game/missions/quick_cpu.hh` follows it, and the app
+shows it as the Single player page's fourth row.
+
+- The player's team is the language's own: `TEAM_HUMAN`, its worms
+  `TEAM_HUMAN_WORM_1` to `_4`, in alliance 0, with 4 worms, no handicap, the
+  voice of the player's country, no fanfare, gravestone 1 and the flag of
+  the player's country.
+- One computer team plays it: place 1's names, voice and fanfare as in a
+  Deathmatch, in alliance 1, with 4 worms and gravestone 2. Its player byte
+  is -99, which no team editor level gives: WA's computer plays it with
+  skill 99, and its flag is level 5's.
+- The match is on the built-in Intermediate scheme as it is, with no change
+  to the wins needed, on a random map seeded as a Deathmatch's.
+- The Escape menu offers no draw and no win, but does offer sudden death.
+- The match counts for nothing: no statistics, no save. WA.exe goes back to
+  the Single player screen.
+
+The player's country is the one WA.exe takes from Windows' region (the
+home location, else the system's language and region). It picks the
+default speech bank, as it does for a new team, and the flag
+`User\Flags\Default\<country>.bmp`. For a country WA.exe doesn't know the
+voice is English and the flag the United Kingdom's. WORMHEAD's player has
+no country yet, so both teams speak English and the player's team has the
+United Kingdom's flag. On a machine set to the United States, WA.exe gave
+both teams the American voice and the player's team the United States
+flag.
+
+A recording's name gives in brackets the screen that started the match:
+"Offline" from the offline screen, "Online", "Mission", "Training",
+"Deathmatch" or "Quick CPU".
+
+## 13. Not verified
 
 - Windows versions other than Windows 11 (build 26200), Wine, and system
   code pages other than 1252: bytes >= 0x80 in section/key names may fold or
@@ -795,3 +832,9 @@ all 8 of its worms to its own shots:
 - A Deathmatch won, one whose team kills, and a rank's rise to 40 with its
   unlock were read in WA.exe's code, not watched in a match. Only a lost
   match was watched (section 11).
+- A Quick CPU was watched in WA.exe under Wine, set to the United States:
+  its recording, `[Quick CPU] Player One, ROYALTY`, held the teams as
+  section 12 has them, with the American voice for both, and wh-sim played
+  all of it. Its Escape menu offered Force Sudden Death and no draw or win.
+  Going back to the Single player screen afterwards was read in the code,
+  not watched.

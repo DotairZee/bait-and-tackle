@@ -14,10 +14,17 @@
 
 namespace wh::game {
 
-// The kind of game a recording's name gives in brackets: "Offline" or "Online".
+// The kind of game a recording's name gives in brackets, the word the screen
+// that started the match gives: "Offline" (Match setup), "Online",
+// "Mission", "Training", "Deathmatch" or "Quick CPU". An online recording
+// names its players, the others their teams.
 enum class RecordingKind : std::uint8_t {
     OFFLINE,
     ONLINE,
+    MISSION,
+    TRAINING,
+    DEATHMATCH,
+    QUICK_CPU,
 };
 
 // The folder of the game's folder WA saves its recordings in.

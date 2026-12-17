@@ -59,7 +59,8 @@ bool MatchTeams::add(const assets::Team& team, std::int8_t store_index) {
                       .store_index = store_index,
                       .alliance = static_cast<std::int8_t>(std::distance(used.begin(), free)),
                       .worm_count = match_setup::LOBBY_WORM_COUNT,
-                      .handicap = 0});
+                      .handicap = 0,
+                      .player = std::nullopt});
     computers_.emplace_back();
     return true;
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/game/missions/deathmatch.hh>
 
+#include <missions/single_player_teams.hh>
 #include <resources/match_language.hh>
 
 #include <wh/assets/text/language.hh>
@@ -77,40 +78,14 @@ constexpr std::uint32_t SEED_OFFSET = 10200;
 constexpr std::int32_t LEAST_SNAPSHOT_MATCH_MS = 15000;
 constexpr std::int32_t LEAST_SNAPSHOT_TURN_MS = 5000;
 
-// The player's team, then the computer teams, as the screen's lobby puts
-// them: the player's in alliance 0, the computer's allied in alliance 1.
+// The player's team, in alliance 0, beside the computer teams.
 constexpr std::int8_t TEAM_ALLIANCE = 0;
-constexpr std::int8_t COMPUTER_ALLIANCE = 1;
-// The game's fanfare its computer teams have.
-constexpr std::string_view COMPUTER_FANFARE = "scifisynth.wav";
-// The computer teams' names, and their worms', by the team's place.
-constexpr std::int32_t COMPUTER_WORM_NAMES = 8;
+// A computer level's player byte.
+constexpr std::int32_t PLAYER_PER_LEVEL = -20;
 
 bool fault(sim::EndState state) {
     return state == sim::EndState::FAULT || state == sim::EndState::UNKNOWN_7 ||
            state == sim::EndState::PLAYBACK_SETTLED || state == sim::EndState::UNKNOWN_9;
-}
-
-// A computer team of the line-up, the `place`-th from 0.
-match_setup::LiveTeam computer_team(const MatchLanguage& language, std::size_t place,
-                                    const DeathmatchOpponent& opponent) {
-    const auto number = static_cast<std::int32_t>(place);
-    assets::Team team;
-    team.name = assets::make_team_name(
-        language.words(static_cast<LanguageString>(std::to_underlying(LanguageString::TEAM_COMP_1_NAME) + number)));
-    for (std::size_t worm = 0; worm < team.worm_names.size(); ++worm) {
-        const std::int32_t key = std::to_underlying(LanguageString::TEAM_COMP_1_WORM_1) +
-                                 (number * COMPUTER_WORM_NAMES) + static_cast<std::int32_t>(worm);
-        team.worm_names.at(worm) = assets::make_team_name(language.words(static_cast<LanguageString>(key)));
-    }
-
-    team.cpu_level = static_cast<std::uint8_t>(opponent.cpu_level);
-    team.speech_bank = assets::make_team_path(assets::BASE_LANGUAGE);
-    team.speech_bank_built_in = 1;
-    team.fanfare = assets::make_team_path(COMPUTER_FANFARE);
-    team.fanfare_built_in = 1;
-    return {
-        .team = team, .store_index = -1, .alliance = COMPUTER_ALLIANCE, .worm_count = opponent.worms, .handicap = 0};
 }
 
 }  // namespace
@@ -213,11 +188,14 @@ std::expected<LocalChoices, std::string> deathmatch_choices(const std::filesyste
                .store_index = store_index,
                .alliance = TEAM_ALLIANCE,
                .worm_count = line_up.team_worms,
-               .handicap = 0});
-    const MatchLanguage language(filesystem::GameFolder(game_folder), assets::BASE_LANGUAGE,
-                                 match_setup::LIVE_LOGIC_VERSION);
+               .handicap = 0,
+               .player = std::nullopt});
+    const filesystem::GameFolder folder(game_folder);
+    const MatchLanguage language(folder, assets::BASE_LANGUAGE, match_setup::LIVE_LOGIC_VERSION);
     for (std::size_t place = 0; place < line_up.opponents.size(); ++place) {
-        teams.put(computer_team(language, place, line_up.opponents[place]));
+        const DeathmatchOpponent& opponent = line_up.opponents[place];
+        teams.put(computer_team(language, folder, place,
+                                static_cast<std::int8_t>(opponent.cpu_level * PLAYER_PER_LEVEL), opponent.worms));
     }
 
     const std::uint32_t seed = deathmatch_seed(random);

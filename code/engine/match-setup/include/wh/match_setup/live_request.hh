@@ -47,6 +47,10 @@ struct LiveTeam {
     std::int8_t alliance = 0;
     std::int8_t worm_count = LOBBY_WORM_COUNT;  // 1..8
     std::int8_t handicap = 0;
+    // The lobby's player byte when the screen that adds the team gives one
+    // of its own, as WA's Quick CPU gives its computer team -99, which no
+    // computer level makes; else the team's (Team::lobby_player).
+    std::optional<std::int8_t> player;
 };
 
 struct LiveChoices {

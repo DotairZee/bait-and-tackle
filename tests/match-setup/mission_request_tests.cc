@@ -60,7 +60,12 @@ assets::Team player_team() {
 MissionChoices choices_for(assets::MissionKind kind, assets::MissionFile file) {
     return {.kind = kind,
             .file = std::move(file),
-            .human = {.team = player_team(), .store_index = 0, .alliance = 0, .worm_count = 1, .handicap = 0},
+            .human = {.team = player_team(),
+                      .store_index = 0,
+                      .alliance = 0,
+                      .worm_count = 1,
+                      .handicap = 0,
+                      .player = std::nullopt},
             .text = [](assets::LanguageString id) { return std::string(assets::language_key(id)); },
             .speech_bank = "English",
             .rolling_seed = 0x1234567,

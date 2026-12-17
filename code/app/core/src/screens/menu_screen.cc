@@ -168,6 +168,8 @@ constexpr std::string_view SCHEME_ID = "scheme";
 constexpr std::string_view ALL_RULES_ID = "all-rules";
 constexpr std::string_view WEAPONS_ID = "weapons";
 constexpr std::string_view ADD_TEAM_ID = "add-team";
+// The Single player page's Quick CPU row.
+constexpr std::string_view QUICK_CPU_ID = "single-quick-cpu";
 // The Team editor's DELETE TEAM, and its window's CANCEL.
 constexpr std::string_view DELETE_TEAM_ID = "delete-team";
 constexpr std::string_view TEAM_DELETE_CANCEL_ID = "team-delete-cancel";
@@ -427,6 +429,14 @@ std::expected<MenuScreen, std::string> MenuScreen::create(rmlui::UI& ui, const M
 
     if (const auto shown = screen.show(ui, screen.page()); !shown) {
         return std::unexpected(shown.error());
+    }
+
+    // After a Quick CPU, its row is lit again.
+    if (options.on_lessons == menu::MenuPage::SINGLE_PLAYER && screen.page() == menu::MenuPage::SINGLE_PLAYER) {
+        ui.refresh();
+        if (!focus(ui, QUICK_CPU_ID)) {
+            spdlog::warn("Single player's {} takes no focus", QUICK_CPU_ID);
+        }
     }
 
     // Between rounds, the next round is a press away.

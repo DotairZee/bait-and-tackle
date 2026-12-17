@@ -285,6 +285,13 @@ private:
     // page, which the menu opens on again with the team's row lit; none for
     // any other match.
     [[nodiscard]] std::optional<menu::MenuPage> count_deathmatch();
+    // The Single player page's Quick CPU: WA's quick match against the
+    // computer plays on a match's screen (game::quick_cpu_choices); one that
+    // doesn't load stays on the page, and a toast says why.
+    void play_quick_cpu();
+    // A Quick CPU match left, which counts for nothing, as in WA: the Single
+    // player page, which the menu opens on again; none for any other match.
+    [[nodiscard]] std::optional<menu::MenuPage> count_quick_cpu();
     // A head on the WormNET page, the list's row `row`, was pressed: Host a
     // game opens for its room, or for the local network.
     void host_at(std::size_t row);
@@ -610,6 +617,8 @@ private:
     // and the row the page lights as it opens again after it.
     std::optional<std::size_t> deathmatch_played_;
     std::optional<std::size_t> deathmatch_lit_;
+    // Whether the match that plays is a Quick CPU, until it is left.
+    bool quick_cpu_played_ = false;
     // Until another control is lit or the General section is left. The app
     // keeps which press is which: the page shows it a frame later.
     ResetStep reset_step_ = ResetStep::NONE;

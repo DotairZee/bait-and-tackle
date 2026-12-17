@@ -104,7 +104,9 @@ struct MenuScreenOptions {
     bool on_match_setup = false;
     // Or on the Training, the Missions or the Deathmatch page
     // (menu::MenuPage::TRAINING, MISSIONS, DEATHMATCH), behind Single
-    // player, as after a lesson or a deathmatch played there.
+    // player, as after a lesson or a deathmatch played there; or on Single
+    // player itself (SINGLE_PLAYER), its Quick CPU row lit, as after a Quick
+    // CPU.
     std::optional<menu::MenuPage> on_lessons{};
     // The choices Match setup starts on: the app hands each menu the choices
     // the one before it left, so a match played keeps them.
