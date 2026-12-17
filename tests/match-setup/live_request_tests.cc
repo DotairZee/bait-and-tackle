@@ -174,8 +174,12 @@ TEST_CASE("a lobby team takes a player byte its screen gives over its computer l
     CHECK(wh::match_setup::live_team(
               {.team = team, .store_index = -1, .alliance = 1, .worm_count = 4, .handicap = 0, .player = std::nullopt})
               .player == -100);
-    CHECK(wh::match_setup::live_team(
-              {.team = team, .store_index = -1, .alliance = 1, .worm_count = 4, .handicap = 0, .player = -99})
+    CHECK(wh::match_setup::live_team({.team = team,
+                                      .store_index = -1,
+                                      .alliance = 1,
+                                      .worm_count = 4,
+                                      .handicap = 0,
+                                      .player = std::int8_t{-99}})
               .player == -99);
 }
 
