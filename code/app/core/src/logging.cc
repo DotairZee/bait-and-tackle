@@ -13,15 +13,15 @@
 #include <cstddef>
 #include <format>
 #include <memory>
+#include <string_view>
 #include <system_error>
 
 namespace wh::app {
 
 namespace {
 
-constexpr const char* LOG_FILE_NAME = "bait-and-tackle.log";
 // The runs before, the newest first.
-constexpr std::array<const char*, 2> EARLIER_LOG_FILE_NAMES{"bait-and-tackle.1.log", "bait-and-tackle.2.log"};
+constexpr std::array<std::string_view, 2> EARLIER_LOG_FILE_NAMES{LAST_RUN_LOG_FILE_NAME, "bait-and-tackle.2.log"};
 // Where the last run's log waits while the earlier ones move up.
 constexpr const char* MOVING_LOG_FILE_NAME = "bait-and-tackle.log.moving";
 constexpr std::size_t MAX_LOG_FILE_BYTES = std::size_t{5} * 1024 * 1024;
@@ -42,10 +42,11 @@ std::unexpected<std::string> put_back(const std::filesystem::path& moving, const
     return refusal(file, error);
 }
 
-// The last run's log becomes wormhead.1.log, that one wormhead.2.log, and the
-// oldest goes. The last run's log moves out first: a log another run still
-// writes can't be moved on Windows, and then nothing is touched. spdlog's own
-// rotation would empty that file before giving up.
+// The last run's log becomes bait-and-tackle.1.log, that one
+// bait-and-tackle.2.log, and the oldest goes. The last run's log moves out
+// first: a log another run still writes can't be moved on Windows, and then
+// nothing is touched. spdlog's own rotation would empty that file before
+// giving up.
 std::expected<void, std::string> move_earlier_runs(const std::filesystem::path& folder) {
     const std::filesystem::path latest = folder / LOG_FILE_NAME;
     std::error_code error;

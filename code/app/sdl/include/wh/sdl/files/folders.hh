@@ -16,6 +16,8 @@ namespace wh::sdl {
 [[nodiscard]] std::expected<std::filesystem::path, std::string> base_folder();
 // The user's home folder.
 [[nodiscard]] std::expected<std::filesystem::path, std::string> home_folder();
+// The player's Desktop folder.
+[[nodiscard]] std::expected<std::filesystem::path, std::string> desktop_folder();
 
 // When the file at `path` was last written, as a Windows FILETIME counts:
 // 100-nanosecond steps since 1 January 1601 (SDL_GetPathInfo). None when

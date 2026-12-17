@@ -17,6 +17,7 @@
 #include <overlays/match_mark.hh>
 #include <overlays/shown_page.hh>
 #include <overlays/toast.hh>
+#include <pages/crash_report_page.hh>
 #include <pages/reset_step.hh>
 #include <pages/update_page.hh>
 #include <pages/welcome_shown.hh>
@@ -201,6 +202,12 @@ private:
     void set_update_check(bool check);
     void set_update_automatic(bool automatic);
     void carry_out_update(UpdateAsked asked);
+    // The General section's crash report: what the user folder has for one,
+    // read each time the section opens, and its buttons.
+    void follow_crash_section();
+    void show_crash_section();
+    void make_crash_report();
+    void carry_out_crash(CrashAsked asked);
     // What a screen asked of the app.
     void carry_out(ScreenRequest request);
     // The Replays page lists the game folder's recordings each time it opens,
@@ -626,6 +633,13 @@ private:
     std::unique_ptr<updates::Updater> updater_;
     // What the General section shows of it.
     updates::UpdateStatus update_shown_;
+    // Where a crash report is made from, when the run gave it, and what the
+    // General section shows of one.
+    std::optional<CrashReports> crash_reports_;
+    bool crash_section_shown_ = false;
+    std::vector<crash::FoundPart> crash_found_;
+    std::filesystem::path crash_made_;
+    std::string crash_problem_;
     bool running_ = true;
     // The window went as the app stopped.
     bool hidden_ = false;

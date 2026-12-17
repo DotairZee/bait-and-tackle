@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The build settings every library and its tests share: the warnings, ccache,
-# the IDE's folders, MSVC's optimizer and charset, the coverage, sanitizer and
-# fuzz builds, Catch2 and the tests' datasets.
+# the IDE's folders, MSVC's optimizer and charset, a release build's debug
+# symbols, the coverage, sanitizer and fuzz builds, Catch2 and the tests'
+# datasets.
 # Included once by this project's CMakeLists.txt, or by a project that adds
 # the libraries with add_subdirectory() and wants the same settings.
 include_guard(GLOBAL)
@@ -24,6 +25,22 @@ endif()
 # With it every target reads and writes UTF-8 alike, as spdlog's users did.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     add_compile_options(/utf-8)
+endif()
+
+# The release workflow keeps each program's debug symbols beside its
+# download, for reading a crash report's stack: line tables on GCC and Clang,
+# which the workflow then splits off the program, and on MSVC a .pdb, which
+# the program's folder holds and the download leaves out. Neither changes
+# the code the compiler makes. With /DEBUG the linker keeps what nothing
+# uses unless it is told otherwise, so /OPT:REF and /OPT:ICF come back.
+option(WH_RELEASE_SYMBOLS "Keep debug symbols in a release build, for its crash reports" OFF)
+if(WH_RELEASE_SYMBOLS)
+    if(MSVC)
+        set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
+        add_link_options(/DEBUG /OPT:REF /OPT:ICF)
+    else()
+        add_compile_options(-g1)
+    endif()
 endif()
 
 option(WH_COVERAGE "Instrument for llvm-cov source-based coverage (Clang or clang-cl)" OFF)

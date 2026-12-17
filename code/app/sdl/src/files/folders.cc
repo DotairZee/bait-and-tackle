@@ -65,6 +65,15 @@ std::expected<std::filesystem::path, std::string> home_folder() {
     return folder_path(path);
 }
 
+std::expected<std::filesystem::path, std::string> desktop_folder() {
+    const char* path = SDL_GetUserFolder(SDL_FOLDER_DESKTOP);
+    if (path == nullptr) {
+        return std::unexpected(last_error());
+    }
+
+    return folder_path(path);
+}
+
 std::optional<std::uint64_t> file_write_time(const std::filesystem::path& path) {
     const std::string name = utils::utf8_text(path);
     SDL_PathInfo info{};

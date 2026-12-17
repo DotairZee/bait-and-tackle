@@ -5263,9 +5263,10 @@ TEST_CASE("Reset all settings asks to be pressed again, and puts back all but th
     constexpr auto ENTER = std::pair(SDL_SCANCODE_RETURN, SDLK_RETURN);
     constexpr auto PAGE_DOWN = std::pair(SDL_SCANCODE_PAGEDOWN, SDLK_PAGEDOWN);
     // Two tabs along is Settings, on General, which opens on the folder's
-    // button; Reset all settings is the last row, under the name and the
-    // three of updates (a test's app has no update to show the fourth).
-    keys({PAGE_DOWN, PAGE_DOWN, DOWN, DOWN, DOWN, DOWN, DOWN});
+    // button; Reset all settings is the last row, under the name, the three
+    // of updates (a test's app has no update to show the fourth) and the
+    // crash report's two (no report made shows the third).
+    keys({PAGE_DOWN, PAGE_DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN});
     CHECK(AppAccess::reset_step(app) == ResetStep::NONE);
     keys({ENTER});
     CHECK(AppAccess::reset_step(app) == ResetStep::ASKED);

@@ -149,7 +149,7 @@ jobs:
         shell: pwsh
         env:
           BASED_ON: ${{ needs.check.outputs.based-on }}
-        run: cmake --preset msvc -DWH_CCACHE=ON "-DWH_VERSION=$env:BASED_ON"
+        run: cmake --preset msvc -DWH_CCACHE=ON -DWH_RELEASE_SYMBOLS=ON "-DWH_VERSION=$env:BASED_ON"
       - name: Build
         id: build
         run: cmake --build --preset msvc-release --target wormhead
@@ -166,6 +166,16 @@ jobs:
           path: dist/bait-and-tackle-windows-${{ matrix.arch }}.zip
           if-no-files-found: error
           retention-days: 7
+      # The program's symbols, for reading a crash report's minidump and
+      # stack. The download leaves them out.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: symbols-windows-${{ matrix.arch }}
+          path: |
+            build/msvc-${{ matrix.arch }}/code/app/core/Release/bait-and-tackle.exe
+            build/msvc-${{ matrix.arch }}/code/app/core/Release/bait-and-tackle.pdb
+          if-no-files-found: error
+          retention-days: 90
       - uses: ./.github/actions/save-caches
         if: ${{ !cancelled() }}
         with:
@@ -310,11 +320,15 @@ jobs:
         env:
           BASED_ON: ${{ needs.check.outputs.based-on }}
         run: |
-          cmake --preset linux-clang -DWH_CCACHE=ON "-DWH_VERSION=$BASED_ON" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
-            -DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ "-DCMAKE_CXX_STANDARD_LIBRARIES=-Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic"
+          cmake --preset linux-clang -DWH_CCACHE=ON -DWH_RELEASE_SYMBOLS=ON "-DWH_VERSION=$BASED_ON" \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ "-DCMAKE_CXX_STANDARD_LIBRARIES=-Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic"
       - name: Build
         id: build
         run: cmake --build --preset linux-clang-release --target wormhead
+      # The program's line tables move to bait-and-tackle.debug, kept for
+      # reading a crash report's stack; the program keeps its symbol names.
+      - name: Split off the symbols
+        run: packaging/linux/split-symbols.sh build/linux-clang/code/app/core/Release/bait-and-tackle
       - name: Check SDL's backends, the libraries and the version
         run: packaging/linux/check-build.sh build/linux-clang build/linux-clang/code/app/core/Release/bait-and-tackle
       - name: Pack the archive and the AppImage
@@ -334,6 +348,15 @@ jobs:
             dist/BaitAndTackle-x86_64.AppImage
           if-no-files-found: error
           retention-days: 7
+      # The program's symbols, for reading a crash report's stack.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: symbols-linux-x86_64
+          path: |
+            build/linux-clang/code/app/core/Release/bait-and-tackle
+            build/linux-clang/code/app/core/Release/bait-and-tackle.debug
+          if-no-files-found: error
+          retention-days: 90
       - uses: ./.github/actions/save-caches
         if: ${{ !cancelled() }}
         with:
@@ -430,8 +453,8 @@ jobs:
           BASED_ON: ${{ needs.check.outputs.based-on }}
         run: |
           target=--target=i686-linux-gnu
-          cmake --preset linux-clang -DWH_CCACHE=ON "-DWH_VERSION=$BASED_ON" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
-            -DCMAKE_LIBRARY_ARCHITECTURE=i386-linux-gnu "-DCMAKE_C_FLAGS=$target" \
+          cmake --preset linux-clang -DWH_CCACHE=ON -DWH_RELEASE_SYMBOLS=ON "-DWH_VERSION=$BASED_ON" \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DCMAKE_LIBRARY_ARCHITECTURE=i386-linux-gnu "-DCMAKE_C_FLAGS=$target" \
             "-DCMAKE_CXX_FLAGS=$target -nostdinc++ -isystem $LIBCXX/include/c++/v1" \
             "-DCMAKE_EXE_LINKER_FLAGS=$target -nostdlib++ -L$LIBCXX/lib" \
             "-DCMAKE_SHARED_LINKER_FLAGS=$target" "-DCMAKE_MODULE_LINKER_FLAGS=$target" \
@@ -439,6 +462,10 @@ jobs:
       - name: Build
         id: build
         run: cmake --build --preset linux-clang-release --target wormhead
+      # The program's line tables move to bait-and-tackle.debug, kept for
+      # reading a crash report's stack; the program keeps its symbol names.
+      - name: Split off the symbols
+        run: packaging/linux/split-symbols.sh build/linux-clang/code/app/core/Release/bait-and-tackle
       - name: Check SDL's backends, the libraries and the version
         run: |
           file build/linux-clang/code/app/core/Release/bait-and-tackle | tee /dev/stderr | grep -q 'ELF 32-bit.*Intel 80386'
@@ -459,6 +486,15 @@ jobs:
             dist/BaitAndTackle-i686.AppImage
           if-no-files-found: error
           retention-days: 7
+      # The program's symbols, for reading a crash report's stack.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: symbols-linux-i686
+          path: |
+            build/linux-clang/code/app/core/Release/bait-and-tackle
+            build/linux-clang/code/app/core/Release/bait-and-tackle.debug
+          if-no-files-found: error
+          retention-days: 90
       - uses: ./.github/actions/save-caches
         if: ${{ !cancelled() }}
         with:
@@ -625,12 +661,21 @@ jobs:
         env:
           BASED_ON: ${{ needs.check.outputs.based-on }}
         run: |
-          cmake --preset macos -DWH_CCACHE=ON "-DWH_VERSION=$BASED_ON" -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+          cmake --preset macos -DWH_CCACHE=ON -DWH_RELEASE_SYMBOLS=ON "-DWH_VERSION=$BASED_ON" \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
             -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} "-DCMAKE_CXX_FLAGS=$CXX_FLAGS" \
             "-DCMAKE_EXE_LINKER_FLAGS=$LINKER_FLAGS"
       - name: Build
         id: build
         run: cmake --build --preset macos-release --target wormhead
+      # The program's line tables gather into bait-and-tackle.dSYM, kept for
+      # reading a crash report's stack, and the program drops its map of
+      # them, which names the build's own files.
+      - name: Split off the symbols
+        run: |
+          program="build/macos/code/app/core/Release/bait-and-tackle.app/Contents/MacOS/bait-and-tackle"
+          dsymutil "$program" -o build/macos/bait-and-tackle.dSYM
+          strip -S "$program"
       - name: Pack, check and make its disk image
         run: |
           python3 scripts/package_release.py --app-dir build/macos/code/app/core/Release \
@@ -656,6 +701,14 @@ jobs:
             dist/BaitAndTackle-macOS-${{ matrix.arch }}.dmg
           if-no-files-found: error
           retention-days: 7
+      # The program's symbols, for reading a crash report's stack.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: symbols-macos-${{ matrix.arch }}
+          path: |
+            build/macos/bait-and-tackle.dSYM
+          if-no-files-found: error
+          retention-days: 90
 
   # The two Mac builds joined into one universal app (make-universal.sh),
   # its archive and its disk image, which is checked as a player gets it.

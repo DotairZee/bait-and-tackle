@@ -42,6 +42,7 @@
 #include <wh/controls/actions/binding_set.hh>
 #include <wh/controls/devices/devices.hh>
 #include <wh/controls/profile/default_bindings.hh>
+#include <wh/crash/crash_watch.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/maps/import_pictures.hh>
 #include <wh/game/maps/match_map.hh>
@@ -347,7 +348,8 @@ RunningApp::RunningApp(sdl::Video&& video, sdl::Gamepads&& gamepads, sdl::Window
     , sound_(std::move(sound)) {}
 
 std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) {
-    auto [settings, game_folder, visibility, match, first_run, wormnet_options, hosting, updates] = std::move(options);
+    auto [settings, game_folder, visibility, match, first_run, wormnet_options, hosting, updates, crash_reports] =
+        std::move(options);
     // A file's volumes are in range already; ones given from code are held
     // there before the page shows them or a step starts from them.
     Settings checked = settings;
@@ -548,6 +550,7 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
         app.settings_changed_ = true;
     }
 
+    app.crash_reports_ = std::move(crash_reports);
     if (updates) {
         app.updater_ = std::make_unique<updates::Updater>(std::move(*updates));
     }
@@ -575,9 +578,14 @@ void RunningApp::handle_events() {
     // here until something happens, in place of spinning. A recording goes
     // on while minimized, and a game hosted or joined answers its players,
     // so those sleep an engine frame's time at most.
-    auto event = sdl::is_minimized(window_)
-                     ? sdl::wait_event(gamepads_, minimized_wake(sdl::ticks(), wakes_minimized()))
-                     : sdl::poll_event(gamepads_);
+    const bool minimized = sdl::is_minimized(window_);
+    if (minimized) {
+        crash::wait_on_purpose("minimized, waiting for an event");
+    }
+
+    auto event = minimized ? sdl::wait_event(gamepads_, minimized_wake(sdl::ticks(), wakes_minimized()))
+                           : sdl::poll_event(gamepads_);
+    crash::set_phase("handling events");
     while (event) {
         std::visit([this](const auto& happened) { handle(happened); }, *event);
         handle_ui_requests();
@@ -614,6 +622,7 @@ void RunningApp::follow_screen() {
     if (!std::holds_alternative<LoadingScreen>(screen_)) {
         follow_replays_page();
         follow_training_page();
+        follow_crash_section();
         follow_map_pages();
         follow_team_editor();
         follow_weapons_page();
@@ -679,6 +688,78 @@ void RunningApp::follow_replays_page() {
     }
 
     replays_shown_ = shown;
+}
+
+void RunningApp::follow_crash_section() {
+    const auto* menu = std::get_if<MenuScreen>(&screen_);
+    const bool shown = menu != nullptr && menu->page() == menu::MenuPage::SETTINGS_GENERAL;
+    if (shown && !crash_section_shown_) {
+        crash_found_ = crash_reports_ ? crash::found_parts(crash_reports_->folder, report_parts())
+                                      : std::vector<crash::FoundPart>();
+        crash_problem_.clear();
+        show_crash_section();
+    }
+
+    crash_section_shown_ = shown;
+}
+
+void RunningApp::show_crash_section() {
+    show_crash_report(ui_, {.found = crash_found_,
+                            .made = crash_made_.empty() ? std::string() : utils::utf8_text(crash_made_.filename()),
+                            .problem = crash_problem_});
+}
+
+void RunningApp::make_crash_report() {
+    if (!crash_reports_) {
+        crash_problem_ = "There is no user folder to make it from.";
+        return;
+    }
+
+    std::error_code error;
+    const std::filesystem::path out = std::filesystem::is_directory(crash_reports_->out_folder, error)
+                                          ? crash_reports_->out_folder
+                                          : crash_reports_->folder;
+    const auto made = crash::make_report({.folder = crash_reports_->folder,
+                                          .parts = report_parts(),
+                                          .about = crash_reports_->about,
+                                          .out_folder = out,
+                                          .now = crash::local_now()});
+    if (!made) {
+        spdlog::warn("no crash report: {}", made.error());
+        crash_problem_ = sentence(made.error());
+        return;
+    }
+
+    spdlog::info("crash report made: {}", utils::utf8_text(*made));
+    crash_made_ = *made;
+    crash_problem_.clear();
+}
+
+void RunningApp::carry_out_crash(CrashAsked asked) {
+    std::string url;
+    switch (asked) {
+    case CrashAsked::MAKE:
+        make_crash_report();
+        break;
+    case CrashAsked::REPORT_PAGE:
+        url =
+            crash::issue_url(crash_made_.empty() ? std::string("the report") : utils::utf8_text(crash_made_.filename()),
+                             crash_reports_ ? crash_reports_->about : std::string());
+        break;
+    case CrashAsked::SHOW:
+        if (!crash_made_.empty()) {
+            url = folder_url(crash_made_.parent_path());
+        }
+        break;
+    }
+
+    if (!url.empty()) {
+        if (const auto opened = sdl::open_url(url); !opened) {
+            toast_.show(ui_, {.heading = "The page doesn't open", .name = {}, .reason = sentence(opened.error())});
+        }
+    }
+
+    show_crash_section();
 }
 
 std::optional<RunningApp::LessonTeam> RunningApp::lesson_team() const {
@@ -2146,6 +2227,11 @@ void RunningApp::handle_ui_requests() {
 
         if (const auto asked = update_asked(action)) {
             carry_out_update(*asked);
+            continue;
+        }
+
+        if (const auto asked = crash_asked(action)) {
+            carry_out_crash(*asked);
             continue;
         }
 

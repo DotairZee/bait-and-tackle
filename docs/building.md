@@ -134,6 +134,12 @@ a backend it didn't find without a word. And `ldd` on
 `build/linux-clang/code/app/core/Release/bait-and-tackle` must not list libc++.
 `scripts/package_release.py --platform linux-x64` then packs it.
 
+A build to read crash reports with is configured with
+`-DWH_RELEASE_SYMBOLS=ON` too. `packaging/linux/split-symbols.sh` then moves
+the program's line tables into `bait-and-tackle.debug` beside it, which is
+kept and not handed out. The release workflow keeps each system's symbols as
+`symbols-<system>` artifacts for 90 days.
+
 ## macOS
 
 On a Mac with Apple Silicon, with Xcode's command line tools
@@ -197,6 +203,7 @@ Pass these with `-D` at configure time.
 | `WH_CCACHE` | `AUTO` | Compiles through ccache: `AUTO` when it is installed, `ON` to require it, `OFF` never |
 | `WH_VERSION` | the newest release tag | The version, MAJOR.MINOR.PATCH ("Versions" below) |
 | `WH_WARNINGS_AS_ERRORS` | `ON` | Turn off only to list every warning in one build |
+| `WH_RELEASE_SYMBOLS` | `OFF` | Keeps debug symbols in a release build for reading crash reports: line tables on GCC and Clang, a `.pdb` on MSVC. The release workflow turns it on and keeps the symbols as their own artifacts, out of the download |
 | `WH_COVERAGE`, `WH_SANITIZE`, `WH_FUZZ` | `OFF` | Set by the presets of those names. They need Clang or clang-cl |
 | `WA_GAME_DIR` | from the environment | The installed game's folder, for the tests that read it |
 | `WH_RECORDINGS_DIR`, `WH_REPLAYS_DIR` | from the environment | Datasets outside the repository ([testing.md](testing.md)) |

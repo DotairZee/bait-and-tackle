@@ -4,14 +4,15 @@
 <link type="text/template" href="menu-frame.rml"/>
 </head>
 <!--
-WA's folder, the player's name, updates and Reset all settings, from the data model
-"settings" (made by the app, pages/settings_page.cc): the folder's button
-opens the folder dialog, and the name's field says each change as it is
-typed. Reset all settings asks to be pressed again (`reset_step`), and the
-app takes that back once another control is lit. The card on the right, and
-the help under the page, tell about the lit control, which sets `about` as
-it takes the focus. The page opens with the focus on the
-folder's button.
+WA's folder, the player's name, updates, the crash report and Reset all
+settings, from the data model "settings" (made by the app,
+pages/settings_page.cc, with the crash report's values from
+pages/crash_report_page.cc): the folder's button opens the folder dialog,
+and the name's field says each change as it is typed. Reset all settings
+asks to be pressed again (`reset_step`), and the app takes that back once
+another control is lit. The card on the right, and the help under the page,
+tell about the lit control, which sets `about` as it takes the focus. The
+page opens with the focus on the folder's button.
 -->
 <body template="menu" class="on-settings section-general" open-focus="change-folder">
 <div class="page-head">
@@ -69,6 +70,23 @@ folder's button.
 </div>
 <div class="setting" focus-lights="">
 <div class="setting-text">
+<div>Report a crash</div>
+<div id="crash-made" class="note" data-if="crash_made != ''">Made {{ crash_made }}</div>
+<div id="crash-problem" class="warning" data-if="crash_problem != ''">{{ crash_problem }}</div>
+<div id="crash-none" class="note" data-if="!crash_any &amp;&amp; crash_problem == ''">Nothing to send yet</div>
+</div>
+<div class="small-drop"><div id="crash-make" class="face small-face" action="crash:make" focus-shows="settings.about=crash-make">MAKE</div></div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Send the report on GitHub</div>
+<div class="small-drop"><div id="crash-page" class="face small-face" action="crash:report-page" focus-shows="settings.about=crash-page">OPEN</div></div>
+</div>
+<div class="setting" focus-lights="" data-if="crash_made != ''">
+<div class="setting-text">The report's folder</div>
+<div class="small-drop"><div id="crash-show" class="face small-face" action="crash:show" focus-shows="settings.about=crash-show">SHOW</div></div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">
 <div>Reset all settings</div>
 <div id="reset-asked" class="warning" data-if="reset_step == 'asked'">Press again to reset them all</div>
 <div id="reset-done" class="note" data-if="reset_step == 'done'">Back as they were on the first run</div>
@@ -109,6 +127,13 @@ folder's button.
 <div class="about-title">What's new</div>
 <div class="about-text">Opens the new version's page on GitHub in your web browser: what changed, and every download.</div>
 </div>
+<div data-if="about == 'crash-make' || about == 'crash-page' || about == 'crash-show'">
+<div class="about-title">Report a crash</div>
+<div class="about-text">If Bait &amp; Tackle crashed or froze, you can send its report to the people who make it, so they can find out why. Make puts the report, a zip file, on your Desktop. Open takes you to GitHub, which needs a free account: say what you were doing, and drag the zip into the box.</div>
+<div class="about-text" data-if="crash_any">What goes in it:</div>
+<div class="about-text" data-for="part : crash_parts">{{ part.what }}, {{ part.written }}</div>
+<div class="about-text">The logs say what the game was doing, and name your teams, your maps, the players you played, and your computer's folders. Nothing is sent until you send it.</div>
+</div>
 </div>
 <div class="page-foot" data-model="settings">
 <div class="help" data-if="about == 'game-folder'">Change opens the folder dialog.</div>
@@ -117,8 +142,13 @@ folder's button.
 <div class="help" data-if="about == 'update-check' || about == 'update-automatic'">Left and right change the value.</div>
 <div class="help" data-if="about == 'update'">Bait &amp; Tackle {{ this_version }}, based on WORMHEAD.</div>
 <div class="help" data-if="about == 'update-page'">Opens in your web browser.</div>
+<div class="help" data-if="about == 'crash-make'">Makes the report on your Desktop.</div>
+<div class="help" data-if="about == 'crash-page'">Opens a new report on GitHub in your web browser.</div>
+<div class="help" data-if="about == 'crash-show'">Opens the report's folder.</div>
 <div class="hint" data-if="about == 'game-folder'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change</div></div>
 <div class="hint" data-if="about == 'reset'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Reset</div></div>
+<div class="hint" data-if="about == 'crash-make'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Make</div></div>
+<div class="hint" data-if="about == 'crash-page' || about == 'crash-show'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Open</div></div>
 <div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to Game</div></div>
 </div>
 </body>

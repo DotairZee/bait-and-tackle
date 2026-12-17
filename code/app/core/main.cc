@@ -8,6 +8,7 @@
 #include <wh/app/settings.hh>
 #include <wh/app/version.hh>
 #include <wh/controls/actions/binding_set.hh>
+#include <wh/crash/crash_watch.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/match/match.hh>
 #include <wh/match_setup/game_schemes.hh>
@@ -58,22 +59,40 @@ constexpr const char* UPDATES_FOLDER_NAME = "Updates";
 
 #if defined(_WIN32)
 constexpr wh::updates::System SYSTEM = wh::updates::System::WINDOWS;
+constexpr std::string_view SYSTEM_NAME = "Windows";
 #elif defined(__APPLE__)
 constexpr wh::updates::System SYSTEM = wh::updates::System::MAC;
+constexpr std::string_view SYSTEM_NAME = "macOS";
 #else
 constexpr wh::updates::System SYSTEM = wh::updates::System::LINUX;
+constexpr std::string_view SYSTEM_NAME = "Linux";
 #endif
 constexpr bool WIDE_POINTERS = sizeof(void*) == sizeof(std::uint64_t);
+// Set, the run starts by writing a crash file of a crash that didn't happen,
+// for the General section's crash report to be tried with.
+constexpr const char* TEST_CRASH_FILE = "BAIT_AND_TACKLE_TEST_CRASH_FILE";
 
 // Without a log file the app still runs, logging to the console alone.
-void start_log_file(const std::filesystem::path& folder) {
+std::filesystem::path start_log_file(const std::filesystem::path& folder) {
     const auto file = wh::app::start_logging(folder);
     if (!file) {
         spdlog::warn("no log file: {}", file.error());
-        return;
+        return {};
     }
 
     spdlog::info("log file {}", wh::utils::utf8_text(*file));
+    return *file;
+}
+
+// A crash or a hang from here on is reported in the log, and a crash in the
+// user folder's crash file too. Without a user folder, the report goes to
+// the console alone.
+void watch_crashes(const std::filesystem::path& log, const std::filesystem::path& folder, const std::string& about) {
+    wh::crash::watch_crashes(
+        {.log = log, .crash_file = folder.empty() ? folder : folder / wh::crash::CRASH_FILE_NAME, .about = about});
+    if (wh::sdl::environment_text(TEST_CRASH_FILE)) {
+        wh::crash::report_crash("no crash: a test of the report, as BAIT_AND_TACKLE_TEST_CRASH_FILE asks");
+    }
 }
 
 void save_settings(const wh::app::Settings& settings, const std::filesystem::path& file) {
@@ -182,6 +201,18 @@ std::optional<wh::updates::UpdaterOptions> update_options(
                                        .install = std::move(install)};
 }
 
+// The General section's crash report, made from the user folder onto the
+// Desktop; none without a user folder.
+std::optional<wh::app::CrashReports> crash_reports(const std::expected<std::filesystem::path, std::string>& folder,
+                                                   const std::string& about) {
+    if (!folder) {
+        return std::nullopt;
+    }
+
+    return wh::app::CrashReports{
+        .folder = *folder, .about = about, .out_folder = wh::sdl::desktop_folder().value_or(std::filesystem::path())};
+}
+
 int fail(const std::string& error) {
     spdlog::error("{}", error);
     wh::sdl::show_error(wh::app::WINDOW_TITLE, error);
@@ -203,13 +234,17 @@ int main(int argc, char* argv[]) {
     // Without a user folder the app still runs, but logs to the console alone
     // and starts from the default settings, keeping none.
     const auto folder = wh::sdl::user_folder(ORGANISATION_NAME, USER_FOLDER_NAME);
+    std::filesystem::path log;
     if (folder) {
-        start_log_file(*folder);
+        log = start_log_file(*folder);
     } else {
         spdlog::warn("no user folder: {}", folder.error());
     }
 
     spdlog::info("{} {}, based on WORMHEAD {}", APP_NAME, version, wh::app::build_version().based_on);
+    const std::string about =
+        std::format("{} {} on {}, {}-bit", APP_NAME, version, SYSTEM_NAME, WIDE_POINTERS ? 64 : 32);
+    watch_crashes(log, folder.value_or(std::filesystem::path()), about);
 #ifdef _WIN32
     // Held while the app runs: the installer of an update waits for it to go.
     const wh::windows::RunningMark running_mark(wh::updates::RUNNING_MUTEX);
@@ -279,26 +314,38 @@ int main(int argc, char* argv[]) {
                                      .first_run = first,
                                      .wormnet = std::move(wormnet_options),
                                      .hosting = std::move(hosting),
-                                     .updates = update_options(folder, wh::app::build_version().number)});
+                                     .updates = update_options(folder, wh::app::build_version().number),
+                                     .crash_reports = crash_reports(folder, about)});
     if (!app) {
         return fail(app.error());
     }
 
+    // Each part of the loop is named for a crash's or hang's report, and
+    // each frame finished tells the hang watch the loop goes on.
     while (app->running()) {
+        wh::crash::set_phase("handling events");
         app->handle_events();
         if (app->take_settings_changed() && settings_file) {
+            wh::crash::set_phase("saving the settings");
             save_settings(app->settings(), *settings_file);
         }
 
+        wh::crash::set_phase("advancing the app");
         app->advance(wh::sdl::ticks());
+        wh::crash::set_phase("drawing a frame");
         if (auto drawn = app->draw(); !drawn) {
             return fail(drawn.error());
         }
 
+        wh::crash::set_phase("waiting for the next frame");
         if (const auto next = app->next_frame_ns(wh::sdl::ticks_ns())) {
             wh::sdl::sleep_until_ns(*next);
         }
+
+        wh::crash::beat();
     }
+
+    wh::crash::set_phase("stopping");
 
     if (settings_file) {
         save_settings(app->settings(), *settings_file);

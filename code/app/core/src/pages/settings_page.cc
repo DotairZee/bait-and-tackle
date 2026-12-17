@@ -2,6 +2,7 @@
 #include <pages/settings_page.hh>
 
 #include <pages/controls_page.hh>
+#include <pages/crash_report_page.hh>
 #include <pages/field_text.hh>
 #include <pages/update_page.hh>
 
@@ -287,6 +288,7 @@ std::expected<void, std::string> add_settings_model(rmlui::UI& ui, const Setting
     values.emplace(RESET_STEP, std::string());
     values.emplace(UNREAD_SCHEMES, std::string());
     values.merge(update_values({}, build_version().number));
+    values.merge(crash_values({}));
     return ui.add_model(SETTINGS_MODEL, values);
 }
 

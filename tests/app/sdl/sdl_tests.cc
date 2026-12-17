@@ -61,6 +61,7 @@ using wh::sdl::create_swapchain;
 using wh::sdl::create_window;
 using wh::sdl::Cursor;
 using wh::sdl::CursorShape;
+using wh::sdl::desktop_folder;
 using wh::sdl::distinct_screen_names;
 using wh::sdl::Gamepads;
 using wh::sdl::gpu_available;
@@ -363,6 +364,10 @@ TEST_CASE("the home folder is a folder", "[sdl]") {
     const std::filesystem::path folder = must(home_folder());
     CHECK_FALSE(folder.empty());
     CHECK(std::filesystem::is_directory(folder));
+}
+
+TEST_CASE("the Desktop folder is named, whether or not the system has made it", "[sdl]") {
+    CHECK_FALSE(must(desktop_folder()).empty());
 }
 
 TEST_CASE("a window opens at its size, maximized or not", "[sdl]") {

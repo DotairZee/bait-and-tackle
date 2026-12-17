@@ -27,6 +27,7 @@ add_executable(wh-app-core-tests
     overlays/toast_tests.cc
     pages/add_team_page_tests.cc
     pages/controls_page_tests.cc
+    pages/crash_report_page_tests.cc
     pages/field_text_tests.cc
     pages/hints_page_tests.cc
     pages/host_game_page_tests.cc
@@ -68,9 +69,9 @@ add_executable(wh-app-core-tests
 target_include_directories(wh-app-core-tests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_PROPERTY:wh-app-core,SOURCE_DIR>/src)
 target_link_libraries(wh-app-core-tests
-    PRIVATE wh-app-bot wh-app-core wh-app-gpu-test-support wh-app-menu wh-app-gpu wh-app-rmlui wh-app-ui wh-app-utils
-            wh-app-rmlui-test-support wh-app-wormnet-test-support wh-assets wh-audio wh-filesystem wh-match-setup wh-renderer wh-renderer-gpu
-            wh-test-support spdlog::spdlog)
+    PRIVATE wh-app-bot wh-app-core wh-app-crash wh-app-gpu-test-support wh-app-menu wh-app-gpu wh-app-rmlui wh-app-ui
+            wh-app-utils wh-app-rmlui-test-support wh-app-wormnet-test-support wh-assets wh-audio wh-filesystem
+            wh-match-setup wh-renderer wh-renderer-gpu wh-test-support spdlog::spdlog)
 # The recordings the repository holds, which play on a game folder the tests
 # write, and the version the configure step read, which build_version() names.
 target_compile_definitions(wh-app-core-tests

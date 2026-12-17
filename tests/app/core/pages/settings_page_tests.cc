@@ -507,7 +507,7 @@ TEST_CASE(
     const auto [file_name, controls] =
         GENERATE(std::pair("settings-sound.rml", Settings::Sound::VOLUMES.size() + 1),
                  std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{5}),
-                 std::pair("settings-general.rml", std::size_t{7}));
+                 std::pair("settings-general.rml", std::size_t{10}));
     CAPTURE(file_name);
     const auto base = wh::sdl::base_folder();
     REQUIRE(base.has_value());
