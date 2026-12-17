@@ -2,6 +2,7 @@
 #include <computer/states.hh>
 
 #include <computer/computer.hh>
+#include <computer/plans.hh>
 #include <match/registry.hh>
 #include <weapons/traits.hh>
 
@@ -25,6 +26,7 @@ constexpr std::int32_t KEYS_FACE_LEFT = 102;
 constexpr std::int32_t KEYS_FACE_RIGHT = 103;
 constexpr std::int32_t KEYS_FIRE = 104;
 constexpr std::int32_t KEYS_FIRE_RELEASED = 105;
+constexpr std::int32_t KEYS_TAP_FIRE = 106;
 constexpr std::int32_t KEYS_SET_FUSE = 107;
 constexpr std::int32_t KEYS_SELECT_WEAPON = 108;
 constexpr std::int32_t KEYS_SELECT_AND_SET_FUSE = 109;
@@ -43,6 +45,13 @@ constexpr std::int32_t HIGHEST_AIM = 0x10000;
 constexpr std::int32_t LEAST_POWER = 0x1999;  // a tenth
 constexpr std::int32_t MOST_POWER = 0x10000;
 constexpr std::int32_t POWER_STEP = 0x369;    // the power is a whole number of these
+
+// A strike's target strays across by (100 - skill) times a draw's middle
+// 16 bits, less half their range, twice: up to (100 - skill) pixels.
+constexpr std::int32_t STRIKE_STRAY_FACTOR = 2;
+
+// A placed weapon's fuse.
+constexpr std::int32_t PLACED_FUSE_SECONDS = 5;
 
 // A fuse's frames to whole seconds, 1 to 5.
 constexpr std::int32_t FRAMES_A_SECOND = 50;
@@ -79,6 +88,49 @@ ComputerAnswer worm_now(const ComputerBlock& block, MatchState& match) {
     const ObjectId worm = find_worm(match.objects, block.team, computer_turn_worm(match, block.team));
     ask_worm(match.objects.get<Worm>(worm), answer);
     return answer;
+}
+
+// Its team, as it is now.
+ComputerAnswer team_now(const ComputerBlock& block, MatchState& match) {
+    ComputerAnswer answer{};
+    ask_team(match.objects.get<Team>(find_team(match.objects, block.team)).block, answer);
+    return answer;
+}
+
+// Whether its worm, as it is now, walks, turns and aims.
+bool stands(const ComputerBlock& block, MatchState& match) {
+    return worm_can_act(worm_now(block, match)[WORM_STATE_WORD]);
+}
+
+// The key that turns the worm the way the plan's word `facing_word` says,
+// once: true when it is pressed.
+bool turning(ComputerBlock& block, std::size_t facing_word) {
+    const std::int32_t facing = block.plan[facing_word];
+    if (facing == 0) {
+        return false;
+    }
+
+    block.plan[facing_word] = 0;
+    block.command = facing >= 0 ? KEYS_FACE_RIGHT : KEYS_FACE_LEFT;
+    return true;
+}
+
+// The key that moves the worm's aim toward `angle`: true when it is
+// pressed, false when the aim is there.
+bool aiming(ComputerBlock& block, std::int32_t angle, std::int32_t aim) {
+    if (angle == aim) {
+        return false;
+    }
+
+    block.command = angle < aim ? KEYS_AIM_DOWN : KEYS_AIM_UP;
+    return true;
+}
+
+// The weapon key when the team's weapon in hand is not the plan's.
+void choose_weapon(ComputerBlock& block, MatchState& match) {
+    if (team_now(block, match)[TEAM_WEAPON_WORD] != block.plan[PLAN_WEAPON]) {
+        block.command = KEYS_SELECT_WEAPON;
+    }
 }
 
 }  // namespace
@@ -173,8 +225,7 @@ void prepare_shot(ComputerBlock& block, MatchState& match) {
     plan[PLAN_POWER] = strayed(plan[PLAN_POWER], draw(block), block.skill);
     plan[PLAN_POWER] = std::clamp(plan[PLAN_POWER], LEAST_POWER, MOST_POWER) / POWER_STEP * POWER_STEP;
 
-    ComputerAnswer team{};
-    ask_team(match.objects.get<Team>(find_team(match.objects, block.team)).block, team);
+    const ComputerAnswer team = team_now(block, match);
     const bool fused = weapon_traits(weapon).shows_fuse != 0;
     if (fused) {
         block.fuse_seconds =
@@ -200,15 +251,7 @@ void aim(ComputerBlock& block, MatchState& match) {
         return;
     }
 
-    ComputerPlan& plan = block.plan;
-    if (const std::int32_t facing = plan[PLAN_FACING]; facing != 0) {
-        plan[PLAN_FACING] = 0;
-        block.command = facing >= 0 ? KEYS_FACE_RIGHT : KEYS_FACE_LEFT;
-        return;
-    }
-
-    if (plan[PLAN_ANGLE] != worm[WORM_AIM_WORD]) {
-        block.command = plan[PLAN_ANGLE] < worm[WORM_AIM_WORD] ? KEYS_AIM_DOWN : KEYS_AIM_UP;
+    if (turning(block, PLAN_FACING) || aiming(block, block.plan[PLAN_ANGLE], worm[WORM_AIM_WORD])) {
         return;
     }
 
@@ -235,6 +278,112 @@ void charge(ComputerBlock& block, MatchState& match) {
         block.command = KEYS_FIRE_RELEASED;
         enter_state(block, ComputerState::SHOT);
     }
+}
+
+// State AIM_LINE: the weapon is chosen unless it is in hand, and the
+// straight shot's aim strays by the computer's skill, a draw of its
+// generator, to a multiple of 0x200 from straight down to straight up.
+void aim_line(ComputerBlock& block, MatchState& match) {
+    choose_weapon(block, match);
+    ComputerPlan& plan = block.plan;
+    plan[LINE_ANGLE] = strayed(plan[LINE_ANGLE], draw(block), block.skill);
+    plan[LINE_ANGLE] = std::clamp(rounded_aim(plan[LINE_ANGLE]), 0, HIGHEST_AIM);
+    enter_state(block, ComputerState::LINE_AIMING);
+}
+
+// State LINE_AIMING: while the worm can aim, it turns, aims a key a frame,
+// then fires.
+void line_aiming(ComputerBlock& block, MatchState& match) {
+    const ComputerAnswer worm = worm_now(block, match);
+    if (!worm_can_act(worm[WORM_STATE_WORD])) {
+        return;
+    }
+
+    if (turning(block, LINE_FACING) || aiming(block, block.plan[LINE_ANGLE], worm[WORM_AIM_WORD])) {
+        return;
+    }
+
+    block.command = KEYS_TAP_FIRE;
+    enter_state(block, ComputerState::LINE_FIRED);
+}
+
+// State PLACE_WEAPON: the weapon chosen and its fuse set to 5 seconds,
+// whether or not it is in hand.
+void place_weapon(ComputerBlock& block) {
+    block.command = KEYS_SELECT_AND_SET_FUSE;
+    block.fuse_seconds = PLACED_FUSE_SECONDS;
+    enter_state(block, ComputerState::PLACE_FACING);
+}
+
+// State PLACE_FACING: while the worm can act, it turns toward the enemy,
+// then sets the weapon down.
+void place_facing(ComputerBlock& block, MatchState& match) {
+    if (!stands(block, match) || turning(block, PLACED_FACING)) {
+        return;
+    }
+
+    block.command = KEYS_TAP_FIRE;
+    enter_state(block, ComputerState::PLACED);
+}
+
+// State PLACED: once the worm can act, it runs to the place on its route
+// the plan chose, then starts again.
+void run_from_placed(ComputerBlock& block, MatchState& match) {
+    if (!stands(block, match)) {
+        return;
+    }
+
+    const auto place = static_cast<std::size_t>(block.plan[PLACED_ROUTE]);
+    static_cast<void>(begin_walk(block, block.route.at(place), ComputerState::START));
+}
+
+// State AIM_STRIKE: where the strike's drops start strays across by the
+// computer's skill, a draw of its generator; the cursor's target is there,
+// at the enemy's height, the way the plane flies.
+void aim_strike(ComputerBlock& block) {
+    ComputerPlan& plan = block.plan;
+    const std::int32_t stray =
+        math::wrapping_mul(math::wrapping_mul(MOST_SKILL - block.skill, draw(block)), STRIKE_STRAY_FACTOR);
+    plan[TARGETED_RELEASE_X] = math::wrapping_add(plan[TARGETED_RELEASE_X], stray);
+    block.target_x = plan[TARGETED_RELEASE_X] >> 16;
+    block.target_y = plan[TARGETED_AIM_Y] >> 16;
+    block.target_word = plan[TARGETED_DIRECTION];
+    block.command = KEYS_SELECT_AND_TARGET;
+    enter_state(block, ComputerState::STRIKE_FIRE);
+}
+
+// States STRIKE_FIRE and TARGET_CHOSEN: once the worm can act, it fires.
+void fire_when_standing(ComputerBlock& block, MatchState& match, ComputerState then) {
+    if (!stands(block, match)) {
+        return;
+    }
+
+    block.command = KEYS_TAP_FIRE;
+    enter_state(block, then);
+}
+
+// State TARGET_FIRED: once the worm can act, it starts again.
+void target_fired(ComputerBlock& block, MatchState& match) {
+    if (stands(block, match)) {
+        enter_state(block, ComputerState::START);
+    }
+}
+
+// State CLOSE_BLOW: the weapon is chosen unless it is in hand.
+void close_blow(ComputerBlock& block, MatchState& match) {
+    choose_weapon(block, match);
+    enter_state(block, ComputerState::CLOSE_FACING);
+}
+
+// State CLOSE_FACING: while the worm can act, it turns toward the enemy,
+// then strikes.
+void close_facing(ComputerBlock& block, MatchState& match) {
+    if (!stands(block, match) || turning(block, CLOSE_FACING)) {
+        return;
+    }
+
+    block.command = KEYS_TAP_FIRE;
+    enter_state(block, ComputerState::CLOSE_STRUCK);
 }
 
 }  // namespace wh::sim

@@ -74,6 +74,10 @@ template <typename Frame>
 // worm's spots and search again before it walks.
 [[nodiscard]] Flowed carry_out_step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery);
 
+// The work of states SHOT, LINE_FIRED, STRIKE_FIRED and CLOSE_STRUCK
+// (walk_away.cc), in the same way: it finds the places it can go first.
+[[nodiscard]] Flowed walk_away_step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery);
+
 // Where a weapon's search puts its plan.
 [[nodiscard]] inline ComputerPlan& plan_into(Computer& computer, PlanInto into) {
     return into == PlanInto::PLAN ? computer.block.plan : computer.run.candidate;

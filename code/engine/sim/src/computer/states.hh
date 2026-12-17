@@ -17,14 +17,23 @@ enum class ComputerState : std::int32_t {
     PREPARE_SHOT = 103,   // its aim strays by its skill; the weapon and fuse are chosen
     AIM = 104,            // it faces and aims, a key a frame
     CHARGE = 105,         // it holds fire until the power is reached
-    SHOT = 106,           // the shot is fired
+    SHOT = 106,           // the shot is fired: it walks away from where it lands
     WAIT_STILL = 107,     // until its worm stands still
     AIM_LINE = 108,       // a straight shot's aim strays by its skill
-    PLACE_WEAPON = 111,   // it sets a placed weapon down
-    AIM_STRIKE = 114,     // a strike's target strays by its skill
+    LINE_AIMING = 109,    // it faces and aims, then fires
+    LINE_FIRED = 110,     // it walks away from where the shot hit, unless it may shoot again
+    PLACE_WEAPON = 111,   // a placed weapon is chosen, its fuse 5 seconds
+    PLACE_FACING = 112,   // it faces the enemy, then sets the weapon down
+    PLACED = 113,         // it runs to the place on its route
+    AIM_STRIKE = 114,     // a strike's target strays by its skill, and is chosen
+    STRIKE_FIRE = 115,    // it calls the strike in
+    STRIKE_FIRED = 116,   // it walks away from where the strike lands
     TARGET = 117,         // it chooses its weapon and the cursor's target
-    TARGET_CHOSEN = 118,
-    CLOSE_BLOW = 120,     // it strikes a close-combat blow
+    TARGET_CHOSEN = 118,  // it fires
+    TARGET_FIRED = 119,   // it starts again
+    CLOSE_BLOW = 120,     // a close-combat weapon is chosen
+    CLOSE_FACING = 121,   // it faces the enemy, then strikes
+    CLOSE_STRUCK = 122,   // it walks away from where it struck
     PLAN = 123,           // it decides what to do
     NEXT_WORM = 124,      // it presses the worm select key
     CARRY_OUT = 125,      // it carries out its plan
@@ -50,6 +59,16 @@ void choose_target(ComputerBlock& block);
 void prepare_shot(ComputerBlock& block, MatchState& match);
 void aim(ComputerBlock& block, MatchState& match);
 void charge(ComputerBlock& block, MatchState& match);
+void aim_line(ComputerBlock& block, MatchState& match);
+void line_aiming(ComputerBlock& block, MatchState& match);
+void place_weapon(ComputerBlock& block);
+void place_facing(ComputerBlock& block, MatchState& match);
+void run_from_placed(ComputerBlock& block, MatchState& match);
+void aim_strike(ComputerBlock& block);
+void fire_when_standing(ComputerBlock& block, MatchState& match, ComputerState then);
+void target_fired(ComputerBlock& block, MatchState& match);
+void close_blow(ComputerBlock& block, MatchState& match);
+void close_facing(ComputerBlock& block, MatchState& match);
 
 // Walking (walk.cc): a walk to a spot starts, or the state after it when
 // the spot's walk is empty (false then); state WALK follows it a step a

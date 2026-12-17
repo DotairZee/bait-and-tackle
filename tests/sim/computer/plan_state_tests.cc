@@ -2,7 +2,7 @@
 // The computer's PLAN state: running from danger, climbing out of rising
 // water, carrying out a plan or searching for one, and the search for a
 // high place to teleport to. Then its CARRY_OUT state, which walks to the
-// plan's spot.
+// plan's spot, and the states that walk away after firing.
 #include <computer/places.hh>
 #include <computer/plans.hh>
 #include <computer/states.hh>
@@ -132,6 +132,8 @@ struct Field {
     void plan() { drive(plan_step); }
 
     void carry_out() { drive(carry_out_step); }
+
+    void walk_away() { drive(walk_away_step); }
 
     // Where a state's walk leads: the state after the walk, or the state
     // itself when the walk is empty.
@@ -654,4 +656,70 @@ TEST_CASE("back at its plan's worm, the computer gives up with nowhere to go and
     CHECK(again.plan[PLAN_KIND] == 0);
     CHECK(again.random == 3);
     CHECK(again.state == state_of(ComputerState::START));
+}
+
+TEST_CASE("after firing, the computer walks to the best place away from where its shot landed", "[computer]") {
+    struct Fired {
+        ComputerState state;
+        std::size_t x_word;
+        std::size_t y_word;
+    };
+
+    for (const Fired fired : {Fired{ComputerState::SHOT, THROW_HIT_X, THROW_HIT_Y},
+                              Fired{ComputerState::LINE_FIRED, LINE_HIT_X, LINE_HIT_Y},
+                              Fired{ComputerState::STRIKE_FIRED, TARGETED_HIT_X, TARGETED_HIT_Y},
+                              Fired{ComputerState::CLOSE_STRUCK, CLOSE_X, CLOSE_Y}}) {
+        Field field;
+        ComputerBlock& block = field.block();
+        block.state = state_of(fired.state);
+        block.team_answer[3] = 0;
+        block.plan[fired.x_word] = 200 * PIXEL;
+        block.plan[fired.y_word] = 99 * PIXEL;
+        field.walk_away();
+        CHECK(block.route_count > 0);
+        CHECK(field.pauses > 0);
+        CHECK(field.walks_on_to() == state_of(ComputerState::START));
+    }
+}
+
+TEST_CASE("after firing, the computer waits for its worm, and may shoot again after a straight shot", "[computer]") {
+    // A worm that cannot act yet: nothing changes.
+    Field busy;
+    busy.block().state = state_of(ComputerState::SHOT);
+    busy.world.entity(busy.me).state = static_cast<std::int32_t>(WormState::CHARGING);
+    busy.walk_away();
+    CHECK(busy.block().state == state_of(ComputerState::SHOT));
+    CHECK(busy.block().wait_frames == 0);
+
+    // Its team may still choose a weapon: it starts again at once.
+    Field again;
+    again.block().state = state_of(ComputerState::LINE_FIRED);
+    again.walk_away();
+    CHECK(again.block().state == state_of(ComputerState::START));
+    CHECK(again.block().route_count == 0);
+    CHECK(again.pauses == 0);
+}
+
+TEST_CASE("after firing, the computer starts again when no place to walk to is found or kept", "[computer]") {
+    // A walking worm may act, but no places are searched from a walk.
+    Field walking;
+    walking.block().state = state_of(ComputerState::STRIKE_FIRED);
+    walking.world.entity(walking.me).state = static_cast<std::int32_t>(WormState::WALKING);
+    walking.walk_away();
+    CHECK(walking.block().route_count == 0);
+    CHECK(walking.block().state == state_of(ComputerState::START));
+
+    // Against the wall on its right, every place it can reach is on the
+    // near side of a shot that landed a quarter pixel to its left.
+    Field cornered;
+    EntityBlock& worm = cornered.world.entity(cornered.me);
+    worm.x = wh::math::Fixed::from_raw(395 * PIXEL + PIXEL / 2);
+    ComputerBlock& block = cornered.block();
+    block.state = state_of(ComputerState::SHOT);
+    block.plan[THROW_HIT_X] = 395 * PIXEL + PIXEL / 4;
+    block.plan[THROW_HIT_Y] = 99 * PIXEL;
+    cornered.walk_away();
+    CHECK(block.route_count > 0);
+    CHECK(block.state == state_of(ComputerState::START));
+    CHECK(block.wait_frames == 10);
 }

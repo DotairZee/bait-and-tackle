@@ -133,13 +133,18 @@ std::int32_t refresh(Computer& computer, MatchState& match) {
 
 // The decision gives -1 when the computer gives up, 0 when it waits this
 // frame, else 1. After each change of state it waits ten frames. The work
-// of states PLAN and CARRY_OUT may pause in their searches, and goes on from
-// there.
+// of states PLAN and CARRY_OUT, and of those that walk away after firing,
+// may pause in their searches, and goes on from there.
 Flowed step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery) {
     if (frame.at != 0) {
-        return computer.block.state == static_cast<std::int32_t>(ComputerState::CARRY_OUT)
-                   ? carry_out_step(frame, computer, delivery)
-                   : plan_step(frame, computer, delivery);
+        switch (static_cast<ComputerState>(computer.block.state)) {
+        case ComputerState::PLAN:
+            return plan_step(frame, computer, delivery);
+        case ComputerState::CARRY_OUT:
+            return carry_out_step(frame, computer, delivery);
+        default:
+            return walk_away_step(frame, computer, delivery);
+        }
     }
 
     MatchState& match = delivery.context();
@@ -173,11 +178,49 @@ Flowed step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery) {
     case ComputerState::CHARGE:
         charge(block, match);
         break;
+    case ComputerState::SHOT:
+    case ComputerState::LINE_FIRED:
+    case ComputerState::STRIKE_FIRED:
+    case ComputerState::CLOSE_STRUCK:
+        return walk_away_step(frame, computer, delivery);
     case ComputerState::WAIT_STILL:
         wait_still(block);
         break;
+    case ComputerState::AIM_LINE:
+        aim_line(block, match);
+        break;
+    case ComputerState::LINE_AIMING:
+        line_aiming(block, match);
+        break;
+    case ComputerState::PLACE_WEAPON:
+        place_weapon(block);
+        break;
+    case ComputerState::PLACE_FACING:
+        place_facing(block, match);
+        break;
+    case ComputerState::PLACED:
+        run_from_placed(block, match);
+        break;
+    case ComputerState::AIM_STRIKE:
+        aim_strike(block);
+        break;
+    case ComputerState::STRIKE_FIRE:
+        fire_when_standing(block, match, ComputerState::STRIKE_FIRED);
+        break;
     case ComputerState::TARGET:
         choose_target(block);
+        break;
+    case ComputerState::TARGET_CHOSEN:
+        fire_when_standing(block, match, ComputerState::TARGET_FIRED);
+        break;
+    case ComputerState::TARGET_FIRED:
+        target_fired(block, match);
+        break;
+    case ComputerState::CLOSE_BLOW:
+        close_blow(block, match);
+        break;
+    case ComputerState::CLOSE_FACING:
+        close_facing(block, match);
         break;
     case ComputerState::PLAN:
         return plan_step(frame, computer, delivery);
@@ -190,8 +233,7 @@ Flowed step(DecideFrame& frame, Computer& computer, MatchDelivery& delivery) {
         give_up(block);
         break;
     default:
-        // The other states' work is ported in pieces.
-        match.unported.note("a computer player's decision");
+        // WA.exe does nothing in a state outside its list.
         break;
     }
 

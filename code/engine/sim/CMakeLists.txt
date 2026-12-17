@@ -188,6 +188,7 @@ add_library(wh-sim STATIC
     src/computer/thinking.cc
     src/computer/thinking.hh
     src/computer/walk.cc
+    src/computer/walk_away.cc
     src/effects/decor.cc
     src/effects/decor_construct.cc
     src/effects/decor_construct.hh

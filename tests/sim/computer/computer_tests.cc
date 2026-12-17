@@ -3,6 +3,7 @@
 // slices of thinking and the match's thinking count, its keys, how it goes,
 // and its record in the stream.
 #include <computer/computer.hh>
+#include <computer/plans.hh>
 #include <computer/states.hh>
 #include <computer/thinking.hh>
 #include <match/registry.hh>
@@ -22,6 +23,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -53,6 +55,46 @@ bool present(const TestMatch& match, ObjectId id) {
     const auto* node = match.state.objects.find(id);
     return node != nullptr && !node->removed;
 }
+
+std::int32_t state_of(ComputerState state) { return static_cast<std::int32_t>(state); }
+
+// A fresh computer whose wait is over, in the state given.
+struct Fresh {
+    TestMatch match = TestMatch({1});
+    ObjectId id;
+    Computer* computer;
+
+    explicit Fresh(ComputerState state) : id(computer_turn(match)), computer(&match.state.objects.get<Computer>(id)) {
+        computer->block.state = state_of(state);
+        computer->block.wait_frames = 0;
+    }
+
+    [[nodiscard]] ComputerBlock& block() const { return computer->block; }
+
+    // Its decision for a frame, its wait over first, its keys kept to read.
+    void step() {
+        computer->block.wait_frames = 0;
+        DecideFrame decision{};
+        match.call(id, [&](auto&, MatchDelivery& delivery) {
+            REQUIRE(wh::sim::step(decision, *computer, delivery).flow == Flow::RETURN);
+        });
+    }
+
+    // Its worm, busy: neither standing, walking nor aiming.
+    void busy() { match.worm(1, 1).entity.block.state = static_cast<std::int32_t>(WormState::CHARGING); }
+
+    [[nodiscard]] std::int32_t weapon_in_hand() {
+        ComputerAnswer team{};
+        ask_team(match.team(1).block, team);
+        return team[4];
+    }
+
+    [[nodiscard]] std::int32_t worm_aim() {
+        ComputerAnswer worm{};
+        ask_worm(match.worm(1, 1), worm);
+        return worm[3];
+    }
+};
 
 }  // namespace
 
@@ -480,14 +522,17 @@ TEST_CASE("after ten frames the computer starts its planning, and ten frames lat
     CHECK_FALSE(noted(match.state, "a computer player's decision"));
 }
 
-TEST_CASE("a computer in a state not yet ported notes it", "[computer]") {
+TEST_CASE("a computer in a state outside WA.exe's list does nothing", "[computer]") {
     TestMatch match({1});
     const ObjectId id = computer_turn(match);
     Computer& computer = match.state.objects.get<Computer>(id);
-    computer.block.state = 108;
+    computer.block.state = 127;
     computer.block.wait_frames = 0;
+    const ComputerBlock before = computer.block;
     frame(match, id);
-    CHECK(noted(match.state, "a computer player's decision"));
+    CHECK(computer.block.state == 127);
+    CHECK(computer.block.command == before.command);
+    CHECK_FALSE(noted(match.state, "a computer player's decision"));
 }
 
 TEST_CASE("a computer in state DONE gives up its thinking", "[computer]") {
@@ -502,22 +547,6 @@ TEST_CASE("a computer in state DONE gives up its thinking", "[computer]") {
 }
 
 TEST_CASE("each frame the computer's state takes its step", "[computer]") {
-    // A fresh computer whose wait is over, in the state given.
-    struct Fresh {
-        TestMatch match = TestMatch({1});
-        ObjectId id;
-        Computer* computer;
-
-        explicit Fresh(ComputerState state)
-            : id(computer_turn(match))
-            , computer(&match.state.objects.get<Computer>(id)) {
-            computer->block.state = static_cast<std::int32_t>(state);
-            computer->block.wait_frames = 0;
-        }
-
-        ComputerBlock& block() const { return computer->block; }
-    };
-
     // A walk whose path is at its end: the walk is over at once.
     Fresh walk(ComputerState::WALK);
     frame(walk.match, walk.id);
@@ -565,4 +594,191 @@ TEST_CASE("each frame the computer's state takes its step", "[computer]") {
     Fresh give_up(ComputerState::GIVE_UP);
     frame(give_up.match, give_up.id);
     CHECK(give_up.block().state == static_cast<std::int32_t>(ComputerState::DONE));
+}
+
+TEST_CASE("a straight shot's aim strays by the skill, then the worm faces, aims and fires", "[computer]") {
+    // The weapon chosen when not in hand; at skill 100 the aim does not
+    // stray, but the generator is drawn.
+    Fresh line(ComputerState::AIM_LINE);
+    line.block().skill = 100;
+    line.block().plan[PLAN_WEAPON] = line.weapon_in_hand() + 1;
+    line.block().plan[LINE_ANGLE] = 0x8000;
+    const std::uint32_t random = line.block().random;
+    line.step();
+    CHECK(line.block().command == 108);
+    CHECK(line.block().plan[LINE_ANGLE] == 0x8000);
+    CHECK(line.block().random == random * 0x19660DU + 0x3C6EF35FU);
+    CHECK(line.block().state == state_of(ComputerState::LINE_AIMING));
+    CHECK(line.block().wait_frames == 10);
+
+    // At skill 0 it strays to a multiple of 0x200, kept to straight down
+    // and straight up.
+    for (const std::int32_t angle : {0, 0x10000}) {
+        for (std::uint32_t seed = 0; seed < 8; ++seed) {
+            Fresh wild(ComputerState::AIM_LINE);
+            wild.block().skill = 0;
+            wild.block().random = seed;
+            wild.block().plan[PLAN_WEAPON] = wild.weapon_in_hand();
+            wild.block().plan[LINE_ANGLE] = angle;
+            wild.step();
+            CHECK(wild.block().command == 0);
+            CHECK(wild.block().plan[LINE_ANGLE] % 0x200 == 0);
+            CHECK(wild.block().plan[LINE_ANGLE] >= 0);
+            CHECK(wild.block().plan[LINE_ANGLE] <= 0x10000);
+        }
+    }
+
+    // It turns first, either way, then aims a key a frame, then fires.
+    Fresh aiming(ComputerState::LINE_AIMING);
+    ComputerBlock& block = aiming.block();
+    block.plan[LINE_FACING] = 1;
+    aiming.step();
+    CHECK(block.command == 103);
+    CHECK(block.plan[LINE_FACING] == 0);
+    block.plan[LINE_FACING] = -1;
+    aiming.step();
+    CHECK(block.command == 102);
+    block.plan[LINE_ANGLE] = aiming.worm_aim() + 0x200;
+    aiming.step();
+    CHECK(block.command == 112);
+    block.plan[LINE_ANGLE] = aiming.worm_aim() - 0x200;
+    aiming.step();
+    CHECK(block.command == 113);
+    CHECK(block.state == state_of(ComputerState::LINE_AIMING));
+    block.plan[LINE_ANGLE] = aiming.worm_aim();
+    aiming.step();
+    CHECK(block.command == 106);
+    CHECK(block.state == state_of(ComputerState::LINE_FIRED));
+
+    // A worm that cannot aim waits.
+    Fresh busy(ComputerState::LINE_AIMING);
+    busy.busy();
+    busy.block().plan[LINE_FACING] = 1;
+    busy.step();
+    CHECK(busy.block().command == 0);
+    CHECK(busy.block().plan[LINE_FACING] == 1);
+    CHECK(busy.block().state == state_of(ComputerState::LINE_AIMING));
+}
+
+TEST_CASE("a placed weapon is chosen with a 5-second fuse, set down facing the enemy, and run from", "[computer]") {
+    Fresh place(ComputerState::PLACE_WEAPON);
+    place.step();
+    CHECK(place.block().command == 109);
+    CHECK(place.block().fuse_seconds == 5);
+    CHECK(place.block().state == state_of(ComputerState::PLACE_FACING));
+
+    Fresh facing(ComputerState::PLACE_FACING);
+    facing.block().plan[PLACED_FACING] = -1;
+    facing.step();
+    CHECK(facing.block().command == 102);
+    CHECK(facing.block().state == state_of(ComputerState::PLACE_FACING));
+    facing.step();
+    CHECK(facing.block().command == 106);
+    CHECK(facing.block().state == state_of(ComputerState::PLACED));
+
+    Fresh busy(ComputerState::PLACE_FACING);
+    busy.busy();
+    busy.step();
+    CHECK(busy.block().command == 0);
+    CHECK(busy.block().state == state_of(ComputerState::PLACE_FACING));
+
+    // The place on the route, its walk empty: it starts again at once.
+    Fresh run(ComputerState::PLACED);
+    run.block().plan[PLACED_ROUTE] = 2;
+    run.block().route[2] = ComputerSpot{.x = 10, .y = 20, .walk = 0};
+    run.step();
+    CHECK(run.block().state == state_of(ComputerState::START));
+    CHECK(run.block().wait_frames == 10);
+
+    Fresh stopped(ComputerState::PLACED);
+    stopped.busy();
+    stopped.step();
+    CHECK(stopped.block().state == state_of(ComputerState::PLACED));
+}
+
+TEST_CASE("a strike's target strays across by the skill, then it is called in", "[computer]") {
+    Fresh strike(ComputerState::AIM_STRIKE);
+    ComputerBlock& block = strike.block();
+    block.skill = 100;
+    block.plan[TARGETED_RELEASE_X] = 300 * 0x10000 + 0x8000;
+    block.plan[TARGETED_AIM_Y] = -5 * 0x10000;
+    block.plan[TARGETED_DIRECTION] = -1;
+    strike.step();
+    CHECK(block.plan[TARGETED_RELEASE_X] == 300 * 0x10000 + 0x8000);
+    CHECK(block.target_x == 300);
+    CHECK(block.target_y == -5);
+    CHECK(block.target_word == -1);
+    CHECK(block.command == 110);
+    CHECK(block.state == state_of(ComputerState::STRIKE_FIRE));
+
+    // At skill 0, up to 100 pixels either way: twice the draw, a hundredfold.
+    Fresh wild(ComputerState::AIM_STRIKE);
+    wild.block().skill = 0;
+    wild.block().random = 5;
+    wild.block().plan[TARGETED_RELEASE_X] = 300 * 0x10000;
+    wild.step();
+    const std::uint32_t drawn = 5U * 0x19660DU + 0x3C6EF35FU;
+    const std::int32_t stray = (static_cast<std::int32_t>((drawn >> 8U) & 0xFFFFU) - 0x8000) * 100 * 2;
+    CHECK(wild.block().plan[TARGETED_RELEASE_X] == 300 * 0x10000 + stray);
+    CHECK(wild.block().target_x == (300 * 0x10000 + stray) >> 16);
+
+    for (const auto& [from, to] : {std::pair{ComputerState::STRIKE_FIRE, ComputerState::STRIKE_FIRED},
+                                   std::pair{ComputerState::TARGET_CHOSEN, ComputerState::TARGET_FIRED}}) {
+        Fresh fire(from);
+        fire.step();
+        CHECK(fire.block().command == 106);
+        CHECK(fire.block().state == state_of(to));
+
+        Fresh busy(from);
+        busy.busy();
+        busy.step();
+        CHECK(busy.block().command == 0);
+        CHECK(busy.block().state == state_of(from));
+    }
+
+    Fresh fired(ComputerState::TARGET_FIRED);
+    fired.step();
+    CHECK(fired.block().command == 0);
+    CHECK(fired.block().state == state_of(ComputerState::START));
+
+    Fresh waiting(ComputerState::TARGET_FIRED);
+    waiting.busy();
+    waiting.step();
+    CHECK(waiting.block().state == state_of(ComputerState::TARGET_FIRED));
+}
+
+TEST_CASE("a close-combat weapon is chosen, and the worm faces the enemy and strikes", "[computer]") {
+    Fresh blow(ComputerState::CLOSE_BLOW);
+    blow.block().plan[PLAN_WEAPON] = blow.weapon_in_hand() + 1;
+    blow.step();
+    CHECK(blow.block().command == 108);
+    CHECK(blow.block().state == state_of(ComputerState::CLOSE_FACING));
+
+    Fresh in_hand(ComputerState::CLOSE_BLOW);
+    in_hand.block().plan[PLAN_WEAPON] = in_hand.weapon_in_hand();
+    in_hand.step();
+    CHECK(in_hand.block().command == 0);
+
+    Fresh facing(ComputerState::CLOSE_FACING);
+    facing.block().plan[CLOSE_FACING] = 1;
+    facing.step();
+    CHECK(facing.block().command == 103);
+    facing.step();
+    CHECK(facing.block().command == 106);
+    CHECK(facing.block().state == state_of(ComputerState::CLOSE_STRUCK));
+
+    Fresh busy(ComputerState::CLOSE_FACING);
+    busy.busy();
+    busy.step();
+    CHECK(busy.block().state == state_of(ComputerState::CLOSE_FACING));
+}
+
+TEST_CASE("after firing, a computer with nowhere to go starts again", "[computer]") {
+    // No ground in this match: no places are found.
+    for (const ComputerState state :
+         {ComputerState::SHOT, ComputerState::LINE_FIRED, ComputerState::STRIKE_FIRED, ComputerState::CLOSE_STRUCK}) {
+        Fresh fired(state);
+        frame(fired.match, fired.id);
+        CHECK(fired.block().state == state_of(ComputerState::START));
+    }
 }
