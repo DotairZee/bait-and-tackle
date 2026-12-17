@@ -66,6 +66,15 @@ enum class MatchEnd : std::uint8_t {
     UNPORTED_STEP,
 };
 
+// The screen a match this machine plays starts from: Match setup, as WA's
+// offline screen, or the Single player page's Deathmatch, whose match
+// counts for the team's rank and whose Escape menu leaves out the draw,
+// sudden death and the wins.
+enum class LocalScreen : std::uint8_t {
+    MATCH_SETUP,
+    DEATHMATCH,
+};
+
 // What Match setup chose for a match this machine plays.
 struct LocalChoices {
     MatchScheme scheme;
@@ -77,6 +86,7 @@ struct LocalChoices {
     // start from: the machine's random bits. A map of the map library takes its
     // own seed instead (LibraryMap::seed).
     std::uint32_t rolling_seed = 0;
+    LocalScreen screen = LocalScreen::MATCH_SETUP;
 };
 
 // The choices an offline match's next round starts on: `played`'s, with
@@ -290,6 +300,12 @@ public:
     [[nodiscard]] std::optional<LessonEnd> lesson_end() const;
     // Whether it is a mission's or a training lesson's match.
     [[nodiscard]] bool is_lesson() const;
+    // A Deathmatch match's results as they stand, ended or not, which WA's
+    // Deathmatch screen judges once it returns (deathmatch_outcome). None for
+    // any other match, and for one stopped at a step the sim doesn't do yet.
+    [[nodiscard]] std::optional<sim::RoundResults> deathmatch_results() const;
+    // Whether it is a Deathmatch match (LocalScreen::DEATHMATCH).
+    [[nodiscard]] bool is_deathmatch() const;
 
     // An offline round's end, as WA's offline screen takes it after the match:
     // the round counted (sim::setup::count_round), and where the match goes. A

@@ -39,6 +39,7 @@ MenuTab tab_of(MenuPage page) {
     case MenuPage::TRAINING:
     case MenuPage::MISSIONS:
     case MenuPage::SINGLE_PLAYER:
+    case MenuPage::DEATHMATCH:
         return MenuTab::GAME;
     case MenuPage::REPLAYS:
         return MenuTab::REPLAYS;

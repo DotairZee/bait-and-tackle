@@ -158,6 +158,12 @@ struct OpenMissions {
     friend bool operator==(const OpenMissions&, const OpenMissions&) = default;
 };
 
+// The Single player page's Deathmatch row: the saved teams' ranks and the
+// match each plays next. On another page it does nothing.
+struct OpenDeathmatch {
+    friend bool operator==(const OpenDeathmatch&, const OpenDeathmatch&) = default;
+};
+
 // A room's head on the WormNET page: Host a game, in that room. On another
 // page it does nothing.
 struct OpenHostGame {
@@ -180,7 +186,7 @@ using MenuAction =
     std::variant<ChooseTab, PreviousTab, NextTab, PreviousSection, NextSection, ChooseSection, GoBack, Quit,
                  ChangeGameFolder, SetWindow, UseFoundFolder, OpenMatchSetup, OpenTeams, OpenAddTeam, OpenTeamEditor,
                  OpenSchemeRules, OpenMapEditor, OpenMapLibrary, OpenSchemeWeapons, OpenJoinGame, OpenHostGame,
-                 OpenLobby, OpenSinglePlayer, OpenTraining, OpenMissions>;
+                 OpenLobby, OpenSinglePlayer, OpenTraining, OpenMissions, OpenDeathmatch>;
 
 // The action a page's `action` attribute names: "quit"; "tab:" and the tab's
 // name, "game", "replays" or "settings"; "section:previous" or
@@ -188,7 +194,7 @@ using MenuAction =
 // "match" or "sound"; "settings:game-folder"; "settings:window:" and
 // "windowed" or "fullscreen"; "welcome:use-folder"; "game:play";
 // "game:teams"; "game:join"; "game:single-player"; "single:training";
-// "single:missions"; "match:add-team"; "match:rules";
+// "single:missions"; "single:deathmatch"; "match:add-team"; "match:rules";
 // "match:weapons"; "match:map-editor"; "match:map-library"; "editor:open";
 // "join:host"; or "host:lobby". None for any other name.
 [[nodiscard]] std::optional<MenuAction> action_named(std::string_view name);

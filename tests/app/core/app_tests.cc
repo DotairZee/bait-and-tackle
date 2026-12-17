@@ -1514,6 +1514,61 @@ TEST_CASE("the Single player page's Missions row lists the missions, and Enter p
     CHECK(saved.missions_won == 0);
 }
 
+TEST_CASE("the Single player page's Deathmatch row lists the teams, and a deathmatch left costs the team a rank",
+          "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const GameWithRecordings game;
+    save_teams(game, {"Ranked"});
+    wh::assets::TeamFile file = saved_team_file(game);
+    file.teams.front().deathmatch_rank = 3;
+    const wh::filesystem::GameFolder folder(game.game.folder().root());
+    REQUIRE(folder.write("User\\Teams\\WG.WGT", wh::assets::write_team_file(file).value()));
+    App app = hidden_app(game.settings());
+    REQUIRE(app.draw().has_value());
+
+    // Single player, then its third row.
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(app.draw().has_value());
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::DEATHMATCH);
+    REQUIRE(app.draw().has_value());
+    const auto row = shown_words(AppAccess::ui(app), "menu", "deathmatch-0");
+    REQUIRE(row.has_value());
+    CHECK(row.value().contains("Ranked"));
+    CHECK(row.value().contains("3 of 40"));
+
+    // Enter plays the team's deathmatch.
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    AppAccess::finish_loading(app);
+    REQUIRE(std::holds_alternative<MatchScreen>(AppAccess::screen(app)));
+    CHECK(std::get<MatchScreen>(AppAccess::screen(app)).match().is_deathmatch());
+    app.advance(0);
+    app.advance(FrameClock::FRAME_MS);
+
+    // Left through the Escape menu, the team drops a rank and counts no
+    // game, and the menu opens on Deathmatch again.
+    escape_match(app, 2 * FrameClock::FRAME_MS);
+    REQUIRE(std::holds_alternative<MenuScreen>(AppAccess::screen(app)));
+    CHECK(menu_of(app).page() == MenuPage::DEATHMATCH);
+    CHECK(AppAccess::toast(app).shown());
+    const wh::assets::TeamFile saved = saved_team_file(game);
+    CHECK(saved.teams.front().deathmatch_rank == 2);
+    CHECK(saved.teams.front().statistic(wh::assets::TeamStatistic::GAMES_LOST).deathmatch == 0);
+    REQUIRE(app.draw().has_value());
+    const auto again = shown_words(AppAccess::ui(app), "menu", "deathmatch-0");
+    REQUIRE(again.has_value());
+    CHECK(again.value().contains("2 of 40"));
+}
+
 TEST_CASE("the Replays card's PLAY REPLAY plays the lit row, which Right reaches", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");

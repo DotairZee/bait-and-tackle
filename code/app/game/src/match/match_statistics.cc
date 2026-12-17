@@ -49,6 +49,12 @@ std::optional<std::size_t> slot_named(const sim::setup::MatchRequest& request, s
 
 void add_to(assets::TeamStat& stat, std::uint32_t figure) { stat.multiplayer += figure; }
 
+void add_to_deathmatch(assets::TeamStat& stat, std::uint32_t figure) { stat.deathmatch += figure; }
+
+assets::TeamStat& statistic(assets::Team& team, assets::TeamStatistic statistic) {
+    return team.statistics.at(std::to_underlying(statistic));
+}
+
 }  // namespace
 
 void MatchTotals::add_round(const PlayedRound& round) {
@@ -86,6 +92,32 @@ void count_match_statistics(std::span<assets::Team> store, const sim::setup::Mat
             add_to(statistics.at(std::to_underlying(assets::TeamStatistic::KILLED)), totals.team(*slot).allies_killed);
         }
     }
+}
+
+void count_deathmatch_statistics(assets::Team& team, const PlayedRound& round) {
+    const auto& first = round.counted.teams.front();
+    if (!first) {
+        return;
+    }
+
+    // The screen's match needs one win.
+    const bool won = static_cast<std::int8_t>(first->wins) >= 1;
+    add_to_deathmatch(statistic(team, won ? assets::TeamStatistic::GAMES_WON : assets::TeamStatistic::GAMES_LOST), 1);
+    const std::optional<std::size_t> slot = slot_named(round.counted, name_bytes(first->name));
+    if (!slot) {
+        return;
+    }
+
+    MatchTotals totals;
+    totals.add_round(round);
+    add_to_deathmatch(statistic(team, assets::TeamStatistic::KILLS), totals.team(*slot).kills);
+    std::uint32_t lost = 0;
+    if (!round.results.teams.empty()) {
+        lost = static_cast<std::uint32_t>(
+            std::ranges::count(round.results.teams.front().worms, 0, &sim::WormResults::health));
+    }
+
+    add_to_deathmatch(statistic(team, assets::TeamStatistic::KILLED), lost);
 }
 
 }  // namespace wh::game

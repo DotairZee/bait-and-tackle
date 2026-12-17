@@ -104,6 +104,26 @@ TEST_CASE("a computer team is one WA's lobby takes as a computer player, and WA'
     CHECK(live[1].team.cpu_level == 0);
 }
 
+TEST_CASE("a team put in keeps its colour, worms and handicap, and six fill the match", "[match-teams]") {
+    MatchTeams teams;
+    Team computer = named("Computer");
+    computer.cpu_level = 4;
+    REQUIRE(teams.put({.team = computer, .store_index = -1, .alliance = 1, .worm_count = 6, .handicap = 0}));
+    REQUIRE(teams.teams().size() == 1);
+    CHECK(teams.teams()[0].alliance == 1);
+    CHECK(teams.teams()[0].worm_count == 6);
+    CHECK(teams.saved_computer(0));
+    CHECK(teams.played_by_computer(0));
+    CHECK(teams.cpu_level(0) == 4);
+
+    for (int added = 1; added < 6; ++added) {
+        CHECK(teams.put({.team = named("Player"), .store_index = 0, .alliance = 0, .worm_count = 2, .handicap = 0}));
+    }
+
+    CHECK(teams.full());
+    CHECK_FALSE(teams.put({.team = named("Seventh"), .store_index = 1, .alliance = 0, .worm_count = 2, .handicap = 0}));
+}
+
 TEST_CASE("a saved team goes in once, and six teams fill the match", "[match-teams]") {
     MatchTeams teams;
     CHECK(teams.add(named("1-UP"), 0));

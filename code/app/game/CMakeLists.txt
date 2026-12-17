@@ -10,6 +10,7 @@ add_library(wh-app-game STATIC
     include/wh/game/match/loading_scene.hh
     include/wh/game/match/match.hh
     include/wh/game/match/match_loading.hh
+    include/wh/game/missions/deathmatch.hh
     include/wh/game/missions/lesson_results.hh
     include/wh/game/missions/lessons.hh
     include/wh/game/match/match_look.hh
@@ -67,6 +68,7 @@ add_library(wh-app-game STATIC
     src/match/game_input.cc
     src/match/loading_scene.cc
     src/match/match.cc
+    src/missions/deathmatch.cc
     src/missions/lesson_results.cc
     src/missions/lessons.cc
     src/match/match_loading.cc

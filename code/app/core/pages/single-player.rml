@@ -6,8 +6,9 @@
 <!--
 The games played on your own, behind the Game page's Single player row, a
 row each down the page as the Game page's kinds are. Training opens the
-game's training lessons and Missions its missions. Deathmatch and Quick CPU
-come later, so their rows refuse a press. While a row is lit the footer's
+game's training lessons, Missions its missions and Deathmatch the saved
+teams' ranks against the computer. Quick CPU comes later, so its row refuses
+a press. While a row is lit the footer's
 hint says the key chooses it. The page opens with the focus on Training.
 -->
 <body template="menu" class="on-game">
@@ -33,14 +34,13 @@ hint says the key chooses it. The page opens with the focus on Training.
 <div class="kind-note">The game's missions, one team</div>
 </div>
 </div></div>
-<div class="kind-drop"><div id="single-deathmatch" class="face kind later" sound="refused">
+<div class="kind-drop"><div id="single-deathmatch" class="face kind" action="single:deathmatch">
 <div class="kind-art"><img src="kind-local.png"/></div>
 <div class="kind-words">
 <div class="eyebrow">THE CAMPAIGN</div>
 <div class="kind-title">Deathmatch</div>
 <div class="kind-note">Rise through the ranks against the computer</div>
 </div>
-<div class="later-tag">LATER</div>
 </div></div>
 <div class="kind-drop"><div id="single-quick-cpu" class="face kind later" sound="refused">
 <div class="kind-art"><img src="kind-local.png"/></div>
@@ -53,7 +53,7 @@ hint says the key chooses it. The page opens with the focus on Training.
 </div></div>
 </div>
 <div class="page-foot">
-<div class="help">Up and down pick a game. Deathmatch and Quick CPU come later.</div>
+<div class="help">Up and down pick a game. Quick CPU comes later.</div>
 <div class="hint"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
 <div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to Game</div></div>
 </div>

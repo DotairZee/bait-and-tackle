@@ -446,6 +446,10 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
         return std::unexpected(model.error());
     }
 
+    if (const auto model = add_deathmatch_model(*ui); !model) {
+        return std::unexpected(model.error());
+    }
+
     if (const auto model = add_sections_model(*ui); !model) {
         return std::unexpected(model.error());
     }
@@ -622,6 +626,7 @@ void RunningApp::follow_screen() {
     if (!std::holds_alternative<LoadingScreen>(screen_)) {
         follow_replays_page();
         follow_lessons_page();
+        follow_deathmatch_page();
         follow_crash_section();
         follow_map_pages();
         follow_team_editor();
@@ -1061,6 +1066,12 @@ void RunningApp::follow_lit_row() {
                                   .team_name = team ? assets::team_text(team->team.name) : std::string(),
                                   .team = team ? &team->team : nullptr},
                                  *row);
+            }
+        }
+
+        if (deathmatch_page_shown_ && shown.model == DEATHMATCH_MODEL && shown.name == "lit") {
+            if (const auto row = deathmatch_chosen(shown.text)) {
+                show_deathmatch_card(ui_, deathmatch_shown(), *row);
             }
         }
 
@@ -1514,7 +1525,10 @@ void RunningApp::leave_match() {
         toast_.show(ui_, {.heading = "This match stopped", .name = {}, .reason = std::string(UNPORTED_REASON)});
     }
 
-    const std::optional<menu::MenuPage> lessons_page = count_lesson(left);
+    std::optional<menu::MenuPage> lessons_page = count_lesson(left);
+    if (!lessons_page) {
+        lessons_page = count_deathmatch();
+    }
     std::optional<MatchRounds> rounds = live && !lessons_page ? count_offline_round(std::move(saved)) : std::nullopt;
     auto menu = MenuScreen::create(ui_, {.folder = pages_folder_,
                                          .tab = live ? menu::MenuTab::GAME : menu::MenuTab::REPLAYS,
@@ -1620,6 +1634,135 @@ std::optional<menu::MenuPage> RunningApp::count_lesson(const game::Match& left) 
     }
 
     return page;
+}
+
+void RunningApp::follow_deathmatch_page() {
+    const auto* menu = std::get_if<MenuScreen>(&screen_);
+    const bool shown = menu != nullptr && menu->page() == menu::MenuPage::DEATHMATCH;
+    if (shown && !deathmatch_page_shown_) {
+        const bool has_game = has_game_files(game_folder_);
+        // The game reads the saved teams' file once.
+        if (has_game && !team_store_) {
+            if (auto read = game::TeamStore::read(game_folder_); read) {
+                team_store_ = std::move(*read);
+            } else {
+                spdlog::warn("no saved team plays a deathmatch: {}", read.error());
+            }
+        }
+
+        deathmatch_teams_.clear();
+        if (has_game && team_store_) {
+            const auto teams = team_store_->teams();
+            for (std::size_t place = 0; place < teams.size(); ++place) {
+                if (!game::computer_team(teams[place])) {
+                    deathmatch_teams_.push_back({.place = static_cast<std::int8_t>(place), .team = teams[place]});
+                }
+            }
+        }
+
+        rank_names_ = has_game ? game::deathmatch_rank_names(game_folder_) : std::vector<std::string>();
+        const std::size_t lit = std::min(std::exchange(deathmatch_lit_, std::nullopt).value_or(0),
+                                         deathmatch_teams_.empty() ? std::size_t{0} : deathmatch_teams_.size() - 1);
+        show_deathmatch(ui_, deathmatch_shown(),
+                        deathmatch_teams_.empty() ? std::nullopt : std::optional<std::size_t>(lit));
+        // The rows are there from the update after the list is set.
+        if (!deathmatch_teams_.empty()) {
+            ui_.refresh();
+            if (!MenuScreen::focus(ui_, deathmatch_row_id(lit))) {
+                spdlog::debug("the page's team {} takes no focus", lit);
+            }
+        }
+    }
+
+    deathmatch_page_shown_ = shown;
+}
+
+DeathmatchShown RunningApp::deathmatch_shown() const {
+    return {.has_game = has_game_files(game_folder_), .teams = deathmatch_teams_, .rank_names = rank_names_};
+}
+
+void RunningApp::play_deathmatch(std::size_t row) {
+    if (row >= deathmatch_teams_.size()) {
+        return;
+    }
+
+    const auto refuse = [this](std::string_view reason) {
+        spdlog::warn("the deathmatch doesn't start: {}", reason);
+        toast_.show(ui_, {.heading = "This deathmatch doesn't start", .name = {}, .reason = sentence(reason)});
+    };
+
+    const auto& game_schemes = game_builtins();
+    if (!game_schemes) {
+        refuse(unread_schemes_text(game_schemes.error()));
+        return;
+    }
+
+    const DeathmatchTeam& chosen = deathmatch_teams_[row];
+    deathmatch_played_ = row;
+    load_match(
+        [player = chosen.team, place = chosen.place, seed = sdl::random_bits(), folder = game_folder_,
+         builtins = *game_schemes, bindings = settings_.controls.bindings](
+            const game::MatchLoadSteps& steps) -> std::expected<game::Match, std::string> {
+            auto choices = game::deathmatch_choices(folder, builtins, player, place, seed);
+            if (!choices) {
+                return std::unexpected(std::move(choices).error());
+            }
+
+            return game::Match::start(*choices, folder, builtins, bindings, steps);
+        },
+        {.replay_row = std::nullopt, .next_round = false});
+}
+
+std::optional<menu::MenuPage> RunningApp::count_deathmatch() {
+    const std::optional<std::size_t> row = std::exchange(deathmatch_played_, std::nullopt);
+    auto& shown = std::get<MatchScreen>(screen_);
+    const game::Match& left = shown.match();
+    if (!row || !left.live() || !left.is_deathmatch()) {
+        return std::nullopt;
+    }
+
+    deathmatch_lit_ = *row;
+    const std::optional<sim::RoundResults> results = left.deathmatch_results();
+    // A match stopped where the sim stops isn't the player's to win or lose:
+    // its toast says so.
+    if (!results || *row >= deathmatch_teams_.size()) {
+        return menu::MenuPage::DEATHMATCH;
+    }
+
+    const auto place = static_cast<std::size_t>(deathmatch_teams_[*row].place);
+    if (!team_store_ || place >= team_store_->teams().size()) {
+        return menu::MenuPage::DEATHMATCH;
+    }
+
+    assets::TeamFile file = team_store_->file();
+    const game::DeathmatchOutcome outcome = game::deathmatch_outcome(*results);
+    // WA counts the match's statistics for a match that ended, and only the
+    // rank for one the player left.
+    if (outcome != game::DeathmatchOutcome::QUIT) {
+        if (const std::optional<game::OfflineRoundEnd> end = shown.finish_offline(sdl::random_bits());
+            end && end->played) {
+            game::count_deathmatch_statistics(file.teams.at(place), *end->played);
+        }
+    }
+
+    const game::DeathmatchCounted counted = game::count_deathmatch(file, place, outcome);
+    const std::string team = assets::team_text(file.teams.at(place).name);
+    spdlog::info("deathmatch {}, rank {} to {}",
+                 outcome == game::DeathmatchOutcome::WON    ? "won"
+                 : outcome == game::DeathmatchOutcome::LOST ? "lost"
+                                                            : "left",
+                 counted.rank_before, counted.rank);
+    if (const auto saved =
+            with_team_store([&file](game::TeamStore& store) { return store.save_progress(std::move(file)); });
+        !saved) {
+        spdlog::warn("the team's rank isn't saved: {}", saved.error());
+        toast_.show(ui_, {.heading = "The team's rank isn't saved", .name = {}, .reason = sentence(saved.error())});
+        read_changed_teams();
+        return menu::MenuPage::DEATHMATCH;
+    }
+
+    toast_.show(ui_, deathmatch_result_words(team, counted, rank_names_));
+    return menu::MenuPage::DEATHMATCH;
 }
 
 void RunningApp::save_statistics(const game::PlayedRound& last, const game::MatchTotals& totals) {
@@ -2467,6 +2610,15 @@ void RunningApp::handle_ui_requests() {
 
         if (const auto row = lesson_chosen(action)) {
             play_lesson(*row);
+            if (!std::holds_alternative<MenuScreen>(screen_)) {
+                break;
+            }
+
+            continue;
+        }
+
+        if (const auto row = deathmatch_chosen(action)) {
+            play_deathmatch(*row);
             if (!std::holds_alternative<MenuScreen>(screen_)) {
                 break;
             }

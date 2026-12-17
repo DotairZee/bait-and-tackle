@@ -16,6 +16,7 @@ using wh::menu::MenuPage;
 using wh::menu::MenuTab;
 using wh::menu::NextSection;
 using wh::menu::OpenAddTeam;
+using wh::menu::OpenDeathmatch;
 using wh::menu::OpenHostGame;
 using wh::menu::OpenJoinGame;
 using wh::menu::OpenLobby;
@@ -56,6 +57,7 @@ TEST_CASE("the pages' action names are the menu's actions", "[menu]") {
     CHECK(action_named("game:single-player") == MenuAction{OpenSinglePlayer{}});
     CHECK(action_named("single:training") == MenuAction{OpenTraining{}});
     CHECK(action_named("single:missions") == MenuAction{OpenMissions{}});
+    CHECK(action_named("single:deathmatch") == MenuAction{OpenDeathmatch{}});
     CHECK_FALSE(action_named("game:training").has_value());
     CHECK(action_named("match:add-team") == MenuAction{OpenAddTeam{}});
     CHECK(action_named("editor:open") == MenuAction{OpenTeamEditor{}});

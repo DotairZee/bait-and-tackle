@@ -1,0 +1,74 @@
+<rml>
+<head>
+<title>Deathmatch</title>
+<link type="text/template" href="menu-frame.rml"/>
+</head>
+<!--
+The saved teams the player plays, from the data model "deathmatch" (made by
+the app, pages/deathmatch_page.cc): a row a team, in the store's order,
+tagged with its rank's name in the game's words and its rank out of 40,
+which Enter or a click plays. The lit row's `focus-shows` names its action
+in `lit`, and the app fills the card beside the list from it: the team's
+rank, its deathmatch record and the match its rank calls for next, with a
+button that plays it, as WA's Deathmatch screen offers a team its next
+match. A win raises the rank by two, a loss or a quit lowers it by one.
+Without a saved team of the player's, the card says so. The page opens with
+the focus on the first row, or after a match on the row of the team that
+played it. The model is on the list, the card and the footer, not the body:
+the frame's title line has a model of its own, and RmlUi's models don't
+nest.
+-->
+<body template="menu" class="on-deathmatch">
+<div class="page-head">
+<div class="page-name">
+<div class="page-title">Deathmatch</div>
+</div>
+</div>
+<div class="window-drop beside-card" data-model="deathmatch">
+<div class="window-face">
+<div class="window-head"><div class="window-title">Deathmatch</div><div class="note">Rise through the ranks against the computer</div></div>
+<div class="well replay-list">
+<div class="note replay-note" data-if="no_game">Choose Worms Armageddon's folder in Settings to play a deathmatch</div>
+<div class="note replay-note" data-if="no_team">Make a team under Edit teams to play a deathmatch</div>
+<div class="face replay" data-for="row : rows" data-attr-id="'deathmatch-' + it_index" data-class-first="it_index == 0" data-attr-action="row.action" data-attr-focus-shows="'deathmatch.lit=' + row.action">
+<div class="replay-title">{{ row.title }}</div>
+<div class="replay-kind" data-if="row.rank != ''">{{ row.rank }}</div>
+<div class="replay-date">{{ row.number }}</div>
+</div>
+</div>
+</div>
+</div>
+<div class="about-card replay-card" data-model="deathmatch">
+<div class="card-body">
+<div data-if="!card">
+<div class="eyebrow">DEATHMATCH</div>
+<div data-if="listed">
+<div class="about-title">Choose a team</div>
+<div class="about-text">Its rank and its next match show here.</div>
+</div>
+<div data-if="no_game">
+<div class="about-title">No game folder yet</div>
+<div class="about-text">Your teams show here once Settings has Worms Armageddon's folder.</div>
+</div>
+<div data-if="no_team">
+<div class="about-title">No team yet</div>
+<div class="about-text">Make a team under Edit teams to play a deathmatch.</div>
+</div>
+</div>
+<div data-if="card">
+<div class="eyebrow caps">TEAM</div>
+<div class="about-title">{{ card_title }}</div>
+<div class="about-text">{{ card_rank }}</div>
+<div class="about-text">{{ card_record }}</div>
+<div class="about-text card-progress">{{ card_next }}</div>
+</div>
+</div>
+<div class="drop big-drop card-play" data-if="card_action != ''"><div id="card-play" class="face play-face" data-attr-action="card_action"><div>PLAY DEATHMATCH</div></div></div>
+</div>
+<div class="page-foot" data-model="deathmatch">
+<div class="help"><span data-if="listed">Up and down move through your teams.</span></div>
+<div class="hint" data-if="card_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Play deathmatch</div></div>
+<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to Single player</div></div>
+</div>
+</body>
+</rml>

@@ -62,6 +62,7 @@
 #include <wh/sim/match/placement.hh>
 #include <wh/sim/match/round_results.hh>
 #include <wh/sim/match_observer.hh>
+#include <wh/sim/setup/built_match.hh>
 #include <wh/sim/setup/match_request.hh>
 #include <wh/sim/setup/next_round.hh>
 #include <wh/sim/setup/pre_match.hh>
@@ -245,6 +246,16 @@ match_setup::LiveChoices live_choices(const LocalChoices& local) {
 // by its name and seed, else `thm`, the map's data\current.thm as it is.
 std::vector<std::uint8_t> map_block(const sim::setup::MatchRequest::MapRequest& map, std::vector<std::uint8_t>&& thm) {
     return map.descriptor_kind == sim::MapKind{} ? std::move(thm) : match_setup::recorded_map_block(map);
+}
+
+// The Escape menu leaves out the draw, sudden death and the wins, as WA's
+// mission and Deathmatch screens set it after the match's set-up.
+void leave_out_of_menu(sim::setup::BuiltMatch& built) {
+    built.settings.menu_without_draw = 1;
+    built.settings.menu_without_sudden_death = 1;
+    built.settings.menu_without_wins = 1;
+    built.state.settings.menu_without_draw = true;
+    built.state.settings.menu_without_sudden_death = true;
 }
 
 // The match's map, for the log.
@@ -586,6 +597,8 @@ struct Match::Playing {
     std::optional<MatchEnd> end;
     // Whether it is a mission or a training lesson (start_mission).
     bool lesson = false;
+    // Whether it is a Deathmatch match (LocalScreen::DEATHMATCH).
+    bool deathmatch = false;
     // What wh-controls doesn't do yet was warned of.
     bool input_warned = false;
     bool minimized = false;
@@ -1024,8 +1037,17 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
         return std::unexpected("the game's files don't set it up");
     }
 
+    const bool deathmatch = choices.screen == LocalScreen::DEATHMATCH;
+    if (deathmatch) {
+        // WA's Deathmatch screen sets these as it starts the match: they are
+        // no byte of its request.
+        leave_out_of_menu(*set_up->built);
+    }
+
     spdlog::info("{} of {} teams starts on {}, scheme {}",
-                 before == nullptr ? std::string("a match") : std::format("round {}", rounds_before + 1),
+                 before != nullptr ? std::format("round {}", rounds_before + 1)
+                 : deathmatch      ? std::string("a deathmatch")
+                                   : std::string("a match"),
                  choices.teams.teams().size(), local_map_text(choices.map), choices.scheme.name());
     auto heard_with =
         sound_loaded(request->request, set_up->built->settings, filesystem::GameFolder(game_folder), steps);
@@ -1040,6 +1062,7 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
                                              std::move(heard_with), bindings, std::move(log));
     playing->offline.emplace(OfflineRound{
         .request = std::move(request->request), .launched = std::move(trace.launched), .named_map = live.named_map});
+    playing->deathmatch = deathmatch;
     return Match(std::move(playing));
 }
 
@@ -1438,6 +1461,17 @@ bool Match::online() const { return playing_->online != nullptr; }
 bool Match::typing() const { return playing_->keys != nullptr && playing_->keys->input.chat().open; }
 
 bool Match::is_lesson() const { return playing_->lesson; }
+
+bool Match::is_deathmatch() const { return playing_->deathmatch; }
+
+std::optional<sim::RoundResults> Match::deathmatch_results() const {
+    const Playing& playing = *playing_;
+    if (!playing.deathmatch || playing.end == MatchEnd::UNPORTED_STEP) {
+        return std::nullopt;
+    }
+
+    return playing.engine.results();
+}
 
 std::optional<LessonEnd> Match::lesson_end() const {
     const Playing& playing = *playing_;

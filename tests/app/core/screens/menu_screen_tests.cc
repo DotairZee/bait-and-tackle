@@ -1385,7 +1385,7 @@ TEST_CASE("the Game page opens on Local Game, and down goes through the kinds of
 }
 
 TEST_CASE(
-    "the Single player page's rows ask for Training and Missions, the later games refuse, and back is the Game "
+    "the Single player page's rows ask for Training, Missions and Deathmatch, Quick CPU refuses, and back is the Game "
     "page",
     "[app]") {
     if (!gpu_available()) {
@@ -1414,18 +1414,20 @@ TEST_CASE(
     CHECK(MenuScreen::focused(ui) == "single-missions");
     press(Key::RETURN);
     CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::CLICK});
-    for (const char* later : {"single-deathmatch", "single-quick-cpu"}) {
-        press(Key::DOWN);
-        CHECK(MenuScreen::focused(ui) == later);
-        press(Key::RETURN);
-        CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::REFUSED});
-    }
+    press(Key::DOWN);
+    CHECK(MenuScreen::focused(ui) == "single-deathmatch");
+    press(Key::RETURN);
+    CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::CLICK});
+    press(Key::DOWN);
+    CHECK(MenuScreen::focused(ui) == "single-quick-cpu");
+    press(Key::RETURN);
+    CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::REFUSED});
 
     // Nothing is under the last row; over the first is the Game tab.
     std::ignore = ui.apply(KeyChanged{.key = Key::DOWN, .down = true});
     std::ignore = ui.apply(KeyChanged{.key = Key::DOWN, .down = false});
     CHECK(MenuScreen::focused(ui) == "single-quick-cpu");
-    CHECK(ui.take_actions() == std::vector<std::string>{"single:training", "single:missions"});
+    CHECK(ui.take_actions() == std::vector<std::string>{"single:training", "single:missions", "single:deathmatch"});
     for (int up = 0; up < 3; ++up) {
         press(Key::UP);
     }
@@ -1437,6 +1439,10 @@ TEST_CASE(
     // here is the Game page.
     CHECK(screen.apply_action("single:missions", ui) == ScreenRequest::NONE);
     CHECK(screen.page() == MenuPage::MISSIONS);
+    CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
+    CHECK(screen.page() == MenuPage::SINGLE_PLAYER);
+    CHECK(screen.apply_action("single:deathmatch", ui) == ScreenRequest::NONE);
+    CHECK(screen.page() == MenuPage::DEATHMATCH);
     CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
     CHECK(screen.page() == MenuPage::SINGLE_PLAYER);
     CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));

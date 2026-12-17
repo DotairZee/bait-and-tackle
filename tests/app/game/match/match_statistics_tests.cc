@@ -179,3 +179,45 @@ TEST_CASE("a match's wins are compared as signed bytes, none needed is a win for
     CHECK(figure(store[0], TeamStatistic::GAMES_LOST) == 0);
     CHECK(figure(store[1], TeamStatistic::GAMES_LOST) == 2);
 }
+
+TEST_CASE("a deathmatch adds a game won or lost, the team's kills and its worms lost to the deathmatch column",
+          "[match-statistics]") {
+    wh::assets::Team team;
+    team.statistics.at(std::to_underlying(TeamStatistic::GAMES_WON)) = {.multiplayer = 7, .deathmatch = 2};
+
+    MatchRequest request;
+    request.teams.at(0) = match_team("Player", HUMAN, 0, 1);
+    request.teams.at(1) = match_team("Computer", COMPUTER, -1, 0);
+    wh::game::PlayedRound played =
+        round(request, {"Player", "Computer"}, {{worm(2, 0), worm(1, 1), worm(0, 0)}, {worm(1, 0)}});
+    played.results.teams[0].worms[0].health = 40;
+    played.results.teams[0].worms[1].health = 0;
+    played.results.teams[0].worms[2].health = 0;
+
+    wh::game::count_deathmatch_statistics(team, played);
+    CHECK(team.statistic(TeamStatistic::GAMES_WON) == wh::assets::TeamStat{.multiplayer = 7, .deathmatch = 3});
+    CHECK(team.statistic(TeamStatistic::GAMES_LOST) == wh::assets::TeamStat{});
+    CHECK(team.statistic(TeamStatistic::KILLS) == wh::assets::TeamStat{.multiplayer = 0, .deathmatch = 3});
+    CHECK(team.statistic(TeamStatistic::KILLED) == wh::assets::TeamStat{.multiplayer = 0, .deathmatch = 2});
+
+    // No win is a game lost; a team the match doesn't name counts only that.
+    request.teams.at(0) = match_team("Player", HUMAN, 0, 0);
+    played.counted = request;
+    wh::game::count_deathmatch_statistics(team, played);
+    CHECK(team.statistic(TeamStatistic::GAMES_LOST).deathmatch == 1);
+    CHECK(team.statistic(TeamStatistic::KILLS).deathmatch == 6);
+
+    wh::assets::Team unnamed;
+    request.teams.at(0) = match_team("Nobody", HUMAN, 0, 1);
+    played.counted = request;
+    wh::game::count_deathmatch_statistics(unnamed, played);
+    CHECK(unnamed.statistic(TeamStatistic::GAMES_WON).deathmatch == 1);
+    CHECK(unnamed.statistic(TeamStatistic::KILLS) == wh::assets::TeamStat{});
+
+    // A match whose first slot is empty counts nothing.
+    request.teams.at(0).reset();
+    played.counted = request;
+    wh::assets::Team empty;
+    wh::game::count_deathmatch_statistics(empty, played);
+    CHECK(empty == wh::assets::Team());
+}

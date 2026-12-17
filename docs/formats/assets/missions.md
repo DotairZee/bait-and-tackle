@@ -695,7 +695,66 @@ WA.exe matches a team in the round's results to the match's team by its
 name; WORMHEAD takes the match's teams in order, which is the same unless
 two teams share a name.
 
-## 11. Not verified
+## 11. Deathmatch
+
+WA.exe's Deathmatch screen plays a saved team against computer teams that
+its rank calls for. `wh/game/missions/deathmatch.hh` follows it, and the app
+shows it as the Deathmatch page behind Single player.
+
+The rank is the team's `deathmatch_rank`, 0 to 40. Its step is the rank
+halved, at most 20, which names the rank (`TEAMRANK_0` to `TEAMRANK_20` in
+the game's words) and picks the line-up:
+
+| Step | Team's worms | Computer teams (level x worms) |
+|---|---|---|
+| 0 | 8 | 1x1, 1x1, 1x1 |
+| 1 | 8 | 1x2, 1x1, 1x1 |
+| 2 | 8 | 1x2, 1x2, 1x2 |
+| 3 | 8 | 1x2, 1x2, 1x2, 1x2 |
+| 4 | 8 | 2x2, 1x2, 1x2, 1x2, 1x2 |
+| 5 | 8 | 2x4, 1x4, 1x2 |
+| 6 | 8 | 3x6, 1x4 |
+| 7 | 6 | 3x2, 3x2, 2x4 |
+| 8 | 6 | 5x4, 1x6 |
+| 9 | 6 | 4x2, 4x2, 4x2, 3x2, 2x2 |
+| 10 | 6 | 4x6, 2x2, 2x2 |
+| 11 | 6 | 4x4, 3x3, 3x2, 3x1 |
+| 12 | 6 | 4x8, 4x1, 1x1 |
+| 13 | 4 | 5x4, 1x4 |
+| 14 | 4 | 5x2, 4x2, 4x2, 4x2, 4x2 |
+| 15 | 4 | 5x4, 4x4 |
+| 16 | 4 | 5x4, 4x4, 3x2 |
+| 17 | 4 | 5x8, 1x2 |
+| 18 | 4 | 5x6, 4x6 |
+| 19 | 2 | 5x5, 4x4, 3x3, 2x2, 1x1 |
+| 20 | 2 | 5x5, 5x4, 5x3, 5x2, 5x1 |
+
+The player's team is in alliance 0 and the computer teams all share
+alliance 1. The computer team in place n (from 1) is named
+`TEAM_COMP_n_NAME` and its worms `TEAM_COMP_n_WORM_1` to `_8` in the game's
+words. It speaks with the language's own voice and plays the game's
+`scifisynth.wav` fanfare. The match is on the built-in Intermediate scheme,
+with one win needed, on a random map. Its seed, which also starts the rolling
+seed, is the time's remainder by 210516, times 10201, plus 10200. The
+Escape menu offers no draw, sudden death, or win, as in an online game.
+
+When the match ends, the team is judged:
+
+- A match quit, or one whose round is still playing, lowers the rank by 1
+  and counts no game.
+- A won match leads the standings with the player's team, at an end that
+  is neither a draw nor a fault. Under a snapshot rule, the match must have
+  lasted 15 seconds and its last turn 5. A win raises the rank by 2. A win
+  from rank 38 or 39 reaches 40, which no win passes, and grants unlock 2
+  (God Worms).
+- Any other end is a loss, which lowers the rank by 1. No rank goes below 0.
+
+A match that ended adds to the team's Deathmatch column of statistics, not
+its multiplayer column: a game won when its wins are 1 or more, else a game
+lost; its worms' kills; and, as killed, its worms with no health left. The
+team is then saved.
+
+## 12. Not verified
 
 - Windows versions other than Windows 11 (build 26200), Wine, and system
   code pages other than 1252: bytes >= 0x80 in section/key names may fold or
@@ -719,3 +778,8 @@ two teams share a name.
 - Whether WA.exe saves a lost mission's failed attempt at once or only
   with the next save of the teams; WORMHEAD saves it at once.
 - Whether the training screen offers lesson 16.
+- A Deathmatch's statistics were read in WA.exe's code, not watched in a
+  match.
+- That WA.exe's random map of a Deathmatch's seed (map kind -1) is the
+  map WORMHEAD builds from the seed; no Deathmatch was compared in a match.
+- When WA.exe saves the team after a Deathmatch; WORMHEAD saves it at once.

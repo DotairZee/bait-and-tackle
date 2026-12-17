@@ -53,7 +53,7 @@ internals and the libraries' designs, section by section:
 | [design/audio-emit-sites.md](design/audio-emit-sites.md) | where wh-sim tells each sound cue |
 | [design/lobby/hosting.md](design/lobby/hosting.md) | the host's lobby, from the join to the screens between rounds |
 | [design/lobby/after-the-round.md](design/lobby/after-the-round.md) | the client's side of the lobby after an online round |
-| [formats/assets/missions.md](formats/assets/missions.md) | mission and training files (`.wam`) |
+| [formats/assets/missions.md](formats/assets/missions.md) | mission and training files (`.wam`), and the Deathmatch screen |
 | [formats/assets/sounds.md](formats/assets/sounds.md) | the WAV readers, the effect table and the speech banks |
 | [formats/assets/frontend_graphics.md](formats/assets/frontend_graphics.md) | the front end's pictures, palettes and fonts |
 | [formats/protocol/session.md](formats/protocol/session.md) | the session that carries an online match's commands |

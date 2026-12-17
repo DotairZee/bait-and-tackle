@@ -102,8 +102,9 @@ struct MenuScreenOptions {
     menu::MenuTab tab = menu::MenuTab::GAME;
     // The Game tab opens on Match setup, as after a match played there.
     bool on_match_setup = false;
-    // Or on the Training or the Missions page (menu::MenuPage::TRAINING,
-    // MISSIONS), behind Single player, as after a lesson played there.
+    // Or on the Training, the Missions or the Deathmatch page
+    // (menu::MenuPage::TRAINING, MISSIONS, DEATHMATCH), behind Single
+    // player, as after a lesson or a deathmatch played there.
     std::optional<menu::MenuPage> on_lessons{};
     // The choices Match setup starts on: the app hands each menu the choices
     // the one before it left, so a match played keeps them.

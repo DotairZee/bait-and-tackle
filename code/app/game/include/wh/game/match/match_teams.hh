@@ -54,6 +54,8 @@ inline constexpr std::int8_t FIRST_CPU_LEVEL = 3;
 
 // The teams Match setup puts in the match, from the saved teams, as WA's
 // lobby holds them: six at most, each saved team once, and no computer team.
+// WA's Deathmatch screen puts its own computer teams beside the player's
+// (put).
 class MatchTeams {
 public:
     [[nodiscard]] std::span<const match_setup::LiveTeam> teams() const { return teams_; }
@@ -67,6 +69,10 @@ public:
     // the first colour no team has, with three worms and no handicap. False
     // when the match is full or the team is in already.
     bool add(const assets::Team& team, std::int8_t store_index);
+    // `team` goes in last as it is, its alliance, worms and handicap kept, as
+    // WA's Deathmatch screen puts its teams in: the player's saved team and
+    // computer teams of its own. False when the match is full.
+    bool put(const match_setup::LiveTeam& team);
     void remove(std::size_t team);
     // The saved team at `store_index`, saved again as `team`: the match's copy
     // of it, if it is in, takes its names and the rest, and keeps its

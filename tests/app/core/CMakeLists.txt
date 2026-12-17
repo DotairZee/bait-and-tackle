@@ -49,6 +49,7 @@ add_executable(wh-app-core-tests
     pages/team_editor_page_tests.cc
     pages/team_steps_tests.cc
     pages/team_texts_tests.cc
+    pages/deathmatch_page_tests.cc
     pages/lessons_page_tests.cc
     pages/update_page_tests.cc
     pages/weapon_names_tests.cc

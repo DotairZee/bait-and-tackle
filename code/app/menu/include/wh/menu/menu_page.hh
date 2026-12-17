@@ -32,6 +32,7 @@ enum class MenuPage : std::uint8_t {
     TRAINING,             // behind the Single player page's Training row: the game's training lessons
     MISSIONS,             // behind the Single player page's Missions row: the game's missions
     SINGLE_PLAYER,        // behind the Game page's Single player row: the games played on your own
+    DEATHMATCH,           // behind the Single player page's Deathmatch row: a team against the computer
 };
 
 // The tab bar's tabs.

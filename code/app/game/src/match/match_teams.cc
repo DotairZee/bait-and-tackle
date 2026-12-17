@@ -64,6 +64,16 @@ bool MatchTeams::add(const assets::Team& team, std::int8_t store_index) {
     return true;
 }
 
+bool MatchTeams::put(const match_setup::LiveTeam& team) {
+    if (full()) {
+        return false;
+    }
+
+    teams_.push_back(team);
+    computers_.emplace_back();
+    return true;
+}
+
 void MatchTeams::remove(std::size_t team) {
     if (team < teams_.size()) {
         teams_.erase(teams_.begin() + static_cast<std::ptrdiff_t>(team));

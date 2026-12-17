@@ -115,6 +115,8 @@ const char* page_file(menu::MenuPage page) {
         return "pages/missions.rml";
     case menu::MenuPage::SINGLE_PLAYER:
         return "pages/single-player.rml";
+    case menu::MenuPage::DEATHMATCH:
+        return "pages/deathmatch.rml";
     }
 
     return "pages/game.rml";
@@ -418,6 +420,8 @@ std::expected<MenuScreen, std::string> MenuScreen::create(rmlui::UI& ui, const M
             screen.menu_.apply(menu::OpenTraining{});
         } else if (*options.on_lessons == menu::MenuPage::MISSIONS) {
             screen.menu_.apply(menu::OpenMissions{});
+        } else if (*options.on_lessons == menu::MenuPage::DEATHMATCH) {
+            screen.menu_.apply(menu::OpenDeathmatch{});
         }
     }
 

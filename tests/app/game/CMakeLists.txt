@@ -21,6 +21,7 @@ add_executable(wh-app-game-tests
     menu/menu_stage_tests.cc
     menu/stage_art_tests.cc
     menu/stage_worm_tests.cc
+    missions/deathmatch_tests.cc
     missions/lesson_results_tests.cc
     recorded_match.hh
     replays/replay_facts_tests.cc

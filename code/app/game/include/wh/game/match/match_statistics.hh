@@ -59,4 +59,12 @@ private:
 void count_match_statistics(std::span<assets::Team> store, const sim::setup::MatchRequest& counted,
                             std::int8_t wins_needed, const MatchTotals& totals);
 
+// What WA.exe's Deathmatch screen adds to `team`, the saved team that played
+// `round`, its match's only round, from the request's first slot: a game won
+// when its wins are one or more, as a signed byte, else a game lost; and,
+// when a team of the match has its name, its worms' kills and, as the
+// statistic after them, the worms of the match's first team with no health
+// left. All on the deathmatch column; the figures wrap as WA's dwords do.
+void count_deathmatch_statistics(assets::Team& team, const PlayedRound& round);
+
 }  // namespace wh::game

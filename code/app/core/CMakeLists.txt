@@ -113,6 +113,8 @@ add_library(wh-app-core STATIC
     src/pages/team_editor_page.hh
     src/pages/team_steps.cc
     src/pages/team_steps.hh
+    src/pages/deathmatch_page.cc
+    src/pages/deathmatch_page.hh
     src/pages/lessons_page.cc
     src/pages/lessons_page.hh
     src/pages/team_texts.cc
@@ -188,7 +190,8 @@ function(wh_app_files target)
                    ${folder}/pages/map-library.rml
                    ${folder}/pages/scheme-weapons.rml ${folder}/pages/join-game.rml
                    ${folder}/pages/host-game.rml ${folder}/pages/lobby.rml ${folder}/pages/training.rml
-                   ${folder}/pages/missions.rml ${folder}/pages/single-player.rml)
+                   ${folder}/pages/missions.rml ${folder}/pages/single-player.rml
+                   ${folder}/pages/deathmatch.rml)
 endfunction()
 
 add_executable(wormhead main.cc)

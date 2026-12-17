@@ -26,6 +26,7 @@ using wh::menu::MenuTab;
 using wh::menu::NextSection;
 using wh::menu::NextTab;
 using wh::menu::OpenAddTeam;
+using wh::menu::OpenDeathmatch;
 using wh::menu::OpenHostGame;
 using wh::menu::OpenJoinGame;
 using wh::menu::OpenLobby;
@@ -568,10 +569,13 @@ TEST_CASE("Single player opens from the Game page only, under the Game tab, and 
     CHECK(elsewhere.page() == other);
 }
 
-TEST_CASE("Training and Missions open from the Single player page only, under the Game tab, and back goes to it",
-          "[menu]") {
+TEST_CASE(
+    "Training, Missions and Deathmatch open from the Single player page only, under the Game tab, and back goes "
+    "to it",
+    "[menu]") {
     const auto [open, page] = GENERATE(std::pair(MenuAction{OpenTraining{}}, MenuPage::TRAINING),
-                                       std::pair(MenuAction{OpenMissions{}}, MenuPage::MISSIONS));
+                                       std::pair(MenuAction{OpenMissions{}}, MenuPage::MISSIONS),
+                                       std::pair(MenuAction{OpenDeathmatch{}}, MenuPage::DEATHMATCH));
     CAPTURE(page);
     Menu menu(MenuPage::SINGLE_PLAYER);
     CHECK(menu.apply(open) == MenuRequest::NONE);
@@ -583,7 +587,8 @@ TEST_CASE("Training and Missions open from the Single player page only, under th
     CHECK(menu.apply(GoBack{}) == MenuRequest::NONE);
     CHECK(menu.page() == MenuPage::SINGLE_PLAYER);
 
-    for (const MenuPage other : {MenuPage::GAME, MenuPage::REPLAYS, MenuPage::TRAINING, MenuPage::MISSIONS}) {
+    for (const MenuPage other :
+         {MenuPage::GAME, MenuPage::REPLAYS, MenuPage::TRAINING, MenuPage::MISSIONS, MenuPage::DEATHMATCH}) {
         CAPTURE(other);
         Menu elsewhere(other);
         CHECK(elsewhere.apply(open) == MenuRequest::NONE);

@@ -18,6 +18,7 @@
 #include <overlays/shown_page.hh>
 #include <overlays/toast.hh>
 #include <pages/crash_report_page.hh>
+#include <pages/deathmatch_page.hh>
 #include <pages/reset_step.hh>
 #include <pages/update_page.hh>
 #include <pages/welcome_shown.hh>
@@ -269,6 +270,21 @@ private:
     // do, and a toast says what it gave. The page it came from, which the
     // menu opens on again with its row lit; none for any other match.
     [[nodiscard]] std::optional<menu::MenuPage> count_lesson(const game::Match& left);
+    // The Deathmatch page shows the saved teams as it opens, and the team of
+    // the row lit after a match.
+    void follow_deathmatch_page();
+    // What the Deathmatch page shows, from the teams it read as it opened.
+    [[nodiscard]] DeathmatchShown deathmatch_shown() const;
+    // The match the rank of the Deathmatch page's row `row`'s team calls for
+    // plays on a match's screen (game::deathmatch_choices); one that doesn't
+    // load stays on the page, and a toast says why.
+    void play_deathmatch(std::size_t row);
+    // A Deathmatch match left: the team's rank counted and, for a match that
+    // ended, its deathmatch statistics, then the team saved, as WA's
+    // Deathmatch screen does, and a toast says what it gave. The Deathmatch
+    // page, which the menu opens on again with the team's row lit; none for
+    // any other match.
+    [[nodiscard]] std::optional<menu::MenuPage> count_deathmatch();
     // A head on the WormNET page, the list's row `row`, was pressed: Host a
     // game opens for its room, or for the local network.
     void host_at(std::size_t row);
@@ -585,6 +601,15 @@ private:
     // lights as it opens again after it, which is the first row otherwise.
     std::optional<PlayedLesson> lesson_played_;
     std::optional<std::size_t> lesson_lit_;
+    // The saved teams the Deathmatch page lists and the ranks' names, read
+    // as it opens, and whether it shows.
+    std::vector<DeathmatchTeam> deathmatch_teams_;
+    std::vector<std::string> rank_names_;
+    bool deathmatch_page_shown_ = false;
+    // The Deathmatch page's row whose team's match plays, until it is left;
+    // and the row the page lights as it opens again after it.
+    std::optional<std::size_t> deathmatch_played_;
+    std::optional<std::size_t> deathmatch_lit_;
     // Until another control is lit or the General section is left. The app
     // keeps which press is which: the page shows it a frame later.
     ResetStep reset_step_ = ResetStep::NONE;
