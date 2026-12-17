@@ -754,6 +754,18 @@ its multiplayer column: a game won when its wins are 1 or more, else a game
 lost; its worms' kills; and, as killed, its worms with no health left. The
 team is then saved.
 
+One Deathmatch was played in WA.exe and compared. A team of rank 0 lost
+all 8 of its worms to its own shots:
+
+- WA.exe recorded the map as a seeded random map (kind -1) whose seed fits
+  the formula above. wh-sim plays that recording with its start checksum
+  and every sync point equal.
+- WA.exe added 1 game lost and 8 killed to the team's Deathmatch column and
+  no kills, and left the rank at 0, as this section has it.
+- WA.exe wrote the team file only when the game was quit: not when the match
+  ended, nor when its screens were left. WORMHEAD saves the team as soon as
+  the match ends. The statistics saved are the same.
+
 ## 12. Not verified
 
 - Windows versions other than Windows 11 (build 26200), Wine, and system
@@ -778,8 +790,6 @@ team is then saved.
 - Whether WA.exe saves a lost mission's failed attempt at once or only
   with the next save of the teams; WORMHEAD saves it at once.
 - Whether the training screen offers lesson 16.
-- A Deathmatch's statistics were read in WA.exe's code, not watched in a
-  match.
-- That WA.exe's random map of a Deathmatch's seed (map kind -1) is the
-  map WORMHEAD builds from the seed; no Deathmatch was compared in a match.
-- When WA.exe saves the team after a Deathmatch; WORMHEAD saves it at once.
+- A Deathmatch won, one whose team kills, and a rank's rise to 40 with its
+  unlock were read in WA.exe's code, not watched in a match. Only a lost
+  match was watched (section 11).
