@@ -412,6 +412,13 @@ std::expected<MenuScreen, std::string> MenuScreen::create(rmlui::UI& ui, const M
     screen.menu_.apply(menu::ChooseTab{.tab = options.tab});
     if (options.on_match_setup && options.tab == menu::MenuTab::GAME) {
         screen.menu_.apply(menu::OpenMatchSetup{});
+    } else if (options.on_lessons && options.tab == menu::MenuTab::GAME) {
+        screen.menu_.apply(menu::OpenSinglePlayer{});
+        if (*options.on_lessons == menu::MenuPage::TRAINING) {
+            screen.menu_.apply(menu::OpenTraining{});
+        } else if (*options.on_lessons == menu::MenuPage::MISSIONS) {
+            screen.menu_.apply(menu::OpenMissions{});
+        }
     }
 
     if (const auto shown = screen.show(ui, screen.page()); !shown) {

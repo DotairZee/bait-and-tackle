@@ -132,6 +132,10 @@ std::expected<void, std::string> TeamStore::count_match(const PlayedRound& last,
     return write(std::move(file), TeamSlots(slots_));
 }
 
+std::expected<void, std::string> TeamStore::save_progress(assets::TeamFile&& file) {
+    return write(std::move(file), TeamSlots(slots_));
+}
+
 std::expected<void, std::string> TeamStore::write(assets::TeamFile&& file, TeamSlots&& slots) {
     // The game would drop them as it saves; this save leaves the file be.
     if (!can_save_) {

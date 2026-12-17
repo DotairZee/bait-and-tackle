@@ -7,11 +7,16 @@
 // as game::Lesson has it.
 #pragma once
 
+#include <overlays/toast.hh>
+
+#include <wh/assets/game_files/team.hh>
+#include <wh/game/missions/lesson_results.hh>
 #include <wh/game/missions/lessons.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
@@ -30,10 +35,15 @@ struct LessonsShown {
     std::span<const game::Lesson> lessons;
     // The saved team that plays a lesson, empty when there is none.
     std::string team_name;
+    // That team as saved, whose medals and progress the rows show; none
+    // when there is no team.
+    const assets::Team* team = nullptr;
 };
 
 // The page's values: `rows`, a row a lesson with its `title`, `number`, "1"
-// for the first row, and the `action` that plays it; `listed`, whether there
+// for the first row, the `action` that plays it, its `status`, the team's
+// medal for it or LOCKED, and `locked`, whether the team may not start it
+// yet (game::mission_open, game::lesson_open); `listed`, whether there
 // is a row; `no_game`, whether the game's folder is to be set first; `empty`,
 // whether the folder has no lesson; `team`, the team that plays one, and
 // `no_team`, whether there is none to play; `lit`, which the lit row's
@@ -42,8 +52,9 @@ struct LessonsShown {
 [[nodiscard]] rmlui::PageValues lessons_values(const LessonsShown& shown);
 
 // The card's values for row `row`: `card`, whether it shows a lesson;
-// `card_title` and `card_briefing`, the lesson's; `card_action`, the action
-// that plays it, empty without a team. Without such a row, no card.
+// `card_title` and `card_briefing`, the lesson's; `card_progress`, what the
+// team has of it, or what opens it; `card_action`, the action that plays it,
+// empty without a team or while it is locked. Without such a row, no card.
 [[nodiscard]] rmlui::PageValues lesson_card_values(const LessonsShown& shown, std::optional<std::size_t> row);
 
 // The id of the page's row `row`, counted from 0 from the top.
@@ -58,6 +69,17 @@ void show_lessons(rmlui::UI& ui, const LessonsShown& shown, std::optional<std::s
 
 // The card shows the lesson of row `row`, the list as it was.
 void show_lesson_card(rmlui::UI& ui, const LessonsShown& shown, std::size_t row);
+
+// What the toast says after a mission played: won or failed, its title,
+// and the medal or unlock it gave, or the team's failed attempts at it now.
+[[nodiscard]] Toast::Words mission_result_words(std::string_view title, const game::MissionCounted& counted,
+                                                std::int32_t failed_attempts);
+
+// What the toast says after a training lesson played: a basic training
+// lesson passed or not, or a training event's time, with the stage, medal
+// or unlock it gave. None for a round that didn't count.
+[[nodiscard]] std::optional<Toast::Words> training_result_words(std::string_view title, std::int32_t file_number,
+                                                                const game::TrainingCounted& counted);
 
 // The row whose lesson a page's action asks to play, counted from 0; none
 // for any other action.

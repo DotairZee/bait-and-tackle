@@ -8,6 +8,7 @@
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/game/missions/lesson_results.hh>
 #include <wh/game/rounds/offline_round.hh>
 #include <wh/game/rounds/online_round.hh>
 #include <wh/game/rounds/played_round.hh>
@@ -280,6 +281,15 @@ public:
     // library map picks its seed from `random`, the machine's random bits.
     // None for a match that isn't online, and after the first call.
     [[nodiscard]] std::optional<OnlineRoundEnd> finish_online(std::uint32_t random);
+
+    // A mission's or a training lesson's match as it is, which WA's mission
+    // and training screens judge once it returns: the round's results, as
+    // they stand whether or not it ended, and the teams' alliances. None for
+    // any other match, and for one stopped at a step the sim doesn't do yet,
+    // which isn't the player's to win or lose.
+    [[nodiscard]] std::optional<LessonEnd> lesson_end() const;
+    // Whether it is a mission's or a training lesson's match.
+    [[nodiscard]] bool is_lesson() const;
 
     // An offline round's end, as WA's offline screen takes it after the match:
     // the round counted (sim::setup::count_round), and where the match goes. A

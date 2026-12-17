@@ -584,6 +584,8 @@ struct Match::Playing {
     // past it, as WA.exe does.
     std::optional<std::size_t> recording_steps;
     std::optional<MatchEnd> end;
+    // Whether it is a mission or a training lesson (start_mission).
+    bool lesson = false;
     // What wh-controls doesn't do yet was warned of.
     bool input_warned = false;
     bool minimized = false;
@@ -1072,6 +1074,7 @@ std::expected<Match, std::string> Match::start_mission(const match_setup::Missio
     auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
                                              set_up->start_checksum, game_folder, std::move(set_up->land_dat),
                                              std::move(heard_with), bindings, std::move(log));
+    playing->lesson = true;
     return Match(std::move(playing));
 }
 
@@ -1433,6 +1436,24 @@ bool Match::live() const { return playing_->keys != nullptr; }
 bool Match::online() const { return playing_->online != nullptr; }
 
 bool Match::typing() const { return playing_->keys != nullptr && playing_->keys->input.chat().open; }
+
+bool Match::is_lesson() const { return playing_->lesson; }
+
+std::optional<LessonEnd> Match::lesson_end() const {
+    const Playing& playing = *playing_;
+    if (!playing.lesson || playing.end == MatchEnd::UNPORTED_STEP) {
+        return std::nullopt;
+    }
+
+    LessonEnd ended{.results = playing.engine.results(), .alliances = {}};
+    const auto& roster = playing.engine.match().settings.roster;
+    const std::size_t teams = std::min(ended.results.teams.size(), roster.size());
+    for (std::size_t team = 0; team < teams; ++team) {
+        ended.alliances.push_back(roster.at(team).alliance);
+    }
+
+    return ended;
+}
 
 std::optional<OnlineRoundEnd> Match::finish_online(std::uint32_t random) {
     Playing& playing = *playing_;

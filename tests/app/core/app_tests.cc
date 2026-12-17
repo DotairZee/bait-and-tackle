@@ -1360,10 +1360,10 @@ TEST_CASE("back on the Replays page, the row lit last is lit again, not the firs
 
 namespace {
 
-// The game's folder with the first training lesson or the first mission,
-// Training1.wam or Mission1.wam, on a picture of earth below row 300 under
-// the named maps' theme, where the game looks for that lesson's picture.
-void install_lesson(const GameWithRecordings& game, wh::assets::MissionKind kind) {
+// The game's folder with a training lesson or a mission, Training1.wam or
+// Mission1.wam by default, on a picture of earth below row 300 under the
+// named maps' theme, where the game looks for that lesson's picture.
+void install_lesson(const GameWithRecordings& game, wh::assets::MissionKind kind, std::int32_t number = 1) {
     // The file's Name, below, which names its picture.
     constexpr std::int32_t NAME = 1;
     game.game.archive(wh::assets::named_map_theme_directory() + "\\Level.dir", wh::assets::test::level_records());
@@ -1380,7 +1380,22 @@ void install_lesson(const GameWithRecordings& game, wh::assets::MissionKind kind
         "Worm1_XPosition=100\r\nWorm1_YPosition=250\r\n";
     std::vector<std::uint8_t> bytes;
     std::ranges::transform(lesson, std::back_inserter(bytes), [](char c) { return static_cast<std::uint8_t>(c); });
-    game.game.write(wh::assets::mission_file_path("DATA", kind, 1), bytes);
+    game.game.write(wh::assets::mission_file_path("DATA", kind, number), bytes);
+}
+
+// The saved teams' file as the game folder has it.
+wh::assets::TeamFile saved_team_file(const GameWithRecordings& game) {
+    const wh::filesystem::GameFolder folder(game.game.folder().root());
+    return wh::assets::read_team_file(folder.read("User\\Teams\\WG.WGT").value()).value().file;
+}
+
+// The first saved team through the first part of basic training, which opens
+// the first mission.
+void pass_first_training(const GameWithRecordings& game) {
+    wh::assets::TeamFile file = saved_team_file(game);
+    file.teams.front().training_medals.front() = 1;
+    const wh::filesystem::GameFolder folder(game.game.folder().root());
+    REQUIRE(folder.write("User\\Teams\\WG.WGT", wh::assets::write_team_file(file).value()));
 }
 
 void install_training_lesson(const GameWithRecordings& game) {
@@ -1431,9 +1446,11 @@ TEST_CASE("the Single player page's Missions row lists the missions, and Enter p
     }
 
     const GameWithRecordings game;
-    install_lesson(game, wh::assets::MissionKind::MISSION);
+    install_lesson(game, wh::assets::MissionKind::MISSION, 0);
+    install_lesson(game, wh::assets::MissionKind::MISSION, 1);
     save_teams(game, {"Campaign"});
-    REQUIRE(wh::game::list_lessons(game.game.folder().root(), wh::assets::MissionKind::MISSION).size() == 1);
+    pass_first_training(game);
+    REQUIRE(wh::game::list_lessons(game.game.folder().root(), wh::assets::MissionKind::MISSION).size() == 2);
     App app = hidden_app(game.settings());
     REQUIRE(app.draw().has_value());
 
@@ -1447,7 +1464,23 @@ TEST_CASE("the Single player page's Missions row lists the missions, and Enter p
     app.handle_events();
     REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::MISSIONS);
     REQUIRE(app.draw().has_value());
-    CHECK(shown_words(AppAccess::ui(app), "menu", "lesson-0").has_value());
+    // The first mission is open, the second locked until the first is won.
+    const auto first = shown_words(AppAccess::ui(app), "menu", "lesson-0");
+    REQUIRE(first.has_value());
+    CHECK_FALSE(first.value().contains("LOCKED"));
+    const auto second = shown_words(AppAccess::ui(app), "menu", "lesson-1");
+    REQUIRE(second.has_value());
+    CHECK(second.value().contains("LOCKED"));
+
+    // Enter on the locked one doesn't play it, and a toast says why.
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    app.handle_events();
+    REQUIRE(app.draw().has_value());
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    AppAccess::finish_loading(app);
+    REQUIRE(std::holds_alternative<MenuScreen>(AppAccess::screen(app)));
+    CHECK(AppAccess::toast(app).shown());
 
     // Escape goes back to Single player, and in again the first mission is
     // lit; Enter plays it as the saved team.
@@ -1467,6 +1500,18 @@ TEST_CASE("the Single player page's Missions row lists the missions, and Enter p
     app.advance(0);
     app.advance(FrameClock::FRAME_MS);
     CHECK(std::get<MatchScreen>(AppAccess::screen(app)).match().steps() == 1);
+
+    // Left through the Escape menu, the mission is lost: the team's file
+    // keeps the failed attempt, and the menu opens on Missions again.
+    escape_match(app, 2 * FrameClock::FRAME_MS);
+    REQUIRE(std::holds_alternative<MenuScreen>(AppAccess::screen(app)));
+    CHECK(menu_of(app).page() == MenuPage::MISSIONS);
+    CHECK(AppAccess::toast(app).shown());
+    const wh::assets::TeamFile saved = saved_team_file(game);
+    CHECK(saved.teams.front().missions.at(0).failed_attempts == 1);
+    CHECK(saved.teams.front().missions.at(0).medal == wh::assets::Medal::NONE);
+    CHECK(saved.teams.front().training_medals.front() == 1);
+    CHECK(saved.missions_won == 0);
 }
 
 TEST_CASE("the Replays card's PLAY REPLAY plays the lit row, which Right reaches", "[app]") {

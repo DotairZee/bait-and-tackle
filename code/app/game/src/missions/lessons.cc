@@ -5,8 +5,11 @@
 
 #include <wh/assets/text/language.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/missions/lesson_results.hh>
 #include <wh/match_setup/live_request.hh>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -18,8 +21,12 @@ namespace {
 
 constexpr std::string_view DATA_FOLDER = "DATA";
 
+// A training lesson reads as WA.exe reads one, at its training attempts; a
+// mission at the team's failed attempts, which bring in the script's
+// entries for a team that keeps failing it.
 std::expected<assets::MissionFile, std::string> read_lesson(const filesystem::GameFolder& folder,
-                                                            assets::MissionKind kind, std::int32_t file_number) {
+                                                            assets::MissionKind kind, std::int32_t file_number,
+                                                            std::int32_t failed_attempts = 0) {
     const std::string path = assets::mission_file_path(DATA_FOLDER, kind, file_number);
     const auto bytes = folder.read(path);
     if (!bytes) {
@@ -27,8 +34,8 @@ std::expected<assets::MissionFile, std::string> read_lesson(const filesystem::Ga
     }
 
     const bool training = kind == assets::MissionKind::TRAINING;
-    auto file =
-        assets::read_mission(*bytes, {.kind = kind, .failed_attempts = training ? assets::TRAINING_ATTEMPTS : 0});
+    auto file = assets::read_mission(
+        *bytes, {.kind = kind, .failed_attempts = training ? assets::TRAINING_ATTEMPTS : failed_attempts});
     if (!file) {
         return std::unexpected(path + " doesn't read");
     }
@@ -54,7 +61,8 @@ std::vector<Lesson> list_lessons(const std::filesystem::path& game_folder, asset
                            .file_number = number,
                            .title = language.words(assets::mission_title(kind, name, true)),
                            .briefing = language.words(assets::mission_briefing(kind, name)),
-                           .has_computer_teams = !file->cpu_teams.empty()});
+                           .has_computer_teams = !file->cpu_teams.empty(),
+                           .winning_condition = file->overrides.winning_condition});
     }
 
     return lessons;
@@ -64,7 +72,10 @@ std::expected<match_setup::MissionChoices, std::string> lesson_choices(
     const std::filesystem::path& game_folder, assets::MissionKind kind, std::int32_t file_number,
     const assets::Team& team, std::int8_t store_index, std::uint32_t rolling_seed) {
     const filesystem::GameFolder folder(game_folder);
-    auto file = read_lesson(folder, kind, file_number);
+    const bool counted = kind == assets::MissionKind::MISSION && file_number >= 0 && file_number < MISSION_COUNT;
+    const std::int32_t failed_attempts =
+        counted ? team.missions.at(static_cast<std::size_t>(file_number)).failed_attempts : 0;
+    auto file = read_lesson(folder, kind, file_number, failed_attempts);
     if (!file) {
         return std::unexpected(std::move(file).error());
     }

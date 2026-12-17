@@ -37,6 +37,10 @@ public:
 
     [[nodiscard]] std::span<const assets::Team> teams() const { return file_.teams; }
 
+    // The whole file as held: its teams, and the missions won and unlocks it
+    // keeps for all of them.
+    [[nodiscard]] const assets::TeamFile& file() const { return file_; }
+
     [[nodiscard]] const TeamSlots& slots() const { return slots_; }
 
     // Whether the file can be saved: not while it holds bytes the game
@@ -70,6 +74,11 @@ public:
     // team counted in the slot it names, and the file saved, as WA.exe saves
     // its teams after the match's results on the end screens.
     [[nodiscard]] std::expected<void, std::string> count_match(const PlayedRound& last, const MatchTotals& totals);
+    // `file`, the store's file (file()) with a mission or a training lesson
+    // counted into it (count_mission, count_training), saved, as WA.exe's
+    // mission and training screens save their teams after one. Its teams
+    // keep their slots.
+    [[nodiscard]] std::expected<void, std::string> save_progress(assets::TeamFile&& file);
 
     bool operator==(const TeamStore&) const = default;
 

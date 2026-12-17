@@ -634,7 +634,68 @@ each computer team as the turn starts and runs it again when the replay
 plays. A recording whose computer teams another program played therefore
 does not play back in WA.exe. The lessons have no computer teams.
 
-## 10. Not verified
+## 10. After the match: what the team keeps
+
+When a mission's or a training lesson's match ends, WA.exe's mission and
+training screens judge the round and write the result into the team that
+played it, in `User\Teams\WG.WGT` (`wh/assets/game_files/team.hh`).
+`wh::game::count_mission` and `count_training`
+(`wh/game/missions/lesson_results.hh`) do the same, and the app saves the
+file after every counted result.
+
+A mission is won (`mission_won`) only when its round ended: not while
+playing or quit, not drawn, not at a fault, and with the player's team not
+eliminated. Then its WinningCondition decides:
+
+| WinningCondition | Won when |
+|---|---|
+| 0 | no team outside the player's alliance stands: a team stands while its worms have health left and it isn't eliminated |
+| 1 | the game is over (end state 4) |
+| 2 | a team of the player's alliance stands, and the game isn't over |
+| 3 | the mission's script ended the round (end state 5) |
+| anything else | never |
+
+A lost mission, a quit one included, adds a failed attempt, up to 127. A
+won one gives a medal unless the team already has gold: gold with no
+failed attempts, silver after 1 to 3 if the team has less than silver,
+bronze after more if it has none. The failed attempts go back to 0, and the
+file's missions won becomes at least the mission's index plus 1. Winning
+missions 3, 7, 12, 15, 19, 24 and 32 grants unlocks 3, 7, 4, 5, 6, 13 and
+11. A mission reads its file at the team's failed attempts, so an event
+whose Retries is at most that count joins the match (5.5).
+
+Training counts nothing when the round is still playing, quit or drawn, or
+the player's team is eliminated. Basic training (lessons 1 to 9) passes a
+lesson only when its script ends the round. Its stage is the team's first
+training medal byte: passing lesson 3 makes it 1, lesson 6 makes it 2, and
+lesson 9 makes it 3 and grants unlock 0 (Blood). The events (lessons 11 to
+16) keep the round's time in whole seconds when it is longer than the
+team's best, and a new best gives the medal it reaches, by the same rule as
+a mission's medal: never a worse one.
+
+| Lesson | Gold | Silver | Bronze (seconds) | Unlock on gold |
+|---|---|---|---|---|
+| 11 | 210 | 150 | 90 | 10 |
+| 12 | 150 | 120 | 80 | 11 |
+| 13 | 270 | 180 | 90 | 2 (God Worms) |
+| 14 | 210 | 150 | 80 | 9 |
+| 15 | 150 | 120 | 90 | 13 (Indestructible Land) |
+| 16 | 0 | 0 | never | none |
+
+Lesson 16 reads past the end of WA.exe's tables, so any longer time gives
+gold and nothing is unlocked.
+
+The mission screen opens missions up to the first one without a medal, and
+basic training opens 11 missions a stage: a mission past the stage times
+11 does not start, and the first one waits for stage 1. WORMHEAD shows each
+training lesson as its own row and opens basic training a part at a time,
+three lessons a stage; WA.exe plays basic training as one run.
+
+WA.exe matches a team in the round's results to the match's team by its
+name; WORMHEAD takes the match's teams in order, which is the same unless
+two teams share a name.
+
+## 11. Not verified
 
 - Windows versions other than Windows 11 (build 26200), Wine, and system
   code pages other than 1252: bytes >= 0x80 in section/key names may fold or
@@ -655,3 +716,6 @@ does not play back in WA.exe. The lessons have no computer teams.
   is driven.
 - The CD's data folders and their paths; only the game's own folder was
   read.
+- Whether WA.exe saves a lost mission's failed attempt at once or only
+  with the next save of the teams; WORMHEAD saves it at once.
+- Whether the training screen offers lesson 16.

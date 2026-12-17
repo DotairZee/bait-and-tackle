@@ -1198,6 +1198,16 @@ body {
     color: #BDB0D6A0;
 }
 
+/* A lesson or a mission the team may not start yet: dimmed, its tag saying
+   so; the card says what opens it. */
+.replay.locked {
+    color: #BDB0D6A0;
+}
+
+.card-progress {
+    color: #FFC531;
+}
+
 .old-tag {
     padding: 1dp 6dp;
     border-radius: 6dp;

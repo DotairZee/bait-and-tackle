@@ -799,13 +799,17 @@ void RunningApp::follow_lessons_page() {
 
         const auto team = lesson_team();
         const std::string team_name = team ? assets::team_text(team->team.name) : std::string();
-        show_lessons(ui_, {.has_game = has_game, .lessons = lessons_, .team_name = team_name},
-                     lessons_.empty() ? std::nullopt : std::optional<std::size_t>(std::size_t{0}));
+        const std::size_t lit = std::min(std::exchange(lesson_lit_, std::nullopt).value_or(0),
+                                         lessons_.empty() ? std::size_t{0} : lessons_.size() - 1);
+        show_lessons(
+            ui_,
+            {.has_game = has_game, .lessons = lessons_, .team_name = team_name, .team = team ? &team->team : nullptr},
+            lessons_.empty() ? std::nullopt : std::optional<std::size_t>(lit));
         // The rows are there from the update after the list is set.
         if (!lessons_.empty()) {
             ui_.refresh();
-            if (!MenuScreen::focus(ui_, lesson_row_id(0))) {
-                spdlog::debug("the page's first lesson takes no focus");
+            if (!MenuScreen::focus(ui_, lesson_row_id(lit))) {
+                spdlog::debug("the page's lesson {} takes no focus", lit);
             }
         }
     }
@@ -838,6 +842,15 @@ void RunningApp::play_lesson(std::size_t row) {
         return;
     }
 
+    const game::Lesson& chosen = lessons_[row];
+    const bool open = mission ? game::mission_open(team->team, chosen.file_number)
+                              : game::lesson_open(team->team, chosen.file_number);
+    if (!open) {
+        refuse(mission ? "the team has yet to open it." : "the team has yet to pass the lessons before it.");
+        return;
+    }
+
+    lesson_played_ = PlayedLesson{.lesson = chosen, .row = row, .place = team->place};
     load_match(
         [lesson = lessons_[row], player = team->team, place = team->place, seed = sdl::random_bits(),
          folder = game_folder_, builtins = *game_schemes, bindings = settings_.controls.bindings](
@@ -1045,7 +1058,8 @@ void RunningApp::follow_lit_row() {
                 show_lesson_card(ui_,
                                  {.has_game = true,
                                   .lessons = lessons_,
-                                  .team_name = team ? assets::team_text(team->team.name) : std::string()},
+                                  .team_name = team ? assets::team_text(team->team.name) : std::string(),
+                                  .team = team ? &team->team : nullptr},
                                  *row);
             }
         }
@@ -1500,10 +1514,12 @@ void RunningApp::leave_match() {
         toast_.show(ui_, {.heading = "This match stopped", .name = {}, .reason = std::string(UNPORTED_REASON)});
     }
 
-    std::optional<MatchRounds> rounds = live ? count_offline_round(std::move(saved)) : std::nullopt;
+    const std::optional<menu::MenuPage> lessons_page = count_lesson(left);
+    std::optional<MatchRounds> rounds = live && !lessons_page ? count_offline_round(std::move(saved)) : std::nullopt;
     auto menu = MenuScreen::create(ui_, {.folder = pages_folder_,
                                          .tab = live ? menu::MenuTab::GAME : menu::MenuTab::REPLAYS,
-                                         .on_match_setup = live,
+                                         .on_match_setup = live && !lessons_page,
+                                         .on_lessons = lessons_page,
                                          .choices = match_choices_,
                                          .rounds = std::move(rounds)});
     if (!menu) {
@@ -1536,6 +1552,74 @@ std::optional<MatchRounds> RunningApp::count_offline_round(std::optional<game::S
     }
 
     return rounds;
+}
+
+std::optional<menu::MenuPage> RunningApp::count_lesson(const game::Match& left) {
+    const std::optional<PlayedLesson> played = std::exchange(lesson_played_, std::nullopt);
+    const std::optional<game::LessonEnd> end = left.lesson_end();
+    if (!played || !left.live() || !left.is_lesson()) {
+        return std::nullopt;
+    }
+
+    const game::Lesson& lesson = played->lesson;
+    const bool mission = lesson.kind == assets::MissionKind::MISSION;
+    const menu::MenuPage page = mission ? menu::MenuPage::MISSIONS : menu::MenuPage::TRAINING;
+    lesson_lit_ = played->row;
+    // A match stopped where the sim stops isn't the player's to win or lose:
+    // its toast says so.
+    if (!end) {
+        return page;
+    }
+
+    const auto place = static_cast<std::size_t>(played->place);
+    if (!team_store_ || place >= team_store_->teams().size()) {
+        return page;
+    }
+
+    assets::TeamFile file = team_store_->file();
+    std::optional<Toast::Words> words;
+    if (mission) {
+        if (lesson.file_number < 0 || lesson.file_number >= game::MISSION_COUNT) {
+            return page;
+        }
+
+        const bool won = game::mission_won(*end, lesson.winning_condition);
+        const game::MissionCounted counted = game::count_mission(file, place, lesson.file_number, won);
+        const std::int32_t failed =
+            file.teams.at(place).missions.at(static_cast<std::size_t>(lesson.file_number)).failed_attempts;
+        words = mission_result_words(lesson.title, counted, failed);
+        spdlog::info("mission {} {}, medal {}", lesson.file_number, won ? "won" : "lost",
+                     std::to_underlying(counted.medal));
+        // The mission screen moves on to the next mission once one is won.
+        if (won && played->row + 1 < lessons_.size()) {
+            lesson_lit_ = played->row + 1;
+        }
+    } else {
+        const game::TrainingCounted counted = game::count_training(file, place, lesson.file_number, *end);
+        words = training_result_words(lesson.title, lesson.file_number, counted);
+        spdlog::info("training lesson {} {}", lesson.file_number,
+                     !counted.counted ? "not counted"
+                     : counted.passed ? "passed"
+                                      : std::format("counted, {} seconds", counted.seconds));
+        if (!counted.counted) {
+            return page;
+        }
+    }
+
+    if (const auto saved =
+            with_team_store([&file](game::TeamStore& store) { return store.save_progress(std::move(file)); });
+        !saved) {
+        spdlog::warn("the team's progress isn't saved: {}", saved.error());
+        toast_.show(ui_, {.heading = "The team's progress isn't saved", .name = {}, .reason = sentence(saved.error())});
+        read_changed_teams();
+        return page;
+    }
+
+    if (words) {
+        toast_.show(ui_, *words);
+    }
+
+    return page;
 }
 
 void RunningApp::save_statistics(const game::PlayedRound& last, const game::MatchTotals& totals) {

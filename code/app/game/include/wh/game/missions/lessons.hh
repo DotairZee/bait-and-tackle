@@ -27,6 +27,9 @@ struct Lesson {
     std::string briefing;
     // Whether the computer plays teams in it, which the app can't yet.
     bool has_computer_teams = false;
+    // Its file's WinningCondition, which judges a mission won
+    // (mission_won).
+    std::int32_t winning_condition = 0;
 
     friend bool operator==(const Lesson&, const Lesson&) = default;
 };
@@ -35,8 +38,8 @@ struct Lesson {
 [[nodiscard]] std::vector<Lesson> list_lessons(const std::filesystem::path& game_folder, assets::MissionKind kind);
 
 // What starts the lesson `file_number` of `kind` for `team`, the saved
-// team at `store_index`, on `rolling_seed`. Fails with the reason when the
-// file doesn't read.
+// team at `store_index`, on `rolling_seed`: a mission at the team's failed
+// attempts at it. Fails with the reason when the file doesn't read.
 [[nodiscard]] std::expected<match_setup::MissionChoices, std::string> lesson_choices(
     const std::filesystem::path& game_folder, assets::MissionKind kind, std::int32_t file_number,
     const assets::Team& team, std::int8_t store_index, std::uint32_t rolling_seed);

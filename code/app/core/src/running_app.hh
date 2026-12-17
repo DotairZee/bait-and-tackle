@@ -256,6 +256,19 @@ private:
     };
 
     [[nodiscard]] std::optional<LessonTeam> lesson_team() const;
+
+    // The lesson or mission whose match plays, as play_lesson started it.
+    struct PlayedLesson {
+        game::Lesson lesson;
+        std::size_t row = 0;
+        std::int8_t place = 0;
+    };
+
+    // A lesson's or a mission's match left: its result counted into the
+    // team that played it and saved, as WA's mission and training screens
+    // do, and a toast says what it gave. The page it came from, which the
+    // menu opens on again with its row lit; none for any other match.
+    [[nodiscard]] std::optional<menu::MenuPage> count_lesson(const game::Match& left);
     // A head on the WormNET page, the list's row `row`, was pressed: Host a
     // game opens for its room, or for the local network.
     void host_at(std::size_t row);
@@ -568,6 +581,10 @@ private:
     // which of them it lists; none while neither page shows.
     std::vector<game::Lesson> lessons_;
     std::optional<assets::MissionKind> lessons_shown_;
+    // The lesson whose match plays, until it is left; and the row the page
+    // lights as it opens again after it, which is the first row otherwise.
+    std::optional<PlayedLesson> lesson_played_;
+    std::optional<std::size_t> lesson_lit_;
     // Until another control is lit or the General section is left. The app
     // keeps which press is which: the page shows it a frame later.
     ResetStep reset_step_ = ResetStep::NONE;
