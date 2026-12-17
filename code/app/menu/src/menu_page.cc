@@ -37,6 +37,8 @@ MenuTab tab_of(MenuPage page) {
     case MenuPage::HOST_GAME:
     case MenuPage::LOBBY:
     case MenuPage::TRAINING:
+    case MenuPage::MISSIONS:
+    case MenuPage::SINGLE_PLAYER:
         return MenuTab::GAME;
     case MenuPage::REPLAYS:
         return MenuTab::REPLAYS;

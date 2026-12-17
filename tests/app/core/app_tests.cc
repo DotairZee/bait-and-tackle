@@ -12,6 +12,7 @@
 
 #include <wh/app/app.hh>
 #include <wh/app/settings.hh>
+#include <wh/assets/game_files/mission.hh>
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/landgen/land_builder.hh>
@@ -46,6 +47,7 @@
 #include <wh/game/teams/random_names.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/ids/sound_ids.hh>
+#include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/menu/menu_page.hh>
@@ -1358,12 +1360,16 @@ TEST_CASE("back on the Replays page, the row lit last is lit again, not the firs
 
 namespace {
 
-// The game's folder with a training lesson, Training1.wam, on a picture of
-// earth below row 300 under the named maps' theme.
-void install_training_lesson(const GameWithRecordings& game) {
+// The game's folder with the first training lesson or the first mission,
+// Training1.wam or Mission1.wam, on a picture of earth below row 300 under
+// the named maps' theme, where the game looks for that lesson's picture.
+void install_lesson(const GameWithRecordings& game, wh::assets::MissionKind kind) {
+    // The file's Name, below, which names its picture.
+    constexpr std::int32_t NAME = 1;
     game.game.archive(wh::assets::named_map_theme_directory() + "\\Level.dir", wh::assets::test::level_records());
     game.game.write(
-        "DATA\\Mission\\training1.img",
+        wh::assets::mission_picture_path(
+            "DATA", wh::assets::mission_picture(kind, NAME, wh::match_setup::LIVE_LOGIC_VERSION, false)),
         wh::assets::test::img_file(640, 400, {{110, 70, 30}, {1, 2, 3}},
                                    [](std::uint16_t, std::uint16_t y) { return static_cast<std::uint8_t>(y >= 300); }));
     const std::string_view lesson =
@@ -1374,12 +1380,16 @@ void install_training_lesson(const GameWithRecordings& game) {
         "Worm1_XPosition=100\r\nWorm1_YPosition=250\r\n";
     std::vector<std::uint8_t> bytes;
     std::ranges::transform(lesson, std::back_inserter(bytes), [](char c) { return static_cast<std::uint8_t>(c); });
-    game.game.write("DATA\\Mission\\Training1.wam", bytes);
+    game.game.write(wh::assets::mission_file_path("DATA", kind, 1), bytes);
+}
+
+void install_training_lesson(const GameWithRecordings& game) {
+    install_lesson(game, wh::assets::MissionKind::TRAINING);
 }
 
 }  // namespace
 
-TEST_CASE("the Game page's Training row lists the lessons, and Enter plays the lit one", "[app]") {
+TEST_CASE("the Single player page's Training row lists the lessons, and Enter plays the lit one", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
@@ -1391,8 +1401,12 @@ TEST_CASE("the Game page's Training row lists the lessons, and Enter plays the l
     App app = hidden_app(game.settings());
     REQUIRE(app.draw().has_value());
 
-    // Training is the second kind of game.
+    // Single player is the second kind of game, and Training its first row.
     press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::SINGLE_PLAYER);
+    REQUIRE(app.draw().has_value());
     press(SDL_SCANCODE_RETURN, SDLK_RETURN);
     app.handle_events();
     REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::TRAINING);
@@ -1409,6 +1423,50 @@ TEST_CASE("the Game page's Training row lists the lessons, and Enter plays the l
     app.advance(FrameClock::FRAME_MS);
     CHECK(std::get<MatchScreen>(AppAccess::screen(app)).match().steps() == 1);
     CHECK(app.draw().has_value());
+}
+
+TEST_CASE("the Single player page's Missions row lists the missions, and Enter plays the lit one", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const GameWithRecordings game;
+    install_lesson(game, wh::assets::MissionKind::MISSION);
+    save_teams(game, {"Campaign"});
+    REQUIRE(wh::game::list_lessons(game.game.folder().root(), wh::assets::MissionKind::MISSION).size() == 1);
+    App app = hidden_app(game.settings());
+    REQUIRE(app.draw().has_value());
+
+    // Single player, then its second row.
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(app.draw().has_value());
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::MISSIONS);
+    REQUIRE(app.draw().has_value());
+    CHECK(shown_words(AppAccess::ui(app), "menu", "lesson-0").has_value());
+
+    // Escape goes back to Single player, and in again the first mission is
+    // lit; Enter plays it as the saved team.
+    press(SDL_SCANCODE_ESCAPE, SDLK_ESCAPE);
+    app.handle_events();
+    REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::SINGLE_PLAYER);
+    REQUIRE(app.draw().has_value());
+    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::MISSIONS);
+    REQUIRE(app.draw().has_value());
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    AppAccess::finish_loading(app);
+    REQUIRE(std::holds_alternative<MatchScreen>(AppAccess::screen(app)));
+    app.advance(0);
+    app.advance(FrameClock::FRAME_MS);
+    CHECK(std::get<MatchScreen>(AppAccess::screen(app)).match().steps() == 1);
 }
 
 TEST_CASE("the Replays card's PLAY REPLAY plays the lit row, which Right reaches", "[app]") {

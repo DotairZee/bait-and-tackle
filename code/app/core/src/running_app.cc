@@ -9,6 +9,7 @@
 #include <pages/hints_page.hh>
 #include <pages/host_game_page.hh>
 #include <pages/join_game_page.hh>
+#include <pages/lessons_page.hh>
 #include <pages/lobby_page.hh>
 #include <pages/map_editor_page.hh>
 #include <pages/map_files_window.hh>
@@ -22,7 +23,6 @@
 #include <pages/settings_page.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/team_steps.hh>
-#include <pages/training_page.hh>
 #include <pages/version_line.hh>
 #include <pages/welcome_page.hh>
 #include <screens/loading_screen.hh>
@@ -442,7 +442,7 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
         return std::unexpected(model.error());
     }
 
-    if (const auto model = add_training_model(*ui); !model) {
+    if (const auto model = add_lessons_model(*ui); !model) {
         return std::unexpected(model.error());
     }
 
@@ -621,7 +621,7 @@ void RunningApp::follow_screen() {
     // marked as one that doesn't play.
     if (!std::holds_alternative<LoadingScreen>(screen_)) {
         follow_replays_page();
-        follow_training_page();
+        follow_lessons_page();
         follow_crash_section();
         follow_map_pages();
         follow_team_editor();
@@ -776,13 +776,18 @@ std::optional<RunningApp::LessonTeam> RunningApp::lesson_team() const {
     return LessonTeam{.place = static_cast<std::int8_t>(std::distance(teams.begin(), found)), .team = *found};
 }
 
-void RunningApp::follow_training_page() {
+void RunningApp::follow_lessons_page() {
     const auto* menu = std::get_if<MenuScreen>(&screen_);
-    const bool shown = menu != nullptr && menu->page() == menu::MenuPage::TRAINING;
-    if (shown && !training_shown_) {
+    std::optional<assets::MissionKind> shown;
+    if (menu != nullptr && menu->page() == menu::MenuPage::TRAINING) {
+        shown = assets::MissionKind::TRAINING;
+    } else if (menu != nullptr && menu->page() == menu::MenuPage::MISSIONS) {
+        shown = assets::MissionKind::MISSION;
+    }
+
+    if (shown && shown != lessons_shown_) {
         const bool has_game = has_game_files(game_folder_);
-        lessons_ =
-            has_game ? game::list_lessons(game_folder_, assets::MissionKind::TRAINING) : std::vector<game::Lesson>();
+        lessons_ = has_game ? game::list_lessons(game_folder_, *shown) : std::vector<game::Lesson>();
         // The game reads the saved teams' file once.
         if (has_game && !team_store_) {
             if (auto read = game::TeamStore::read(game_folder_); read) {
@@ -794,18 +799,18 @@ void RunningApp::follow_training_page() {
 
         const auto team = lesson_team();
         const std::string team_name = team ? assets::team_text(team->team.name) : std::string();
-        show_training(ui_, {.has_game = has_game, .lessons = lessons_, .team_name = team_name},
-                      lessons_.empty() ? std::nullopt : std::optional<std::size_t>(std::size_t{0}));
+        show_lessons(ui_, {.has_game = has_game, .lessons = lessons_, .team_name = team_name},
+                     lessons_.empty() ? std::nullopt : std::optional<std::size_t>(std::size_t{0}));
         // The rows are there from the update after the list is set.
         if (!lessons_.empty()) {
             ui_.refresh();
             if (!MenuScreen::focus(ui_, lesson_row_id(0))) {
-                spdlog::debug("the Training page's first lesson takes no focus");
+                spdlog::debug("the page's first lesson takes no focus");
             }
         }
     }
 
-    training_shown_ = shown;
+    lessons_shown_ = shown;
 }
 
 void RunningApp::play_lesson(std::size_t row) {
@@ -813,9 +818,12 @@ void RunningApp::play_lesson(std::size_t row) {
         return;
     }
 
-    const auto refuse = [this](std::string_view reason) {
-        spdlog::warn("the lesson doesn't start: {}", reason);
-        toast_.show(ui_, {.heading = "This lesson doesn't start", .name = {}, .reason = sentence(reason)});
+    const bool mission = lessons_[row].kind == assets::MissionKind::MISSION;
+    const auto refuse = [this, mission](std::string_view reason) {
+        spdlog::warn("the {} doesn't start: {}", mission ? "mission" : "lesson", reason);
+        toast_.show(ui_, {.heading = mission ? "This mission doesn't start" : "This lesson doesn't start",
+                          .name = {},
+                          .reason = sentence(reason)});
     };
 
     const auto& game_schemes = game_builtins();
@@ -1031,14 +1039,14 @@ void RunningApp::follow_lit_row() {
             continue;
         }
 
-        if (training_shown_ && shown.model == TRAINING_MODEL && shown.name == "lit") {
+        if (lessons_shown_ && shown.model == LESSONS_MODEL && shown.name == "lit") {
             if (const auto row = lesson_chosen(shown.text)) {
                 const auto team = lesson_team();
-                show_training_card(ui_,
-                                   {.has_game = true,
-                                    .lessons = lessons_,
-                                    .team_name = team ? assets::team_text(team->team.name) : std::string()},
-                                   *row);
+                show_lesson_card(ui_,
+                                 {.has_game = true,
+                                  .lessons = lessons_,
+                                  .team_name = team ? assets::team_text(team->team.name) : std::string()},
+                                 *row);
             }
         }
 

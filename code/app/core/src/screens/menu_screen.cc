@@ -111,6 +111,10 @@ const char* page_file(menu::MenuPage page) {
         return "pages/lobby.rml";
     case menu::MenuPage::TRAINING:
         return "pages/training.rml";
+    case menu::MenuPage::MISSIONS:
+        return "pages/missions.rml";
+    case menu::MenuPage::SINGLE_PLAYER:
+        return "pages/single-player.rml";
     }
 
     return "pages/game.rml";

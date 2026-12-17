@@ -1365,9 +1365,9 @@ TEST_CASE("the Game page opens on Local Game, and down goes through the kinds of
     CHECK(MenuScreen::focused(ui) == "kind-local");
     press(Key::RETURN);
     CHECK(ui.take_sounds() == Sounds{Sound::CLICK});
-    // Training asks for its lessons.
+    // Single player asks for the games played on your own.
     press(Key::DOWN);
-    CHECK(MenuScreen::focused(ui) == "kind-training");
+    CHECK(MenuScreen::focused(ui) == "kind-single");
     press(Key::RETURN);
     CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::CLICK});
     // WormNET asks for its games.
@@ -1381,7 +1381,66 @@ TEST_CASE("the Game page opens on Local Game, and down goes through the kinds of
     press(Key::RETURN);
     CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::REFUSED});
 
-    CHECK(ui.take_actions() == std::vector<std::string>{"game:play", "game:training", "game:join"});
+    CHECK(ui.take_actions() == std::vector<std::string>{"game:play", "game:single-player", "game:join"});
+}
+
+TEST_CASE(
+    "the Single player page's rows ask for Training and Missions, the later games refuse, and back is the Game "
+    "page",
+    "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    MenuScreen screen = must(menu_screen(ui, must(base_folder())));
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(screen.apply_action("game:single-player", ui) == ScreenRequest::NONE);
+    CHECK(screen.page() == MenuPage::SINGLE_PLAYER);
+    ui.update({.width = WIDE, .height = TALL});
+    std::ignore = ui.take_sounds();
+    using Sounds = std::vector<Sound>;
+    const auto press = [&ui](Key key) {
+        CHECK(ui.apply(KeyChanged{.key = key, .down = true}));
+        CHECK(ui.apply(KeyChanged{.key = key, .down = false}));
+    };
+
+    CHECK(MenuScreen::focused(ui) == "single-training");
+    press(Key::RETURN);
+    CHECK(ui.take_sounds() == Sounds{Sound::CLICK});
+    press(Key::DOWN);
+    CHECK(MenuScreen::focused(ui) == "single-missions");
+    press(Key::RETURN);
+    CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::CLICK});
+    for (const char* later : {"single-deathmatch", "single-quick-cpu"}) {
+        press(Key::DOWN);
+        CHECK(MenuScreen::focused(ui) == later);
+        press(Key::RETURN);
+        CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::REFUSED});
+    }
+
+    // Nothing is under the last row; over the first is the Game tab.
+    std::ignore = ui.apply(KeyChanged{.key = Key::DOWN, .down = true});
+    std::ignore = ui.apply(KeyChanged{.key = Key::DOWN, .down = false});
+    CHECK(MenuScreen::focused(ui) == "single-quick-cpu");
+    CHECK(ui.take_actions() == std::vector<std::string>{"single:training", "single:missions"});
+    for (int up = 0; up < 3; ++up) {
+        press(Key::UP);
+    }
+    CHECK(MenuScreen::focused(ui) == "single-training");
+    press(Key::UP);
+    CHECK(MenuScreen::focused(ui) == "tab-game");
+
+    // Missions opens from here, and back from it is this page; back from
+    // here is the Game page.
+    CHECK(screen.apply_action("single:missions", ui) == ScreenRequest::NONE);
+    CHECK(screen.page() == MenuPage::MISSIONS);
+    CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
+    CHECK(screen.page() == MenuPage::SINGLE_PLAYER);
+    CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
+    CHECK(screen.page() == MenuPage::GAME);
 }
 
 TEST_CASE(
@@ -1732,7 +1791,7 @@ TEST_CASE("on the Game page the arrows go down the rows to PLAY and back up them
     };
 
     // Left and right of a row is nothing to go to.
-    for (const char* row : {"kind-local", "kind-training", "kind-wormnet", "kind-steam"}) {
+    for (const char* row : {"kind-local", "kind-single", "kind-wormnet", "kind-steam"}) {
         CHECK(MenuScreen::focused(ui) == row);
         press_in_vain(Key::LEFT);
         CHECK(MenuScreen::focused(ui) == row);
@@ -1752,7 +1811,7 @@ TEST_CASE("on the Game page the arrows go down the rows to PLAY and back up them
     press(Key::UP);
     CHECK(MenuScreen::focused(ui) == "kind-wormnet");
     press(Key::UP);
-    CHECK(MenuScreen::focused(ui) == "kind-training");
+    CHECK(MenuScreen::focused(ui) == "kind-single");
     press(Key::UP);
     // Over the first row is the Game tab.
     press(Key::UP);

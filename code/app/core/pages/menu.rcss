@@ -413,10 +413,17 @@ body {
     background-color: #2E1F55;
 }
 
-#kind-local { nav-up: #tab-game; nav-down: #kind-training; }
-#kind-training { nav-up: #kind-local; nav-down: #kind-wormnet; }
-#kind-wormnet { nav-up: #kind-training; nav-down: #kind-steam; }
+#kind-local { nav-up: #tab-game; nav-down: #kind-single; }
+#kind-single { nav-up: #kind-local; nav-down: #kind-wormnet; }
+#kind-wormnet { nav-up: #kind-single; nav-down: #kind-steam; }
 #kind-steam { nav-up: #kind-wormnet; nav-down: #play-face; }
+
+/* The Single player page's rows, the Game page's kind, with nothing under
+   the last. */
+#single-training { nav-up: #tab-game; nav-down: #single-missions; }
+#single-missions { nav-up: #single-training; nav-down: #single-deathmatch; }
+#single-deathmatch { nav-up: #single-missions; nav-down: #single-quick-cpu; }
+#single-quick-cpu { nav-up: #single-deathmatch; nav-down: none; }
 
 .kind.chosen {
     border-color: #FFC531B0;

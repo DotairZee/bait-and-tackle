@@ -29,7 +29,9 @@ enum class MenuPage : std::uint8_t {
     JOIN_GAME,            // behind the Game page's WormNET row: the games to join
     HOST_GAME,            // behind a WormNET room's head: the game's name and password
     LOBBY,                // behind Host a game's HOST GAME: the game hosted and its players
-    TRAINING,             // behind the Game page's Training row: the game's training lessons
+    TRAINING,             // behind the Single player page's Training row: the game's training lessons
+    MISSIONS,             // behind the Single player page's Missions row: the game's missions
+    SINGLE_PLAYER,        // behind the Game page's Single player row: the games played on your own
 };
 
 // The tab bar's tabs.

@@ -1,0 +1,66 @@
+<rml>
+<head>
+<title>Missions</title>
+<link type="text/template" href="menu-frame.rml"/>
+</head>
+<!--
+The game's missions, from the data model "lessons" (made by the app,
+pages/lessons_page.cc), which the Training page reads too: a row a mission,
+in the game's order, which Enter or a click plays, with the team that plays
+it named over the list. The lit row's `focus-shows` names its action in
+`lit`, and the app fills the card beside the list from it: the mission's
+title and its briefing in the game's words, with a button that plays it.
+Without a saved team to play with, the card says so and has no button. The
+page opens with the focus on the first row, which the app moves there once
+the rows are. The model is on the list, the card and the footer, not the
+body: the frame's title line has a model of its own, and RmlUi's models
+don't nest.
+-->
+<body template="menu" class="on-missions">
+<div class="page-head">
+<div class="page-name">
+<div class="page-title">Missions</div>
+</div>
+</div>
+<div class="window-drop beside-card" data-model="lessons">
+<div class="window-face">
+<div class="window-head"><div class="window-title">Missions</div><div class="note" data-if="!no_team">Played by {{ team }}</div></div>
+<div class="well replay-list">
+<div class="note replay-note" data-if="no_game">Choose Worms Armageddon's folder in Settings to see its missions</div>
+<div class="note replay-note" data-if="empty">The game folder has no missions</div>
+<div class="face replay" data-for="row : rows" data-attr-id="'lesson-' + it_index" data-class-first="it_index == 0" data-attr-action="row.action" data-attr-focus-shows="'lessons.lit=' + row.action">
+<div class="replay-title">{{ row.title }}</div>
+<div class="replay-date">{{ row.number }}</div>
+</div>
+</div>
+</div>
+</div>
+<div class="about-card replay-card" data-model="lessons">
+<div class="card-body">
+<div data-if="!card">
+<div class="eyebrow">MISSIONS</div>
+<div data-if="listed">
+<div class="about-title">Choose a mission</div>
+<div class="about-text">What it teaches shows here.</div>
+</div>
+<div data-if="no_game">
+<div class="about-title">No game folder yet</div>
+<div class="about-text">Its missions show here once Settings has Worms Armageddon's folder.</div>
+</div>
+</div>
+<div data-if="card">
+<div class="eyebrow caps">MISSION</div>
+<div class="about-title">{{ card_title }}</div>
+<div class="about-text">{{ card_briefing }}</div>
+<div class="about-text" data-if="no_team">Make a team under Edit teams to play it.</div>
+</div>
+</div>
+<div class="drop big-drop card-play" data-if="card_action != ''"><div id="card-play" class="face play-face" data-attr-action="card_action"><div>PLAY MISSION</div></div></div>
+</div>
+<div class="page-foot" data-model="lessons">
+<div class="help"><span data-if="listed">Up and down move through the missions.</span></div>
+<div class="hint" data-if="card_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Play mission</div></div>
+<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to Single player</div></div>
+</div>
+</body>
+</rml>

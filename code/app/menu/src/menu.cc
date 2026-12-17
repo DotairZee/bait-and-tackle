@@ -41,7 +41,8 @@ MenuRequest Menu::apply(const MenuAction& action) {
         page_ == MenuPage::MATCH_SETUP || page_ == MenuPage::ADD_TEAM || page_ == MenuPage::TEAM_EDITOR ||
         page_ == MenuPage::TEAMS || page_ == MenuPage::SCHEME_RULES || page_ == MenuPage::MAP_EDITOR ||
         page_ == MenuPage::MAP_LIBRARY || page_ == MenuPage::SCHEME_WEAPONS || page_ == MenuPage::JOIN_GAME ||
-        page_ == MenuPage::HOST_GAME || page_ == MenuPage::LOBBY || page_ == MenuPage::TRAINING;
+        page_ == MenuPage::HOST_GAME || page_ == MenuPage::LOBBY || page_ == MenuPage::TRAINING ||
+        page_ == MenuPage::MISSIONS || page_ == MenuPage::SINGLE_PLAYER;
     if (behind_game && section) {
         return MenuRequest::NONE;
     }
@@ -116,6 +117,10 @@ MenuRequest Menu::take(const GoBack& /*back*/) {
         break;
     case MenuPage::LOBBY:
         page_ = lobby_from_;
+        break;
+    case MenuPage::TRAINING:
+    case MenuPage::MISSIONS:
+        page_ = MenuPage::SINGLE_PLAYER;
         break;
     default:
         // From another tab, its way back is the Game tab's own.
@@ -218,9 +223,25 @@ MenuRequest Menu::take(const OpenJoinGame& /*open*/) {
     return MenuRequest::NONE;
 }
 
-MenuRequest Menu::take(const OpenTraining& /*open*/) {
+MenuRequest Menu::take(const OpenSinglePlayer& /*open*/) {
     if (page_ == MenuPage::GAME) {
+        page_ = MenuPage::SINGLE_PLAYER;
+    }
+
+    return MenuRequest::NONE;
+}
+
+MenuRequest Menu::take(const OpenTraining& /*open*/) {
+    if (page_ == MenuPage::SINGLE_PLAYER) {
         page_ = MenuPage::TRAINING;
+    }
+
+    return MenuRequest::NONE;
+}
+
+MenuRequest Menu::take(const OpenMissions& /*open*/) {
+    if (page_ == MenuPage::SINGLE_PLAYER) {
+        page_ = MenuPage::MISSIONS;
     }
 
     return MenuRequest::NONE;

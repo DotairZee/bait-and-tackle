@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 using wh::menu::ChangeGameFolder;
 using wh::menu::ChooseSection;
@@ -18,6 +19,7 @@ using wh::menu::ChooseTab;
 using wh::menu::GoBack;
 using wh::menu::Menu;
 using wh::menu::MENU_TABS;
+using wh::menu::MenuAction;
 using wh::menu::MenuPage;
 using wh::menu::MenuRequest;
 using wh::menu::MenuTab;
@@ -30,8 +32,10 @@ using wh::menu::OpenLobby;
 using wh::menu::OpenMapEditor;
 using wh::menu::OpenMapLibrary;
 using wh::menu::OpenMatchSetup;
+using wh::menu::OpenMissions;
 using wh::menu::OpenSchemeRules;
 using wh::menu::OpenSchemeWeapons;
+using wh::menu::OpenSinglePlayer;
 using wh::menu::OpenTeamEditor;
 using wh::menu::OpenTeams;
 using wh::menu::OpenTraining;
@@ -544,23 +548,47 @@ TEST_CASE("Join a game opens from the Game page only, under the Game tab, and ba
     CHECK(elsewhere.page() == other);
 }
 
-TEST_CASE("Training opens from the Game page only, under the Game tab, and back goes to the Game page", "[menu]") {
+TEST_CASE("Single player opens from the Game page only, under the Game tab, and back goes to the Game page", "[menu]") {
     Menu menu;
-    CHECK(menu.apply(OpenTraining{}) == MenuRequest::NONE);
-    CHECK(menu.page() == MenuPage::TRAINING);
-    CHECK(tab_of(MenuPage::TRAINING) == MenuTab::GAME);
-    CHECK(std::ranges::count(sections_of(MenuTab::GAME), MenuPage::TRAINING) == 0);
+    CHECK(menu.apply(OpenSinglePlayer{}) == MenuRequest::NONE);
+    CHECK(menu.page() == MenuPage::SINGLE_PLAYER);
+    CHECK(tab_of(MenuPage::SINGLE_PLAYER) == MenuTab::GAME);
+    CHECK(std::ranges::count(sections_of(MenuTab::GAME), MenuPage::SINGLE_PLAYER) == 0);
     // It has no sections to step through.
     CHECK(menu.apply(NextSection{}) == MenuRequest::NONE);
-    CHECK(menu.page() == MenuPage::TRAINING);
+    CHECK(menu.page() == MenuPage::SINGLE_PLAYER);
     CHECK(menu.apply(GoBack{}) == MenuRequest::NONE);
     CHECK(menu.page() == MenuPage::GAME);
 
-    const MenuPage other = GENERATE(MenuPage::MATCH_SETUP, MenuPage::REPLAYS, MenuPage::TRAINING, MenuPage::WELCOME);
+    const MenuPage other =
+        GENERATE(MenuPage::MATCH_SETUP, MenuPage::REPLAYS, MenuPage::TRAINING, MenuPage::SINGLE_PLAYER);
     CAPTURE(other);
     Menu elsewhere(other);
-    CHECK(elsewhere.apply(OpenTraining{}) == MenuRequest::NONE);
+    CHECK(elsewhere.apply(OpenSinglePlayer{}) == MenuRequest::NONE);
     CHECK(elsewhere.page() == other);
+}
+
+TEST_CASE("Training and Missions open from the Single player page only, under the Game tab, and back goes to it",
+          "[menu]") {
+    const auto [open, page] = GENERATE(std::pair(MenuAction{OpenTraining{}}, MenuPage::TRAINING),
+                                       std::pair(MenuAction{OpenMissions{}}, MenuPage::MISSIONS));
+    CAPTURE(page);
+    Menu menu(MenuPage::SINGLE_PLAYER);
+    CHECK(menu.apply(open) == MenuRequest::NONE);
+    CHECK(menu.page() == page);
+    CHECK(tab_of(page) == MenuTab::GAME);
+    CHECK(std::ranges::count(sections_of(MenuTab::GAME), page) == 0);
+    CHECK(menu.apply(NextSection{}) == MenuRequest::NONE);
+    CHECK(menu.page() == page);
+    CHECK(menu.apply(GoBack{}) == MenuRequest::NONE);
+    CHECK(menu.page() == MenuPage::SINGLE_PLAYER);
+
+    for (const MenuPage other : {MenuPage::GAME, MenuPage::REPLAYS, MenuPage::TRAINING, MenuPage::MISSIONS}) {
+        CAPTURE(other);
+        Menu elsewhere(other);
+        CHECK(elsewhere.apply(open) == MenuRequest::NONE);
+        CHECK(elsewhere.page() == other);
+    }
 }
 
 TEST_CASE("Host a game opens from the WormNET page and the lobby from it, and back goes the way they opened",
