@@ -21,11 +21,8 @@ using wh::assets::TeamFile;
 using wh::assets::TeamUnlock;
 using wh::game::count_mission;
 using wh::game::count_training;
-using wh::game::lesson_open;
 using wh::game::LessonEnd;
-using wh::game::mission_open;
 using wh::game::mission_won;
-using wh::game::next_mission;
 using wh::sim::EndState;
 using wh::sim::TeamResults;
 using wh::sim::WormResults;
@@ -348,55 +345,4 @@ TEST_CASE("the sixth training event gives gold at any longer time, and no unlock
     // A round of no whole second is no longer than none.
     TeamFile none = one_team();
     CHECK_FALSE(count_training(none, 0, 16, timed(EndState::ROUND_OVER, 0)).best);
-}
-
-TEST_CASE("missions open as they are won, as far as basic training reaches", "[lesson-results]") {
-    Team team;
-    CHECK(next_mission(team) == 0);
-    CHECK_FALSE(mission_open(team, 0));
-
-    team.training_medals.front() = 1;
-    CHECK(mission_open(team, 0));
-    CHECK_FALSE(mission_open(team, 1));
-    CHECK_FALSE(mission_open(team, -1));
-
-    for (std::size_t mission = 0; mission < 20; ++mission) {
-        team.missions.at(mission).medal = Medal::BRONZE;
-    }
-
-    CHECK(next_mission(team) == 20);
-    CHECK(mission_open(team, 11));
-    CHECK_FALSE(mission_open(team, 12));
-    team.training_medals.front() = 2;
-    CHECK(mission_open(team, 20));
-    CHECK_FALSE(mission_open(team, 21));
-
-    team.training_medals.front() = 3;
-    for (std::size_t mission = 0; mission < 32; ++mission) {
-        team.missions.at(mission).medal = Medal::GOLD;
-    }
-
-    CHECK(next_mission(team) == 32);
-    CHECK(mission_open(team, 32));
-    CHECK_FALSE(mission_open(team, 33));
-}
-
-TEST_CASE("basic training opens a part at a time, and the events are always open", "[lesson-results]") {
-    Team team;
-    CHECK(lesson_open(team, 1));
-    CHECK(lesson_open(team, 3));
-    CHECK_FALSE(lesson_open(team, 4));
-    CHECK(lesson_open(team, 11));
-    CHECK(lesson_open(team, 16));
-
-    team.training_medals.front() = 1;
-    CHECK(lesson_open(team, 6));
-    CHECK_FALSE(lesson_open(team, 7));
-    team.training_medals.front() = 2;
-    CHECK(lesson_open(team, 9));
-    team.training_medals.front() = 3;
-    CHECK(lesson_open(team, 9));
-    team.training_medals.front() = -1;
-    CHECK(lesson_open(team, 3));
-    CHECK_FALSE(lesson_open(team, 4));
 }

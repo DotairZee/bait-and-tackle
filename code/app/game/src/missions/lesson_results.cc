@@ -23,10 +23,6 @@ using sim::EndState;
 constexpr std::uint8_t MOST_FAILED_ATTEMPTS = 0x7F;
 // Won after this many failed attempts at most, a mission gives silver.
 constexpr std::uint8_t SILVER_ATTEMPTS = 3;
-// The missions each part of basic training opens, from mission 0.
-constexpr std::int32_t MISSIONS_A_STAGE = 11;
-// The lessons of each part of basic training.
-constexpr std::int32_t LESSONS_A_STAGE = 3;
 // The milliseconds of a training event's second.
 constexpr std::int32_t MS_A_SECOND = 1000;
 
@@ -130,8 +126,6 @@ bool fault(EndState state) {
 }
 
 bool not_ended(EndState state) { return state == EndState::PLAYING || state == EndState::QUIT; }
-
-std::int8_t basic_stage(const assets::Team& team) { return team.training_medals.front(); }
 
 }  // namespace
 
@@ -264,35 +258,6 @@ TrainingCounted count_training(assets::TeamFile& file, std::size_t place, std::i
     }
 
     return counted;
-}
-
-std::int32_t next_mission(const assets::Team& team) {
-    for (std::int32_t mission = 0; mission < LAST_MISSION; ++mission) {
-        if (team.missions.at(static_cast<std::size_t>(mission)).medal == Medal::NONE) {
-            return mission;
-        }
-    }
-
-    return LAST_MISSION;
-}
-
-bool mission_open(const assets::Team& team, std::int32_t mission) {
-    const std::int32_t stage = basic_stage(team);
-    if (mission < 0 || mission > next_mission(team) || stage * MISSIONS_A_STAGE < mission) {
-        return false;
-    }
-
-    return mission != 0 || stage != 0;
-}
-
-bool lesson_open(const assets::Team& team, std::int32_t file_number) {
-    if (file_number < 1 || file_number > LAST_BASIC_LESSON) {
-        return true;
-    }
-
-    // Each part of basic training starts where the one before it ended.
-    const std::int32_t parts = std::clamp<std::int32_t>(basic_stage(team), 0, LAST_BASIC_STAGE - 1) + 1;
-    return file_number <= parts * LESSONS_A_STAGE;
 }
 
 }  // namespace wh::game

@@ -687,9 +687,11 @@ gold and nothing is unlocked.
 
 The mission screen opens missions up to the first one without a medal, and
 basic training opens 11 missions a stage: a mission past the stage times
-11 does not start, and the first one waits for stage 1. WORMHEAD shows each
-training lesson as its own row and opens basic training a part at a time,
-three lessons a stage; WA.exe plays basic training as one run.
+11 does not start, and the first one waits for stage 1. WA.exe plays basic
+training as one run, from the part the team's stage reached. WORMHEAD shows
+each training lesson as its own row, and opens every lesson and every
+mission from the start. It still counts each medal, attempt, stage and
+unlock into the team as WA.exe does.
 
 WA.exe matches a team in the round's results to the match's team by its
 name; WORMHEAD takes the match's teams in order, which is the same unless

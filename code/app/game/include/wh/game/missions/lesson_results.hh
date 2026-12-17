@@ -98,18 +98,4 @@ struct TrainingCounted {
 [[nodiscard]] TrainingCounted count_training(assets::TeamFile& file, std::size_t place, std::int32_t file_number,
                                              const LessonEnd& end);
 
-// The first mission the team has no medal for, as the mission screen starts
-// on it: the missions up to it may be played. 32 once it has one for all of
-// the first 32.
-[[nodiscard]] std::int32_t next_mission(const assets::Team& team);
-
-// Whether the mission screen lets the team start `mission`: one up to its
-// next mission, within the 11 missions each part of basic training opens.
-[[nodiscard]] bool mission_open(const assets::Team& team, std::int32_t mission);
-
-// Whether the team may start the training lesson `file_number`. Basic
-// training runs from the first lesson of the part its stage reached, so the
-// lessons up to that part's last are open; the training events always are.
-[[nodiscard]] bool lesson_open(const assets::Team& team, std::int32_t file_number);
-
 }  // namespace wh::game

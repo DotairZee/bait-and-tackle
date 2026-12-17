@@ -847,14 +847,9 @@ void RunningApp::play_lesson(std::size_t row) {
         return;
     }
 
+    // Every lesson and mission is open from the start, where WA opens them
+    // as the team wins them.
     const game::Lesson& chosen = lessons_[row];
-    const bool open = mission ? game::mission_open(team->team, chosen.file_number)
-                              : game::lesson_open(team->team, chosen.file_number);
-    if (!open) {
-        refuse(mission ? "the team has yet to open it." : "the team has yet to pass the lessons before it.");
-        return;
-    }
-
     lesson_played_ = PlayedLesson{.lesson = chosen, .row = row, .place = team->place};
     load_match(
         [lesson = lessons_[row], player = team->team, place = team->place, seed = sdl::random_bits(),

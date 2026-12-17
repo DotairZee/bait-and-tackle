@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
 #include <utility>
@@ -58,11 +59,10 @@ Lesson lesson(MissionKind kind, std::int32_t file_number) {
             .winning_condition = 0};
 }
 
-// The words of a page's row: its status, and whether it is locked.
-std::pair<std::string, bool> row_status(const PageValues& values, std::size_t row) {
+// The tag of a page's row.
+std::string row_status(const PageValues& values, std::size_t row) {
     const auto& rows = std::get<PageRows>(values.at("rows"));
-    const PageFields& fields = rows.at(row);
-    return {std::get<std::string>(fields.at("status")), std::get<bool>(fields.at("locked"))};
+    return std::get<std::string>(rows.at(row).at("status"));
 }
 
 std::string progress(const LessonsShown& shown, std::size_t row) {
@@ -98,13 +98,11 @@ TEST_CASE("the Training and Missions pages list a row a lesson or mission, numbe
                                    PageFields{{"title", std::string("Basic Training")},
                                               {"number", std::string("1")},
                                               {"action", std::string("lesson:play:0")},
-                                              {"status", std::string()},
-                                              {"locked", false}},
+                                              {"status", std::string()}},
                                    PageFields{{"title", std::string("Shotgun")},
                                               {"number", std::string("2")},
                                               {"action", std::string("lesson:play:1")},
-                                              {"status", std::string()},
-                                              {"locked", false}},
+                                              {"status", std::string()}},
                                }});
     CHECK(values.at("listed") == wh::rmlui::PageValue{true});
     CHECK(values.at("team") == wh::rmlui::PageValue{std::string("Lessons")});
@@ -139,56 +137,44 @@ TEST_CASE("a lesson row's action names its row, and nothing else does", "[app]")
     CHECK_FALSE(lesson_chosen("replays:play:1"));
 }
 
-TEST_CASE("the Missions page tags each mission with the team's medal, or LOCKED, and says what opens it", "[app]") {
+TEST_CASE("the Missions page tags each mission with the team's medal, and every mission is open", "[app]") {
     const std::vector<Lesson> missions{lesson(MissionKind::MISSION, 0), lesson(MissionKind::MISSION, 1),
-                                       lesson(MissionKind::MISSION, 2), lesson(MissionKind::MISSION, 40)};
+                                       lesson(MissionKind::MISSION, 31), lesson(MissionKind::MISSION, 40)};
     Team team;
     const LessonsShown shown{.has_game = true, .lessons = missions, .team_name = "Campaign", .team = &team};
 
-    // Before basic training's first part, even the first mission is locked.
-    CHECK(row_status(lessons_values(shown), 0) == std::pair<std::string, bool>("LOCKED", true));
-    CHECK(progress(shown, 0) == "Pass the first part of basic training, lessons 1 to 3, to play the missions.");
-    CHECK(action(shown, 0).empty());
-    CHECK(progress(shown, 1) == "Win the missions before it to play this one.");
+    // Before any basic training, every mission can be played: WA would open
+    // them one at a time.
+    for (std::size_t row = 0; row < missions.size(); ++row) {
+        CHECK(row_status(lessons_values(shown), row).empty());
+        CHECK(action(shown, row) == std::format("lesson:play:{}", row));
+    }
 
-    team.training_medals.front() = 1;
+    CHECK(progress(shown, 2) == "Not won yet.");
+
     team.missions.at(0).medal = Medal::SILVER;
     team.missions.at(1).failed_attempts = 2;
     const PageValues values = lessons_values(shown);
-    CHECK(row_status(values, 0) == std::pair<std::string, bool>("SILVER", false));
-    CHECK(row_status(values, 1) == std::pair<std::string, bool>("", false));
-    CHECK(row_status(values, 2) == std::pair<std::string, bool>("LOCKED", true));
+    CHECK(row_status(values, 0) == "SILVER");
+    CHECK(row_status(values, 1).empty());
     CHECK(progress(shown, 0) == "Won, with a Silver medal.");
     CHECK(progress(shown, 1) == "Not won yet: 2 failed attempts.");
-    CHECK(action(shown, 1) == "lesson:play:1");
     team.missions.at(1).failed_attempts = 1;
     CHECK(progress(shown, 1) == "Not won yet: 1 failed attempt.");
-    team.missions.at(1).failed_attempts = 0;
-    CHECK(progress(shown, 1) == "Not won yet.");
-
-    // Won as far as basic training's first part opens them, the next waits
-    // for its second part.
-    for (std::size_t mission = 0; mission < 12; ++mission) {
-        team.missions.at(mission).medal = Medal::GOLD;
-    }
-
-    const std::vector<Lesson> twelfth{lesson(MissionKind::MISSION, 12)};
-    const LessonsShown later{.has_game = true, .lessons = twelfth, .team_name = "Campaign", .team = &team};
-    CHECK(progress(later, 0) == "Pass more of basic training under Training to play this one.");
-    // A file past the team's missions is never locked, and tells nothing.
-    CHECK(row_status(lessons_values(shown), 3) == std::pair<std::string, bool>("", false));
+    // A file past the team's missions tells nothing.
     CHECK(progress(shown, 3).empty());
 }
 
-TEST_CASE("the Training page locks basic training a part at a time, and shows an event's best time", "[app]") {
-    const std::vector<Lesson> lessons{lesson(MissionKind::TRAINING, 1), lesson(MissionKind::TRAINING, 4),
+TEST_CASE("the Training page opens all of basic training, and shows an event's best time", "[app]") {
+    const std::vector<Lesson> lessons{lesson(MissionKind::TRAINING, 1), lesson(MissionKind::TRAINING, 9),
                                       lesson(MissionKind::TRAINING, 11), lesson(MissionKind::TRAINING, 10)};
     Team team;
     const LessonsShown shown{.has_game = true, .lessons = lessons, .team_name = "Lessons", .team = &team};
-    CHECK(row_status(lessons_values(shown), 0) == std::pair<std::string, bool>("", false));
-    CHECK(row_status(lessons_values(shown), 1) == std::pair<std::string, bool>("LOCKED", true));
+    CHECK(row_status(lessons_values(shown), 0).empty());
+    CHECK(row_status(lessons_values(shown), 1).empty());
+    CHECK(action(shown, 1) == "lesson:play:1");
     CHECK(progress(shown, 0) == "Basic training: 0 of 3 parts passed.");
-    CHECK(progress(shown, 1) == "Pass the lessons before it to play this one.");
+    CHECK(progress(shown, 1) == "Basic training: 0 of 3 parts passed.");
     CHECK(progress(shown, 2) == "No time yet: the longer you last, the better the medal.");
     CHECK(progress(shown, 3).empty());
 
@@ -197,7 +183,7 @@ TEST_CASE("the Training page locks basic training a part at a time, and shows an
     CHECK(progress(shown, 0) == "Basic training is passed.");
     CHECK(progress(shown, 2) == "Best time: 120 seconds.");
     team.training_medals.at(1) = 1;
-    CHECK(row_status(lessons_values(shown), 2) == std::pair<std::string, bool>("BRONZE", false));
+    CHECK(row_status(lessons_values(shown), 2) == "BRONZE");
     CHECK(progress(shown, 2) == "Best time: 120 seconds, for a Bronze medal.");
 }
 
@@ -237,7 +223,7 @@ TEST_CASE("after a training lesson, the toast says passed or the time, and what 
     passed.unlocked = TeamUnlock::BLOOD;
     words = training_result_words("Lesson", 9, passed);
     REQUIRE(words.has_value());
-    CHECK(words.value().reason == "Basic training is passed: the missions are open. Unlocked the Blood option.");
+    CHECK(words.value().reason == "Basic training is passed. Unlocked the Blood option.");
 
     TrainingCounted missed;
     missed.counted = true;

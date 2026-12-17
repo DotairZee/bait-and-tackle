@@ -42,8 +42,8 @@ struct LessonsShown {
 
 // The page's values: `rows`, a row a lesson with its `title`, `number`, "1"
 // for the first row, the `action` that plays it, its `status`, the team's
-// medal for it or LOCKED, and `locked`, whether the team may not start it
-// yet (game::mission_open, game::lesson_open); `listed`, whether there
+// medal for it, every lesson and mission open from the start, where WA opens
+// them as the team wins them; `listed`, whether there
 // is a row; `no_game`, whether the game's folder is to be set first; `empty`,
 // whether the folder has no lesson; `team`, the team that plays one, and
 // `no_team`, whether there is none to play; `lit`, which the lit row's
@@ -53,8 +53,8 @@ struct LessonsShown {
 
 // The card's values for row `row`: `card`, whether it shows a lesson;
 // `card_title` and `card_briefing`, the lesson's; `card_progress`, what the
-// team has of it, or what opens it; `card_action`, the action that plays it,
-// empty without a team or while it is locked. Without such a row, no card.
+// team has of it; `card_action`, the action that plays it, empty without a
+// team. Without such a row, no card.
 [[nodiscard]] rmlui::PageValues lesson_card_values(const LessonsShown& shown, std::optional<std::size_t> row);
 
 // The id of the page's row `row`, counted from 0 from the top.

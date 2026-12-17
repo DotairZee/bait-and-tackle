@@ -1389,15 +1389,6 @@ wh::assets::TeamFile saved_team_file(const GameWithRecordings& game) {
     return wh::assets::read_team_file(folder.read("User\\Teams\\WG.WGT").value()).value().file;
 }
 
-// The first saved team through the first part of basic training, which opens
-// the first mission.
-void pass_first_training(const GameWithRecordings& game) {
-    wh::assets::TeamFile file = saved_team_file(game);
-    file.teams.front().training_medals.front() = 1;
-    const wh::filesystem::GameFolder folder(game.game.folder().root());
-    REQUIRE(folder.write("User\\Teams\\WG.WGT", wh::assets::write_team_file(file).value()));
-}
-
 void install_training_lesson(const GameWithRecordings& game) {
     install_lesson(game, wh::assets::MissionKind::TRAINING);
 }
@@ -1449,7 +1440,6 @@ TEST_CASE("the Single player page's Missions row lists the missions, and Enter p
     install_lesson(game, wh::assets::MissionKind::MISSION, 0);
     install_lesson(game, wh::assets::MissionKind::MISSION, 1);
     save_teams(game, {"Campaign"});
-    pass_first_training(game);
     REQUIRE(wh::game::list_lessons(game.game.folder().root(), wh::assets::MissionKind::MISSION).size() == 2);
     App app = hidden_app(game.settings());
     REQUIRE(app.draw().has_value());
@@ -1464,23 +1454,14 @@ TEST_CASE("the Single player page's Missions row lists the missions, and Enter p
     app.handle_events();
     REQUIRE(std::get<MenuScreen>(AppAccess::screen(app)).page() == MenuPage::MISSIONS);
     REQUIRE(app.draw().has_value());
-    // The first mission is open, the second locked until the first is won.
+    // Both missions are open, though the team has passed no basic training
+    // and won no mission.
     const auto first = shown_words(AppAccess::ui(app), "menu", "lesson-0");
     REQUIRE(first.has_value());
     CHECK_FALSE(first.value().contains("LOCKED"));
     const auto second = shown_words(AppAccess::ui(app), "menu", "lesson-1");
     REQUIRE(second.has_value());
-    CHECK(second.value().contains("LOCKED"));
-
-    // Enter on the locked one doesn't play it, and a toast says why.
-    press(SDL_SCANCODE_DOWN, SDLK_DOWN);
-    app.handle_events();
-    REQUIRE(app.draw().has_value());
-    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
-    app.handle_events();
-    AppAccess::finish_loading(app);
-    REQUIRE(std::holds_alternative<MenuScreen>(AppAccess::screen(app)));
-    CHECK(AppAccess::toast(app).shown());
+    CHECK_FALSE(second.value().contains("LOCKED"));
 
     // Escape goes back to Single player, and in again the first mission is
     // lit; Enter plays it as the saved team.
@@ -1510,7 +1491,7 @@ TEST_CASE("the Single player page's Missions row lists the missions, and Enter p
     const wh::assets::TeamFile saved = saved_team_file(game);
     CHECK(saved.teams.front().missions.at(0).failed_attempts == 1);
     CHECK(saved.teams.front().missions.at(0).medal == wh::assets::Medal::NONE);
-    CHECK(saved.teams.front().training_medals.front() == 1);
+    CHECK(saved.teams.front().training_medals.front() == 0);
     CHECK(saved.missions_won == 0);
 }
 

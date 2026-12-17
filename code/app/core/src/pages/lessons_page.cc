@@ -44,18 +44,6 @@ std::size_t event_slot(const game::Lesson& lesson) {
     return static_cast<std::size_t>(lesson.file_number - (game::FIRST_TRAINING_EVENT - 1));
 }
 
-bool locked(const LessonsShown& shown, const game::Lesson& lesson) {
-    if (shown.team == nullptr) {
-        return false;
-    }
-
-    if (is_mission(lesson)) {
-        return !game::mission_open(*shown.team, lesson.file_number);
-    }
-
-    return lesson.kind == assets::MissionKind::TRAINING && !game::lesson_open(*shown.team, lesson.file_number);
-}
-
 // The team's medal for the lesson.
 assets::Medal medal_of(const LessonsShown& shown, const game::Lesson& lesson) {
     if (shown.team == nullptr) {
@@ -88,10 +76,6 @@ std::string_view medal_word(assets::Medal medal) {
 }
 
 std::string row_status(const LessonsShown& shown, const game::Lesson& lesson) {
-    if (locked(shown, lesson)) {
-        return "LOCKED";
-    }
-
     std::string word(medal_word(medal_of(shown, lesson)));
     std::ranges::transform(word, word.begin(), [](char letter) {
         return letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter;
@@ -99,7 +83,7 @@ std::string row_status(const LessonsShown& shown, const game::Lesson& lesson) {
     return word;
 }
 
-// What the team has of the lesson, or what opens it.
+// What the team has of the lesson.
 std::string progress(const LessonsShown& shown, const game::Lesson& lesson) {
     if (shown.team == nullptr) {
         return {};
@@ -108,15 +92,6 @@ std::string progress(const LessonsShown& shown, const game::Lesson& lesson) {
     const assets::Team& team = *shown.team;
     const std::int8_t stage = team.training_medals.front();
     if (is_mission(lesson)) {
-        if (lesson.file_number > game::next_mission(team)) {
-            return "Win the missions before it to play this one.";
-        }
-
-        if (locked(shown, lesson)) {
-            return stage <= 0 ? "Pass the first part of basic training, lessons 1 to 3, to play the missions."
-                              : "Pass more of basic training under Training to play this one.";
-        }
-
         const assets::TeamMission& entry = team.missions.at(static_cast<std::size_t>(lesson.file_number));
         if (entry.medal != assets::Medal::NONE) {
             return std::format("Won, with a {} medal.", medal_word(entry.medal));
@@ -128,10 +103,6 @@ std::string progress(const LessonsShown& shown, const game::Lesson& lesson) {
     }
 
     if (is_basic(lesson)) {
-        if (locked(shown, lesson)) {
-            return "Pass the lessons before it to play this one.";
-        }
-
         return stage >= game::LAST_BASIC_STAGE ? std::string("Basic training is passed.")
                                                : std::format("Basic training: {} of {} parts passed.",
                                                              std::max<std::int32_t>(stage, 0), game::LAST_BASIC_STAGE);
@@ -210,7 +181,7 @@ std::optional<Toast::Words> training_result_words(std::string_view title, std::i
         const std::string stage =
             *counted.stage < game::LAST_BASIC_STAGE
                 ? std::format("Basic training: {} of {} parts passed.", *counted.stage, game::LAST_BASIC_STAGE)
-                : std::string("Basic training is passed: the missions are open.");
+                : std::string("Basic training is passed.");
         gained = gained.empty() ? stage : std::format("{} {}", stage, gained);
     }
 
@@ -234,8 +205,7 @@ rmlui::PageValues lessons_values(const LessonsShown& shown) {
         rows.push_back({{"title", lesson.title},
                         {"number", std::format("{}", row + 1)},
                         {"action", play_action(row)},
-                        {"status", row_status(shown, lesson)},
-                        {"locked", locked(shown, lesson)}});
+                        {"status", row_status(shown, lesson)}});
     }
 
     rmlui::PageValues values{
@@ -258,7 +228,7 @@ rmlui::PageValues lesson_card_values(const LessonsShown& shown, std::optional<st
     }
 
     const game::Lesson& lesson = shown.lessons[*row];
-    const bool playable = !shown.team_name.empty() && !locked(shown, lesson);
+    const bool playable = !shown.team_name.empty();
     return {{"card", true},
             {"card_title", lesson.title},
             {"card_briefing", lesson.briefing},
