@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The bindings a new player starts with: WA.exe's keys first, a game
-// controller after them.
+// The bindings a new player starts with: WA.exe's keys first, then W, A, S
+// and D for walking and aiming, then a game controller.
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/controls/profile/wa_bindings.hh>
 
@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <utility>
 #include <vector>
@@ -17,7 +18,34 @@
 using namespace wh::controls;
 using wh::controls::testing::InputMatch;
 
-TEST_CASE("the defaults keep WA.exe's keys first, in its order, for every action") {
+namespace {
+
+// The key each walking and aiming action has after WA.exe's; none for any
+// other action.
+std::vector<Trigger> added_keys(Action action) {
+    switch (action) {
+    case Action::WALK_LEFT:
+    case Action::DIRECTION_LEFT:
+    case Action::SHAPE_PREVIOUS:
+        return {{Key::A}};
+    case Action::WALK_RIGHT:
+    case Action::DIRECTION_RIGHT:
+    case Action::SHAPE_NEXT:
+        return {{Key::D}};
+    case Action::AIM_UP:
+        return {{Key::W}};
+    case Action::AIM_DOWN:
+        return {{Key::S}};
+    case Action::AIM_HOLD:
+        return {{Key::W}, {Key::S}};
+    default:
+        return {};
+    }
+}
+
+}  // namespace
+
+TEST_CASE("the defaults keep WA.exe's keys first, in its order, for every action, W, A, S and D after them") {
     const BindingSet defaults = default_bindings();
     const BindingSet wa = wa_bindings();
 
@@ -28,10 +56,37 @@ TEST_CASE("the defaults keep WA.exe's keys first, in its order, for every action
         REQUIRE(all.size() >= keys.size());
         CHECK(std::ranges::equal(all.first(keys.size()), keys));
 
-        // What follows is the mouse's and the gamepad's.
-        CHECK(std::ranges::none_of(all.subspan(keys.size()),
-                                   [](const Trigger& trigger) { return trigger.control.is_key(); }));
+        // What follows is W, A, S and D, then the mouse's and the gamepad's.
+        std::vector<Trigger> added_keys_found;
+        std::ranges::copy_if(all.subspan(keys.size()), std::back_inserter(added_keys_found),
+                             [](const Trigger& trigger) { return trigger.control.is_key(); });
+        CHECK(added_keys_found == added_keys(action));
     }
+}
+
+TEST_CASE("W, A, S and D walk and aim the turn's worm as the arrow keys do") {
+    InputMatch match;
+    match.input = MatchInput(ActionReader(EdgeModel::WA, default_bindings()));
+    match.start_turn();
+    static_cast<void>(match.devices.apply(KeyEvent{.key = Key::A, .down = true}));
+    CHECK(match.produce_ids() == std::vector{wh::sim::MessageId::WALK_LEFT});
+    static_cast<void>(match.devices.apply(KeyEvent{.key = Key::A, .down = false}));
+    static_cast<void>(match.devices.apply(KeyEvent{.key = Key::D, .down = true}));
+    CHECK(match.produce_ids() == std::vector{wh::sim::MessageId::WALK_RIGHT});
+    static_cast<void>(match.devices.apply(KeyEvent{.key = Key::D, .down = false}));
+
+    Devices devices;
+    devices.set_window({.shortcuts = false});
+    ActionReader reader(EdgeModel::WA, default_bindings());
+    static_cast<void>(devices.apply(KeyEvent{.key = Key::W, .down = true}));
+    CHECK(reader.held(devices, Action::AIM_UP));
+    CHECK(reader.held(devices, Action::AIM_HOLD));
+    static_cast<void>(devices.apply(KeyEvent{.key = Key::W, .down = false}));
+    static_cast<void>(devices.apply(KeyEvent{.key = Key::S, .down = true}));
+    CHECK(reader.held(devices, Action::AIM_DOWN));
+    CHECK(reader.held(devices, Action::AIM_HOLD));
+    // S is WA.exe's frame step too, which only a replay reads.
+    CHECK(reader.held(devices, Action::FRAME_STEP));
 }
 
 TEST_CASE("a gamepad's buttons, sticks and triggers drive the actions") {

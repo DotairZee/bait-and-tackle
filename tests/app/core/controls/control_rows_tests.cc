@@ -63,7 +63,7 @@ std::vector<Control> controls_of(const BindingSet& set, Action action) {
 
 TEST_CASE("the controls rows show the default keys and buttons", "[app]") {
     const BindingSet set = wh::controls::default_bindings();
-    CHECK(row_text(set, row_named("Walk left"), ControlDevice::KEYBOARD) == "Left");
+    CHECK(row_text(set, row_named("Walk left"), ControlDevice::KEYBOARD) == "Left / A");
     CHECK(row_text(set, row_named("Walk left"), ControlDevice::GAMEPAD) == "D-pad left / Left stick left");
     CHECK(row_text(set, row_named("Aim up"), ControlDevice::GAMEPAD) == "Left stick up");
     CHECK(row_text(set, row_named("Jump"), ControlDevice::KEYBOARD) == "Enter / Keypad Enter");
@@ -204,8 +204,9 @@ TEST_CASE("the aim's hold follows the aim's rows, the keys first", "[app]") {
     BindingSet set = wh::controls::default_bindings();
     REQUIRE(bind_row(set, row_named("Aim up"), ControlDevice::KEYBOARD, Key::W));
     REQUIRE(bind_row(set, row_named("Aim down"), ControlDevice::GAMEPAD, GamepadButton::DPAD_DOWN));
-    CHECK(controls_of(set, Action::AIM_HOLD) ==
-          std::vector<Control>{Key::W, Key::DOWN, Control::axis(GamepadAxis::LEFT_Y, false), GamepadButton::DPAD_DOWN});
+    CHECK(controls_of(set, Action::AIM_HOLD) == std::vector<Control>{Key::W, Key::DOWN, Key::S,
+                                                                     Control::axis(GamepadAxis::LEFT_Y, false),
+                                                                     GamepadButton::DPAD_DOWN});
 }
 
 TEST_CASE("a controls row refuses what it may not take, changing nothing", "[app]") {
@@ -277,11 +278,11 @@ TEST_CASE("the view's row takes a whole stick off the other rows, and a stick's 
     REQUIRE(bind_row(set, view, ControlDevice::GAMEPAD, Control::axis(GamepadAxis::LEFT_Y, true)));
     CHECK(controls_of(set, Action::MOVE_VIEW) == std::vector<Control>{Control::axis(GamepadAxis::LEFT_X, true)});
     CHECK(row_text(set, view, ControlDevice::GAMEPAD) == "Left stick");
-    CHECK(controls_of(set, Action::WALK_LEFT) == std::vector<Control>{Key::LEFT, GamepadButton::DPAD_LEFT});
-    CHECK(controls_of(set, Action::AIM_UP) == std::vector<Control>{Key::UP});
+    CHECK(controls_of(set, Action::WALK_LEFT) == std::vector<Control>{Key::LEFT, Key::A, GamepadButton::DPAD_LEFT});
+    CHECK(controls_of(set, Action::AIM_UP) == std::vector<Control>{Key::UP, Key::W});
     // The panel's rows give it up too.
     CHECK(controls_of(set, Action::PANEL_LEFT) == std::vector<Control>{GamepadButton::DPAD_LEFT});
-    CHECK(controls_of(set, Action::AIM_HOLD) == std::vector<Control>{Key::UP, Key::DOWN});
+    CHECK(controls_of(set, Action::AIM_HOLD) == std::vector<Control>{Key::UP, Key::W, Key::DOWN, Key::S});
 
     // The right stick's way up for the aim, which no view has now.
     REQUIRE(bind_row(set, row_named("Aim up"), ControlDevice::GAMEPAD, Control::axis(GamepadAxis::RIGHT_Y, false)));

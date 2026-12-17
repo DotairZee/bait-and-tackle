@@ -5356,18 +5356,18 @@ TEST_CASE("a Controls row pressed takes the next key pressed, kept and saved, an
     key(SDL_SCANCODE_RETURN, SDLK_RETURN);
     key(SDL_SCANCODE_F1, SDLK_F1);
     CHECK(app.settings() == before);
-    key(SDL_SCANCODE_A, SDLK_A);
+    key(SDL_SCANCODE_J, SDLK_J);
     CHECK(walk_left(app) ==
-          std::vector<wh::controls::Control>{Key::A, GamepadButton::DPAD_LEFT,
+          std::vector<wh::controls::Control>{Key::J, GamepadButton::DPAD_LEFT,
                                              wh::controls::Control::axis(GamepadAxis::LEFT_X, false)});
     CHECK(app.take_settings_changed());
 
     // Answered, the keys are the page's again: Down lights the next row.
     key(SDL_SCANCODE_DOWN, SDLK_DOWN);
     key(SDL_SCANCODE_RETURN, SDLK_RETURN);
-    key(SDL_SCANCODE_D, SDLK_D);
+    key(SDL_SCANCODE_L, SDLK_L);
     CHECK(app.settings().controls.bindings.triggers(wh::controls::Action::WALK_RIGHT).front().control ==
-          wh::controls::Control(Key::D));
+          wh::controls::Control(Key::L));
 
     // A left click leaves it as it was too, as the left button stays Pick
     // and aim at's: G, which no action holds, is no answer after it.
@@ -5377,7 +5377,7 @@ TEST_CASE("a Controls row pressed takes the next key pressed, kept and saved, an
     app.handle_events();
     key(SDL_SCANCODE_G, SDLK_G);
     const wh::controls::BindingSet& bindings = app.settings().controls.bindings;
-    CHECK(bindings.triggers(wh::controls::Action::WALK_RIGHT).front().control == wh::controls::Control(Key::D));
+    CHECK(bindings.triggers(wh::controls::Action::WALK_RIGHT).front().control == wh::controls::Control(Key::L));
     CHECK(bindings.triggers(wh::controls::Action::POINTER_PRIMARY).front().control ==
           wh::controls::Control(MouseButton::LEFT));
 }
@@ -5428,13 +5428,13 @@ TEST_CASE("a Controls row's gamepad column takes the next button or trigger, and
     app.handle_events();
     CHECK(menu_of(app).page() == MenuPage::SETTINGS_CONTROLS);
     const wh::controls::Control right_trigger = wh::controls::Control::axis(GamepadAxis::RIGHT_TRIGGER, true);
-    CHECK(walk_left(app) == std::vector<wh::controls::Control>{Key::LEFT, right_trigger});
+    CHECK(walk_left(app) == std::vector<wh::controls::Control>{Key::LEFT, Key::A, right_trigger});
     CHECK(app.settings().controls.bindings.triggers(wh::controls::Action::ZOOM_IN).empty());
 
     // Asked again, the next button takes it, off Jump's.
     button(SDL_GAMEPAD_BUTTON_SOUTH);
     button(SDL_GAMEPAD_BUTTON_EAST);
-    CHECK(walk_left(app) == std::vector<wh::controls::Control>{Key::LEFT, GamepadButton::EAST});
+    CHECK(walk_left(app) == std::vector<wh::controls::Control>{Key::LEFT, Key::A, GamepadButton::EAST});
     for (const wh::controls::Trigger& trigger : app.settings().controls.bindings.triggers(wh::controls::Action::JUMP)) {
         CHECK(trigger.control != wh::controls::Control(GamepadButton::EAST));
     }

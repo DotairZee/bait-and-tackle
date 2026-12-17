@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The bindings a new player starts with: WA.exe's keys (wa_bindings.hh), and a
-// game controller's buttons and sticks after them, by position (SOUTH is the
-// bottom face button whatever its label: Xbox's A, PlayStation's cross).
+// The bindings a new player starts with: WA.exe's keys (wa_bindings.hh), with
+// W, A, S and D walking and aiming as the arrows do, and a game controller's
+// buttons and sticks after them, by position (SOUTH is the bottom face button
+// whatever its label: Xbox's A, PlayStation's cross).
 //
 // The pointer's buttons are the mouse's own, as in WA.exe, then the
 // gamepad's: the right shoulder is the left button, which picks from the

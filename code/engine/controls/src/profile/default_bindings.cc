@@ -25,6 +25,12 @@ BindingSet default_bindings() {
     const Control stick_up = Control::axis(GamepadAxis::LEFT_Y, false);
     const Control stick_down = Control::axis(GamepadAxis::LEFT_Y, true);
 
+    // W, A, S and D walk and aim beside the arrows. S stays WA's frame step
+    // too, which only a replay reads, as nothing walks or aims there.
+    add({Action::WALK_LEFT, Action::DIRECTION_LEFT, Action::SHAPE_PREVIOUS}, {Key::A});
+    add({Action::WALK_RIGHT, Action::DIRECTION_RIGHT, Action::SHAPE_NEXT}, {Key::D});
+    add({Action::AIM_UP, Action::AIM_HOLD}, {Key::W});
+    add({Action::AIM_DOWN, Action::AIM_HOLD}, {Key::S});
     add({Action::WALK_LEFT, Action::DIRECTION_LEFT, Action::SHAPE_PREVIOUS}, {GamepadButton::DPAD_LEFT, stick_left});
     add({Action::WALK_RIGHT, Action::DIRECTION_RIGHT, Action::SHAPE_NEXT}, {GamepadButton::DPAD_RIGHT, stick_right});
     add({Action::AIM_UP, Action::AIM_HOLD}, {stick_up});
