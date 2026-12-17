@@ -257,6 +257,13 @@ void report() {
     }
 }
 
+// A report asked for while nothing crashed (report_crash), on a thread of
+// its own.
+DWORD WINAPI report_now(void* /*unused*/) {
+    report();
+    return 0;
+}
+
 DWORD WINAPI reporter(void* /*unused*/) {
     Watch& watch = the_watch();
     WaitForSingleObject(watch.wake, INFINITE);
@@ -496,7 +503,17 @@ void report_crash(const char* what) {
     Watch& watch = the_watch();
     watch.pointers = nullptr;
     watch.what = what;
-    report();
+    // The minidump of a process can hang on the thread that asks for it, so
+    // another thread writes the report while this one waits, as for a crash.
+    // The reporter's thread is kept for a crash.
+    const HANDLE thread = CreateThread(nullptr, REPORTER_STACK_BYTES, report_now, nullptr, 0, nullptr);
+    if (thread == nullptr) {
+        report();
+        return;
+    }
+
+    WaitForSingleObject(thread, MOST_REPORT_MS);
+    CloseHandle(thread);
 }
 
 }  // namespace wh::windows
