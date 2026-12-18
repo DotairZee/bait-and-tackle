@@ -156,6 +156,8 @@ void hit_by_push(OilDrum& drum, const Message& message) {
 
 }  // namespace
 
+void swallow_oil_drum(OilDrum& drum, MatchDelivery& delivery) { destroy_drum(drum, delivery); }
+
 ObjectId construct_oil_drum(MatchState& match, ObjectId owner, Fixed x, Fixed y, bool settle) {
     OilDrum drum{};
     drum.entity.block = new_entity_block(match, Layer::OIL_DRUMS, DRUM_SHAPE);

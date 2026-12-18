@@ -52,6 +52,10 @@ constexpr std::int32_t STICKY_BLAST = 45;
 // bounces off worms as low as a grenade thrown on the low bounce.
 constexpr std::int32_t BOOMERANG_FLIGHT_MS = 10000;
 constexpr std::int32_t BOOMERANG_BOUNCE_PERCENT = 30;
+// The Black Hole Grenade's container is heavy, falling half as fast again as
+// the Grenade, and opens where it rests, or where it is after ten seconds.
+constexpr std::int32_t BLACK_HOLE_GRAVITY_PERCENT = 150;
+constexpr std::int32_t BLACK_HOLE_OPENS_MS = 10000;
 
 const WeaponDef& wa_weapon(const std::array<WeaponDef, WEAPON_COUNT>& wa, Weapon kind) {
     return wa[ids::weapon_index(kind)];
@@ -153,6 +157,25 @@ WeaponDef boomerang(const WeaponDef& grenade) {
     return weapon;
 }
 
+// The Black Hole Grenade (Worms 3, Worms 4): a heavy container, thrown as the
+// Grenade is, opens a vortex where it comes to rest. For three turns the
+// vortex pulls in the worms, mines and oil drums in its reach, which grows
+// each turn, and swallows them (weapons/black_hole.hh). It looks like WA's
+// Grenade until it has art of its own.
+WeaponDef black_hole_grenade(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& container = launch.shots.first_shot;
+        container.flight = Flight::BLACK_HOLE;
+        container.detonation = Detonation::NONE;
+        container.explosion_size = 0;
+        container.gravity_percent = container.gravity_percent * BLACK_HOLE_GRAVITY_PERCENT / 100;
+        container.fuse_ms = BLACK_HOLE_OPENS_MS;
+        container.fuse_shown_ms = 0;
+    });
+    return weapon;
+}
+
 }  // namespace
 
 void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa) {
@@ -165,6 +188,7 @@ void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std
     weapons[ids::bt_weapon_index(Weapon::BOOMERANG)] = boomerang(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::STICKY_GRENADE)] = sticky_grenade(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::BUFFALO_OF_LIES)] = buffalo_of_lies(wa_weapon(wa, Weapon::SHEEP));
+    weapons[ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)] = black_hole_grenade(wa_weapon(wa, Weapon::GRENADE));
 }
 
 }  // namespace wh::sim::setup::weapon_defaults

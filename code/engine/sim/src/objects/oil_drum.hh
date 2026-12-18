@@ -15,4 +15,8 @@ namespace wh::sim {
 // handle.
 ObjectId construct_oil_drum(MatchState& match, ObjectId owner, math::Fixed x, math::Fixed y, bool settle);
 
+// The drum leaves the match without a blast: Bait & Tackle's Black Hole
+// Grenade swallows it.
+void swallow_oil_drum(OilDrum& drum, MatchDelivery& delivery);
+
 }  // namespace wh::sim

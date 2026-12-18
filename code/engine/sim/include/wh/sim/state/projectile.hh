@@ -57,12 +57,20 @@ enum class Flight : std::int32_t {
     // The Boomerang on its way back: it turns toward its worm as a homing shot
     // turns toward its target, and its worm catches it.
     BOOMERANG_BACK = 8,
+    // Bait & Tackle's own, never in a WA match: the Black Hole Grenade's
+    // container, which flies as a ballistic shot and opens where it comes to
+    // rest (BLACK_HOLE_OPEN).
+    BLACK_HOLE = 9,
+    // The open vortex, which stays for three turns. It keeps the turn it
+    // opened in in its block's dig_time, the turn its pull last began in in
+    // heading, and the frames left of that pull in dig_frames.
+    BLACK_HOLE_OPEN = 10,
 };
 
 // A shot that flies, bounces and rolls, as WA's grenades do.
 [[nodiscard]] constexpr bool flies_ballistic(Flight flight) {
     return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY ||
-           flight == Flight::BOOMERANG;
+           flight == Flight::BOOMERANG || flight == Flight::BLACK_HOLE;
 }
 
 // The Boomerang, on its way out or back.

@@ -10,6 +10,7 @@
 #include <match/send.hh>
 #include <objects/fire.hh>
 #include <teams/team_records.hh>
+#include <weapons/black_hole.hh>
 #include <weapons/homing_shot.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/traits.hh>
@@ -575,6 +576,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::UNKNOWN_5:
     case Flight::STICKY:
     case Flight::BOOMERANG:
+    case Flight::BLACK_HOLE:
         entity.bounce_y = percent(shot.bounce_percent);
 
         if (settings.friction_from_percent) {
@@ -654,6 +656,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::UNKNOWN_5:
     case Flight::STICKY:
     case Flight::BOOMERANG:
+    case Flight::BLACK_HOLE:
         entity.collides_with = shot.extra_layers | shot.hits;
         break;
     case Flight::BURROWING:
@@ -788,6 +791,17 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     }
 
     receive_as_entity(projectile.entity, message, delivery);
+
+    // The Black Hole Grenade's open vortex keeps to itself, and goes when its
+    // turns are over.
+    if (shot.flight == Flight::BLACK_HOLE_OPEN) {
+        if (!black_hole_frame(projectile, delivery)) {
+            destroy_projectile(projectile, delivery);
+        }
+
+        return;
+    }
+
     const Fixed x = entity.x;
     const Fixed y = entity.y;
     sparkle(block, x, y, delivery);
@@ -903,6 +917,14 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         }
 
         break;
+    case Flight::BLACK_HOLE:
+        // The container opens once it rests above the water.
+        if (entity.drowned == 0 && !physically_active(entity)) {
+            open_black_hole(projectile, delivery);
+            return;
+        }
+
+        break;
     default:
         break;
     }
@@ -914,6 +936,13 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         block.fuse_left_ms = std::min(block.fuse_left_ms, 3000);
         shot.fuse_shown_ms = 0;
         shot.detonation = Detonation::NONE;
+    }
+
+    // A container still rolling when its time is out opens where it is.
+    if (shot.flight == Flight::BLACK_HOLE && entity.drowned == 0 && shot_state(entity) != ProjectileState::FLYING) {
+        set_shot_state(entity, ProjectileState::FLYING);
+        open_black_hole(projectile, delivery);
+        return;
     }
 
     if (shot_state(entity) != ProjectileState::FLYING) {

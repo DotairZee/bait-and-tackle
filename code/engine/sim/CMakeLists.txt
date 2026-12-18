@@ -317,6 +317,8 @@ add_library(wh-sim STATIC
     src/weapons/arrow.hh
     src/weapons/baseball_bat.cc
     src/weapons/baseball_bat.hh
+    src/weapons/black_hole.cc
+    src/weapons/black_hole.hh
     src/weapons/dragon_ball.cc
     src/weapons/dragon_ball.hh
     src/weapons/gunfire.cc

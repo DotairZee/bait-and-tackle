@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A weapon's shot in flight: its launch, its frame and the
 // messages it takes, its destruction and its hits.
+#include <objects/mine.hh>
+#include <objects/oil_drum.hh>
 #include <setup/bt_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
+#include <weapons/black_hole.hh>
 #include <weapons/projectile.hh>
 #include <weapons/weapon_settings.hh>
 #include <world/entities.hh>
 #include <world/explosions.hh>
 #include <world/line.hh>
+#include <worms/worm.hh>
 
 #include <wh/ids/sprite_ids.hh>
 #include <wh/ids/weapon.hh>
@@ -2829,4 +2833,193 @@ TEST_CASE("a returning boomerang pushes other worms, not its own, and falls with
         lone.frame(thrown);
         CHECK(lone.block(thrown).shot.flight == Flight::BOOMERANG);
     }
+}
+
+namespace {
+
+// A Black Hole Grenade's container: thrown as a grenade is, opening where it
+// rests, or where it is after ten seconds.
+ShotConfig black_hole_shot() {
+    ShotConfig shot = fused_shot();
+    shot.flight = Flight::BLACK_HOLE;
+    shot.fuse_ms = 10000;
+    return shot;
+}
+
+// The match's turn count.
+std::int32_t& turn_number(Range& range) { return range.state.objects.get<Manager>(range.root).turn.turn_number; }
+
+// A Black Hole Grenade thrown by `team` that has come to rest at (x, y) and
+// opened there, with handles free for two more objects.
+ObjectId open_hole(Range& range, std::int32_t x, std::int32_t y, std::int32_t team = 1) {
+    range.state.data.frame.water_level = 1000;
+    range.state.data.handles.free_slots[1] = 10;
+    range.state.data.handles.free_slots[2] = 11;
+    range.state.data.handles.free_slot_count = 3;
+    LaunchParams launch = launch_at(x, y);
+    launch.team = team;
+    const ObjectId id = range.fire(weapon_of(black_hole_shot()), launch);
+    EntityBlock& entity = range.projectile(id).entity.block;
+    entity.speed_x = {};
+    entity.speed_y = {};
+    range.frame(id);
+    return id;
+}
+
+WormState worm_state(Range& range, std::uint32_t team) { return worm_state_of(range.worm(team, 1).entity.block); }
+
+}  // namespace
+
+TEST_CASE("a black hole grenade flies as a grenade does and opens where it rests", "[projectile][bt weapons]") {
+    Range range;
+    range.state.data.frame.water_level = 1000;
+    const ObjectId id = range.fire(weapon_of(black_hole_shot()), launch_at(200, 100));
+    REQUIRE(id != NO_OBJECT);
+    EntityBlock& entity = range.projectile(id).entity.block;
+
+    // It flies, bounces and rolls as a grenade does.
+    Range grenade_range;
+    ShotConfig grenade = black_hole_shot();
+    grenade.flight = Flight::BALLISTIC;
+    const ObjectId grenade_id = grenade_range.fire(weapon_of(grenade), launch_at(200, 100));
+    REQUIRE(grenade_id != NO_OBJECT);
+    const EntityBlock& thrown = grenade_range.projectile(grenade_id).entity.block;
+    CHECK(entity.bounce_y == thrown.bounce_y);
+    CHECK(entity.collides_with == thrown.collides_with);
+
+    // Moving, it is still the container, and its team waits for it.
+    entity.speed_x = px(2);
+    range.frame(id);
+    CHECK(range.block(id).shot.flight == Flight::BLACK_HOLE);
+    CHECK(range.team(1).block.busy == 1);
+
+    // At rest it opens: it holds still, and the turn may end.
+    entity.speed_x = {};
+    entity.speed_y = {};
+    turn_number(range) = 7;
+    range.frame(id);
+    CHECK(range.block(id).shot.flight == Flight::BLACK_HOLE_OPEN);
+    CHECK(range.block(id).dig_time == 7);
+    CHECK(range.team(1).block.busy == 0);
+    CHECK(range.team(2).block.busy == 0);
+    entity.speed_x = px(3);
+    range.frame(id);
+    CHECK(entity.speed_x == Fixed());
+    CHECK(entity.settle_hold == 1);
+
+    // It stays for its three turns: the one it opened in and two more.
+    turn_number(range) = 9;
+    range.frame(id);
+    CHECK_FALSE(range.gone(id));
+    turn_number(range) = 10;
+    range.frame(id);
+    CHECK(range.gone(id));
+    CHECK(range.team(1).block.busy == 0);
+    CHECK(range.state.transient.weapon_load == 0);
+
+    // Thrown by no team, it kept no team waiting, and tells none it is gone.
+    Range unowned;
+    const ObjectId lone = open_hole(unowned, 200, 100, 0);
+    CHECK(unowned.block(lone).shot.flight == Flight::BLACK_HOLE_OPEN);
+    CHECK(unowned.team(1).block.busy == 0);
+}
+
+TEST_CASE("a black hole grenade still rolling after ten seconds opens where it is", "[projectile][bt weapons]") {
+    Range range;
+    range.state.data.frame.water_level = 1000;
+    const ObjectId id = range.fire(weapon_of(black_hole_shot()), launch_at(200, 100));
+    REQUIRE(id != NO_OBJECT);
+    EntityBlock& entity = range.projectile(id).entity.block;
+    range.block(id).fuse_left_ms = 20;
+    entity.speed_x = px(2);
+    range.frame(id);
+    CHECK(range.block(id).shot.flight == Flight::BLACK_HOLE);
+    entity.speed_x = px(2);
+    range.frame(id);
+    CHECK(range.block(id).shot.flight == Flight::BLACK_HOLE_OPEN);
+    CHECK(shot_state(entity) == ProjectileState::FLYING);
+    CHECK_FALSE(range.gone(id));
+
+    // One in the water never opens: its time stops, and it sinks out of the
+    // match.
+    Range sunk;
+    sunk.state.data.frame.water_level = 1000;
+    const ObjectId drowned = sunk.fire(weapon_of(black_hole_shot()), launch_at(200, 100));
+    REQUIRE(drowned != NO_OBJECT);
+    EntityBlock& under = sunk.projectile(drowned).entity.block;
+    under.drowned = 1;
+    sunk.block(drowned).fuse_left_ms = 0;
+    set_shot_state(under, ProjectileState::EXPLODING);
+    sunk.frame(drowned);
+    CHECK(sunk.gone(drowned));
+}
+
+TEST_CASE("a black hole pulls in the worms, mines and drums in its reach, which grows each turn",
+          "[projectile][bt weapons]") {
+    Range range;
+    turn_number(range) = 1;
+    const ObjectId id = open_hole(range, 200, 100);
+    REQUIRE(range.block(id).shot.flight == Flight::BLACK_HOLE_OPEN);
+    range.place_worm(2, 1, 240, 100);
+    range.place_worm(1, 1, 300, 100);
+    const ObjectId drum = construct_oil_drum(range.state, range.root, px(200), px(140), false);
+    const ObjectId mine =
+        construct_mine(range.state, range.root, MineSettings{}, MineLaunch{.x = px(160), .y = px(100)}, false, false);
+    const std::int32_t health = range.state.data.teams.teams[1].worms[0].health;
+
+    // In reach, 60 pixels in its first turn, a worm is lifted toward it
+    // without harm, and a drum and a mine are drawn in.
+    range.frame(id);
+    const EntityBlock& pulled = range.worm(2, 1).entity.block;
+    CHECK(pulled.speed_x < Fixed());
+    CHECK(worm_state(range, 2) == WormState::FLYING);
+    CHECK(range.state.data.teams.teams[1].worms[0].health == health);
+    CHECK(range.state.objects.get<OilDrum>(drum).entity.block.speed_y < Fixed());
+    CHECK(range.state.objects.get<Mine>(mine).entity.block.speed_x > Fixed());
+    CHECK_FALSE(range.gone(drum));
+    CHECK_FALSE(range.gone(mine));
+
+    // A hundred pixels off, a worm is out of reach.
+    const EntityBlock& far = range.worm(1, 1).entity.block;
+    CHECK(far.speed_x == Fixed());
+
+    // It pulls for three seconds a turn.
+    for (std::int32_t frame = 1; frame < BLACK_HOLE_PULL_FRAMES; ++frame) {
+        range.frame(id);
+    }
+    CHECK(range.block(id).dig_frames == 0);
+    const Fixed resting = range.state.objects.get<OilDrum>(drum).entity.block.speed_y;
+    range.frame(id);
+    CHECK(range.state.objects.get<OilDrum>(drum).entity.block.speed_y == resting);
+
+    // Each turn it pulls again, 30 pixels further: by its third turn the far
+    // worm is in reach.
+    turn_number(range) = 2;
+    range.frame(id);
+    CHECK(range.block(id).dig_frames == BLACK_HOLE_PULL_FRAMES - 1);
+    CHECK(far.speed_x == Fixed());
+    turn_number(range) = 3;
+    range.frame(id);
+    CHECK(far.speed_x < Fixed());
+}
+
+TEST_CASE("a black hole swallows what reaches its middle", "[projectile][bt weapons]") {
+    Range range;
+    const ObjectId id = open_hole(range, 200, 100);
+    range.place_worm(2, 1, 206, 104);
+    range.place_worm(1, 1, 195, 100);
+    range.worm(1, 1).entity.block.state = std::to_underlying(WormState::DROWNING);
+    const ObjectId drum = construct_oil_drum(range.state, range.root, px(200), px(108), false);
+    const ObjectId mine =
+        construct_mine(range.state, range.root, MineSettings{}, MineLaunch{.x = px(192), .y = px(100)}, false, false);
+
+    // Within ten pixels of its middle a worm goes as off the map's side, and
+    // a drum and a mine are gone without a blast; a worm already on its way
+    // out is left be.
+    range.frame(id);
+    CHECK(worm_state(range, 2) == WormState::OFF_SIDE);
+    CHECK(worm_state(range, 1) == WormState::DROWNING);
+    CHECK(range.gone(drum));
+    CHECK(range.gone(mine));
+    CHECK_FALSE(range.gone(id));
 }

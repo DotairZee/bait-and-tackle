@@ -106,11 +106,6 @@ TEST_CASE("the Cloned Sheep lets go a herd as the Mad Cows do, each one the Shee
     CHECK(weapon_traits(cloned).detonates == 1);
 }
 
-TEST_CASE("the kinds not built yet are empty", "[setup][bt weapons]") {
-    const Tables tables;
-    CHECK(tables.bt_weapon(Weapon::BLACK_HOLE_GRENADE) == WeaponDef{});
-}
-
 TEST_CASE("only a Bait & Tackle match builds Bait & Tackle's table", "[setup][bt weapons]") {
     const auto settings = std::make_unique<SettingsBlock>();
     const auto match = std::make_unique<MatchState>();
@@ -174,4 +169,27 @@ TEST_CASE("the Boomerang is thrown as the Grenade is, harmless, and turns back",
     CHECK(traits.shows_fuse == 0);
     CHECK(traits.shows_bounce == 0);
     CHECK(traits.detonates == 1);
+}
+
+TEST_CASE("the Black Hole Grenade is thrown as the Grenade is, heavier, and opens where it rests",
+          "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& hole = tables.bt_weapon(Weapon::BLACK_HOLE_GRENADE);
+    const WeaponDef& grenade = tables.wa_weapon(Weapon::GRENADE);
+    CHECK(hole.aim_style == grenade.aim_style);
+    ShotConfig expected = shots_of(grenade).first_shot;
+    expected.flight = Flight::BLACK_HOLE;
+    expected.detonation = Detonation::NONE;
+    expected.explosion_size = 0;
+    expected.gravity_percent = expected.gravity_percent * 3 / 2;
+    expected.fuse_ms = 10000;
+    expected.fuse_shown_ms = 0;
+    CHECK(same_shot(shots_of(hole).first_shot, expected));
+    // Its power is charged and its bounce set as the Grenade's are; no fuse is
+    // set for it, and the fire key does nothing to it.
+    const WeaponTraits traits = weapon_traits(hole);
+    CHECK(traits.charges_power == 1);
+    CHECK(traits.shows_bounce == 1);
+    CHECK(traits.shows_fuse == 0);
+    CHECK(traits.detonates == 0);
 }
