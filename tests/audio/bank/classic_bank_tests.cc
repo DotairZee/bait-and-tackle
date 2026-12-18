@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -15,6 +16,7 @@
 #include <vector>
 
 using wh::assets::SpeechBankPlace;
+using wh::audio::bt_sound_path;
 using wh::audio::ClassicBank;
 using wh::audio::load_sample;
 using wh::audio::SampleLoad;
@@ -22,6 +24,7 @@ using wh::audio::test::Bytes;
 using wh::audio::test::Folder;
 using wh::audio::test::samples16;
 using wh::audio::test::wave;
+using wh::ids::BtSound;
 using wh::ids::EffectSample;
 using wh::ids::SpeechCategory;
 using wh::ids::SpeechLine;
@@ -63,6 +66,44 @@ TEST_CASE("effects load at their own numbers from data\\wav\\Effects", "[classic
     CHECK(bank->pcm(std::to_underlying(EffectSample::SPLASH)) == nullptr);
     CHECK(bank->pcm(0) == nullptr);
     CHECK(bank->pcm(60000) == nullptr);
+}
+
+TEST_CASE("Bait & Tackle's sounds load past the speech's numbers from bt.dir's records", "[classic_bank][bt weapons]") {
+    Folder folder;
+    folder.add(R"(data\wav\Effects\Explosion1.wav)", tone(11));
+    auto bank = ClassicBank::load(folder.source(), {}, ENGLISH);
+    REQUIRE(bank.has_value());
+    // A bank without them holds none.
+    CHECK(bank->pcm(wh::ids::FIRST_BT_SOUND) == nullptr);
+
+    Folder bt;
+    bt.add(R"(wav\boomerang-whirl.wav)", tone(33));
+    bt.add(R"(wav\buffalo-snort.wav)", tone(44));
+    bank->load_bt_sounds(bt.source());
+    const auto whirl = bank->resolve(wh::ids::bt_effect(BtSound::BOOMERANG_WHIRL));
+    REQUIRE(whirl == wh::ids::FIRST_BT_SOUND);
+    REQUIRE(bank->pcm(whirl.value()) != nullptr);
+    CHECK(bank->pcm(whirl.value())->at(0, 0) == 33);
+    CHECK(bank->pcm(wh::ids::LAST_BT_SOUND)->at(0, 0) == 44);
+    // One bt.dir lacks is silent; the game's own stay.
+    CHECK(bank->pcm(std::to_underlying(BtSound::SENTRY_SHOT)) == nullptr);
+    CHECK(bank->pcm(std::to_underlying(EffectSample::EXPLOSION1))->at(0, 0) == 11);
+}
+
+TEST_CASE("each of Bait & Tackle's sounds has its own record of bt.dir", "[classic_bank][bt weapons]") {
+    std::vector<std::string> paths;
+    for (std::uint16_t id = wh::ids::FIRST_BT_SOUND; id <= wh::ids::LAST_BT_SOUND; ++id) {
+        const auto path = bt_sound_path(static_cast<BtSound>(id));
+        CHECK(path.starts_with("wav\\"));
+        CHECK(path.ends_with(".wav"));
+        paths.emplace_back(path);
+    }
+
+    std::ranges::sort(paths);
+    CHECK(std::ranges::adjacent_find(paths) == paths.end());
+    CHECK(bt_sound_path(BtSound::STICKY_SPLAT) == "wav\\sticky-splat.wav");
+    // A number that is none of them has no record.
+    CHECK(bt_sound_path(static_cast<BtSound>(wh::ids::LAST_BT_SOUND + 1)).empty());
 }
 
 TEST_CASE("a team's line resolves through its speech table, falling back to the common bank", "[classic_bank]") {

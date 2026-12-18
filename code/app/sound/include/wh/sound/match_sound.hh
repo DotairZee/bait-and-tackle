@@ -44,11 +44,13 @@ public:
     // fail. `files` is kept, for the music's next tracks. Shared, as the match
     // tells it and the stream pulls from it.
     // `step` is called for each step of the loading WA.exe's loading screen
-    // counts (audio::ClassicBank::load), on the thread that loads.
+    // counts (audio::ClassicBank::load), on the thread that loads. A Bait &
+    // Tackle match passes `bt`, bt.dir's records, for its own weapons'
+    // sounds (audio::ClassicBank::load_bt_sounds).
     [[nodiscard]] static std::expected<std::shared_ptr<MatchSound>, std::string> load(
         const audio::FileSource& files, std::span<const assets::SpeechBankPlace> teams,
         const assets::SpeechBankPlace& common, std::uint32_t output_rate, std::span<const std::int32_t> playlist = {},
-        const assets::LoadStep& step = {});
+        const assets::LoadStep& step = {}, const audio::FileSource& bt = {});
 
     MatchSound(audio::ClassicBank&& bank, const audio::FileSource& files, std::uint32_t output_rate,
                std::span<const std::int32_t> playlist);

@@ -9,6 +9,7 @@
 # Header-only; no dependency on anything else in the project, no global state.
 add_library(wh-ids INTERFACE
     include/wh/ids/ascii.hh
+    include/wh/ids/bt_sound_ids.hh
     include/wh/ids/bt_sprite_ids.hh
     include/wh/ids/sound.hh
     include/wh/ids/sound_ids.hh

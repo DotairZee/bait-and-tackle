@@ -23,6 +23,7 @@
 #include <wh/sim/messages/team_message.hh>
 #include <wh/sim/state/fire.hh>
 #include <wh/sim/state/manager.hh>
+#include <wh/sim/state/sentry_state.hh>
 
 #include <algorithm>
 #include <array>
@@ -99,6 +100,19 @@ void hold_still(EntityBlock& entity) {
     entity.settle_hold = 1;
 }
 
+// Whether what reaches the middle is still there to swallow: a worm already
+// on its way out, or a gun already taken down, is left be.
+bool still_there(const MatchState& match, const Caught& caught) {
+    switch (caught.kind) {
+    case Pulled::WORM:
+        return !std::ranges::contains(GONE_STATES, worm_state_of(entity_of(match, caught.id)->block));
+    case Pulled::SENTRY_GUN:
+        return sentry_mode(match.objects.get<Projectile>(caught.id).block) != SentryMode::TAKEN_DOWN;
+    default:
+        return true;
+    }
+}
+
 // What reaches the middle is gone: a worm as one gone off the map's side, a
 // mine, a drum or a crate without a blast, a fire put out.
 void swallow(const Caught& caught, MatchDelivery& delivery) {
@@ -110,9 +124,7 @@ void swallow(const Caught& caught, MatchDelivery& delivery) {
     delivery.call(caught.id, [](auto& object, MatchDelivery& own) {
         using Object = std::remove_cvref_t<decltype(object)>;
         if constexpr (std::is_same_v<Object, Worm>) {
-            if (!std::ranges::contains(GONE_STATES, worm_state_of(object.entity.block))) {
-                set_state(object, WormState::OFF_SIDE, own);
-            }
+            set_state(object, WormState::OFF_SIDE, own);
         } else if constexpr (std::is_same_v<Object, Mine>) {
             destroy_mine(own, own.self());
         } else if constexpr (std::is_same_v<Object, OilDrum>) {
@@ -155,9 +167,9 @@ void tug(const Projectile& projectile, const Caught& caught, MatchDelivery& deli
         return;
     }
 
-    delivery.call(caught.id, [](auto& object, MatchDelivery&) {
+    delivery.call(caught.id, [](auto& object, MatchDelivery& own) {
         if constexpr (std::is_same_v<std::remove_cvref_t<decltype(object)>, Projectile>) {
-            switch_off_sentry_gun(object);
+            switch_off_sentry_gun(object, own);
         }
 
         if constexpr (Entity<std::remove_cvref_t<decltype(object)>>) {
@@ -206,7 +218,10 @@ void pull(const Projectile& projectile, std::int32_t age, MatchDelivery& deliver
     constexpr std::int64_t SWALLOWED = std::int64_t{BLACK_HOLE_SWALLOW} * BLACK_HOLE_SWALLOW;
     for (const Caught& caught : in_reach) {
         if ((caught.dx * caught.dx) + (caught.dy * caught.dy) <= SWALLOWED) {
-            swallow(caught, delivery);
+            if (still_there(match, caught)) {
+                queue_bt_sound(delivery, hole, ids::BtSound::BLACK_HOLE_SWALLOW);
+                swallow(caught, delivery);
+            }
         } else {
             tug(projectile, caught, delivery);
         }
@@ -247,7 +262,8 @@ void open_black_hole(Projectile& projectile, MatchDelivery& delivery) {
     block.dig_frames = BLACK_HOLE_PULL_FRAMES;
     block.fuse_left_ms = BLACK_HOLE_HEALTH;
     hold_still(projectile.entity.block);
-    stop_flight_sound(delivery);
+    queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::BLACK_HOLE_OPEN);
+    start_flight_sound(delivery, projectile.entity.block, bt_looping_sound_id(ids::BtSound::BLACK_HOLE_HUM));
     make_room(projectile, delivery.context());
 
     if (block.launch.team != 0) {
@@ -271,12 +287,15 @@ bool black_hole_frame(Projectile& projectile, MatchDelivery& delivery) {
     if (age >= BLACK_HOLE_TURNS || block.fuse_left_ms <= 0) {
         // Its team heard it was gone when it opened.
         block.launch.team = 0;
+        queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::BLACK_HOLE_CLOSE);
         return false;
     }
 
+    // It hums while it pulls, for the first frames of each turn.
     if (turn != block.heading) {
         block.heading = turn;
         block.dig_frames = BLACK_HOLE_PULL_FRAMES;
+        start_flight_sound(delivery, projectile.entity.block, bt_looping_sound_id(ids::BtSound::BLACK_HOLE_HUM));
     }
 
     if (block.dig_frames == 0) {
@@ -285,6 +304,10 @@ bool black_hole_frame(Projectile& projectile, MatchDelivery& delivery) {
 
     --block.dig_frames;
     pull(projectile, age, delivery);
+    if (block.dig_frames == 0) {
+        stop_flight_sound(delivery);
+    }
+
     return true;
 }
 

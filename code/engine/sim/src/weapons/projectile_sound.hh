@@ -6,6 +6,7 @@
 
 #include <match/handlers.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/ids/sound.hh>
 #include <wh/sim/events/sound.hh>
 #include <wh/sim/state/entity_base.hh>
@@ -51,6 +52,15 @@ void start_flight_sound(MatchDelivery& delivery, const EntityBlock& entity, std:
 
 // The loop's stop.
 void stop_flight_sound(MatchDelivery& delivery);
+
+// Bait & Tackle's own sounds. A loop of its own plays in the flight slot,
+// as start_flight_sound starts one; any other is queued from the shot at
+// priority 5, as WA's shots queue theirs.
+[[nodiscard]] constexpr std::int32_t bt_looping_sound_id(ids::BtSound sound) {
+    return looping_sound_id(ids::bt_effect(sound));
+}
+
+void queue_bt_sound(MatchDelivery& delivery, const EntityBlock& entity, ids::BtSound sound);
 
 // The flight slot let go once its sound has finished.
 void release_flight_sound(MatchDelivery& delivery);

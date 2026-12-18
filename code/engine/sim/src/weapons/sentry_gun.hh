@@ -58,7 +58,7 @@ void sentry_gun_blasted(Projectile& projectile, const Message& message, MatchDel
 void sentry_gun_struck(Projectile& projectile, const Message& message);
 
 // A black hole reached it, or swallowed it.
-void switch_off_sentry_gun(Projectile& projectile);
+void switch_off_sentry_gun(Projectile& projectile, MatchDelivery& delivery);
 void swallow_sentry_gun(Projectile& projectile);
 
 // A gun set down at the match's start, by no team: it guards against every

@@ -14,7 +14,8 @@
 namespace wh::audio {
 
 // A bank's number for a sample. The classic bank keeps WA.exe's: effects at
-// their EffectSample value, team speech from 127 in load order, at most 499.
+// their EffectSample value, team speech from 127 in load order, at most 499;
+// then Bait & Tackle's own at their ids::BtSound value.
 using SampleId = std::uint16_t;
 
 class SoundBank {

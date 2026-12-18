@@ -16,6 +16,7 @@ namespace {
 constexpr std::int32_t FLIGHT_PRIORITY = 4;
 constexpr std::int32_t OWN_PRIORITY = 0;
 constexpr std::int32_t CALL_OUT_PRIORITY = 3;
+constexpr std::int32_t BT_SOUND_PRIORITY = 5;
 constexpr std::int32_t SAMPLE_MASK = 0xFFFF;
 // The world lists a call-out looks in, as bits: the standing and the moving
 // worms.
@@ -48,6 +49,10 @@ void start_flight_sound(MatchDelivery& delivery, const EntityBlock& entity, std:
                                .volume = math::Fixed::from_raw(UNIT_SOUND),
                                .source = heard_from(delivery.self(), entity),
                                .slot = slot_of(delivery, ProjectileSound::FLIGHT)});
+}
+
+void queue_bt_sound(MatchDelivery& delivery, const EntityBlock& entity, ids::BtSound sound) {
+    queue_sound_at(delivery, entity, ids::bt_effect(sound), BT_SOUND_PRIORITY);
 }
 
 void stop_flight_sound(MatchDelivery& delivery) {

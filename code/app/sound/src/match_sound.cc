@@ -68,15 +68,17 @@ std::vector<std::int32_t> music_playlist(const std::function<std::uint32_t()>& d
     return tracks;
 }
 
-std::expected<std::shared_ptr<MatchSound>, std::string> MatchSound::load(const audio::FileSource& files,
-                                                                         std::span<const assets::SpeechBankPlace> teams,
-                                                                         const assets::SpeechBankPlace& common,
-                                                                         std::uint32_t output_rate,
-                                                                         std::span<const std::int32_t> playlist,
-                                                                         const assets::LoadStep& step) {
+std::expected<std::shared_ptr<MatchSound>, std::string> MatchSound::load(
+    const audio::FileSource& files, std::span<const assets::SpeechBankPlace> teams,
+    const assets::SpeechBankPlace& common, std::uint32_t output_rate, std::span<const std::int32_t> playlist,
+    const assets::LoadStep& step, const audio::FileSource& bt) {
     auto bank = audio::ClassicBank::load(files, teams, common, step);
     if (!bank) {
         return std::unexpected(load_error(bank.error()));
+    }
+
+    if (bt) {
+        bank->load_bt_sounds(bt);
     }
 
     return std::make_shared<MatchSound>(*std::move(bank), files, output_rate, playlist);

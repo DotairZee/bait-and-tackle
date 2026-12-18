@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/audio/classic/voice_pool.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/math/fixed.hh>
 
 #include <algorithm>
@@ -24,7 +25,9 @@ constexpr std::array<std::int16_t, 65> MILLIBEL_TABLE{
 constexpr unsigned TABLE_SHIFT = 10;
 constexpr std::uint32_t TABLE_TOP = 64;
 
-constexpr std::int32_t LAST_SAMPLE = 499;
+// WA.exe plays sample numbers 1 to 499. Bait & Tackle's own sounds follow
+// (ids::BtSound); a WA match's bank holds none of them.
+constexpr std::int32_t LAST_SAMPLE = ids::LAST_BT_SOUND;
 constexpr std::int32_t HIGHEST_RATE = 200000;  // the rate scale's cap
 constexpr std::uint32_t LOWEST_FREQUENCY = 100;  // DSBFREQUENCY_MIN
 

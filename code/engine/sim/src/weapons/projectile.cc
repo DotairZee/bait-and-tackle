@@ -381,6 +381,7 @@ bool fly_back(Projectile& projectile, MatchDelivery& delivery) {
             count = wrapping_add(count, 1);
         }
 
+        queue_bt_sound(delivery, entity, ids::BtSound::BOOMERANG_CATCH);
         hold_physics(match, 12);
         destroy_projectile(projectile, delivery);
         return true;
@@ -980,6 +981,7 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         if (charges_on(match, projectile)) {
             --shot.bounces_left;
             set_shot_state(entity, ProjectileState::FLYING);
+            queue_bt_sound(delivery, entity, ids::BtSound::BUFFALO_SNORT);
             return;
         }
 
@@ -1304,6 +1306,7 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
         entity.speed_x = {};
         entity.speed_y = {};
         entity.settle_hold = 1;
+        queue_bt_sound(delivery, entity, ids::BtSound::STICKY_SPLAT);
         return true;
     }
 

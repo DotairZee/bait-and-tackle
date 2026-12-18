@@ -9,6 +9,7 @@
 #include <weapons/weapon_settings.hh>
 #include <worms/worm_weapons.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/ids/bt_sprite_ids.hh>
 #include <wh/sim/setup/weapon_table.hh>
 #include <wh/sim/state/match_state.hh>
@@ -169,6 +170,8 @@ TEST_CASE("the Boomerang is thrown as the Grenade is, harmless, and turns back",
     expected.fuse_ms = 10000;
     expected.fuse_shown_ms = 0;
     expected.bounce_percent = 30;
+    // It whirls in flight, a loop of its own.
+    expected.flight_sound = 0x10000 | wh::ids::FIRST_BT_SOUND;
     CHECK(same_shot(shots_of(boomerang).first_shot, expected));
     // Its power is charged; no fuse or bounce is set for it, and its worm can
     // turn it back.

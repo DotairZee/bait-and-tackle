@@ -13,6 +13,7 @@
 #include <wh/assets/load_step.hh>
 #include <wh/assets/sound/speech_banks.hh>
 #include <wh/audio/bank/sound_bank.hh>
+#include <wh/ids/bt_sound_ids.hh>
 
 #include <array>
 #include <cstdint>
@@ -47,6 +48,9 @@ struct LoadedSample {
 
 [[nodiscard]] LoadedSample load_sample(const std::optional<std::vector<std::uint8_t>>& bytes);
 
+// The record of bt.dir that holds `sound` ("wav\boomerang-whirl.wav").
+[[nodiscard]] std::string_view bt_sound_path(ids::BtSound sound);
+
 class ClassicBank final : public SoundBank {
 public:
     // Loads the effects, then the speech of `teams` (at most six, WA.exe's
@@ -58,6 +62,12 @@ public:
     [[nodiscard]] static std::expected<ClassicBank, assets::SpeechBankError> load(
         const FileSource& files, std::span<const assets::SpeechBankPlace> teams, const assets::SpeechBankPlace& common,
         const assets::LoadStep& step = {});
+
+    // Bait & Tackle's own sounds, at their numbers past the speech's
+    // (ids::BtSound), each from its record in bt.dir (bt_sound_path) by
+    // `bt`. As with the game's own, a missing or unreadable file is a silent
+    // sound.
+    void load_bt_sounds(const FileSource& bt);
 
     [[nodiscard]] std::optional<SampleId> resolve(const ids::Sound& sound) const override;
     [[nodiscard]] const Pcm* pcm(SampleId sample) const override;

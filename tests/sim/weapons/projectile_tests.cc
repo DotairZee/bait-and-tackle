@@ -17,6 +17,7 @@
 #include <world/line.hh>
 #include <worms/worm.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/math/angle.hh>
@@ -1946,6 +1947,20 @@ std::vector<SoundStopped> flight_stops(const testing::TestWorld& world) {
     return found;
 }
 
+// How often the match queued Bait & Tackle's `sound`, and started it as a
+// loop in a flight slot.
+std::size_t bt_queued(const testing::TestWorld& world, wh::ids::BtSound sound) {
+    return static_cast<std::size_t>(
+        std::ranges::count(world.events.told<SoundQueued>(), Sound{wh::ids::bt_effect(sound)}, &SoundQueued::sound));
+}
+
+std::size_t bt_loops(const testing::TestWorld& world, wh::ids::BtSound sound) {
+    return static_cast<std::size_t>(
+        std::ranges::count_if(world.events.told<SoundStarted>(), [sound](const auto& started) {
+            return started.loop && started.sound == Sound{wh::ids::bt_effect(sound)} && started.slot.field == 1;
+        }));
+}
+
 // A match seed whose first draw on frame 0 has `byte` as its third byte.
 std::uint32_t seed_drawing(std::uint32_t byte) {
     for (std::uint32_t seed = 1;; ++seed) {
@@ -2533,6 +2548,8 @@ TEST_CASE("in a Bait & Tackle match a walking shot with charges left blows up an
         set_shot_state(range.projectile(id).entity.block, ProjectileState::EXPLODING);
         range.frame(id);
         CHECK(range.gone(id) != test.walks_on);
+        // It snorts as it charges on.
+        CHECK(bt_queued(range, wh::ids::BtSound::BUFFALO_SNORT) == (test.walks_on ? 1U : 0U));
         if (test.walks_on) {
             CHECK(range.block(id).shot.bounces_left == test.charges - 1);
             CHECK(shot_state(range.projectile(id).entity.block) == ProjectileState::FLYING);
@@ -2593,11 +2610,13 @@ TEST_CASE("a sticky shot holds where it first touches land until its fuse runs o
     CHECK(entity.settle_hold == 0);
     CHECK(entity.speed_x != Fixed());
 
-    // Land holds it.
+    // Land holds it, with a splat.
+    CHECK(bt_queued(range, wh::ids::BtSound::STICKY_SPLAT) == 0);
     entity.speed_x = px(2);
     entity.speed_y = px(3);
     CHECK(range.hit(id, range.landscape, HitSide::DOWN));
     CHECK(entity.settle_hold == 1);
+    CHECK(bt_queued(range, wh::ids::BtSound::STICKY_SPLAT) == 1);
     CHECK(entity.speed_x == Fixed());
     CHECK(entity.speed_y == Fixed());
 
@@ -2777,10 +2796,12 @@ TEST_CASE("the fire key turns a boomerang back to its worm, who catches it", "[p
     entity.y = px(27);
     range.frame(id);
     CHECK_FALSE(range.gone(id));
+    CHECK(bt_queued(range, wh::ids::BtSound::BOOMERANG_CATCH) == 0);
     entity.y = px(28);
     range.frame(id);
     CHECK(range.gone(id));
     CHECK(boomerangs(range) == 3);
+    CHECK(bt_queued(range, wh::ids::BtSound::BOOMERANG_CATCH) == 1);
 
     // Endless Boomerangs stay endless.
     Range endless;
@@ -2904,6 +2925,9 @@ TEST_CASE("a black hole grenade flies as a grenade does and opens where it rests
     range.frame(id);
     CHECK(range.block(id).shot.flight == Flight::BLACK_HOLE_OPEN);
     CHECK(range.block(id).dig_time == 7);
+    // It opens with a whoosh, and hums as it pulls.
+    CHECK(bt_queued(range, wh::ids::BtSound::BLACK_HOLE_OPEN) == 1);
+    CHECK(bt_loops(range, wh::ids::BtSound::BLACK_HOLE_HUM) == 1);
     CHECK(range.team(1).block.busy == 0);
     CHECK(range.team(2).block.busy == 0);
     entity.speed_x = px(3);
@@ -2915,9 +2939,12 @@ TEST_CASE("a black hole grenade flies as a grenade does and opens where it rests
     turn_number(range) = 9;
     range.frame(id);
     CHECK_FALSE(range.gone(id));
+    CHECK(bt_loops(range, wh::ids::BtSound::BLACK_HOLE_HUM) == 2);
+    CHECK(bt_queued(range, wh::ids::BtSound::BLACK_HOLE_CLOSE) == 0);
     turn_number(range) = 10;
     range.frame(id);
     CHECK(range.gone(id));
+    CHECK(bt_queued(range, wh::ids::BtSound::BLACK_HOLE_CLOSE) == 1);
     CHECK(range.team(1).block.busy == 0);
     CHECK(range.state.transient.weapon_load == 0);
 
@@ -2988,10 +3015,14 @@ TEST_CASE("a black hole pulls in the worms, mines and drums in its reach, which 
     CHECK(far.speed_x == Fixed());
 
     // It pulls for three seconds a turn.
+    const std::size_t stops = flight_stops(range).size();
     for (std::int32_t frame = 1; frame < BLACK_HOLE_PULL_FRAMES; ++frame) {
         range.frame(id);
     }
     CHECK(range.block(id).dig_frames == 0);
+    // Its hum stops with the pull.
+    REQUIRE(flight_stops(range).size() == stops + 1);
+    CHECK(flight_stops(range).back().slot == flight_slot(id));
     const Fixed resting = range.state.objects.get<OilDrum>(drum).entity.block.speed_y;
     range.frame(id);
     CHECK(range.state.objects.get<OilDrum>(drum).entity.block.speed_y == resting);
@@ -3026,6 +3057,10 @@ TEST_CASE("a black hole swallows what reaches its middle", "[projectile][bt weap
     CHECK(range.gone(drum));
     CHECK(range.gone(mine));
     CHECK_FALSE(range.gone(id));
+    // Each it swallows makes a gulp, once.
+    CHECK(bt_queued(range, wh::ids::BtSound::BLACK_HOLE_SWALLOW) == 3);
+    range.frame(id);
+    CHECK(bt_queued(range, wh::ids::BtSound::BLACK_HOLE_SWALLOW) == 3);
 }
 
 namespace {
@@ -3521,9 +3556,14 @@ TEST_CASE("a black hole switches off the sentry guns it reaches and swallows the
     turn_number(range) = 1;
     const ObjectId gun = stand_gun(range, 1);
     const ObjectId hole = open_hole(range, 30 + BLACK_HOLE_REACH - 5, 40, 2);
+    CHECK(bt_queued(range, wh::ids::BtSound::SENTRY_OFF) == 0);
     range.frame(hole);
     CHECK(sentry_mode(range.block(gun)) == SentryMode::SWITCHED_OFF);
     CHECK(range.projectile(gun).entity.block.settle_hold == 0);
+    // It powers down once.
+    CHECK(bt_queued(range, wh::ids::BtSound::SENTRY_OFF) == 1);
+    range.frame(hole);
+    CHECK(bt_queued(range, wh::ids::BtSound::SENTRY_OFF) == 1);
 
     // Switched off, it fires at nobody, and stays switched off.
     range.place_worm(2, 1, 70, 34).speed_x = px(1);
@@ -3540,7 +3580,11 @@ TEST_CASE("a black hole switches off the sentry guns it reaches and swallows the
     const ObjectId eater = open_hole(middle, 30 + BLACK_HOLE_SWALLOW - 2, 40, 2);
     middle.frame(eater);
     CHECK(sentry_mode(middle.block(close)) == SentryMode::TAKEN_DOWN);
-    switch_off_sentry_gun(middle.projectile(close));
+    // Once taken down it is not swallowed again.
+    CHECK(bt_queued(middle, wh::ids::BtSound::BLACK_HOLE_SWALLOW) == 1);
+    middle.frame(eater);
+    CHECK(bt_queued(middle, wh::ids::BtSound::BLACK_HOLE_SWALLOW) == 1);
+    middle.with_delivery([&](MatchDelivery& delivery) { switch_off_sentry_gun(middle.projectile(close), delivery); });
     CHECK(sentry_mode(middle.block(close)) == SentryMode::TAKEN_DOWN);
     middle.frame(close);
     CHECK(middle.gone(close));

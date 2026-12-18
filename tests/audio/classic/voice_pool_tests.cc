@@ -3,6 +3,7 @@
 // handles, its levels from WA.exe's millibel table, the master volume and
 // the rate scale, as the operations they send to a sink.
 #include <wh/audio/classic/voice_pool.hh>
+#include <wh/ids/bt_sound_ids.hh>
 
 #include <support/recording_sink.hh>
 
@@ -84,19 +85,25 @@ TEST_CASE("the master volume scales a start unless the sound is full volume", "[
     CHECK(log[1] == std::format("start 2 sample=2 loop=0 rate=22050 level={} pan=0", volume_millibels(0xC000)));
 }
 
-TEST_CASE("nothing plays at master volume 0, for a number outside 1-499 or a sample not held", "[voice_pool]") {
+TEST_CASE("nothing plays at master volume 0, for a number past the game's and Bait & Tackle's, or a sample not held",
+          "[voice_pool]") {
     RatedBank bank;
     bank.leave_out(9);
     RecordingSink sink;
     VoicePool pool(bank, sink);
     CHECK_FALSE(pool.play_untracked(request(0)));
-    CHECK_FALSE(pool.play_untracked(request(500)));
+    CHECK_FALSE(pool.play_untracked(request(static_cast<std::uint16_t>(wh::ids::LAST_BT_SOUND + 1))));
     CHECK_FALSE(pool.play_untracked(request(9)));
     CHECK(pool.play_tracked(request(9)) == 0);
     pool.set_master_volume(-5);
     CHECK(pool.master_volume() == 0);
     CHECK_FALSE(pool.play_untracked(request(1)));
     CHECK(sink.log.empty());
+
+    // Bait & Tackle's own follow the game's 499.
+    VoicePool bt_pool(bank, sink);
+    CHECK(bt_pool.play_untracked(request(499)));
+    CHECK(bt_pool.play_untracked(request(wh::ids::LAST_BT_SOUND)));
 }
 
 TEST_CASE("tracked sounds take the highest free handle first", "[voice_pool]") {

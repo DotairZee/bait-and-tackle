@@ -7,9 +7,11 @@
 #include <setup/bt_weapon_defaults.hh>
 
 #include <weapons/homing_shot.hh>
+#include <weapons/projectile_sound.hh>
 #include <weapons/walking_shot.hh>
 #include <weapons/weapon_settings.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/ids/weapon.hh>
@@ -159,6 +161,7 @@ WeaponDef boomerang(const WeaponDef& grenade) {
         boomerang.fuse_ms = BOOMERANG_FLIGHT_MS;
         boomerang.fuse_shown_ms = 0;
         boomerang.bounce_percent = BOOMERANG_BOUNCE_PERCENT;
+        boomerang.flight_sound = bt_looping_sound_id(ids::BtSound::BOOMERANG_WHIRL);
     });
     return weapon;
 }

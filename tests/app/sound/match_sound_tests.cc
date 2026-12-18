@@ -10,9 +10,11 @@
 // stream's own thread, which never waits for a track being read.
 #include <wh/assets/sound/sound_tables.hh>
 #include <wh/assets/sound/speech_banks.hh>
+#include <wh/audio/bank/classic_bank.hh>
 #include <wh/audio/classic/voice_pool.hh>
 #include <wh/audio/director/listener.hh>
 #include <wh/audio/mixer/levels.hh>
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/ids/sound.hh>
 #include <wh/math/fixed.hh>
 #include <wh/sim/events/sound.hh>
@@ -43,6 +45,7 @@
 
 using wh::assets::SpeechBankPlace;
 using wh::audio::test::Folder;
+using wh::ids::BtSound;
 using wh::ids::EffectSample;
 using wh::math::Fixed;
 using wh::sim::MatchState;
@@ -176,6 +179,32 @@ TEST_CASE("a sound the step starts is heard once the step ends, added to what pl
     sound->mix_into(past);
     CHECK(past[past.size() - 2] == 7 + heard[0]);
     CHECK(past.back() == 7);
+}
+
+TEST_CASE("a Bait & Tackle match hears its own weapons' sounds from bt.dir", "[match sound][bt weapons]") {
+    const Folder folder;
+    Folder bt;
+    const std::vector<std::int16_t> frames(FRAMES, LEVEL);
+    bt.add(
+        wh::audio::bt_sound_path(BtSound::SENTRY_SHOT),
+        wh::audio::test::wave({.channels = 1, .rate = RATE, .bits = 16, .data = wh::audio::test::samples16(frames)}));
+    const SoundStarted shot{.sound = wh::ids::bt_effect(BtSound::SENTRY_SHOT)};
+
+    // A WA match has none of them.
+    const MatchState match = stepped();
+    const auto wa = loaded(folder);
+    wa->frame(match, {});
+    wa->on_event(shot);
+    wa->end_step(match);
+    CHECK(next_frame(*wa) == std::array<std::int16_t, 2>{});
+
+    auto loaded_bt = MatchSound::load(folder.source(), {}, ENGLISH, RATE, {}, {}, bt.source());
+    REQUIRE(loaded_bt.has_value());
+    const auto& sound = loaded_bt.value();
+    sound->frame(match, {});
+    sound->on_event(shot);
+    sound->end_step(match);
+    CHECK(next_frame(*sound)[0] > 0);
 }
 
 TEST_CASE("the match is heard at its volume, and silent at none or in the background", "[match sound]") {

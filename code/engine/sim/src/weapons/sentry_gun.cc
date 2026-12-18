@@ -194,6 +194,7 @@ void fire_bullet(Projectile& projectile, MatchDelivery& delivery) {
     const Fixed path_x = math::cosine(path);
     const Fixed path_y = math::sine(path);
 
+    queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::SENTRY_SHOT);
     const ObjectId hit = bullet_hits(match, muzzle, path_x, path_y);
     if (hit == NO_OBJECT) {
         return;
@@ -266,6 +267,7 @@ void arm_sentry_gun(Projectile& projectile, MatchDelivery& delivery) {
     block.surfaced = 0;
     set_target(block, NO_OBJECT);
     stop_flight_sound(delivery);
+    queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::SENTRY_DEPLOY);
 
     if (block.launch.team != 0) {
         take_down_others(projectile, block.launch.team, delivery.context());
@@ -289,10 +291,12 @@ void sentry_gun_struck(Projectile& projectile, const Message& message) {
     break_down(projectile);
 }
 
-void switch_off_sentry_gun(Projectile& projectile) {
+void switch_off_sentry_gun(Projectile& projectile, MatchDelivery& delivery) {
     if (sentry_mode(projectile.block) == SentryMode::GUARDING) {
         set_mode(projectile.block, SentryMode::SWITCHED_OFF);
         projectile.entity.block.settle_hold = 0;
+        stop_flight_sound(delivery);
+        queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::SENTRY_OFF);
     }
 }
 
@@ -339,6 +343,7 @@ bool sentry_gun_frame(Projectile& projectile, MatchDelivery& delivery) {
         target = NO_OBJECT;
         set_target(block, target);
         block.surfaced = 0;
+        stop_flight_sound(delivery);
     }
 
     if (target == NO_OBJECT) {
@@ -347,9 +352,13 @@ bool sentry_gun_frame(Projectile& projectile, MatchDelivery& delivery) {
             return true;
         }
 
+        // It beeps as it locks on, and its gun whines as it turns until the
+        // burst is over.
         set_target(block, target);
         block.dig_frames = SENTRY_LOCK_FRAMES;
         block.surfaced = SENTRY_BURST;
+        queue_bt_sound(delivery, entity, ids::BtSound::SENTRY_LOCK);
+        start_flight_sound(delivery, entity, bt_looping_sound_id(ids::BtSound::SENTRY_TURN));
         return true;
     }
 
@@ -368,6 +377,7 @@ bool sentry_gun_frame(Projectile& projectile, MatchDelivery& delivery) {
     if (--block.surfaced == 0) {
         block.jump_sound_frame = turn;
         set_target(block, NO_OBJECT);
+        stop_flight_sound(delivery);
     }
 
     return true;

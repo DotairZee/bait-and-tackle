@@ -62,6 +62,46 @@ std::expected<ClassicBank, assets::SpeechBankError> ClassicBank::load(const File
     return bank;
 }
 
+std::string_view bt_sound_path(ids::BtSound sound) {
+    switch (sound) {
+    case ids::BtSound::BOOMERANG_WHIRL:
+        return "wav\\boomerang-whirl.wav";
+    case ids::BtSound::BOOMERANG_CATCH:
+        return "wav\\boomerang-catch.wav";
+    case ids::BtSound::STICKY_SPLAT:
+        return "wav\\sticky-splat.wav";
+    case ids::BtSound::BLACK_HOLE_OPEN:
+        return "wav\\black-hole-open.wav";
+    case ids::BtSound::BLACK_HOLE_HUM:
+        return "wav\\black-hole-hum.wav";
+    case ids::BtSound::BLACK_HOLE_SWALLOW:
+        return "wav\\black-hole-swallow.wav";
+    case ids::BtSound::BLACK_HOLE_CLOSE:
+        return "wav\\black-hole-close.wav";
+    case ids::BtSound::SENTRY_DEPLOY:
+        return "wav\\sentry-deploy.wav";
+    case ids::BtSound::SENTRY_LOCK:
+        return "wav\\sentry-lock.wav";
+    case ids::BtSound::SENTRY_TURN:
+        return "wav\\sentry-turn.wav";
+    case ids::BtSound::SENTRY_SHOT:
+        return "wav\\sentry-shot.wav";
+    case ids::BtSound::SENTRY_OFF:
+        return "wav\\sentry-off.wav";
+    case ids::BtSound::BUFFALO_SNORT:
+        return "wav\\buffalo-snort.wav";
+    }
+
+    return {};
+}
+
+void ClassicBank::load_bt_sounds(const FileSource& bt) {
+    samples_.resize(std::size_t{ids::LAST_BT_SOUND} + 1);
+    for (std::uint16_t id = ids::FIRST_BT_SOUND; id <= ids::LAST_BT_SOUND; ++id) {
+        samples_[id] = load_sample(bt(bt_sound_path(static_cast<ids::BtSound>(id)))).pcm;
+    }
+}
+
 std::optional<SampleId> ClassicBank::resolve(const ids::Sound& sound) const {
     if (const auto* effect = std::get_if<ids::EffectSample>(&sound)) {
         return std::to_underlying(*effect);
