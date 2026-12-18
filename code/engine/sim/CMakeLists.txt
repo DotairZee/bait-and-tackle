@@ -136,6 +136,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/oil_drum.hh
     include/wh/sim/state/participant.hh
     include/wh/sim/state/projectile.hh
+    include/wh/sim/state/sentry_state.hh
     include/wh/sim/state/roster_record.hh
     include/wh/sim/state/roster_worm.hh
     include/wh/sim/state/rules.hh

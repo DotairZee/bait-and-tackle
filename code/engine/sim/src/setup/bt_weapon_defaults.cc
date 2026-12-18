@@ -10,6 +10,7 @@
 #include <weapons/walking_shot.hh>
 #include <weapons/weapon_settings.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/state/air_strike.hh>
@@ -113,14 +114,14 @@ WeaponDef cloned_sheep(const WeaponDef& mad_cow, const WeaponDef& sheep) {
 // The Buffalo of Lies (Worms: Open Warfare 2): let go like the Sheep, it
 // charges along the ground without jumping, blows up whenever it runs into
 // land or a worm and charges on through the hole, six times in all. It cannot
-// be set off by hand. It walks as WA's cow until it has art of its own.
+// be set off by hand.
 WeaponDef buffalo_of_lies(const WeaponDef& sheep) {
     WeaponDef weapon = sheep;
     weapon.hotkey_group = BUFFALO_HOTKEY_GROUP;
     change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
         ShotConfig& buffalo = launch.shots.first_shot;
         buffalo.explosion_size = BUFFALO_BLAST;
-        buffalo.sprite = std::to_underlying(ids::Sprite::COWWALK);
+        buffalo.sprite = std::to_underlying(ids::BtSprite::BUFFALO);
         buffalo.detonation = Detonation::NONE;
         buffalo.bounces_left = BUFFALO_CHARGES;
         set_stuck_jump(buffalo, {.degrees = EXPLODES_WHERE_STUCK});
@@ -130,12 +131,13 @@ WeaponDef buffalo_of_lies(const WeaponDef& sheep) {
 
 // The Sticky Grenade (Worms 3D, Worms W.M.D): thrown as the Grenade is, with
 // its fuse, it sticks where it first touches land and goes off when the
-// fuse runs out. It looks like WA's Grenade until it has art of its own.
+// fuse runs out.
 WeaponDef sticky_grenade(const WeaponDef& grenade) {
     WeaponDef weapon = grenade;
     change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
         ShotConfig& sticky = launch.shots.first_shot;
         sticky.flight = Flight::STICKY;
+        sticky.sprite = std::to_underlying(ids::BtSprite::STICKY);
         sticky.explosion_size = STICKY_BLAST;
     });
     return weapon;
@@ -145,13 +147,13 @@ WeaponDef sticky_grenade(const WeaponDef& grenade) {
 // as the Grenade is, it does no harm. A worm it hits takes a push, and the
 // land it touches keeps it, as landscape worms can walk across. Its worm's
 // fire key turns it back, and caught it is back among the team's weapons.
-// It picks up crates on the way. It looks like WA's Grenade until it has art
-// of its own.
+// It picks up crates on the way.
 WeaponDef boomerang(const WeaponDef& grenade) {
     WeaponDef weapon = grenade;
     change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
         ShotConfig& boomerang = launch.shots.first_shot;
         boomerang.flight = Flight::BOOMERANG;
+        boomerang.sprite = std::to_underlying(ids::BtSprite::BOOMERANG);
         boomerang.detonation = Detonation::RETURNS;
         boomerang.explosion_size = 0;
         boomerang.fuse_ms = BOOMERANG_FLIGHT_MS;
@@ -164,13 +166,13 @@ WeaponDef boomerang(const WeaponDef& grenade) {
 // The Black Hole Grenade (Worms 3, Worms 4): a heavy container, thrown as the
 // Grenade is, opens a vortex where it comes to rest. For three turns the
 // vortex pulls in the worms, mines and oil drums in its reach, which grows
-// each turn, and swallows them (weapons/black_hole.hh). It looks like WA's
-// Grenade until it has art of its own.
+// each turn, and swallows them (weapons/black_hole.hh).
 WeaponDef black_hole_grenade(const WeaponDef& grenade) {
     WeaponDef weapon = grenade;
     change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
         ShotConfig& container = launch.shots.first_shot;
         container.flight = Flight::BLACK_HOLE;
+        container.sprite = std::to_underlying(ids::BtSprite::BLACK_HOLE);
         container.detonation = Detonation::NONE;
         container.explosion_size = 0;
         container.gravity_percent = container.gravity_percent * BLACK_HOLE_GRAVITY_PERCENT / 100;
@@ -181,13 +183,14 @@ WeaponDef black_hole_grenade(const WeaponDef& grenade) {
 }
 
 // The Sentry Gun (Worms 3, Worms 4 and later): set down in front of its worm
-// as Dynamite is, with Dynamite's look until it has art of its own, it falls
-// and stands guard where it rests (weapons/sentry_gun.hh).
+// as Dynamite is, it falls and stands guard where it rests
+// (weapons/sentry_gun.hh).
 WeaponDef sentry_gun(const WeaponDef& dynamite) {
     WeaponDef weapon = dynamite;
     change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
         ShotConfig& gun = launch.shots.first_shot;
         gun.flight = Flight::SENTRY;
+        gun.sprite = std::to_underlying(ids::BtSprite::SENTRY);
         gun.detonation = Detonation::NONE;
         gun.explosion_size = SENTRY_BLAST;
         gun.fuse_ms = SENTRY_STANDS_MS;

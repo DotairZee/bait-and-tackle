@@ -9,6 +9,7 @@
 #include <wh/renderer/list/draw_list.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
 #include <wh/sim/state/projectile.hh>
+#include <wh/sim/state/sentry_state.hh>
 
 #include <array>
 #include <cstdint>
@@ -64,6 +65,10 @@ struct ProjectileScene {
     bool digging = false;
     std::array<std::int32_t, 4> dig_sprites{};
     std::int32_t between_frames = 0;
+    // Bait & Tackle's Sentry Gun standing: what it is doing, and whether a
+    // burst is on (its gun's angle is the heading).
+    sim::SentryMode sentry_mode = sim::SentryMode::GUARDING;
+    bool sentry_firing = false;
     std::uint32_t frame = 0;
     std::int32_t water_level = 0;
     std::int32_t frame_count = 0;      // the fuse blinks every 25

@@ -4,6 +4,7 @@
 #include <wh/math/wrapping.hh>
 #include <wh/renderer/match_view/objects/object_view.hh>
 #include <wh/renderer/match_view/objects/objects_binding.hh>
+#include <wh/sim/state/sentry_state.hh>
 #include <wh/sim/state/shot_looks.hh>
 
 #include <cstdint>
@@ -90,6 +91,8 @@ ProjectileScene projectile_scene(const sim::MatchState& match, const sim::Projec
             .digging = block.dig_frames != 0,
             .dig_sprites = sim::dig_sprites(config),
             .between_frames = look.between_steps,
+            .sentry_mode = sim::sentry_mode(block),
+            .sentry_firing = sim::sentry_bullets_left(block) > 0,
             .frame = match.data.frame.frame,
             .water_level = match.data.frame.water_level,
             .frame_count = look.frames_shown,

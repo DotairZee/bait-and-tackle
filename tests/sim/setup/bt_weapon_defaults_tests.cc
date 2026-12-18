@@ -7,10 +7,13 @@
 #include <weapons/homing_shot.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
+#include <worms/worm_weapons.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/sim/setup/weapon_table.hh>
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/settings_block.hh>
+#include <wh/sim/state/shot_looks.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,6 +21,7 @@
 #include <bit>
 #include <cstddef>
 #include <memory>
+#include <utility>
 
 using namespace wh::sim;
 using namespace wh::sim::setup::weapon_defaults;
@@ -132,6 +136,8 @@ TEST_CASE("the Buffalo of Lies is let go as the Sheep is and charges six times w
     CHECK(shot.bounces_left == 6);
     CHECK(shot.detonation == Detonation::NONE);
     CHECK(shot.bounce_explosion_push == -1);  // blows up where it is stuck
+    CHECK(shot.sprite == std::to_underlying(wh::ids::BtSprite::BUFFALO));
+    CHECK_FALSE(takes_to_the_air(shot));
     CHECK(weapon_traits(buffalo).detonates == 0);
 }
 
@@ -143,6 +149,7 @@ TEST_CASE("the Sticky Grenade is thrown as the Grenade is and sticks", "[setup][
     CHECK(sticky.hotkey_group == grenade.hotkey_group);
     ShotConfig expected = shots_of(grenade).first_shot;
     expected.flight = Flight::STICKY;
+    expected.sprite = std::to_underlying(wh::ids::BtSprite::STICKY);
     expected.explosion_size = 45;
     CHECK(same_shot(shots_of(sticky).first_shot, expected));
     CHECK(weapon_traits(sticky).shows_fuse == weapon_traits(grenade).shows_fuse);
@@ -156,6 +163,7 @@ TEST_CASE("the Boomerang is thrown as the Grenade is, harmless, and turns back",
     CHECK(boomerang.aim_style == grenade.aim_style);
     ShotConfig expected = shots_of(grenade).first_shot;
     expected.flight = Flight::BOOMERANG;
+    expected.sprite = std::to_underlying(wh::ids::BtSprite::BOOMERANG);
     expected.detonation = Detonation::RETURNS;
     expected.explosion_size = 0;
     expected.fuse_ms = 10000;
@@ -179,6 +187,7 @@ TEST_CASE("the Black Hole Grenade is thrown as the Grenade is, heavier, and open
     CHECK(hole.aim_style == grenade.aim_style);
     ShotConfig expected = shots_of(grenade).first_shot;
     expected.flight = Flight::BLACK_HOLE;
+    expected.sprite = std::to_underlying(wh::ids::BtSprite::BLACK_HOLE);
     expected.detonation = Detonation::NONE;
     expected.explosion_size = 0;
     expected.gravity_percent = expected.gravity_percent * 3 / 2;
@@ -202,6 +211,7 @@ TEST_CASE("the Sentry Gun is set down as Dynamite is and stands guard where it r
     CHECK(gun.retreat_time == dynamite.retreat_time);
     ShotConfig expected = shots_of(dynamite).first_shot;
     expected.flight = Flight::SENTRY;
+    expected.sprite = std::to_underlying(wh::ids::BtSprite::SENTRY);
     expected.detonation = Detonation::NONE;
     expected.explosion_size = 20;
     expected.fuse_ms = 10000;
@@ -215,4 +225,15 @@ TEST_CASE("the Sentry Gun is set down as Dynamite is and stands guard where it r
     CHECK(traits.shows_fuse == 0);
     CHECK(traits.shows_bounce == 0);
     CHECK(traits.detonates == 0);
+}
+
+TEST_CASE("a worm holds each weapon of Bait & Tackle's own art as the weapon it grew from", "[setup][bt weapons]") {
+    const Tables tables;
+    CHECK(aim_glyph(tables.bt_weapon(Weapon::BOOMERANG)) == aim_glyph(tables.wa_weapon(Weapon::GRENADE)));
+    CHECK(aim_glyph(tables.bt_weapon(Weapon::STICKY_GRENADE)) == aim_glyph(tables.wa_weapon(Weapon::GRENADE)));
+    CHECK(aim_glyph(tables.bt_weapon(Weapon::BLACK_HOLE_GRENADE)) == aim_glyph(tables.wa_weapon(Weapon::GRENADE)));
+    CHECK(aim_glyph(tables.bt_weapon(Weapon::SENTRY_GUN)) == aim_glyph(tables.wa_weapon(Weapon::DYNAMITE)));
+    CHECK(aim_glyph(tables.bt_weapon(Weapon::BUFFALO_OF_LIES)) == aim_glyph(tables.wa_weapon(Weapon::MAD_COW)));
+    CHECK(aim_glyph(tables.bt_weapon(Weapon::BOOMERANG)) != 0);
+    CHECK(aim_glyph(tables.bt_weapon(Weapon::SENTRY_GUN)) != 0);
 }

@@ -2,6 +2,7 @@
 // wh::renderer::match_view's projectiles: the shot's sprite by its spin mode,
 // walkers and burrowers, the fuse over it, and the pointer when it leaves the
 // map.
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/renderer/match_view/weapons/projectile_draw.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -10,6 +11,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -345,4 +347,87 @@ TEST_CASE("a shot off the map is pointed at from 48 pixels in", "[weapons][proje
     pictures.fail = TextImageError::NO_FONT;
     CHECK(wh::renderer::match_view::draw_projectile_pointer(shot, pictures, list) ==
           std::unexpected(ProjectileDrawError::TEXT_NO_FONT));
+}
+
+namespace {
+
+// The sprite and phase a Bait & Tackle shot is drawn with.
+WorldSprite bt_drawn(const ProjectileScene& shot) {
+    ProjectileLook look;
+    FakePictures pictures;
+    wh::renderer::DrawList list;
+    REQUIRE(wh::renderer::match_view::draw_projectile(shot, look, pictures, list).has_value());
+    REQUIRE_FALSE(list.records().empty());
+    return std::get<WorldSprite>(list.records().back());
+}
+
+std::uint32_t bt_sprite(wh::ids::BtSprite sprite) { return std::to_underlying(sprite); }
+
+constexpr std::uint32_t MIRRORED = 0x40000;
+
+}  // namespace
+
+TEST_CASE("Bait & Tackle's own shots loop through their own frames as time passes", "[weapons][projectile][bt art]") {
+    ProjectileScene shot = shell();
+    shot.frame = 8;
+
+    SECTION("the Sticky Grenade flies as it spins, and stuck to land its goo wobbles") {
+        shot.flight = sim::Flight::STICKY;
+        shot.look = {.sprite = std::to_underlying(wh::ids::BtSprite::STICKY), .spin = ShotSpin::HEADING};
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::STICKY));
+        shot.settle_hold = true;
+        CHECK(bt_drawn(shot) == WorldSprite{.key = SortKey{0x50007},
+                                            .x = px(100),
+                                            .y = px(200),
+                                            .sprite = bt_sprite(wh::ids::BtSprite::STICKY_STUCK),
+                                            .phase = 0x4000});
+        // Under water it draws as its shot would.
+        shot.drowned = true;
+        CHECK(bt_drawn(shot).sprite != bt_sprite(wh::ids::BtSprite::STICKY_STUCK));
+    }
+
+    SECTION("the Black Hole's open vortex turns") {
+        shot.flight = sim::Flight::BLACK_HOLE_OPEN;
+        shot.frame = 12;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::VORTEX));
+        CHECK(bt_drawn(shot).phase == 0x4000);
+    }
+
+    SECTION("the Sentry Gun falls, stands guard facing its gun, fires and breaks") {
+        shot.flight = sim::Flight::SENTRY;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::SENTRY));
+        shot.speed_x = px(-1);
+        CHECK(bt_drawn(shot).sprite == (bt_sprite(wh::ids::BtSprite::SENTRY) | MIRRORED));
+        CHECK(bt_drawn(shot).phase == 0);
+
+        shot.flight = sim::Flight::SENTRY_ARMED;
+        shot.frame = 16;
+        shot.heading = 0x1000;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::SENTRY));
+        CHECK(bt_drawn(shot).phase == 0x4000);
+        shot.heading = 0x8000;
+        CHECK(bt_drawn(shot).sprite == (bt_sprite(wh::ids::BtSprite::SENTRY) | MIRRORED));
+        shot.heading = 0xF000;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::SENTRY));
+        shot.frame = 3;
+        shot.sentry_firing = true;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::SENTRY_FIRE));
+        CHECK(bt_drawn(shot).phase == 0x4000);
+        shot.sentry_mode = sim::SentryMode::SWITCHED_OFF;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::SENTRY_BROKEN));
+        CHECK(bt_drawn(shot).phase == 0);
+    }
+
+    SECTION("the Buffalo of Lies charges its way; another walker walks as WA's") {
+        shot.flight = sim::Flight::WALKING;
+        shot.look = {.sprite = std::to_underlying(wh::ids::BtSprite::BUFFALO), .spin = ShotSpin::ROLL};
+        shot.frame = 6;
+        shot.direction = -1;
+        CHECK(bt_drawn(shot).sprite == (bt_sprite(wh::ids::BtSprite::BUFFALO) | MIRRORED));
+        CHECK(bt_drawn(shot).phase == 0x4000);
+        shot.direction = 1;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::BUFFALO));
+        shot.look.sprite = 153;
+        CHECK(bt_drawn(shot).sprite != bt_sprite(wh::ids::BtSprite::BUFFALO));
+    }
 }

@@ -2,6 +2,7 @@
 # wh-renderer's tests: one file per module, in the library's areas. The
 # display driver's tests draw through the CPU backend (wh-renderer-cpu).
 add_executable(wh-renderer-tests
+    art/bt_art_tests.cc
     art/hud_art_tests.cc
     art/land_art_tests.cc
     art/loading_art_tests.cc

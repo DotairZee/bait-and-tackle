@@ -77,14 +77,15 @@ private:
 
     renderer::UiPalette ui_{};
     renderer::match_view::WeaponPanelLook look_;
-    std::array<std::string_view, PANEL_GROUP_COUNT> labels_{};
+    // Each group's label, Bait & Tackle's rows' last.
+    std::array<std::string_view, PANEL_GROUP_COUNT + 1> labels_{};
     std::vector<renderer::match_view::WeaponIcons> icons_;
     std::span<const std::string_view> weapon_names_;
     std::int32_t line_height_ = 0;
     // Each alliance's colour number: its last team's roster byte.
     std::array<std::int32_t, controls::WeaponPanel::MAX_ALLIANCES> alliance_colours_{};
     std::array<std::int32_t, controls::WeaponPanel::MAX_ALLIANCES> active_colours_{};
-    std::array<bool, ids::WEAPON_COUNT> unusable_{};
+    std::array<bool, ids::ALL_WEAPON_COUNT> unusable_{};
     renderer::IndexedSurface picture_;
     std::optional<renderer::match_view::WeaponPanelScene> scene_;
     std::vector<std::int16_t> holders_;

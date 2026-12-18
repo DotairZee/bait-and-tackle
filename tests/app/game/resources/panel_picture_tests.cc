@@ -23,6 +23,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -122,4 +123,54 @@ TEST_CASE("the weapon panel's cell under the pointer is framed in its picture", 
     }
 
     CHECK(changed > 0);
+}
+
+namespace {
+
+// Text drawn as nothing, each string kept.
+class KeptText final : public wh::renderer::match_view::TextDriver {
+public:
+    std::optional<Drawn> draw_string(std::int32_t /*font*/, wh::renderer::IndexedSurface& /*surface*/,
+                                     std::int32_t /*x*/, std::int32_t /*y*/, std::string_view text) override {
+        drawn.emplace_back(text);
+        return Drawn{.stopped_at = static_cast<std::int32_t>(text.size()), .width = 0, .height = 0};
+    }
+
+    std::optional<std::int32_t> char_advance(std::int32_t /*font*/, std::uint8_t /*character*/) override { return 1; }
+
+    std::vector<std::string> drawn;
+};
+
+}  // namespace
+
+TEST_CASE("a Bait & Tackle match's panel labels its own rows and names its weapons", "[game][bt weapons]") {
+    OpenPanel open;
+    wh::sim::MatchState& state = open.match.built->state;
+    state.setup.bt.on = true;
+    const auto boomerang = wh::ids::bt_weapon_index(wh::ids::Weapon::BOOMERANG);
+    for (auto& inventory : state.bt.inventories) {
+        inventory.counts[boomerang] = 2;
+        inventory.delays[boomerang] = 1;
+    }
+
+    open.panel.rebuild(state, wh::sim::SPECTATOR_PLAYER, true);
+    PanelPicture picture({.ui = {},
+                          .sprites = &open.resources->art().banks.sprites,
+                          .art = &open.resources->art().panel,
+                          .util_label = "Util",
+                          .weapon_names = open.resources->language().weapon_names(),
+                          .line_height = open.resources->panel_line_height()});
+    KeptText text;
+    REQUIRE_FALSE(picture.follow(state, open.panel, open.pointer, text));
+    CHECK(std::ranges::contains(text.drawn, "B&T"));
+
+    const wh::controls::WeaponGrid& grid = open.panel.grid();
+    const auto row = static_cast<std::size_t>(grid.row_count - 1);
+    REQUIRE(grid.cells[row][0] == wh::ids::Weapon::BOOMERANG);
+    open.panel.point_at({.column = 0, .row = static_cast<std::int32_t>(row)});
+    text.drawn.clear();
+    REQUIRE_FALSE(picture.follow(state, open.panel, open.pointer, text));
+    // Its name with its delay, and its count, from Bait & Tackle's stock.
+    CHECK(std::ranges::contains(text.drawn, "Boomerang(1)"));
+    CHECK(std::ranges::contains(text.drawn, "x2"));
 }

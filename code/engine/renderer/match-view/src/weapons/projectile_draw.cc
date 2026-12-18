@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/weapons/projectile_draw.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/distance.hh>
 #include <wh/math/fixed.hh>
@@ -9,6 +10,7 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <string>
 
 namespace wh::renderer::match_view {
@@ -36,6 +38,76 @@ ProjectileDrawError text_error(TextImageError error) {
 }
 
 std::uint32_t sprite_of(std::int32_t sprite) { return static_cast<std::uint32_t>(sprite); }
+
+std::uint32_t sprite_of(ids::BtSprite sprite) { return std::to_underlying(sprite); }
+
+// How many frames one loop of each of Bait & Tackle's own looks takes.
+constexpr std::uint32_t STUCK_LOOP_FRAMES = 32;
+constexpr std::uint32_t VORTEX_LOOP_FRAMES = 48;
+constexpr std::uint32_t GUARD_LOOP_FRAMES = 64;
+constexpr std::uint32_t BURST_LOOP_FRAMES = 12;
+constexpr std::uint32_t CHARGE_LOOP_FRAMES = 24;
+constexpr std::int32_t QUARTER_TURN = 0x4000;
+constexpr std::int32_t THREE_QUARTERS = 0xC000;
+
+// The phase `frame` is at in a loop of `frames`.
+std::int32_t looped(std::uint32_t frame, std::uint32_t frames) {
+    return static_cast<std::int32_t>((frame % frames) * static_cast<std::uint32_t>(Fixed::ONE_RAW) / frames);
+}
+
+struct LoopLook {
+    std::uint32_t sprite = 0;
+    std::int32_t phase = 0;
+};
+
+// Bait & Tackle's own looks, which no shot of a WA match takes: the Sticky
+// Grenade stuck, the Black Hole's open vortex, the Sentry Gun, and the
+// Buffalo of Lies charging, each running through its frames as time passes.
+// Under water each draws as its shot would.
+std::optional<LoopLook> bt_look(const ProjectileScene& shot) {
+    if (shot.drowned) {
+        return std::nullopt;
+    }
+
+    switch (shot.flight) {
+    case sim::Flight::STICKY:
+        if (!shot.settle_hold) {
+            return std::nullopt;
+        }
+
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::STICKY_STUCK),
+                        .phase = looped(shot.frame, STUCK_LOOP_FRAMES)};
+    case sim::Flight::BLACK_HOLE_OPEN:
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::VORTEX), .phase = looped(shot.frame, VORTEX_LOOP_FRAMES)};
+    case sim::Flight::SENTRY:
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::SENTRY) | (shot.speed_x.raw() < 0 ? MIRRORED : 0U),
+                        .phase = 0};
+    case sim::Flight::SENTRY_ARMED: {
+        const std::int32_t heading = shot.heading & FULL_PHASE;
+        const std::uint32_t facing = heading > QUARTER_TURN && heading < THREE_QUARTERS ? MIRRORED : 0U;
+        if (shot.sentry_mode != sim::SentryMode::GUARDING) {
+            return LoopLook{.sprite = sprite_of(ids::BtSprite::SENTRY_BROKEN) | facing, .phase = 0};
+        }
+
+        if (shot.sentry_firing) {
+            return LoopLook{.sprite = sprite_of(ids::BtSprite::SENTRY_FIRE) | facing,
+                            .phase = looped(shot.frame, BURST_LOOP_FRAMES)};
+        }
+
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::SENTRY) | facing,
+                        .phase = looped(shot.frame, GUARD_LOOP_FRAMES)};
+    }
+    case sim::Flight::WALKING:
+        if (shot.look.sprite != std::to_underlying(ids::BtSprite::BUFFALO)) {
+            return std::nullopt;
+        }
+
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::BUFFALO) | (shot.direction < 0 ? MIRRORED : 0U),
+                        .phase = looped(shot.frame, CHARGE_LOOP_FRAMES)};
+    default:
+        return std::nullopt;
+    }
+}
 
 }  // namespace
 
@@ -90,6 +162,12 @@ std::expected<void, ProjectileDrawError> draw_projectile(const ProjectileScene& 
                                                          .source_right = drawn->width,
                                                          .source_bottom = drawn->height,
                                                          .blit_flags = 0}));
+    }
+
+    if (const auto bt = bt_look(shot)) {
+        static_cast<void>(list.push(renderer::WorldSprite{
+            .key = sprite_key, .x = shot.x, .y = shot.y, .sprite = bt->sprite, .phase = bt->phase}));
+        return {};
     }
 
     if (shot.flight == sim::Flight::WALKING) {

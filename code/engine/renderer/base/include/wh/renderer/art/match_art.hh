@@ -51,6 +51,9 @@ struct MatchArtFiles {
     std::span<const std::uint8_t> land_dat{};
     std::span<const NamedFile> files{};  // Data\Gfx\FontExt\*.fex
     std::span<const TeamPictures> teams{};  // the match's teams' own pictures, in order
+    // A Bait & Tackle match's own art (bt.dir, renderer/art/bt_art.hh); none in
+    // a WA match.
+    const assets::DirArchive* bt = nullptr;
 };
 
 struct MatchArtOptions {

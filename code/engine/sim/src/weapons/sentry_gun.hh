@@ -12,6 +12,7 @@
 #include <wh/math/fixed.hh>
 #include <wh/sim/frame_rate.hh>
 #include <wh/sim/state/projectile.hh>
+#include <wh/sim/state/sentry_state.hh>
 
 #include <cstdint>
 
@@ -42,18 +43,6 @@ inline constexpr std::int32_t SENTRY_GUN_HEIGHT = 6;
 inline constexpr std::int32_t SENTRY_FOOT = 8;
 // A bullet hits a worm whose middle it passes within this many pixels of.
 inline constexpr std::int32_t SENTRY_BULLET_REACH = 8;
-
-// What a standing gun is doing, kept in its block's homing_speed_y.
-enum class SentryMode : std::int32_t {
-    GUARDING,
-    // A black hole reached it: it fires no more and holds on to nothing.
-    SWITCHED_OFF,
-    // Its team set down another, or a black hole swallowed it: it goes at its
-    // next frame without a blast.
-    TAKEN_DOWN,
-};
-
-[[nodiscard]] SentryMode sentry_mode(const ProjectileBlock& block);
 
 // It has come to rest: it stands guard, gun pointing the way its worm faced,
 // and its team hears that its shot is gone, so the turn may end while it

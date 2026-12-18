@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::renderer::build_match_art: the match's art in the game's loading order,
 // the banks' colours set into the palette.
+#include <wh/ids/bt_sprite_ids.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/renderer/art/match_art.hh>
 
 #include <support/font_record.hh>
@@ -14,6 +16,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -267,4 +270,31 @@ TEST_CASE("the art counts WA's steps of the loading: two of its own, then every 
     REQUIRE(
         wh::renderer::build_match_art(files.files(), {.logic_version = 300, .headless = true}, [&steps] { ++steps; }));
     CHECK(steps == 694);
+}
+
+TEST_CASE("a Bait & Tackle match's art adds bt.dir's sprites and icons; one that does not read stops it",
+          "[match-art][bt art]") {
+    const Files files;
+    const auto bt = test_archive(
+        {{.name = "boomerang.spr",
+          .record = sprite_record(2, 1, {FrameRecord{.left = 0, .top = 0, .right = 2, .bottom = 1, .pixels = {1, 2}}})},
+         {.name = "lo\\boomerang.img", .record = image_record(1, 1, {Rgb{0xFF, 0x80, 0x80}}, {1})}});
+    wh::renderer::MatchArtFiles with_bt = files.files();
+    with_bt.bt = &bt;
+    const auto art = wh::renderer::build_match_art(with_bt, {.logic_version = 300});
+    REQUIRE(art.has_value());
+    CHECK(art->sprites->kind(std::to_underlying(wh::ids::BtSprite::BOOMERANG)) == SpriteKind::STATIC);
+    CHECK(art->panel.weapons.at(wh::ids::weapon_index(wh::ids::Weapon::BOOMERANG)).low.has_value());
+
+    // A WA match has none of it.
+    const auto wa = wh::renderer::build_match_art(files.files(), {.logic_version = 300});
+    REQUIRE(wa.has_value());
+    CHECK(wa->sprites->kind(std::to_underlying(wh::ids::BtSprite::BOOMERANG)) == SpriteKind::NONE);
+
+    const auto broken = test_archive({{.name = "boomerang.spr", .record = {1, 2, 3}}});
+    with_bt.bt = &broken;
+    const auto refused = wh::renderer::build_match_art(with_bt, {.logic_version = 300});
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(std::get<wh::renderer::SpriteLoadFailure>(refused.error()).id ==
+          std::to_underlying(wh::ids::BtSprite::BOOMERANG));
 }

@@ -8,6 +8,7 @@
 #include <wh/assets/sprites/sprite.hh>
 #include <wh/assets/sprites/sprite_table.hh>
 #include <wh/ids/sprite_ids.hh>
+#include <wh/renderer/art/bt_art.hh>
 #include <wh/renderer/art/loading_art.hh>
 
 #include <format>
@@ -175,6 +176,11 @@ std::expected<MatchArt, MatchArtError> build_match_art(const MatchArtFiles& file
 
     art.water_colour = fill->pixel(0, 0);
     art.panel = load_panel_art(files.gfx, art.banks.sprites, options.logic_version);
+    if (files.bt != nullptr) {
+        if (auto bt = load_bt_art(*files.bt, art.banks.sprites, *art.sprites, art.panel); !bt) {
+            return std::unexpected(bt.error());
+        }
+    }
 
     for (std::size_t team = 0; team < files.teams.size(); ++team) {
         art.flags.at(team) =

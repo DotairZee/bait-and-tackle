@@ -24,6 +24,7 @@
 #include <worms/worm_sound.hh>
 #include <worms/worm_teleport.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/distance.hh>
 #include <wh/math/wrapping.hh>
@@ -75,7 +76,7 @@ std::int32_t aim_glyph(const WeaponDef& weapon) {
         case AimedType::UZI:
             return 564;
         case AimedType::THROWN:
-            switch (first_shot_of(weapon).sprite) {
+            switch (ids::held_sprite(first_shot_of(weapon).sprite)) {
             case 50:
                 return 576;
             case 51:
@@ -121,7 +122,7 @@ std::int32_t aim_glyph(const WeaponDef& weapon) {
             return 0;
         }
 
-        switch (static_cast<std::uint16_t>(first_shot_of(weapon).sprite)) {
+        switch (static_cast<std::uint16_t>(ids::held_sprite(first_shot_of(weapon).sprite))) {
         case 74:
             return 337;
         case 78:

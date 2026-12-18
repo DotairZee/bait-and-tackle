@@ -62,7 +62,8 @@ TEST_CASE("a match's resources load from a written game folder", "[game]") {
 
     const auto frame = resources.for_frame();
     CHECK(frame.name_line_height > 0);
-    REQUIRE(frame.weapon_icons.size() == wh::ids::WEAPON_COUNT);
+    // One for every kind, Bait & Tackle's own included.
+    REQUIRE(frame.weapon_icons.size() == wh::ids::ALL_WEAPON_COUNT);
     REQUIRE(frame.target_pictures.size() == wh::game::TARGET_PICTURE_COUNT);
     CHECK(frame.target_pictures.front().width > 0);
 
@@ -157,7 +158,8 @@ TEST_CASE("a recorded match's resources load from the game's files", "[game]") {
     CHECK(frame.left_arrows.width > 0);
     CHECK(frame.right_arrows.width > 0);
     CHECK(frame.name_line_height > 0);
-    REQUIRE(frame.weapon_icons.size() == wh::ids::WEAPON_COUNT);
+    // One for every kind, Bait & Tackle's own included.
+    REQUIRE(frame.weapon_icons.size() == wh::ids::ALL_WEAPON_COUNT);
     CHECK(frame.weapon_icons[BAZOOKA].has_value());
     CHECK(frame.strip_icons.front().has_value());
     REQUIRE(frame.target_pictures.size() == wh::game::TARGET_PICTURE_COUNT);

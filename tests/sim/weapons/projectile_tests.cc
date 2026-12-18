@@ -3316,7 +3316,7 @@ TEST_CASE("a sentry gun fires a burst a turn at the nearest enemy worm it sees m
     range.worm(2, 1).entity.block.speed_x = px(1);
     range.frame(id);
     CHECK(range.block(id).dig_frames == SENTRY_LOCK_FRAMES);
-    CHECK(range.block(id).surfaced == SENTRY_BURST);
+    CHECK(sentry_bullets_left(range.block(id)) == SENTRY_BURST);
     run_burst(range, id);
     CHECK(range.block(id).jump_sound_frame == 1);
     CHECK(hits_on(range, 2) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);

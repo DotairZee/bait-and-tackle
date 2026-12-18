@@ -254,8 +254,6 @@ void break_down(Projectile& projectile) {
 
 }  // namespace
 
-SentryMode sentry_mode(const ProjectileBlock& block) { return static_cast<SentryMode>(block.homing_speed_y); }
-
 void arm_sentry_gun(Projectile& projectile, MatchDelivery& delivery) {
     ProjectileBlock& block = projectile.block;
     block.shot.flight = Flight::SENTRY_ARMED;

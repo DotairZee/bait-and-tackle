@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <resources/panel_picture.hh>
 
+#include <resources/bt_names.hh>
+
 #include <wh/assets/pictures/palette_registry.hh>
 #include <wh/assets/pictures/rgb.hh>
 #include <wh/controls/focus/focus_stack.hh>
@@ -13,6 +15,7 @@
 #include <wh/renderer/match_view/text/text_image.hh>
 #include <wh/renderer/raster/image_view.hh>
 #include <wh/sim/state/match_state.hh>
+#include <wh/sim/state/weapon_stock.hh>
 
 #include <algorithm>
 #include <array>
@@ -40,6 +43,8 @@ constexpr assets::Rgb HATCH_COLOUR{.red = 32, .green = 32, .blue = 32};
 // The panel's function-key labels, after its first group.
 constexpr std::array<std::string_view, PANEL_GROUP_COUNT - 1> FUNCTION_KEYS{"F1", "F2", "F3", "F4",  "F5",  "F6",
                                                                             "F7", "F8", "F9", "F10", "F11", "F12"};
+// The label of a Bait & Tackle match's rows of its own weapons.
+constexpr std::string_view BT_ROWS_LABEL = "B&T";
 // The panel's colours start at the UI colours' second.
 constexpr std::size_t FIRST_PANEL_COLOUR = 1;
 constexpr std::size_t PALETTE_SIZE = 256;
@@ -100,6 +105,7 @@ PanelPicture::PanelPicture(const PanelPictureLook& look)
     , picture_(PICTURE_WIDTH, PICTURE_HEIGHT) {
     labels_.front() = look.util_label;
     std::ranges::copy(FUNCTION_KEYS, std::next(labels_.begin()));
+    labels_.back() = BT_ROWS_LABEL;
     if (look.art != nullptr) {
         for (const renderer::WeaponIconPictures& weapon : look.art->weapons) {
             icons_.push_back({.plain = view_if_there(weapon.low), .hovered = view_if_there(weapon.high)});
@@ -196,13 +202,12 @@ std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::Matc
                 const controls::PanelCell named = std::get<controls::NameLineRedrawn>(redraw).cell;
                 const ids::Weapon weapon = weapon_at(panel.grid(), named);
                 const std::size_t at = ids::weapon_index(weapon);
-                scene.hovered_name = at < weapon_names_.size() ? weapon_names_[at] : std::string_view{};
+                scene.hovered_name = at < weapon_names_.size() ? weapon_names_[at] : bt_weapon_name(weapon);
                 scene.hovered_delay = 0;
                 scene.hovered_count = 0;
-                if (const auto alliance = shown_alliance(match, panel); alliance && at < ids::WEAPON_COUNT) {
-                    const auto& stock = match.data.teams.inventories.at(*alliance);
-                    scene.hovered_delay = stock.flags.at(at);
-                    scene.hovered_count = stock.counts.at(at);
+                if (const auto alliance = shown_alliance(match, panel); alliance && at < ids::ALL_WEAPON_COUNT) {
+                    scene.hovered_delay = sim::stock_delay(match, *alliance, weapon);
+                    scene.hovered_count = sim::stock_count(match, *alliance, weapon);
                 }
 
                 keep(match_view::draw_weapon_panel_name_line(scene, look_, picture_, text,

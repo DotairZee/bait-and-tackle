@@ -26,6 +26,7 @@
 #include <world/girder.hh>
 #include <world/physics.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/wrapping.hh>
@@ -771,10 +772,10 @@ void call_out_fuse(Projectile& projectile, MatchDelivery& delivery) {
     const ProjectileBlock& block = projectile.block;
     const Rules rules = match.settings.rules();
     const auto all = static_cast<std::uint32_t>(FUSE_LINES.size());
-    const bool all_lines =
-        rules.fuse_calls_every_line() &&
-        (!rules.last_fuse_line_for_two_sprites() || block.shot.sprite == std::to_underlying(ids::Sprite::GRENADE) ||
-         block.shot.sprite == std::to_underlying(ids::Sprite::HGRENADE));
+    const bool all_lines = rules.fuse_calls_every_line() &&
+                           (!rules.last_fuse_line_for_two_sprites() ||
+                            ids::held_sprite(block.shot.sprite) == std::to_underlying(ids::Sprite::GRENADE) ||
+                            block.shot.sprite == std::to_underlying(ids::Sprite::HGRENADE));
     const std::uint32_t lines = all_lines ? all : all - 1;
     const std::int32_t reach = wrapping_mul(2, block.first_shot.explosion_size);
     const std::uint32_t draw = draw_match_random(match);

@@ -9,6 +9,7 @@
 # Only wh-math, wh-ids and wh-assets below it; no SDL, no wh-sim, no platform
 # headers, no global state.
 add_library(wh-renderer STATIC
+    include/wh/renderer/art/bt_art.hh
     include/wh/renderer/art/hud_art.hh
     include/wh/renderer/art/land_art.hh
     include/wh/renderer/art/loading_art.hh
@@ -44,6 +45,7 @@ add_library(wh-renderer STATIC
     include/wh/renderer/resolve/sort_records.hh
     src/art/archive_picture.cc
     src/art/archive_picture.hh
+    src/art/bt_art.cc
     src/art/hud_art.cc
     src/art/land_art.cc
     src/art/loading_art.cc
