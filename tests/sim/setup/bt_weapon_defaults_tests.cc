@@ -193,3 +193,26 @@ TEST_CASE("the Black Hole Grenade is thrown as the Grenade is, heavier, and open
     CHECK(traits.shows_fuse == 0);
     CHECK(traits.detonates == 0);
 }
+
+TEST_CASE("the Sentry Gun is set down as Dynamite is and stands guard where it rests", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& gun = tables.bt_weapon(Weapon::SENTRY_GUN);
+    const WeaponDef& dynamite = tables.wa_weapon(Weapon::DYNAMITE);
+    CHECK(gun.aim_style == dynamite.aim_style);
+    CHECK(gun.retreat_time == dynamite.retreat_time);
+    ShotConfig expected = shots_of(dynamite).first_shot;
+    expected.flight = Flight::SENTRY;
+    expected.detonation = Detonation::NONE;
+    expected.explosion_size = 20;
+    expected.fuse_ms = 10000;
+    expected.fuse_shown_ms = 0;
+    expected.flight_sound = 0;
+    expected.trail_kind = 0;
+    CHECK(same_shot(shots_of(gun).first_shot, expected));
+    // Set down at Dynamite's small push, with no fuse or bounce to choose.
+    const WeaponTraits traits = weapon_traits(gun);
+    CHECK(traits.charges_power == 0);
+    CHECK(traits.shows_fuse == 0);
+    CHECK(traits.shows_bounce == 0);
+    CHECK(traits.detonates == 0);
+}

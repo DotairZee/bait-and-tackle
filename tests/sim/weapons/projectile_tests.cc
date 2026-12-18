@@ -10,6 +10,7 @@
 #include <setup/weapon_defaults.hh>
 #include <weapons/black_hole.hh>
 #include <weapons/projectile.hh>
+#include <weapons/sentry_gun.hh>
 #include <weapons/weapon_settings.hh>
 #include <world/entities.hh>
 #include <world/explosions.hh>
@@ -3180,4 +3181,260 @@ TEST_CASE("a fifth black hole closes the one open longest", "[projectile][bt wea
     CHECK(range.block(seventh).fuse_left_ms == 0);
     CHECK(range.block(fourth).fuse_left_ms == BLACK_HOLE_HEALTH);
     CHECK(range.block(eighth).fuse_left_ms == BLACK_HOLE_HEALTH);
+}
+
+namespace {
+
+ObjectId target_of_gun(Range& range, ObjectId id) {
+    return ObjectId{static_cast<std::uint32_t>(range.block(id).homing_speed_x)};
+}
+
+// A Sentry Gun: set down as Dynamite is, standing guard where it rests, or
+// where it is after ten seconds.
+ShotConfig sentry_shot() {
+    ShotConfig shot = fused_shot();
+    shot.flight = Flight::SENTRY;
+    shot.detonation = Detonation::NONE;
+    shot.explosion_size = 20;
+    shot.fuse_ms = 10000;
+    return shot;
+}
+
+// Land under (30, 40), the gun set down there by `team` and standing guard.
+ObjectId stand_gun(Range& range, std::int32_t team = 1) {
+    range.state.data.frame.water_level = 1000;
+    range.state.data.frame.movement_speed = 1;
+    range.solid(0, 44, 63, 63);
+    LaunchParams launch = launch_at(30, 40);
+    launch.team = team;
+    const ObjectId id = range.fire(weapon_of(sentry_shot()), launch);
+    EntityBlock& entity = range.projectile(id).entity.block;
+    entity.speed_x = {};
+    entity.speed_y = {};
+    range.frame(id);
+    return id;
+}
+
+std::int32_t hits_on(Range& range, std::uint32_t team) { return range.worm(team, 1).block.recent_hits; }
+
+// Frames of the gun until it has fired its burst, at most a second's worth.
+// The worms' own frames, which let each be struck again, are not run, so
+// that is done here.
+void run_burst(Range& range, ObjectId id) {
+    for (std::int32_t frame = 0; frame < 50 && range.block(id).heading != turn_number(range); ++frame) {
+        range.worm(1, 1).block.struck_this_frame = 0;
+        range.worm(2, 1).block.struck_this_frame = 0;
+        range.frame(id);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("a sentry gun falls as dynamite does and stands guard where it rests", "[projectile][bt weapons]") {
+    Range range;
+    turn_number(range) = 4;
+    range.state.data.frame.water_level = 1000;
+    const ObjectId id = range.fire(weapon_of(sentry_shot()), launch_at(30, 40));
+    REQUIRE(id != NO_OBJECT);
+    EntityBlock& entity = range.projectile(id).entity.block;
+
+    // Moving, it is still on its way, and its team waits for it.
+    entity.speed_x = px(2);
+    range.frame(id);
+    CHECK(range.block(id).shot.flight == Flight::SENTRY);
+    CHECK(range.team(1).block.busy == 1);
+
+    // At rest it stands guard: its team's turn may end, and it can fire in
+    // this turn.
+    entity.speed_x = {};
+    entity.speed_y = {};
+    range.frame(id);
+    CHECK(range.block(id).shot.flight == Flight::SENTRY_ARMED);
+    CHECK(range.block(id).dig_time == 1);
+    CHECK(range.block(id).fuse_left_ms == SENTRY_HEALTH);
+    CHECK(range.block(id).heading == 3);
+    CHECK(range.block(id).launch.team == 0);
+    CHECK(range.team(1).block.busy == 0);
+
+    // With no land under it, it falls; on land it holds still.
+    range.frame(id);
+    CHECK(entity.settle_hold == 0);
+    range.solid(0, 44, 63, 63);
+    entity.speed_x = px(1);
+    range.frame(id);
+    CHECK(entity.settle_hold == 1);
+    CHECK(entity.speed_x == Fixed());
+
+    // Still moving after ten seconds, it stands guard where it is.
+    Range rolling;
+    rolling.state.data.frame.water_level = 1000;
+    const ObjectId late = rolling.fire(weapon_of(sentry_shot()), launch_at(30, 40));
+    rolling.block(late).fuse_left_ms = 20;
+    rolling.projectile(late).entity.block.speed_x = px(2);
+    rolling.frame(late);
+    rolling.projectile(late).entity.block.speed_x = px(2);
+    rolling.frame(late);
+    CHECK(rolling.block(late).shot.flight == Flight::SENTRY_ARMED);
+
+    // Set down by no team, it kept none waiting.
+    Range unowned;
+    const ObjectId lone = stand_gun(unowned, 0);
+    CHECK(unowned.block(lone).shot.flight == Flight::SENTRY_ARMED);
+    CHECK(unowned.team(1).block.busy == 0);
+
+    // One that sinks on its way, or standing, is gone without a blast.
+    Range sinking;
+    sinking.state.data.frame.water_level = 1000;
+    const ObjectId under = sinking.fire(weapon_of(sentry_shot()), launch_at(30, 40));
+    sinking.projectile(under).entity.block.drowned = 1;
+    sinking.block(under).fuse_left_ms = 0;
+    set_shot_state(sinking.projectile(under).entity.block, ProjectileState::EXPLODING);
+    sinking.frame(under);
+    CHECK(sinking.gone(under));
+    Range sunk;
+    const ObjectId drowned = stand_gun(sunk);
+    sunk.projectile(drowned).entity.block.drowned = 1;
+    sunk.frame(drowned);
+    CHECK(sunk.gone(drowned));
+}
+
+TEST_CASE("a sentry gun fires a burst a turn at the nearest enemy worm it sees move", "[projectile][bt weapons]") {
+    Range range;
+    turn_number(range) = 1;
+    const ObjectId id = stand_gun(range);
+    // Within 50 pixels no bullet strays past a worm.
+    range.place_worm(2, 1, 70, 34);
+    range.place_worm(1, 1, 10, 34);
+
+    // A still worm is not seen, nor is its own team's when it moves.
+    range.worm(1, 1).entity.block.speed_x = px(1);
+    range.frame(id);
+    CHECK(target_of_gun(range, id) == NO_OBJECT);
+
+    // An enemy that moves is locked on to, and half a second later takes a
+    // bullet every other frame: three, then nothing more this turn.
+    range.worm(2, 1).entity.block.speed_x = px(1);
+    range.frame(id);
+    CHECK(range.block(id).dig_frames == SENTRY_LOCK_FRAMES);
+    CHECK(range.block(id).surfaced == SENTRY_BURST);
+    run_burst(range, id);
+    CHECK(range.block(id).heading == 1);
+    CHECK(hits_on(range, 2) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);
+    CHECK(hits_on(range, 1) == 0);
+    range.frame(id);
+    range.frame(id);
+    CHECK(hits_on(range, 2) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);
+
+    // The next turn it fires again.
+    turn_number(range) = 2;
+    run_burst(range, id);
+    CHECK(hits_on(range, 2) == 2 * SENTRY_BURST * SENTRY_BULLET_DAMAGE);
+}
+
+TEST_CASE("a sentry gun sees only what is in range and in sight", "[projectile][bt weapons]") {
+    // Out of range.
+    Range far;
+    turn_number(far) = 1;
+    const ObjectId gun = stand_gun(far);
+    far.place_worm(2, 1, 30 + SENTRY_RANGE + 10, 34).speed_x = px(1);
+    far.frame(gun);
+    CHECK(target_of_gun(far, gun) == NO_OBJECT);
+
+    // Behind land.
+    Range walled;
+    turn_number(walled) = 1;
+    const ObjectId walled_gun = stand_gun(walled);
+    walled.solid(45, 0, 50, 43);
+    walled.place_worm(2, 1, 60, 34).speed_x = px(1);
+    walled.frame(walled_gun);
+    CHECK(target_of_gun(walled, walled_gun) == NO_OBJECT);
+
+    // A worm falling or walking moves too. Of two in sight, the nearer is
+    // picked; a worm already gone is not.
+    Range two;
+    turn_number(two) = 1;
+    const ObjectId picker = stand_gun(two, 0);
+    two.place_worm(1, 1, 100, 34).speed_y = px(1);
+    two.place_worm(2, 1, 150, 34).state = std::to_underlying(WormState::WALKING);
+    two.frame(picker);
+    CHECK(target_of_gun(two, picker) == two.worm_id(1, 1));
+    two.worm(1, 1).entity.block.state = std::to_underlying(WormState::DEAD);
+    two.frame(picker);
+    CHECK(target_of_gun(two, picker) == two.worm_id(2, 1));
+
+    // A target that goes behind land before the first bullet is let go.
+    two.solid(60, 0, 65, 43);
+    two.frame(picker);
+    CHECK(target_of_gun(two, picker) == NO_OBJECT);
+    CHECK(two.block(picker).surfaced == 0);
+}
+
+TEST_CASE("a sentry gun's bullets hit the first worm in their way", "[projectile][bt weapons]") {
+    // Its own team's worm in the way takes the bullets meant for the enemy.
+    Range range;
+    turn_number(range) = 1;
+    const ObjectId id = stand_gun(range);
+    range.place_worm(1, 1, 70, 34);
+    range.place_worm(2, 1, 120, 34).speed_x = px(1);
+    run_burst(range, id);
+    CHECK(hits_on(range, 1) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);
+    CHECK(hits_on(range, 2) == 0);
+
+    // Land behind the target ends the bullets' path past it; a worm behind
+    // the gun, off its line or past the land is not hit.
+    Range walled;
+    turn_number(walled) = 1;
+    const ObjectId walled_gun = stand_gun(walled);
+    walled.solid(60, 0, 63, 43);
+    walled.place_worm(2, 1, 50, 34).speed_x = px(1);
+    walled.place_worm(1, 1, 10, 34);
+    run_burst(walled, walled_gun);
+    CHECK(hits_on(walled, 2) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);
+    CHECK(hits_on(walled, 1) == 0);
+    for (const auto [x, y] : {std::pair{50, 10}, std::pair{100, 34}}) {
+        Range other;
+        turn_number(other) = 1;
+        const ObjectId other_gun = stand_gun(other);
+        other.solid(60, 0, 63, 43);
+        other.place_worm(2, 1, 50, 34).speed_x = px(1);
+        other.place_worm(1, 1, x, y);
+        run_burst(other, other_gun);
+        CHECK(hits_on(other, 1) == 0);
+    }
+
+    // Far off, its bullets stray wide enough to miss.
+    Range far;
+    turn_number(far) = 1;
+    const ObjectId far_gun = stand_gun(far);
+    far.place_worm(2, 1, 30 + SENTRY_RANGE - 10, 34).speed_x = px(1);
+    run_burst(far, far_gun);
+    CHECK(far.block(far_gun).heading == 1);
+    CHECK(hits_on(far, 2) < SENTRY_BURST * SENTRY_BULLET_DAMAGE);
+}
+
+TEST_CASE("explosions and blows wear a sentry gun down until it blows up", "[projectile][bt weapons]") {
+    Range range;
+    turn_number(range) = 1;
+    const ObjectId id = stand_gun(range);
+
+    // Ten pixels off, a blast of 30 takes 25 of its health.
+    range.send(id, MessageId::EXPLOSION, blast_at(30, 50, 30));
+    CHECK(range.block(id).fuse_left_ms == SENTRY_HEALTH - 25);
+    CHECK(range.block(id).shot.flight == Flight::SENTRY_ARMED);
+
+    // A blow of 20 leaves it 5.
+    range.send(id, MessageId::PUSH, payload_of({std::to_underlying(PushKind::GUNFIRE), 0, 0, 0, 0, 20, 0}));
+    CHECK(range.block(id).fuse_left_ms == SENTRY_HEALTH - 45);
+
+    // With none left it blows up at its next frame.
+    range.send(id, MessageId::PUSH, payload_of({std::to_underlying(PushKind::GUNFIRE), 0, 0, 0, 0, 20, 0}));
+    CHECK(range.block(id).shot.flight == Flight::BALLISTIC);
+    range.frame(id);
+    CHECK(range.gone(id));
+
+    // A shot on its way feels no blow.
+    Range thrown;
+    const ObjectId flying = thrown.fire(weapon_of(sentry_shot()), launch_at(30, 40));
+    thrown.send(flying, MessageId::PUSH, payload_of({std::to_underlying(PushKind::GUNFIRE), 0, 0, 0, 0, 20, 0}));
+    CHECK(thrown.block(flying).fuse_left_ms == 10000);
 }

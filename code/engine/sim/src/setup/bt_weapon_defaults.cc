@@ -56,6 +56,10 @@ constexpr std::int32_t BOOMERANG_BOUNCE_PERCENT = 30;
 // the Grenade, and opens where it rests, or where it is after ten seconds.
 constexpr std::int32_t BLACK_HOLE_GRAVITY_PERCENT = 150;
 constexpr std::int32_t BLACK_HOLE_OPENS_MS = 10000;
+// The Sentry Gun stands guard where it comes to rest, or where it is after
+// ten seconds; destroyed, it blows up with Worms 3's blast of 20.
+constexpr std::int32_t SENTRY_STANDS_MS = 10000;
+constexpr std::int32_t SENTRY_BLAST = 20;
 
 const WeaponDef& wa_weapon(const std::array<WeaponDef, WEAPON_COUNT>& wa, Weapon kind) {
     return wa[ids::weapon_index(kind)];
@@ -176,6 +180,24 @@ WeaponDef black_hole_grenade(const WeaponDef& grenade) {
     return weapon;
 }
 
+// The Sentry Gun (Worms 3, Worms 4 and later): set down in front of its worm
+// as Dynamite is, with Dynamite's look until it has art of its own, it falls
+// and stands guard where it rests (weapons/sentry_gun.hh).
+WeaponDef sentry_gun(const WeaponDef& dynamite) {
+    WeaponDef weapon = dynamite;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& gun = launch.shots.first_shot;
+        gun.flight = Flight::SENTRY;
+        gun.detonation = Detonation::NONE;
+        gun.explosion_size = SENTRY_BLAST;
+        gun.fuse_ms = SENTRY_STANDS_MS;
+        gun.fuse_shown_ms = 0;
+        gun.flight_sound = 0;
+        gun.trail_kind = 0;
+    });
+    return weapon;
+}
+
 }  // namespace
 
 void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa) {
@@ -189,6 +211,7 @@ void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std
     weapons[ids::bt_weapon_index(Weapon::STICKY_GRENADE)] = sticky_grenade(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::BUFFALO_OF_LIES)] = buffalo_of_lies(wa_weapon(wa, Weapon::SHEEP));
     weapons[ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)] = black_hole_grenade(wa_weapon(wa, Weapon::GRENADE));
+    weapons[ids::bt_weapon_index(Weapon::SENTRY_GUN)] = sentry_gun(wa_weapon(wa, Weapon::DYNAMITE));
 }
 
 }  // namespace wh::sim::setup::weapon_defaults

@@ -13,6 +13,7 @@
 #include <weapons/black_hole.hh>
 #include <weapons/homing_shot.hh>
 #include <weapons/projectile_sound.hh>
+#include <weapons/sentry_gun.hh>
 #include <weapons/traits.hh>
 #include <weapons/walking_shot.hh>
 #include <weapons/weapon_load.hh>
@@ -577,6 +578,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::STICKY:
     case Flight::BOOMERANG:
     case Flight::BLACK_HOLE:
+    case Flight::SENTRY:
         entity.bounce_y = percent(shot.bounce_percent);
 
         if (settings.friction_from_percent) {
@@ -657,6 +659,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::STICKY:
     case Flight::BOOMERANG:
     case Flight::BLACK_HOLE:
+    case Flight::SENTRY:
         entity.collides_with = shot.extra_layers | shot.hits;
         break;
     case Flight::BURROWING:
@@ -802,6 +805,15 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         return;
     }
 
+    // The Sentry Gun stands guard, and goes when it sinks.
+    if (shot.flight == Flight::SENTRY_ARMED) {
+        if (!sentry_gun_frame(projectile, delivery)) {
+            destroy_projectile(projectile, delivery);
+        }
+
+        return;
+    }
+
     const Fixed x = entity.x;
     const Fixed y = entity.y;
     sparkle(block, x, y, delivery);
@@ -925,6 +937,14 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         }
 
         break;
+    case Flight::SENTRY:
+        // The gun stands guard once it rests above the water.
+        if (entity.drowned == 0 && !physically_active(entity)) {
+            arm_sentry_gun(projectile, delivery);
+            return;
+        }
+
+        break;
     default:
         break;
     }
@@ -942,6 +962,13 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     if (shot.flight == Flight::BLACK_HOLE && entity.drowned == 0 && shot_state(entity) != ProjectileState::FLYING) {
         set_shot_state(entity, ProjectileState::FLYING);
         open_black_hole(projectile, delivery);
+        return;
+    }
+
+    // So does a gun: it stands guard where it is.
+    if (shot.flight == Flight::SENTRY && entity.drowned == 0 && shot_state(entity) != ProjectileState::FLYING) {
+        set_shot_state(entity, ProjectileState::FLYING);
+        arm_sentry_gun(projectile, delivery);
         return;
     }
 
@@ -1142,10 +1169,22 @@ void receive(Projectile& projectile, const Message& message, MatchDelivery& deli
             return;
         }
 
+        if (block.shot.flight == Flight::SENTRY_ARMED) {
+            sentry_gun_blasted(projectile, message, delivery);
+            return;
+        }
+
         hit_by_explosion(projectile, message, delivery);
         return;
     case MessageId::DETONATE:
         fire_key(projectile, message, delivery);
+        return;
+    case MessageId::PUSH:
+        // Only a standing Sentry Gun feels a blow; it costs it health.
+        if (block.shot.flight == Flight::SENTRY_ARMED) {
+            sentry_gun_struck(projectile, message);
+        }
+
         return;
     case MessageId::STEER_LEFT:
     case MessageId::STEER_RIGHT: {

@@ -66,12 +66,21 @@ enum class Flight : std::int32_t {
     // heading, the frames left of that pull in dig_frames, and its health in
     // fuse_left_ms.
     BLACK_HOLE_OPEN = 10,
+    // Bait & Tackle's own, never in a WA match: the Sentry Gun, set down as
+    // Dynamite is, which falls as a ballistic shot and stands guard where it
+    // comes to rest (SENTRY_ARMED).
+    SENTRY = 11,
+    // The gun standing guard. It keeps its team in its block's dig_time, the
+    // turn it last fired its burst in in heading, its health in fuse_left_ms,
+    // the frames to its next bullet in dig_frames, the bullets left of its
+    // burst in surfaced, and its target's object in homing_speed_x.
+    SENTRY_ARMED = 12,
 };
 
 // A shot that flies, bounces and rolls, as WA's grenades do.
 [[nodiscard]] constexpr bool flies_ballistic(Flight flight) {
     return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY ||
-           flight == Flight::BOOMERANG || flight == Flight::BLACK_HOLE;
+           flight == Flight::BOOMERANG || flight == Flight::BLACK_HOLE || flight == Flight::SENTRY;
 }
 
 // The Boomerang, on its way out or back.

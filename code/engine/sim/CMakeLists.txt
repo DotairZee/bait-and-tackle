@@ -335,6 +335,8 @@ add_library(wh-sim STATIC
     src/weapons/projectile.hh
     src/weapons/projectile_sound.cc
     src/weapons/projectile_sound.hh
+    src/weapons/sentry_gun.cc
+    src/weapons/sentry_gun.hh
     src/weapons/traits.cc
     src/weapons/traits.hh
     src/weapons/walking_shot.cc
