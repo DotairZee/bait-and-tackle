@@ -7,6 +7,7 @@
 #pragma once
 
 #include <wh/math/fixed.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/landscape.hh>
 #include <wh/sim/state/mission_script.hh>
 #include <wh/sim/state/weapon_def.hh>
@@ -210,16 +211,27 @@ struct MatchSetup {
     // say up to 128 of each.
     std::vector<MissionEvent> mission_events;
     std::vector<MissionStep> mission_steps;
+    // Bait & Tackle's kinds, in a Bait & Tackle match.
+    BtSetup bt;
 
     friend bool operator==(const MatchSetup&, const MatchSetup&) = default;
 };
 
-// A weapon kind's definition.
+// A weapon kind's definition: a Bait & Tackle kind's in a Bait & Tackle
+// match, else WA's.
 [[nodiscard]] inline const WeaponDef& weapon_def(const MatchSetup& setup, Weapon weapon) {
+    if (setup.bt.on && ids::bt_weapon(weapon)) {
+        return setup.bt.weapons[ids::bt_weapon_index(weapon)];
+    }
+
     return setup.weapons[static_cast<std::size_t>(weapon)];
 }
 
 [[nodiscard]] inline WeaponDef& weapon_def(MatchSetup& setup, Weapon weapon) {
+    if (setup.bt.on && ids::bt_weapon(weapon)) {
+        return setup.bt.weapons[ids::bt_weapon_index(weapon)];
+    }
+
     return setup.weapons[static_cast<std::size_t>(weapon)];
 }
 

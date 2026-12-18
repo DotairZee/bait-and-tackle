@@ -107,7 +107,7 @@ bool used_at_once(MatchDelivery& delivery, std::uint32_t team, std::uint32_t slo
 // The alliance's count grows by the amount, or
 // becomes endless for a negative one; an endless count stays.
 void add_to_count(MatchState& match, std::uint32_t team, std::int32_t amount, Weapon weapon) {
-    std::int32_t& count = inventory_of(match, team).counts.at(weapon_index(weapon));
+    std::int32_t& count = ammo_count(match, static_cast<std::size_t>(alliance_of(match, team)), weapon);
     if (count < 0) {
         return;
     }

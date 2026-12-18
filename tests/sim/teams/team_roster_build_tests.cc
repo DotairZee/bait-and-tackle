@@ -190,3 +190,28 @@ TEST_CASE("below logic 10 a name without its terminator is a stop", "[teams][ros
               std::vector<std::string_view>{"a name without its terminator below logic 10, which strcpy copies past"});
     }
 }
+
+TEST_CASE("in a Bait & Tackle match every alliance starts with its own kinds' rows; off, its block stays empty",
+          "[teams][roster]") {
+    const auto settings = std::make_unique<SettingsBlock>();
+    settings->alliance_count = 2;
+    const auto match = std::make_unique<MatchState>();
+    match->setup.bt.rows[0] = {.ammo = 2, .delay = 1};
+    match->setup.bt.rows[1] = {.ammo = 0, .delay = 3};
+    build_team_roster(*settings, *match);
+    CHECK(match->bt.inventories[1].counts[0] == 0);
+
+    match->setup.bt.on = true;
+    settings->logic_version = 405;
+    build_team_roster(*settings, *match);
+    for (std::size_t alliance = 0; alliance < 2; ++alliance) {
+        CHECK(match->bt.inventories[alliance].counts[0] == 2);
+        CHECK(match->bt.inventories[alliance].delays[0] == 1);
+        // As WA's rows: without ammunition, no delay below logic 406.
+        CHECK(match->bt.inventories[alliance].delays[1] == 0);
+    }
+
+    settings->logic_version = 406;
+    build_team_roster(*settings, *match);
+    CHECK(match->bt.inventories[1].delays[1] == 3);
+}

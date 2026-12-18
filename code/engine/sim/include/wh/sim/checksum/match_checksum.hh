@@ -26,6 +26,10 @@ namespace wh::sim {
 // dataset's matches never use it (is set in all of them).
 [[nodiscard]] std::uint32_t match_checksum(const MatchState& state);
 
+// The checksum of a Bait & Tackle match's own state (MatchState::bt), which
+// match_checksum() adds in a Bait & Tackle match, and nothing in WA's.
+[[nodiscard]] std::uint32_t bt_checksum(const MatchState& state);
+
 // Whether the step just run took a sync point: the game's snapshot branch,
 // which latches the snapshot at the frame the step ended on (step.cc's
 // sync_point).

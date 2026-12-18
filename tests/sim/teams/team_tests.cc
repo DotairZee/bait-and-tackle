@@ -14,6 +14,7 @@
 #include <wh/sim/events/effects_thrown.hh>
 #include <wh/sim/events/local_request.hh>
 #include <wh/sim/events/sound.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <support/match_checks.hh>
 #include <support/raw_payload.hh>
@@ -1813,4 +1814,49 @@ TEST_CASE(
         send(match, 1, MessageId::TARGET_SCAN, {test.team_word, test.worm_word, (200 << 16) | 300});
         CHECK(worm.entity.block.resting == 3);
     }
+}
+
+TEST_CASE("in a Bait & Tackle match its own kinds' delays count down with WA's, and one freed is announced", "[team]") {
+    // Off, the block's delays wait.
+    TestMatch off({1});
+    off.state.data.alliance_turns[0] = 1;
+    off.state.bt.inventories[0].delays[0] = 1;
+    send(off, 1, MessageId::TURN_STARTS, {1});
+    CHECK(off.state.bt.inventories[0].delays[0] == 1);
+
+    TestMatch match({1});
+    match.state.setup.bt.on = true;
+    match.state.data.alliance_turns[0] = 1;
+    BtInventory& stock = match.state.bt.inventories[0];
+    stock.delays[0] = 1;
+    stock.counts[0] = 2;
+    stock.delays[1] = 3;
+    stock.delays[2] = -1;
+    send(match, 1, MessageId::TURN_STARTS, {1});
+    CHECK(stock.delays[0] == 0);
+    CHECK(stock.delays[1] == 2);
+    CHECK(stock.delays[2] == -1);
+    CHECK(board_lines(match.state) == 2u);
+
+    // From logic version 413 one freed with none in stock is not announced.
+    for (const std::int32_t version : {412, 413}) {
+        TestMatch empty({1});
+        empty.state.setup.bt.on = true;
+        empty.state.settings.logic_version = version;
+        empty.state.data.alliance_turns[0] = 1;
+        empty.state.bt.inventories[0].delays[4] = 1;
+        send(empty, 1, MessageId::TURN_STARTS, {1});
+        CHECK(empty.state.bt.inventories[0].delays[4] == 0);
+        CHECK(board_lines(empty.state) == (version >= 413 ? 1u : 2u));
+    }
+
+    // One in stock is.
+    TestMatch stocked({1});
+    stocked.state.setup.bt.on = true;
+    stocked.state.settings.logic_version = 413;
+    stocked.state.data.alliance_turns[0] = 1;
+    stocked.state.bt.inventories[0].delays[4] = 1;
+    stocked.state.bt.inventories[0].counts[4] = 1;
+    send(stocked, 1, MessageId::TURN_STARTS, {1});
+    CHECK(board_lines(stocked.state) == 2u);
 }

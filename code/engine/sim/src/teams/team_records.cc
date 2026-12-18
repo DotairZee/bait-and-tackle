@@ -44,6 +44,45 @@ AllianceInventory& inventory_of(MatchState& match, std::uint32_t team) {
     return match.data.teams.inventories[alliance];
 }
 
+namespace {
+
+// Whether `weapon` is kept in the B&T block.
+bool kept_by_bt(const MatchState& match, Weapon weapon) { return match.setup.bt.on && ids::bt_weapon(weapon); }
+
+}  // namespace
+
+std::int32_t& ammo_count(MatchState& match, std::size_t alliance, Weapon weapon) {
+    if (kept_by_bt(match, weapon)) {
+        return match.bt.inventories.at(alliance).counts[ids::bt_weapon_index(weapon)];
+    }
+
+    return match.data.teams.inventories.at(alliance).counts.at(weapon_index(weapon));
+}
+
+std::int32_t ammo_count(const MatchState& match, std::size_t alliance, Weapon weapon) {
+    if (kept_by_bt(match, weapon)) {
+        return match.bt.inventories.at(alliance).counts[ids::bt_weapon_index(weapon)];
+    }
+
+    return match.data.teams.inventories.at(alliance).counts.at(weapon_index(weapon));
+}
+
+std::int32_t& weapon_delay(MatchState& match, std::size_t alliance, Weapon weapon) {
+    if (kept_by_bt(match, weapon)) {
+        return match.bt.inventories.at(alliance).delays[ids::bt_weapon_index(weapon)];
+    }
+
+    return match.data.teams.inventories.at(alliance).flags.at(weapon_index(weapon));
+}
+
+std::int32_t weapon_delay(const MatchState& match, std::size_t alliance, Weapon weapon) {
+    if (kept_by_bt(match, weapon)) {
+        return match.bt.inventories.at(alliance).delays[ids::bt_weapon_index(weapon)];
+    }
+
+    return match.data.teams.inventories.at(alliance).flags.at(weapon_index(weapon));
+}
+
 TeamRecord& team_record(MatchState& match, std::uint32_t team) {
     assert(team >= 1 && team <= match.data.teams.teams.size());
     return match.data.teams.teams[team - 1];
@@ -84,10 +123,9 @@ bool has_two_living_worms(const MatchState& match, std::uint32_t team) {
 }
 
 std::int32_t available_ammo(const MatchState& match, std::uint32_t team, Weapon weapon) {
-    const AllianceInventory& inventory = inventory_of(match, team);
-    const std::size_t index = weapon_index(weapon);
+    const auto alliance = static_cast<std::size_t>(alliance_of(match, team));
     const Rules rules{match.setup.weapon_rules_version};
-    if (inventory.flags[index] != 0) {
+    if (weapon_delay(match, alliance, weapon) != 0) {
         if (match.data.teams.worm_awaiting_spawn == 0) {
             return 0;
         }
@@ -103,7 +141,7 @@ std::int32_t available_ammo(const MatchState& match, std::uint32_t team, Weapon 
         return 0;
     }
 
-    return inventory.counts[index];
+    return ammo_count(match, alliance, weapon);
 }
 
 void set_active_worm(MatchState& match, std::uint32_t team, std::uint32_t worm) {

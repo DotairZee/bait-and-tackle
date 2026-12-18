@@ -30,6 +30,14 @@ namespace wh::sim {
 [[nodiscard]] const AllianceInventory& inventory_of(const MatchState& match, std::uint32_t team);
 [[nodiscard]] AllianceInventory& inventory_of(MatchState& match, std::uint32_t team);
 
+// A weapon's count and its delay in an alliance's inventory: a Bait & Tackle
+// kind's in the match's B&T block in a B&T match (MatchState::bt), else
+// WA's.
+[[nodiscard]] std::int32_t& ammo_count(MatchState& match, std::size_t alliance, Weapon weapon);
+[[nodiscard]] std::int32_t ammo_count(const MatchState& match, std::size_t alliance, Weapon weapon);
+[[nodiscard]] std::int32_t& weapon_delay(MatchState& match, std::size_t alliance, Weapon weapon);
+[[nodiscard]] std::int32_t weapon_delay(const MatchState& match, std::size_t alliance, Weapon weapon);
+
 // Whether a team has more than one worm with health left.
 [[nodiscard]] bool has_two_living_worms(const MatchState& match, std::uint32_t team);
 

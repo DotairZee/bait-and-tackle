@@ -94,6 +94,7 @@ add_executable(wh-sim-tests
     stage/object_tree_tests.cc
     stage/slot_list_tests.cc
     stage/stage_tests.cc
+    state/bt_match_tests.cc
     state/match_state_tests.cc
     state/rules_tests.cc
     state/scheme_tests.cc

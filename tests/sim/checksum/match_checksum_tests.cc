@@ -8,6 +8,7 @@
 #include <wh/sim/checksum/sync_hash.hh>
 #include <wh/sim/match.hh>
 #include <wh/sim/recording/recording.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/state_stream.hh>
 
 #include <support/dataset_files.hh>
@@ -191,4 +192,23 @@ TEST_CASE("every parity match takes WA.exe's sync points in wh-sim", "[match che
 
     INFO(std::format("{} sync points", sync_points));
     CHECK(sync_points > 0);
+}
+
+TEST_CASE("a Bait & Tackle match's checksum adds its own state's, which a WA match's never counts",
+          "[match checksum]") {
+    TestMatch match({2, 1});
+    const std::uint32_t wa = match_checksum(match.state);
+
+    // Off, the B&T block counts for nothing, whatever it holds.
+    match.state.bt.inventories[1].counts[2] = 5;
+    CHECK(match_checksum(match.state) == wa);
+
+    // On, its counts and delays count, four bytes each, lowest first.
+    match.state.setup.bt.on = true;
+    CHECK(match_checksum(match.state) == wa + bt_checksum(match.state));
+    Bytes bytes(std::size_t{4} * 2 * BT_WEAPON_COUNT * BT_ALLIANCES, 0);
+    bytes[(std::size_t{4} * 2 * BT_WEAPON_COUNT) + (std::size_t{4} * 2)] = 5;
+    CHECK(bt_checksum(match.state) == hash_bytes(bytes));
+    match.state.bt.inventories[1].delays[0] = -1;
+    CHECK(bt_checksum(match.state) != hash_bytes(bytes));
 }

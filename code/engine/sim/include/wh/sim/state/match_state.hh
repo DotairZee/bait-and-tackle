@@ -6,6 +6,7 @@
 #include <wh/sim/stage/object_tree.hh>
 #include <wh/sim/state/air_strike.hh>
 #include <wh/sim/state/arrow.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/computer.hh>
 #include <wh/sim/state/crate.hh>
 #include <wh/sim/state/decor.hh>
@@ -60,6 +61,8 @@ struct MatchState {
     Settings settings;
     MatchSetup setup;
     MatchData data{};
+    // What a Bait & Tackle match keeps beside WA's data (MatchSetup::bt).
+    BtState bt;
     World world;
     ObjectTree<Kind> objects;
     // The scheme's frame-time scale denominator: written last in the hashed

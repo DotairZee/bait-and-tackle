@@ -34,6 +34,7 @@
 #include <wh/sim/messages/weapon_choice.hh>
 #include <wh/sim/messages/weapon_used.hh>
 #include <wh/sim/messages/worm_message.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/sim/teams/cursor_view.hh>
 
 #include <algorithm>
@@ -118,10 +119,9 @@ void end_wait(Team& team, MatchDelivery& delivery) {
 // The used weapon's ammo is taken.
 void take_owed_ammo(Team& team, MatchState& match) {
     team.block.ammo_owed = 0;
-    AllianceInventory& inventory =
-        match.data.teams
-            .inventories[static_cast<std::size_t>(alliance_of(match, static_cast<std::uint32_t>(team.block.team)))];
-    std::int32_t& count = inventory.counts[weapon_index(team.block.weapon)];
+    std::int32_t& count =
+        ammo_count(match, static_cast<std::size_t>(alliance_of(match, static_cast<std::uint32_t>(team.block.team))),
+                   team.block.weapon);
     if (count > 0) {
         --count;
     }
@@ -374,6 +374,26 @@ bool count_down_delays(Team& team, MatchDelivery& delivery) {
         }
     }
 
+    // A Bait & Tackle match's own kinds count down with WA's.
+    if (match.setup.bt.on) {
+        BtInventory& kinds = match.bt.inventories.at(alliance);
+        for (std::size_t weapon = 0; weapon < BT_WEAPON_COUNT; ++weapon) {
+            std::int32_t& delay = kinds.delays[weapon];
+            if (delay <= 0) {
+                continue;
+            }
+
+            --delay;
+            if (delay != 0) {
+                continue;
+            }
+
+            if (!rules.freed_weapons_need_ammo() || kinds.counts[weapon] != 0) {
+                ++freed;
+            }
+        }
+    }
+
     if (freed == 0) {
         return false;
     }
@@ -520,10 +540,9 @@ void weapon_used(Team& team, const Message& message, MatchDelivery& delivery) {
     team.block.ammo_owed = 1;
     const auto used = decode<WeaponUsed>(message);
     if (used.repeats_pending != 0 && used.burst_shots > 1) {
-        AllianceInventory& inventory =
-            match.data.teams
-                .inventories[static_cast<std::size_t>(alliance_of(match, static_cast<std::uint32_t>(team.block.team)))];
-        std::int32_t& count = inventory.counts[weapon_index(team.block.weapon)];
+        std::int32_t& count =
+            ammo_count(match, static_cast<std::size_t>(alliance_of(match, static_cast<std::uint32_t>(team.block.team))),
+                       team.block.weapon);
         if (count > 0) {
             --count;
         }

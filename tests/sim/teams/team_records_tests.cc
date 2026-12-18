@@ -3,6 +3,9 @@
 // alliances, living worms, ammo, and the counts of the teams in play.
 #include <teams/team_records.hh>
 
+#include <wh/ids/weapon.hh>
+#include <wh/sim/state/match_state.hh>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
@@ -164,4 +167,32 @@ TEST_CASE("another machine's team counts as remote, a team without a player only
     set_active_worm(state, 2, 0);
     CHECK(active.count == 0);
     CHECK(active.with_player == 0);
+}
+
+TEST_CASE("in a Bait & Tackle match its own kinds' ammunition and delays are its block's; WA's stay WA's", "[teams]") {
+    MatchState state{};
+    const MatchState& seen = state;
+    constexpr std::size_t BOOMERANG = wh::ids::bt_weapon_index(Weapon::BOOMERANG);
+    state.setup.bt.on = true;
+    state.bt.inventories[0].counts[BOOMERANG] = 4;
+    CHECK(available_ammo(state, 1, Weapon::BOOMERANG) == 4);
+    CHECK(ammo_count(seen, 0, Weapon::BOOMERANG) == 4);
+    ammo_count(state, 0, Weapon::BOOMERANG) = 7;
+    CHECK(state.bt.inventories[0].counts[BOOMERANG] == 7);
+
+    // A delay holds it back as it holds WA's kinds.
+    weapon_delay(state, 0, Weapon::BOOMERANG) = 2;
+    CHECK(state.bt.inventories[0].delays[BOOMERANG] == 2);
+    CHECK(weapon_delay(seen, 0, Weapon::BOOMERANG) == 2);
+    CHECK(available_ammo(state, 1, Weapon::BOOMERANG) == 0);
+
+    // WA's kinds are in WA's inventory, on or off.
+    ammo_count(state, 0, Weapon::GRENADE) = 3;
+    weapon_delay(state, 0, Weapon::GRENADE) = 1;
+    CHECK(state.data.teams.inventories[0].counts[6] == 3);
+    CHECK(state.data.teams.inventories[0].flags[6] == 1);
+    CHECK(ammo_count(seen, 0, Weapon::GRENADE) == 3);
+    CHECK(weapon_delay(seen, 0, Weapon::GRENADE) == 1);
+    state.setup.bt.on = false;
+    CHECK(ammo_count(seen, 0, Weapon::GRENADE) == 3);
 }

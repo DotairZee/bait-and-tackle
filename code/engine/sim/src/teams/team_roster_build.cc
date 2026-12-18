@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <teams/team_roster_build.hh>
 
+#include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/match_state.hh>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -69,6 +72,18 @@ void build_inventories(const SettingsBlock& settings, MatchState& match) {
         }
 
         match.data.alliance_turns[alliance] = 0;
+
+        // A Bait & Tackle match's own kinds, as its setup gives them to
+        // every alliance.
+        if (match.setup.bt.on) {
+            BtInventory& kinds = match.bt.inventories.at(alliance);
+            for (std::size_t weapon = 0; weapon < BT_WEAPON_COUNT; ++weapon) {
+                const BtWeaponRow& start = match.setup.bt.rows[weapon];
+                kinds.counts[weapon] = start.ammo;
+                kinds.delays[weapon] =
+                    !Rules{settings.logic_version}.empty_weapons_keep_delays() && start.ammo == 0 ? 0 : start.delay;
+            }
+        }
     }
 
     region.alliance_group_count = settings.alliance_count;

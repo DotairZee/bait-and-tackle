@@ -105,6 +105,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/air_strike.hh
     include/wh/sim/state/alliance_row.hh
     include/wh/sim/state/arrow.hh
+    include/wh/sim/state/bt_match.hh
     include/wh/sim/state/computer.hh
     include/wh/sim/state/computer_thinking.hh
     include/wh/sim/state/camera_focus.hh

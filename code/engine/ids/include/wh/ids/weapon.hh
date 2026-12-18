@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::ids::Weapon -- WA.exe 3.8.1's weapon kinds, 0 to 70: the place of
 // each definition in the weapon table, the number the mission files and the
-// match use. wh-sim plays them, wh-assets reads them from missions.
+// match use. wh-sim plays them, wh-assets reads them from missions. From 71
+// on, Bait & Tackle's own kinds: weapons of the other classic games that
+// WA.exe never had, which only a B&T match holds (wh::sim::BtSetup).
 #pragma once
 
 #include <cstddef>
@@ -11,6 +13,9 @@
 namespace wh::ids {
 
 inline constexpr std::size_t WEAPON_COUNT = 71;
+// Bait & Tackle's own kinds, after WA.exe's.
+inline constexpr std::size_t BT_WEAPON_COUNT = 10;
+inline constexpr std::size_t ALL_WEAPON_COUNT = WEAPON_COUNT + BT_WEAPON_COUNT;
 
 // The weapon kinds, each definition's place in the table. Named as WA.exe
 // names them: kind 1 has the string key GAME_BAZOOKA, kind 37
@@ -87,9 +92,31 @@ enum class Weapon : std::int32_t {
     CRATESPY = 68,
     DOUBLE_TIME = 69,
     CRATE_SHOWER = 70,
+
+    // Bait & Tackle's: Worms 2's weapons that WA.exe dropped or never had...
+    HOMING_CLUSTER_BOMB = 71,
+    HOMING_AIR_STRIKE = 72,
+    WORMS2_SHEEP_STRIKE = 73,  // five sheep that bounce where they land
+    CLONED_SHEEP = 74,
+    WORMS2_NUCLEAR_BOMB = 75,
+    // ...and the later games'.
+    BOOMERANG = 76,
+    STICKY_GRENADE = 77,
+    SENTRY_GUN = 78,
+    BUFFALO_OF_LIES = 79,
+    BLACK_HOLE_GRENADE = 80,
 };
 
 // A kind's place in a table of weapon_count entries.
 constexpr std::size_t weapon_index(Weapon kind) { return static_cast<std::size_t>(std::to_underlying(kind)); }
+
+// Whether a kind is one of Bait & Tackle's own.
+constexpr bool bt_weapon(Weapon kind) {
+    const std::size_t index = weapon_index(kind);
+    return index >= WEAPON_COUNT && index < ALL_WEAPON_COUNT;
+}
+
+// A Bait & Tackle kind's place in a table of BT_WEAPON_COUNT entries.
+constexpr std::size_t bt_weapon_index(Weapon kind) { return weapon_index(kind) - WEAPON_COUNT; }
 
 }  // namespace wh::ids

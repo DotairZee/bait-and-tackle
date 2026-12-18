@@ -2,10 +2,14 @@
 #include <wh/sim/checksum/match_checksum.hh>
 
 #include <wh/sim/checksum/sync_hash.hh>
+#include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/state_stream.hh>
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <vector>
 
 namespace wh::sim {
 
@@ -13,6 +17,8 @@ namespace {
 
 // The collision mask keeps one bit a pixel.
 constexpr std::size_t MASK_BITS_PER_PIXEL = 1;
+constexpr std::uint32_t BITS_PER_WORD = 32;
+constexpr std::uint32_t BITS_PER_BYTE = 8;
 
 }  // namespace
 
@@ -30,7 +36,27 @@ std::uint32_t landscape_checksum(const Landscape& landscape) {
 // The local checksum's broadcast and the sync point's single pass: record 0
 // folded from 0, plus the landscape's part.
 std::uint32_t match_checksum(const MatchState& state) {
-    return hash_bytes(write_state(state).hashed) + landscape_checksum(state.landscape);
+    const std::uint32_t checksum = hash_bytes(write_state(state).hashed) + landscape_checksum(state.landscape);
+    return state.setup.bt.on ? checksum + bt_checksum(state) : checksum;
+}
+
+// Each count and delay of each alliance in turn, four bytes each, lowest
+// first.
+std::uint32_t bt_checksum(const MatchState& state) {
+    std::vector<std::uint8_t> bytes;
+    const auto add = [&bytes](std::int32_t value) {
+        const auto word = static_cast<std::uint32_t>(value);
+        for (std::uint32_t shift = 0; shift < BITS_PER_WORD; shift += BITS_PER_BYTE) {
+            bytes.push_back(static_cast<std::uint8_t>(word >> shift));
+        }
+    };
+
+    for (const BtInventory& inventory : state.bt.inventories) {
+        std::ranges::for_each(inventory.counts, add);
+        std::ranges::for_each(inventory.delays, add);
+    }
+
+    return hash_bytes(bytes);
 }
 
 // The game's snapshot branch sets a flag and stores the frame counter,
