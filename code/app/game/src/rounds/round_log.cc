@@ -51,7 +51,9 @@ std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
 
             std::vector<std::uint8_t>& name = names.emplace_back(name_bytes(team->name));
             if (std::ranges::contains(round_.bot_teams, names.size() - 1)) {
-                name.insert(name.end(), BOT_MARK.begin(), BOT_MARK.end());
+                for (const char letter : BOT_MARK) {
+                    name.push_back(static_cast<std::uint8_t>(letter));
+                }
             }
         }
 
