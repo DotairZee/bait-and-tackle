@@ -124,3 +124,19 @@ TEST_CASE("only a Bait & Tackle match builds Bait & Tackle's table", "[setup][bt
     CHECK(weapon_def(match->setup, Weapon::HOMING_CLUSTER_BOMB).aim_style == AimStyle::AIMED);
     CHECK(weapon_def(match->setup, Weapon::CLONED_SHEEP).aim_style == AimStyle::PLACED);
 }
+
+TEST_CASE("the Buffalo of Lies is let go as the Sheep is and charges six times without jumping",
+          "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& buffalo = tables.bt_weapon(Weapon::BUFFALO_OF_LIES);
+    const WeaponDef& sheep = tables.wa_weapon(Weapon::SHEEP);
+    CHECK(buffalo.aim_style == sheep.aim_style);
+    CHECK(buffalo.hotkey_group == 11);
+    const ShotConfig shot = shots_of(buffalo).first_shot;
+    CHECK(shot.flight == Flight::WALKING);
+    CHECK(shot.explosion_size == 32);
+    CHECK(shot.bounces_left == 6);
+    CHECK(shot.detonation == Detonation::NONE);
+    CHECK(shot.bounce_explosion_push == -1);  // blows up where it is stuck
+    CHECK(weapon_traits(buffalo).detonates == 0);
+}

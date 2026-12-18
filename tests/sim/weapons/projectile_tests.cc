@@ -2491,3 +2491,59 @@ TEST_CASE("the Homing Cluster's bomblets take its target with them and fly homin
         CHECK(block.launch.target_y == px(40));
     }
 }
+
+TEST_CASE("in a Bait & Tackle match a walking shot with charges left blows up and walks on",
+          "[projectile][bt weapons]") {
+    struct Case {
+        bool bt;
+        std::int32_t charges;
+        std::int32_t fuse_ms;
+        std::uint32_t drowned;
+        std::int32_t water;
+        bool walks_on;
+    };
+
+    for (const Case& test :
+         {Case{true, 3, 3000, 0, 1000, true}, Case{false, 3, 3000, 0, 1000, false}, Case{true, 1, 3000, 0, 1000, false},
+          Case{true, 3, 0, 0, 1000, false}, Case{true, 3, 3000, 1, 1000, false}, Case{true, 3, 3000, 0, 5, false},
+          Case{true, 3, 3000, 0, 11, false}, Case{true, 3, 3000, 0, 12, true}}) {
+        INFO("bt " << test.bt << " charges " << test.charges << " fuse " << test.fuse_ms << " drowned " << test.drowned
+                   << " water " << test.water);
+        Range range;
+        range.state.setup.bt.on = test.bt;
+        range.state.data.frame.water_level = test.water;
+        ShotConfig shot = fused_shot();
+        shot.flight = Flight::WALKING;
+        shot.explosion_size = 32;
+        shot.bounces_left = test.charges;
+        const ObjectId id = range.fire(weapon_of(shot), launch_at(20, 10));
+        REQUIRE(id != NO_OBJECT);
+        range.block(id).fuse_left_ms = test.fuse_ms;
+        range.projectile(id).entity.block.drowned = test.drowned;
+        set_shot_state(range.projectile(id).entity.block, ProjectileState::EXPLODING);
+        range.frame(id);
+        CHECK(range.gone(id) != test.walks_on);
+        if (test.walks_on) {
+            CHECK(range.block(id).shot.bounces_left == test.charges - 1);
+            CHECK(shot_state(range.projectile(id).entity.block) == ProjectileState::FLYING);
+        }
+    }
+
+    // Only a walking shot charges, and only when it explodes: a shot that
+    // waited for its fragments is done.
+    for (const auto& [flight, state] : {std::pair{Flight::BALLISTIC, ProjectileState::EXPLODING},
+                                        std::pair{Flight::WALKING, ProjectileState::WAITED}}) {
+        Range range;
+        range.state.setup.bt.on = true;
+        range.state.data.frame.water_level = 1000;
+        ShotConfig shot = fused_shot();
+        shot.flight = flight;
+        shot.bounces_left = 3;
+        const ObjectId id = range.fire(weapon_of(shot), launch_at(20, 10));
+        REQUIRE(id != NO_OBJECT);
+        range.block(id).fuse_left_ms = 3000;
+        set_shot_state(range.projectile(id).entity.block, state);
+        range.frame(id);
+        CHECK(range.gone(id));
+    }
+}

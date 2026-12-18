@@ -275,6 +275,25 @@ void destroy_projectile(Projectile& projectile, MatchDelivery& delivery) {
 
 }  // namespace
 
+namespace {
+
+// In a Bait & Tackle match, a walking shot with charges left (the Buffalo of
+// Lies, whose shot counts them in bounces_left) blows up where it runs into
+// land or a worm, then walks on through the hole while its fuse runs, until
+// its last charge. At the water, where a walker is held on the pixel above
+// it, it charges no more. WA's walking shots
+// never count charges.
+bool charges_on(const MatchState& match, const Projectile& projectile) {
+    const ProjectileBlock& block = projectile.block;
+    const EntityBlock& entity = projectile.entity.block;
+    return match.setup.bt.on && block.shot.flight == Flight::WALKING && block.shot.bounces_left > 1 &&
+           block.fuse_left_ms > 0 && entity.drowned == 0 &&
+           entity.y.whole() < wrapping_sub(match.data.frame.water_level, 1) &&
+           shot_state(entity) == ProjectileState::EXPLODING;
+}
+
+}  // namespace
+
 bool launch_explosion_holds_physics(const MatchState& match) { return match.setup.cluster_drop_keeps_countdown == 0; }
 
 namespace {
@@ -780,6 +799,13 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     if (shot_state(entity) != ProjectileState::FLYING) {
         explode_shot(projectile, x, y, delivery);
         hold_physics(match, 12);
+
+        if (charges_on(match, projectile)) {
+            --shot.bounces_left;
+            set_shot_state(entity, ProjectileState::FLYING);
+            return;
+        }
+
         destroy_projectile(projectile, delivery);
         return;
     }

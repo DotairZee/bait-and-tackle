@@ -2,18 +2,22 @@
 // Bait & Tackle's kinds' built-in definitions. Worms 2's three weapons that
 // WA never had are its Cluster Bomb, Air Strike and Mad Cows with one thing
 // changed each, so each starts from WA's definition of that weapon and keeps
-// its sounds and looks, as Worms 2's do.
+// its sounds and looks, as Worms 2's do. The later games' weapons start from
+// the WA weapon nearest them.
 #include <setup/bt_weapon_defaults.hh>
 
 #include <weapons/homing_shot.hh>
+#include <weapons/walking_shot.hh>
 #include <weapons/weapon_settings.hh>
 
+#include <wh/ids/sprite_ids.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/state/air_strike.hh>
 #include <wh/sim/state/projectile.hh>
 #include <wh/sim/state/shot_looks.hh>
 
 #include <cstdint>
+#include <utility>
 
 namespace wh::sim::setup::weapon_defaults {
 
@@ -31,8 +35,16 @@ constexpr std::int32_t HOMING_TRAIL_RATE = 20;
 constexpr std::int32_t HOMING_TRAIL_SCALE = 100;
 constexpr std::int32_t HOMING_BUBBLE_RATE = 50;
 
-// The worm's fuse: 0 has the shot read the fuse the worm set.
+// A homing shot's fuse, as WA's Homing Missile's.
 constexpr std::int32_t HOMING_FUSE_MS = 10000;
+
+// The Buffalo of Lies charges six times, each blast doing up to 32 damage.
+constexpr std::int32_t BUFFALO_CHARGES = 6;
+constexpr std::int32_t BUFFALO_BLAST = 32;
+// A walking shot that cannot jump where it is stuck blows up there instead.
+constexpr std::int32_t EXPLODES_WHERE_STUCK = -1;
+// With WA's other animals, on F11.
+constexpr std::int32_t BUFFALO_HOTKEY_GROUP = 11;
 
 const WeaponDef& wa_weapon(const std::array<WeaponDef, WEAPON_COUNT>& wa, Weapon kind) {
     return wa[ids::weapon_index(kind)];
@@ -83,6 +95,24 @@ WeaponDef cloned_sheep(const WeaponDef& mad_cow, const WeaponDef& sheep) {
     return weapon;
 }
 
+// The Buffalo of Lies (Worms: Open Warfare 2): let go like the Sheep, it
+// charges along the ground without jumping, blows up whenever it runs into
+// land or a worm and charges on through the hole, six times in all. It cannot
+// be set off by hand. It walks as WA's cow until it has art of its own.
+WeaponDef buffalo_of_lies(const WeaponDef& sheep) {
+    WeaponDef weapon = sheep;
+    weapon.hotkey_group = BUFFALO_HOTKEY_GROUP;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& buffalo = launch.shots.first_shot;
+        buffalo.explosion_size = BUFFALO_BLAST;
+        buffalo.sprite = std::to_underlying(ids::Sprite::COWWALK);
+        buffalo.detonation = Detonation::NONE;
+        buffalo.bounces_left = BUFFALO_CHARGES;
+        set_stuck_jump(buffalo, {.degrees = EXPLODES_WHERE_STUCK});
+    });
+    return weapon;
+}
+
 }  // namespace
 
 void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa) {
@@ -92,6 +122,7 @@ void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std
     weapons[ids::bt_weapon_index(Weapon::HOMING_AIR_STRIKE)] = homing_air_strike(wa_weapon(wa, Weapon::AIR_STRIKE));
     weapons[ids::bt_weapon_index(Weapon::CLONED_SHEEP)] =
         cloned_sheep(wa_weapon(wa, Weapon::MAD_COW), wa_weapon(wa, Weapon::SHEEP));
+    weapons[ids::bt_weapon_index(Weapon::BUFFALO_OF_LIES)] = buffalo_of_lies(wa_weapon(wa, Weapon::SHEEP));
 }
 
 }  // namespace wh::sim::setup::weapon_defaults
