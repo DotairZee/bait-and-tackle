@@ -272,6 +272,19 @@ public:
     // move, then follows the match again.
     void pan_camera(std::int32_t dx, std::int32_t dy);
 
+    // Bait & Tackle's look around, while another plays a turn of a match
+    // played here with keys that aren't the player's (the bot's): the
+    // player's own pointer, in `own`, does what WA.exe's does on another's
+    // turn. Its moves pan the camera, and its second button opens and shuts
+    // a panel of team `team`'s alliance's weapons, which its moves go over
+    // and which chooses nothing. Each frame it lasts, before advance(), at
+    // `now_ms`.
+    void look_around(controls::Devices& own, std::int32_t team, std::uint64_t now_ms);
+    // The look around is over: its panel shut at once.
+    void stop_looking();
+    // Whether the look around's panel is open.
+    [[nodiscard]] bool looks_at_weapons() const;
+
     // The match as it is now. Every frame of ops must reach the GPU, which
     // keeps the pictures the next one reads. No ops while not shown.
     [[nodiscard]] MatchFrame frame();

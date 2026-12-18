@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The bot as an offline match's opponent: which teams it plays, the keys the
-// match reads on their turns, and the player's Escape on them.
+// match reads on their turns, the player's Escape on them, and the
+// player's look around on them.
 #include <match/bot_opponent.hh>
 
 #include <wh/assets/game_files/team.hh>
@@ -8,6 +9,8 @@
 #include <wh/controls/devices/devices.hh>
 #include <wh/controls/events/key.hh>
 #include <wh/controls/events/key_event.hh>
+#include <wh/controls/events/mouse_button.hh>
+#include <wh/controls/events/pointer_button_event.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match.hh>
@@ -194,4 +197,48 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
     }
 
     CHECK(again);
+}
+
+TEST_CASE("on the bot's turn the player's second button shows their weapons, shut once the turn is theirs again",
+          "[bot-opponent]") {
+    // More frames than the bot's turn takes to end.
+    constexpr std::int32_t MOST_TURN_FRAMES = 40'000;
+
+    MatchTeams teams = two_teams();
+    teams.step_player(1, TO_BOT);
+    Offline offline(teams);
+    BotOpponent bot;
+    Devices own;
+    std::uint64_t now = 0;
+    bool bot_turn = false;
+    for (std::int32_t frame = 0; frame < MOST_FRAMES && !bot_turn; ++frame) {
+        Devices& keys = bot.keys(offline.match, teams, own, now);
+        bot_turn = &keys != &own;
+        offline.match.advance(now, keys);
+        now += FRAME_MS;
+    }
+
+    REQUIRE(bot_turn);
+    CHECK_FALSE(offline.match.looks_at_weapons());
+    const auto play_frame = [&] {
+        Devices& keys = bot.keys(offline.match, teams, own, now);
+        offline.match.advance(now, keys);
+        now += FRAME_MS;
+        return &keys != &own;
+    };
+    static_cast<void>(
+        own.apply(wh::controls::PointerButtonEvent{.button = wh::controls::MouseButton::RIGHT, .down = true}));
+    REQUIRE(play_frame());
+    static_cast<void>(
+        own.apply(wh::controls::PointerButtonEvent{.button = wh::controls::MouseButton::RIGHT, .down = false}));
+    REQUIRE(play_frame());
+    CHECK(offline.match.looks_at_weapons());
+
+    bool theirs = false;
+    for (std::int32_t frame = 0; frame < MOST_TURN_FRAMES && !theirs; ++frame) {
+        theirs = !play_frame();
+    }
+
+    REQUIRE(theirs);
+    CHECK_FALSE(offline.match.looks_at_weapons());
 }

@@ -25,10 +25,15 @@
 #include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
 #include <wh/controls/devices/pointer.hh>
+#include <wh/controls/devices/pointer_button.hh>
+#include <wh/controls/devices/pointer_buttons.hh>
+#include <wh/controls/devices/pointer_reading.hh>
 #include <wh/controls/engine/chat_line.hh>
 #include <wh/controls/engine/chat_setup.hh>
 #include <wh/controls/engine/local_action.hh>
 #include <wh/controls/events/control.hh>
+#include <wh/controls/focus/focus_stack.hh>
+#include <wh/controls/panel/weapon_panel.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/frame_clock.hh>
@@ -48,6 +53,7 @@
 #include <wh/match_setup/replay_map.hh>
 #include <wh/match_setup/replay_request.hh>
 #include <wh/math/fixed.hh>
+#include <wh/math/wrapping.hh>
 #include <wh/protocol/wagame.hh>
 #include <wh/protocol/wagame_header.hh>
 #include <wh/renderer/match_view/hud/chat_history.hh>
@@ -102,6 +108,8 @@ constexpr char FIRST_PRINTABLE = ' ';
 constexpr char LAST_PRINTABLE = '~';
 // The timing report's clock counts 64ths of a second.
 constexpr std::uint64_t CLOCK_TICKS_A_SECOND = 64;
+// The pointer's second button, as a set of its buttons (PointerButtons).
+constexpr std::uint32_t LOOK_SECOND_BUTTON = 2;
 constexpr std::uint64_t MS_A_SECOND = 1000;
 
 std::optional<std::vector<std::uint8_t>> read_bytes(const std::filesystem::path& file) {
@@ -623,6 +631,18 @@ struct Match::Playing {
     // was asked while this machine looked around freely; until then the
     // start's.
     std::optional<MatchWorld::KeptCamera> restart_camera;
+
+    // The player's look around while another's keys play (look_around): a
+    // weapon panel of its own, which nothing above takes the pointer from,
+    // and the pointer's buttons as the player's own pointer reads them.
+    struct Look {
+        controls::WeaponPanel panel;
+        controls::FocusStack focus;
+        controls::Pointer pointer;
+        std::uint64_t now_ms = 0;
+    };
+
+    std::optional<Look> looking;
     // An online round's session, which outlives the engine that plays over
     // it until the round is finished.
     std::unique_ptr<OnlinePlay> online;
@@ -1391,6 +1411,62 @@ void Match::pan_camera(std::int32_t dx, std::int32_t dy) {
     }
 }
 
+void Match::look_around(controls::Devices& own, std::int32_t team, std::uint64_t now_ms) {
+    Playing& playing = *playing_;
+    if (!playing.keys || !playing.world || playing.minimized) {
+        return;
+    }
+
+    const sim::MatchState& match = playing.engine.match();
+    controls::MatchInput& input = playing.keys->input;
+    const std::int32_t player = input.player(match);
+    if (!playing.looking) {
+        playing.looking.emplace();
+        playing.looking->panel.start(match, player, false, playing.resources->panel_line_height());
+        playing.looking->now_ms = now_ms;
+    }
+
+    Playing::Look& look = *playing.looking;
+    controls::WeaponPanel& panel = look.panel;
+    panel.set_team(match, team);
+    const controls::PointerReading reading = look.pointer.read(own);
+    controls::Pointer::commit(own);
+    if (reading.buttons.has(controls::PointerButton::SECONDARY)) {
+        look.pointer.consume(own, controls::PointerButtons::from_bits(LOOK_SECOND_BUTTON));
+        if (panel.open()) {
+            panel.close(look.focus);
+        } else {
+            panel.open_panel(look.focus);
+        }
+    }
+
+    if (panel.open()) {
+        panel.push_motion(math::wrapping_mul(reading.motion.dx, math::Fixed::ONE_RAW),
+                          math::wrapping_mul(reading.motion.dy, math::Fixed::ONE_RAW));
+    } else if (reading.motion.dx != 0 || reading.motion.dy != 0) {
+        playing.world->pan_camera(reading.motion.dx, reading.motion.dy);
+    }
+
+    // The slide eases by the frame's share of a step, as the match's own
+    // panel's does, a long stall no more than a step's.
+    const std::uint64_t passed_ms = std::min(now_ms - std::min(look.now_ms, now_ms), FrameClock::FRAME_MS);
+    look.now_ms = now_ms;
+    const auto share = static_cast<std::int32_t>((passed_ms * static_cast<std::uint64_t>(math::Fixed::ONE_RAW)) /
+                                                 FrameClock::FRAME_MS);
+    panel.update(match, player, false, share);
+}
+
+void Match::stop_looking() {
+    Playing& playing = *playing_;
+    if (playing.looking) {
+        playing.looking->panel.close(playing.looking->focus);
+    }
+
+    playing.looking.reset();
+}
+
+bool Match::looks_at_weapons() const { return playing_->looking && playing_->looking->panel.open(); }
+
 void Match::set_backend(DrawBackend backend) {
     playing_->backend = backend;
     if (playing_->world) {
@@ -1468,7 +1544,13 @@ void Match::advance(std::uint64_t now_ms, controls::Devices& devices) {
     // frame is drawn: a minimized frame, which draws nothing, follows none.
     if (playing.world) {
         controls::MatchInput& input = playing.keys->input;
-        playing.world->follow_panel(playing.engine.match(), input.panel(), input.focus().pointer);
+        // The look around's panel, while it is open or slides out, in the
+        // place of the one the turn's keys work.
+        if (playing.looking && (playing.looking->panel.open() || playing.looking->panel.slide() != 0)) {
+            playing.world->follow_panel(playing.engine.match(), playing.looking->panel, playing.looking->focus);
+        } else {
+            playing.world->follow_panel(playing.engine.match(), input.panel(), input.focus().pointer);
+        }
     }
 
     playing.follow_end();

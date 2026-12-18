@@ -2,6 +2,7 @@
 // The bot as an opponent in an offline match.
 #include <match/bot_opponent.hh>
 
+#include <wh/bot/match_facts.hh>
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/controls/devices/devices.hh>
@@ -10,6 +11,7 @@
 #include <wh/controls/events/key.hh>
 #include <wh/game/match/match.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/sim/state/match_state.hh>
 
 #include <cstddef>
 #include <cstdint>
@@ -54,13 +56,22 @@ controls::Devices& BotOpponent::keys(game::Match& match, const game::MatchTeams&
     // What the player pressed while the bot played is not theirs to play.
     if (!turn && bot_turn_) {
         own.resync_keyboard();
+        match.stop_looking();
     }
 
     bot_turn_ = turn;
     if (!turn) {
+        // A team WA's computer plays is no player's.
+        const sim::MatchState& state = match.state();
+        const std::uint32_t team = bot::turn_of(state).team;
+        if (team != 0 && team <= state.settings.roster.size() && state.settings.roster.at(team - 1).player >= 0) {
+            own_team_ = team;
+        }
+
         return own;
     }
 
+    match.look_around(own, static_cast<std::int32_t>(looked_at(teams)), now_ms);
     pass_escape(own, bot);
     return bot;
 }
@@ -68,6 +79,21 @@ controls::Devices& BotOpponent::keys(game::Match& match, const game::MatchTeams&
 void BotOpponent::stop() {
     player_.reset();
     bot_turn_ = false;
+    own_team_ = 0;
+}
+
+std::uint32_t BotOpponent::looked_at(const game::MatchTeams& teams) const {
+    if (own_team_ != 0) {
+        return own_team_;
+    }
+
+    for (std::size_t team = 0; team < teams.teams().size(); ++team) {
+        if (!teams.played_by_bot(team)) {
+            return static_cast<std::uint32_t>(team + 1);
+        }
+    }
+
+    return 0;
 }
 
 namespace {

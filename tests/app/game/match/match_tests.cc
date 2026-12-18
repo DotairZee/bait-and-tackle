@@ -46,6 +46,7 @@
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/settings_block.hh>
+#include <wh/sim/state/team.hh>
 #include <wh/sim/state/worm.hh>
 #include <wh/sound/match_sound.hh>
 #include <wh/sound/sound_rate.hh>
@@ -1021,6 +1022,109 @@ TEST_CASE("the open weapon panel leaves the keyboard to WA's keys: Escape opens 
     // The menu's place in the pointer's stack is above the panel's: the
     // pointer presses its lines.
     CHECK(confirming_steps(played) > 0);
+}
+
+namespace {
+
+// The frames until `until` with the player looking around on `own`, at
+// team `team`'s weapons; what they drew of the panel.
+PlayedHere::Panel look_until(PlayedHere& played, Devices& own, std::int32_t team, std::uint64_t until) {
+    PlayedHere::Panel seen;
+    while (played.now < until) {
+        played.match.look_around(own, team, played.now);
+        const PlayedHere::Panel frame = played.play_until(played.now + FrameClock::FRAME_MS);
+        seen.drawn += frame.drawn;
+        seen.height = frame.height;
+    }
+
+    return seen;
+}
+
+// The player's mouse's `button` pressed for a frame of the look around.
+void look_press(PlayedHere& played, Devices& own, wh::controls::MouseButton button) {
+    own.apply(wh::controls::PointerButtonEvent{.button = button, .down = true});
+    static_cast<void>(look_until(played, own, 1, played.now + FrameClock::FRAME_MS));
+    own.apply(wh::controls::PointerButtonEvent{.button = button, .down = false});
+    static_cast<void>(look_until(played, own, 1, played.now + FrameClock::FRAME_MS));
+}
+
+// The weapon team `team` has chosen.
+wh::sim::Weapon chosen_by(const Match& match, std::uint32_t team) {
+    for (const auto& node : match.state().objects) {
+        if (const auto* found = std::get_if<wh::sim::Team>(&node.kind);
+            found != nullptr && !node.removed && std::cmp_equal(found->block.team, team)) {
+            return found->block.weapon;
+        }
+    }
+
+    return wh::sim::Weapon::NONE;
+}
+
+// Where the frame's blits put their pictures.
+std::vector<std::pair<std::int32_t, std::int32_t>> blit_origins(Match& match) {
+    std::vector<std::pair<std::int32_t, std::int32_t>> origins;
+    const auto frame = match.frame();
+    for (const wh::renderer::gpu::Op& op : wh::game::testing::ops_of(frame.drawn).ops) {
+        if (const auto* blit = std::get_if<wh::renderer::gpu::Blit>(&op)) {
+            origins.emplace_back(blit->origin_x, blit->origin_y);
+        }
+    }
+
+    return origins;
+}
+
+}  // namespace
+
+TEST_CASE("looking around, the player's second button opens a panel of the team's weapons that chooses nothing",
+          "[game]") {
+    PlayedHere played;
+    Devices own;
+    static_cast<void>(played.play_until(CHOOSING_MS));
+    CHECK_FALSE(played.match.looks_at_weapons());
+    const wh::sim::Weapon before = chosen_by(played.match, 1);
+
+    look_press(played, own, wh::controls::MouseButton::RIGHT);
+    CHECK(played.match.looks_at_weapons());
+    const PlayedHere::Panel opened = look_until(played, own, 1, played.now + SLIDE_MS);
+    CHECK(opened.drawn > 0);
+    CHECK(opened.height.has_value());
+
+    // Its moves go over the panel, and a click picks nothing there.
+    own.apply(wh::controls::PointerMotion{.dx = 2, .dy = 30});
+    look_press(played, own, wh::controls::MouseButton::LEFT);
+    static_cast<void>(look_until(played, own, 1, played.now + SLIDE_MS));
+    CHECK(played.match.looks_at_weapons());
+    CHECK(chosen_by(played.match, 1) == before);
+
+    // The second button again shuts it, and it slides out.
+    look_press(played, own, wh::controls::MouseButton::RIGHT);
+    CHECK_FALSE(played.match.looks_at_weapons());
+    static_cast<void>(look_until(played, own, 1, played.now + SLIDE_MS));
+    CHECK(look_until(played, own, 1, played.now + SLIDE_MS).drawn == 0);
+
+    // Over, the look around starts again shut.
+    look_press(played, own, wh::controls::MouseButton::RIGHT);
+    REQUIRE(played.match.looks_at_weapons());
+    played.match.stop_looking();
+    CHECK_FALSE(played.match.looks_at_weapons());
+}
+
+TEST_CASE("looking around with the panel shut, the player's pointer pans the camera", "[game]") {
+    constexpr std::int32_t PANNED = 40;
+
+    PlayedHere plain;
+    PlayedHere moved;
+    Devices still;
+    Devices own;
+    static_cast<void>(plain.play_until(TURN_STARTED_MS));
+    static_cast<void>(moved.play_until(TURN_STARTED_MS));
+    REQUIRE(blit_origins(plain.match) == blit_origins(moved.match));
+
+    own.apply(wh::controls::PointerMotion{.dx = PANNED, .dy = 0});
+    static_cast<void>(look_until(moved, own, 1, moved.now + SLIDE_MS));
+    static_cast<void>(look_until(plain, still, 1, plain.now + SLIDE_MS));
+    CHECK_FALSE(moved.match.looks_at_weapons());
+    CHECK(blit_origins(plain.match) != blit_origins(moved.match));
 }
 
 TEST_CASE("Page Down in a match played here opens its chat line, whose band slides down, and Page Up shuts it",
