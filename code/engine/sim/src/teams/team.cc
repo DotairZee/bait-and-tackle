@@ -139,7 +139,7 @@ bool usable_without_aim(const WeaponDef& weapon) {
 // launchers, or the first the team can use that needs no aiming.
 Weapon pick_weapon(const Team& team, const MatchState& match, std::int32_t worm) {
     const auto team_index = static_cast<std::uint32_t>(team.block.team);
-    const auto& weapons = match.setup.weapons;
+    const std::int32_t kinds = static_cast<std::int32_t>(kind_count(match.setup));
     const auto available = [&](std::int32_t weapon) {
         return available_ammo(match, team_index, weapon_kind(weapon)) != 0;
     };
@@ -149,24 +149,23 @@ Weapon pick_weapon(const Team& team, const MatchState& match, std::int32_t worm)
         const std::int32_t own =
             match.settings.roster[team_index - 1].computer_weapon[static_cast<std::size_t>(worm - 1)];
         if (own != 0) {
-            return own > 0 && own < static_cast<std::int32_t>(WEAPON_COUNT) && available(own) ? weapon_kind(own)
-                                                                                              : Weapon::NONE;
+            return own > 0 && holds_kind(match.setup, own) && available(own) ? weapon_kind(own) : Weapon::NONE;
         }
     }
 
     const WormState state =
         match.data.teams.teams[team_index - 1].worms[static_cast<std::size_t>(worm - 1)].control_state;
     if (keeps_weapon_control(state)) {
-        for (std::int32_t weapon = 1; weapon < static_cast<std::int32_t>(WEAPON_COUNT); ++weapon) {
-            const WeaponDef& definition = weapons[static_cast<std::size_t>(weapon)];
+        for (std::int32_t weapon = 1; weapon < kinds; ++weapon) {
+            const WeaponDef& definition = weapon_def(match.setup, weapon_kind(weapon));
             if (definition.aim_style == AimStyle::PLACED && available(weapon) && definition.kept != 0 &&
                 usable_without_aim(definition)) {
                 return weapon_kind(weapon);
             }
         }
 
-        for (std::int32_t weapon = 1; weapon < static_cast<std::int32_t>(WEAPON_COUNT); ++weapon) {
-            const WeaponDef& definition = weapons[static_cast<std::size_t>(weapon)];
+        for (std::int32_t weapon = 1; weapon < kinds; ++weapon) {
+            const WeaponDef& definition = weapon_def(match.setup, weapon_kind(weapon));
             if (definition.aim_style == AimStyle::PLACED && available(weapon) && usable_without_aim(definition)) {
                 return weapon_kind(weapon);
             }
@@ -174,8 +173,8 @@ Weapon pick_weapon(const Team& team, const MatchState& match, std::int32_t worm)
     }
 
     if ((match.data.teams.teams[team_index - 1].flags & 4) != 0) {
-        for (std::int32_t weapon = 1; weapon < static_cast<std::int32_t>(WEAPON_COUNT); ++weapon) {
-            const WeaponDef& definition = weapons[static_cast<std::size_t>(weapon)];
+        for (std::int32_t weapon = 1; weapon < kinds; ++weapon) {
+            const WeaponDef& definition = weapon_def(match.setup, weapon_kind(weapon));
 
             // WA.exe also asks whether it needs no aim, which these never do
             // (only a charged weapon aims among the aimed ones).
@@ -188,8 +187,8 @@ Weapon pick_weapon(const Team& team, const MatchState& match, std::int32_t worm)
         }
     }
 
-    for (std::int32_t weapon = 1; weapon < static_cast<std::int32_t>(WEAPON_COUNT); ++weapon) {
-        const WeaponDef& definition = weapons[static_cast<std::size_t>(weapon)];
+    for (std::int32_t weapon = 1; weapon < kinds; ++weapon) {
+        const WeaponDef& definition = weapon_def(match.setup, weapon_kind(weapon));
         if (available(weapon) && definition.kept != 0 && usable_without_aim(definition)) {
             return weapon_kind(weapon);
         }
@@ -217,8 +216,7 @@ void give_worm_weapon(Team& team, MatchDelivery& delivery, std::int32_t worm) {
         weapon = Weapon::TELEPORT;
     } else {
         const auto kept = static_cast<std::int32_t>(record.kept_weapon);
-        weapon = kept != 0 && kept < static_cast<std::int32_t>(WEAPON_COUNT) &&
-                         match.setup.weapons[static_cast<std::size_t>(kept)].kept != 0
+        weapon = kept != 0 && holds_kind(match.setup, kept) && weapon_def(match.setup, weapon_kind(kept)).kept != 0
                      ? weapon_kind(kept)
                      : pick_weapon(team, match, worm);
     }
@@ -664,8 +662,7 @@ void weapon_chosen(Team& team, const Message& message, MatchDelivery& delivery) 
         return;
     }
 
-    if (std::to_underlying(weapon) < 0 || std::to_underlying(weapon) >= static_cast<std::int32_t>(WEAPON_COUNT) ||
-        available_ammo(match, team_index, weapon) == 0) {
+    if (!holds_kind(match.setup, std::to_underlying(weapon)) || available_ammo(match, team_index, weapon) == 0) {
         return;
     }
 

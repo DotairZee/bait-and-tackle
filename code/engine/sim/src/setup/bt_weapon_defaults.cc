@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Bait & Tackle's kinds' built-in definitions. Worms 2's three weapons that
+// WA never had are its Cluster Bomb, Air Strike and Mad Cows with one thing
+// changed each, so each starts from WA's definition of that weapon and keeps
+// its sounds and looks, as Worms 2's do.
+#include <setup/bt_weapon_defaults.hh>
+
+#include <weapons/homing_shot.hh>
+#include <weapons/weapon_settings.hh>
+
+#include <wh/ids/weapon.hh>
+#include <wh/sim/state/air_strike.hh>
+#include <wh/sim/state/projectile.hh>
+#include <wh/sim/state/shot_looks.hh>
+
+#include <cstdint>
+
+namespace wh::sim::setup::weapon_defaults {
+
+namespace {
+
+// Worms 2's weapon files give each homing shot a wait before it turns
+// toward its target and a time it keeps turning: 200 and 500 ms for the
+// Homing Cluster's bomblets, 50 and 4750 ms for the Homing Air-Strike's
+// missiles.
+constexpr HomingSettings BOMBLET_HOMING{.homing = Homing::STRAIGHT, .delay_ms = 200, .left_ms = 500};
+constexpr HomingSettings STRIKE_HOMING{.homing = Homing::STRAIGHT, .delay_ms = 50, .left_ms = 4750};
+
+// A homing shot keeps its look, and leaves this smoke once it turns.
+constexpr std::int32_t HOMING_TRAIL_RATE = 20;
+constexpr std::int32_t HOMING_TRAIL_SCALE = 100;
+constexpr std::int32_t HOMING_BUBBLE_RATE = 50;
+
+// The worm's fuse: 0 has the shot read the fuse the worm set.
+constexpr std::int32_t HOMING_FUSE_MS = 10000;
+
+const WeaponDef& wa_weapon(const std::array<WeaponDef, WEAPON_COUNT>& wa, Weapon kind) {
+    return wa[ids::weapon_index(kind)];
+}
+
+// A shot that flies as it did and then turns toward the worm's target.
+void make_homing(ShotConfig& shot, const HomingSettings& homing) {
+    shot.flight = Flight::HOMING;
+    shot.fuse_ms = HOMING_FUSE_MS;
+    set_homing_look(shot, {.sprite = shot.sprite, .spin = shot.spin_mode});
+    set_second_trail(shot, {.kind = shot.trail_kind,
+                            .rate = HOMING_TRAIL_RATE,
+                            .scale = HOMING_TRAIL_SCALE,
+                            .bubble_rate = HOMING_BUBBLE_RATE});
+    set_homing(shot, homing);
+}
+
+// The Homing Cluster: the Cluster Bomb, thrown after its worm marks a target,
+// whose five bomblets turn toward the target as they fly, each doing up to
+// 30 damage as the Cluster Bomb's do.
+WeaponDef homing_cluster_bomb(const WeaponDef& cluster_bomb) {
+    WeaponDef weapon = cluster_bomb;
+    change_weapon_settings<LaunchSettings>(
+        weapon, [](LaunchSettings& launch) { make_homing(launch.shots.second_shot, BOMBLET_HOMING); });
+    return weapon;
+}
+
+// The Homing Air-Strike: the Air Strike's five missiles, each turning toward
+// the marked target as it falls, each doing up to 30 damage.
+WeaponDef homing_air_strike(const WeaponDef& air_strike) {
+    WeaponDef weapon = air_strike;
+    change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        make_homing(shots.first_shot, STRIKE_HOMING);
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// The Cloned Sheep: a herd of up to five sheep let go at once, as the Mad
+// Cows are, each one the Sheep itself: it walks, jumps where it is stuck,
+// bleats and blows up when its worm sets it off, for up to 75 damage.
+WeaponDef cloned_sheep(const WeaponDef& mad_cow, const WeaponDef& sheep) {
+    WeaponDef weapon = mad_cow;
+    const ShotConfig one_sheep = weapon_settings<LaunchSettings>(sheep).shots.first_shot;
+    change_weapon_settings<LaunchSettings>(
+        weapon, [&one_sheep](LaunchSettings& launch) { launch.shots.first_shot = one_sheep; });
+    return weapon;
+}
+
+}  // namespace
+
+void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa) {
+    weapons = {};
+    weapons[ids::bt_weapon_index(Weapon::HOMING_CLUSTER_BOMB)] =
+        homing_cluster_bomb(wa_weapon(wa, Weapon::CLUSTER_BOMB));
+    weapons[ids::bt_weapon_index(Weapon::HOMING_AIR_STRIKE)] = homing_air_strike(wa_weapon(wa, Weapon::AIR_STRIKE));
+    weapons[ids::bt_weapon_index(Weapon::CLONED_SHEEP)] =
+        cloned_sheep(wa_weapon(wa, Weapon::MAD_COW), wa_weapon(wa, Weapon::SHEEP));
+}
+
+}  // namespace wh::sim::setup::weapon_defaults

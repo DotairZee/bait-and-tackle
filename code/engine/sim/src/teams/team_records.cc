@@ -47,12 +47,14 @@ AllianceInventory& inventory_of(MatchState& match, std::uint32_t team) {
 namespace {
 
 // Whether `weapon` is kept in the B&T block.
-bool kept_by_bt(const MatchState& match, Weapon weapon) { return match.setup.bt.on && ids::bt_weapon(weapon); }
+// A Bait & Tackle kind's count and delay are in Bait & Tackle's block,
+// which stays empty in a WA match.
+bool kept_by_bt(Weapon weapon) { return ids::bt_weapon(weapon); }
 
 }  // namespace
 
 std::int32_t& ammo_count(MatchState& match, std::size_t alliance, Weapon weapon) {
-    if (kept_by_bt(match, weapon)) {
+    if (kept_by_bt(weapon)) {
         return match.bt.inventories.at(alliance).counts[ids::bt_weapon_index(weapon)];
     }
 
@@ -60,7 +62,7 @@ std::int32_t& ammo_count(MatchState& match, std::size_t alliance, Weapon weapon)
 }
 
 std::int32_t ammo_count(const MatchState& match, std::size_t alliance, Weapon weapon) {
-    if (kept_by_bt(match, weapon)) {
+    if (kept_by_bt(weapon)) {
         return match.bt.inventories.at(alliance).counts[ids::bt_weapon_index(weapon)];
     }
 
@@ -68,7 +70,7 @@ std::int32_t ammo_count(const MatchState& match, std::size_t alliance, Weapon we
 }
 
 std::int32_t& weapon_delay(MatchState& match, std::size_t alliance, Weapon weapon) {
-    if (kept_by_bt(match, weapon)) {
+    if (kept_by_bt(weapon)) {
         return match.bt.inventories.at(alliance).delays[ids::bt_weapon_index(weapon)];
     }
 
@@ -76,7 +78,7 @@ std::int32_t& weapon_delay(MatchState& match, std::size_t alliance, Weapon weapo
 }
 
 std::int32_t weapon_delay(const MatchState& match, std::size_t alliance, Weapon weapon) {
-    if (kept_by_bt(match, weapon)) {
+    if (kept_by_bt(weapon)) {
         return match.bt.inventories.at(alliance).delays[ids::bt_weapon_index(weapon)];
     }
 

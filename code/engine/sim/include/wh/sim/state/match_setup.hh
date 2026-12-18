@@ -217,10 +217,10 @@ struct MatchSetup {
     friend bool operator==(const MatchSetup&, const MatchSetup&) = default;
 };
 
-// A weapon kind's definition: a Bait & Tackle kind's in a Bait & Tackle
-// match, else WA's.
+// A weapon kind's definition: a Bait & Tackle kind's from Bait & Tackle's
+// table, which only a Bait & Tackle match fills, else WA's.
 [[nodiscard]] inline const WeaponDef& weapon_def(const MatchSetup& setup, Weapon weapon) {
-    if (setup.bt.on && ids::bt_weapon(weapon)) {
+    if (ids::bt_weapon(weapon)) {
         return setup.bt.weapons[ids::bt_weapon_index(weapon)];
     }
 
@@ -228,11 +228,28 @@ struct MatchSetup {
 }
 
 [[nodiscard]] inline WeaponDef& weapon_def(MatchSetup& setup, Weapon weapon) {
-    if (setup.bt.on && ids::bt_weapon(weapon)) {
+    if (ids::bt_weapon(weapon)) {
         return setup.bt.weapons[ids::bt_weapon_index(weapon)];
     }
 
     return setup.weapons[static_cast<std::size_t>(weapon)];
+}
+
+// How many kinds the match holds: WA's, then in a Bait & Tackle match
+// Bait & Tackle's.
+[[nodiscard]] inline std::size_t kind_count(const MatchSetup& setup) {
+    return setup.bt.on ? ids::ALL_WEAPON_COUNT : ids::WEAPON_COUNT;
+}
+
+// Whether the match holds kind `kind`.
+[[nodiscard]] inline bool holds_kind(const MatchSetup& setup, std::int64_t kind) {
+    return kind >= 0 && static_cast<std::uint64_t>(kind) < kind_count(setup);
+}
+
+// The definition of the kind a worm holds, or kind 0's when the match holds
+// no such kind.
+[[nodiscard]] inline const WeaponDef& held_kind_def(const MatchSetup& setup, std::uint32_t kind) {
+    return weapon_def(setup, holds_kind(setup, kind) ? static_cast<Weapon>(kind) : Weapon::NONE);
 }
 
 }  // namespace wh::sim

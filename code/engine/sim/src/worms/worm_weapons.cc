@@ -56,7 +56,7 @@ constexpr std::int32_t REPEAT_SET_DOWN_POWER = 3276;
 
 // The definition of the kind a block holds.
 const WeaponDef& definition_of(const MatchState& match, std::uint32_t kind) {
-    return match.setup.weapons[static_cast<std::size_t>(kind)];
+    return weapon_def(match.setup, static_cast<Weapon>(kind));
 }
 
 }  // namespace
@@ -278,7 +278,7 @@ void select_weapon(Worm& worm, Weapon kind, bool announce, MatchDelivery& delive
         return;
     }
 
-    if (std::to_underlying(kind) < 0 || std::to_underlying(kind) >= static_cast<std::int32_t>(WEAPON_COUNT)) {
+    if (!holds_kind(match.setup, std::to_underlying(kind))) {
         match.unported.note("message SELECT_WEAPON with a weapon past the table");
         return;
     }
@@ -1395,7 +1395,7 @@ std::int32_t limit_rope_aim(std::int32_t aim, const MatchState& match) {
 }
 
 const WeaponDef* weapon_in_hand(const Worm& worm, const MatchState& match) {
-    if (worm.block.weapon == 0 || worm.block.weapon >= WEAPON_COUNT) {
+    if (worm.block.weapon == 0 || !holds_kind(match.setup, worm.block.weapon)) {
         return nullptr;
     }
 

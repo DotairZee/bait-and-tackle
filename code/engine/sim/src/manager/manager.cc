@@ -222,7 +222,7 @@ void weapon_used(Manager& manager, const Message& message, MatchDelivery& delive
 
     const auto used = decode<WeaponUsed>(message);
     const Weapon weapon = used.weapon;
-    if (std::to_underlying(weapon) < 0 || std::to_underlying(weapon) >= static_cast<std::int32_t>(WEAPON_COUNT)) {
+    if (!holds_kind(match.setup, std::to_underlying(weapon))) {
         match.unported.note("message WEAPON_USED with a weapon past the table");
         return;
     }
@@ -280,7 +280,7 @@ void weapon_done(Manager& manager, const Message& message, MatchDelivery& delive
     const Settings& settings = match.settings;
 
     const Weapon weapon = decode<WeaponPutAway>(message).weapon;
-    if (std::to_underlying(weapon) < 0 || std::to_underlying(weapon) >= static_cast<std::int32_t>(WEAPON_COUNT)) {
+    if (!holds_kind(match.setup, std::to_underlying(weapon))) {
         match.unported.note("message WEAPON_PUT_AWAY with a weapon past the table");
         return;
     }

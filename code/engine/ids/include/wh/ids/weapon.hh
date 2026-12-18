@@ -14,7 +14,7 @@ namespace wh::ids {
 
 inline constexpr std::size_t WEAPON_COUNT = 71;
 // Bait & Tackle's own kinds, after WA.exe's.
-inline constexpr std::size_t BT_WEAPON_COUNT = 10;
+inline constexpr std::size_t BT_WEAPON_COUNT = 8;
 inline constexpr std::size_t ALL_WEAPON_COUNT = WEAPON_COUNT + BT_WEAPON_COUNT;
 
 // The weapon kinds, each definition's place in the table. Named as WA.exe
@@ -93,18 +93,17 @@ enum class Weapon : std::int32_t {
     DOUBLE_TIME = 69,
     CRATE_SHOWER = 70,
 
-    // Bait & Tackle's: Worms 2's weapons that WA.exe dropped or never had...
+    // Bait & Tackle's: Worms 2's weapons that WA.exe never had (its Sheep
+    // Strike and Nuclear Bomb are WA's own kinds in another version)...
     HOMING_CLUSTER_BOMB = 71,
     HOMING_AIR_STRIKE = 72,
-    WORMS2_SHEEP_STRIKE = 73,  // five sheep that bounce where they land
-    CLONED_SHEEP = 74,
-    WORMS2_NUCLEAR_BOMB = 75,
+    CLONED_SHEEP = 73,
     // ...and the later games'.
-    BOOMERANG = 76,
-    STICKY_GRENADE = 77,
-    SENTRY_GUN = 78,
-    BUFFALO_OF_LIES = 79,
-    BLACK_HOLE_GRENADE = 80,
+    BOOMERANG = 74,
+    STICKY_GRENADE = 75,
+    SENTRY_GUN = 76,
+    BUFFALO_OF_LIES = 77,
+    BLACK_HOLE_GRENADE = 78,
 };
 
 // A kind's place in a table of weapon_count entries.

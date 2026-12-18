@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/sim/setup/weapon_table.hh>
 
+#include <setup/bt_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
@@ -208,6 +209,9 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
     MatchSetup& setup = match.setup;
     const Rules rules{settings.logic_version};
     weapon_defaults::fill_defaults(setup.weapons, choices(settings, setup));
+    if (setup.bt.on) {
+        weapon_defaults::fill_bt_defaults(setup.bt.weapons, setup.weapons);
+    }
 
     if (!rules.sheep_copied_late()) {
         copy_sheep(setup);

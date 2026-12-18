@@ -48,7 +48,7 @@ constexpr std::uint32_t PUSH_LEFT_BIT = 0x100;
 
 const WeaponDef& held_definition(const Worm& worm, const MatchState& match) {
     const std::uint32_t kind = worm.block.weapon;
-    return match.setup.weapons[kind < WEAPON_COUNT ? kind : 0];
+    return held_kind_def(match.setup, kind);
 }
 
 }  // namespace

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A weapon's shot in flight: its launch, its frame and the
 // messages it takes, its destruction and its hits.
+#include <setup/bt_weapon_defaults.hh>
+#include <setup/weapon_defaults.hh>
 #include <weapons/projectile.hh>
 #include <weapons/weapon_settings.hh>
 #include <world/entities.hh>
@@ -27,6 +29,7 @@
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <memory>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -2449,5 +2452,42 @@ TEST_CASE("a shot of spin mode 4, 5 or 6 turns its sprite by its spin rate each 
         }
 
         CHECK(spun == std::vector{ShotSpun{.shot = id, .turn = 0x10276 / test.share}});
+    }
+}
+
+TEST_CASE("the Homing Cluster's bomblets take its target with them and fly homing", "[projectile][bt weapons]") {
+    Range range;
+    const auto wa = std::make_unique<std::array<WeaponDef, WEAPON_COUNT>>();
+    setup::weapon_defaults::fill_defaults(*wa, {});
+    const auto bt = std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
+    setup::weapon_defaults::fill_bt_defaults(*bt, *wa);
+    WeaponDef weapon = (*bt)[wh::ids::bt_weapon_index(Weapon::HOMING_CLUSTER_BOMB)];
+    weapon.parameter = static_cast<std::int32_t>(PIXEL_SHAPE);
+
+    LaunchParams launch = launch_at(20, 10);
+    launch.fuse_ms = 20;
+    launch.target_x = px(600);
+    launch.target_y = px(40);
+    const ObjectId shell = range.fire(weapon, launch);
+    REQUIRE(shell != NO_OBJECT);
+
+    for (int frame = 0; frame < 5 && !range.gone(shell); ++frame) {
+        range.frame(shell);
+    }
+
+    REQUIRE(range.gone(shell));
+    std::vector<ObjectId> bomblets;
+    for (const auto& node : range.state.objects) {
+        if (!node.removed && std::holds_alternative<Projectile>(node.kind)) {
+            bomblets.push_back(node.id);
+        }
+    }
+
+    REQUIRE(bomblets.size() == 5);
+    for (const ObjectId bomblet : bomblets) {
+        const ProjectileBlock& block = range.block(bomblet);
+        CHECK(block.shot.flight == Flight::HOMING);
+        CHECK(block.launch.target_x == px(600));
+        CHECK(block.launch.target_y == px(40));
     }
 }

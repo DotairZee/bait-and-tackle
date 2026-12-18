@@ -195,4 +195,8 @@ TEST_CASE("in a Bait & Tackle match its own kinds' ammunition and delays are its
     CHECK(weapon_delay(seen, 0, Weapon::GRENADE) == 1);
     state.setup.bt.on = false;
     CHECK(ammo_count(seen, 0, Weapon::GRENADE) == 3);
+    // Off, a Bait & Tackle kind reads its block, which a WA match leaves empty.
+    state.bt = {};
+    CHECK(ammo_count(seen, 0, Weapon::BOOMERANG) == 0);
+    CHECK(available_ammo(state, 1, Weapon::BOOMERANG) == 0);
 }

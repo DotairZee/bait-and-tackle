@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Bait & Tackle's kinds' built-in definitions (setup/bt_weapon_defaults.hh):
+// Worms 2's three weapons as WA's Cluster Bomb, Air Strike and Mad Cows with
+// one thing changed each, built only in a Bait & Tackle match.
+#include <setup/bt_weapon_defaults.hh>
+#include <setup/weapon_defaults.hh>
+#include <weapons/homing_shot.hh>
+#include <weapons/traits.hh>
+#include <weapons/weapon_settings.hh>
+
+#include <wh/sim/setup/weapon_table.hh>
+#include <wh/sim/state/match_state.hh>
+#include <wh/sim/state/settings_block.hh>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <memory>
+
+using namespace wh::sim;
+using namespace wh::sim::setup::weapon_defaults;
+using wh::sim::setup::build_weapon_table;
+
+namespace {
+
+// WA's built-in table and Bait & Tackle's made from it.
+struct Tables {
+    std::unique_ptr<std::array<WeaponDef, WEAPON_COUNT>> wa = std::make_unique<std::array<WeaponDef, WEAPON_COUNT>>();
+    std::unique_ptr<std::array<WeaponDef, BT_WEAPON_COUNT>> bt =
+        std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
+
+    Tables() {
+        fill_defaults(*wa, {});
+        fill_bt_defaults(*bt, *wa);
+    }
+
+    [[nodiscard]] const WeaponDef& wa_weapon(Weapon kind) const { return (*wa)[wh::ids::weapon_index(kind)]; }
+
+    [[nodiscard]] const WeaponDef& bt_weapon(Weapon kind) const { return (*bt)[wh::ids::bt_weapon_index(kind)]; }
+};
+
+ShotSet shots_of(const WeaponDef& weapon) { return weapon_settings<LaunchSettings>(weapon).shots; }
+
+// Two shots with every setting the same.
+bool same_shot(const ShotConfig& one, const ShotConfig& other) {
+    using Bytes = std::array<std::byte, sizeof(ShotConfig)>;
+    return std::bit_cast<Bytes>(one) == std::bit_cast<Bytes>(other);
+}
+
+}  // namespace
+
+TEST_CASE("the Homing Cluster is the Cluster Bomb whose bomblets turn toward the target", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& homing = tables.bt_weapon(Weapon::HOMING_CLUSTER_BOMB);
+    const WeaponDef& cluster = tables.wa_weapon(Weapon::CLUSTER_BOMB);
+    CHECK(homing.hotkey_group == cluster.hotkey_group);
+    CHECK(homing.aim_style == AimStyle::AIMED);
+    CHECK(same_shot(shots_of(homing).first_shot, shots_of(cluster).first_shot));
+    CHECK(shots_of(homing).fragments == shots_of(cluster).fragments);
+
+    ShotConfig bomblet = shots_of(homing).second_shot;
+    CHECK(bomblet.flight == Flight::HOMING);
+    CHECK(bomblet.explosion_size == 30);
+    CHECK(homing_of(bomblet) == Homing::STRAIGHT);
+    CHECK(homing_delay_ms(bomblet) == 200);
+    CHECK(homing_left_ms(bomblet) == 500);
+
+    // Its worm marks a target, then throws it with the power it charges.
+    const WeaponTraits traits = weapon_traits(homing);
+    CHECK(traits.aims_at_point == 1);
+    CHECK(traits.charges_power == 1);
+    CHECK(traits.shows_fuse == 1);
+}
+
+TEST_CASE("the Homing Air-Strike is the Air Strike whose missiles turn toward the target", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& homing = tables.bt_weapon(Weapon::HOMING_AIR_STRIKE);
+    const AirStrikeWeapon strike = strike_settings(homing);
+    const AirStrikeWeapon wa_strike = strike_settings(tables.wa_weapon(Weapon::AIR_STRIKE));
+    CHECK(homing.aim_style == AimStyle::TARGETED);
+    CHECK(homing.hotkey_group == 6);
+    // Like every strike, it cannot be called in a cavern.
+    CHECK(homing.defined == 0);
+    CHECK(strike.drops == wa_strike.drops);
+    CHECK(strike.sound == wa_strike.sound);
+
+    ShotConfig missile = drop_shots(strike).first_shot;
+    CHECK(missile.flight == Flight::HOMING);
+    CHECK(missile.explosion_size == 30);
+    CHECK(homing_delay_ms(missile) == 50);
+    CHECK(homing_left_ms(missile) == 4750);
+    CHECK(weapon_traits(homing).aims_at_point == 1);
+}
+
+TEST_CASE("the Cloned Sheep lets go a herd as the Mad Cows do, each one the Sheep", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& cloned = tables.bt_weapon(Weapon::CLONED_SHEEP);
+    const WeaponDef& mad_cow = tables.wa_weapon(Weapon::MAD_COW);
+    CHECK(cloned.hotkey_group == 11);
+    CHECK(cloned.aim_style == AimStyle::PLACED);
+    CHECK(placed_type(cloned) == placed_type(mad_cow));
+    CHECK(same_shot(shots_of(cloned).first_shot, shots_of(tables.wa_weapon(Weapon::SHEEP)).first_shot));
+    CHECK(shots_of(cloned).first_shot.explosion_size == 75);
+    CHECK(weapon_traits(cloned).detonates == 1);
+}
+
+TEST_CASE("the kinds not built yet are empty", "[setup][bt weapons]") {
+    const Tables tables;
+    CHECK(tables.bt_weapon(Weapon::BOOMERANG) == WeaponDef{});
+    CHECK(tables.bt_weapon(Weapon::BLACK_HOLE_GRENADE) == WeaponDef{});
+}
+
+TEST_CASE("only a Bait & Tackle match builds Bait & Tackle's table", "[setup][bt weapons]") {
+    const auto settings = std::make_unique<SettingsBlock>();
+    const auto match = std::make_unique<MatchState>();
+    REQUIRE(build_weapon_table(*settings, *match));
+    CHECK(weapon_def(match->setup, Weapon::HOMING_CLUSTER_BOMB) == WeaponDef{});
+    CHECK(match->setup.bt.weapons[0] == WeaponDef{});
+
+    match->setup.bt.on = true;
+    REQUIRE(build_weapon_table(*settings, *match));
+    CHECK(weapon_def(match->setup, Weapon::HOMING_CLUSTER_BOMB).aim_style == AimStyle::AIMED);
+    CHECK(weapon_def(match->setup, Weapon::CLONED_SHEEP).aim_style == AimStyle::PLACED);
+}

@@ -202,7 +202,7 @@ void unstick(Worm& worm, MatchDelivery& delivery) {
 
     // Its caller checked the turn is not running; WA.exe checks again.
     assert(record_of(match, worm).turn_running == 0);
-    const WeaponDef& weapon = match.setup.weapons[block.weapon < WEAPON_COUNT ? block.weapon : 0];
+    const WeaponDef& weapon = held_kind_def(match.setup, block.weapon);
     if (weapon.aim_style != AimStyle::IN_PLACE ||
         (in_place_type(weapon) != InPlaceType::BUNGEE && in_place_type(weapon) != InPlaceType::PARACHUTE)) {
         set_state(worm, WormState::AIMING, delivery);
@@ -667,7 +667,7 @@ void show_weapon_icon(Worm& worm, const MatchState& match) {
     if (weapon != 0) {
         switch (state_of(worm)) {
         case WormState::AIMING: {
-            const WeaponDef& definition = match.setup.weapons[weapon < WEAPON_COUNT ? weapon : 0];
+            const WeaponDef& definition = held_kind_def(match.setup, weapon);
             if (definition.aim_style != AimStyle::IN_PLACE) {
                 break;
             }

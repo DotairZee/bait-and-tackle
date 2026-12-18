@@ -64,7 +64,7 @@ void tick_axe(Worm& worm, MatchDelivery& delivery) {
 
         const WormBlock& block = worm.block;
         const EntityBlock& entity = worm.entity.block;
-        const WeaponDef& weapon = match.setup.weapons[block.weapon < WEAPON_COUNT ? block.weapon : 0];
+        const WeaponDef& weapon = held_kind_def(match.setup, block.weapon);
         const std::uint8_t control = match.setup.control_rules;
         std::uint32_t layers = STRUCK_LAYERS;
         if (control >= 3) {

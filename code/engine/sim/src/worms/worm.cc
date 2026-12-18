@@ -112,8 +112,7 @@ void weapon_used(Worm& worm, const Message& message, const MatchState& match) {
     }
 
     // WA.exe reads the weapon's definition unchecked.
-    if (std::to_underlying(used.weapon) < 0 ||
-        std::to_underlying(used.weapon) >= static_cast<std::int32_t>(WEAPON_COUNT)) {
+    if (!holds_kind(match.setup, std::to_underlying(used.weapon))) {
         return;
     }
 

@@ -50,7 +50,7 @@ constexpr std::size_t CUT_LEFT_DOWN = 6;
 
 const WeaponDef& held_definition(const Worm& worm, const MatchState& match) {
     const std::uint32_t kind = worm.block.weapon;
-    return match.setup.weapons[kind < WEAPON_COUNT ? kind : 0];
+    return held_kind_def(match.setup, kind);
 }
 
 Fixed below(Fixed y, std::int32_t pixels) { return y + Fixed::from_int(pixels); }

@@ -59,7 +59,7 @@ constexpr std::int32_t WHOLE_PIXEL = static_cast<std::int32_t>(0xFFFF0000u);
 
 const WeaponDef& held_definition(const Worm& worm, const MatchState& match) {
     const std::uint32_t kind = worm.block.weapon;
-    return match.setup.weapons[kind < WEAPON_COUNT ? kind : 0];
+    return held_kind_def(match.setup, kind);
 }
 
 // Each part of the aim to -1, 0 or 1, a

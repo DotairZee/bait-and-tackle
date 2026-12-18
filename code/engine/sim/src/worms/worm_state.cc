@@ -186,7 +186,7 @@ void set_state(Worm& worm, WormState state, MatchDelivery& delivery) {
     }
 
     if (current == WormState::PARACHUTE) {
-        const WeaponDef& weapon = match.setup.weapons[block.weapon < WEAPON_COUNT ? block.weapon : 0];
+        const WeaponDef& weapon = held_kind_def(match.setup, block.weapon);
         entity.wind_scale = Fixed::from_raw(math::wrapping_mul(weapon.options, Fixed::ONE_RAW) / 100);
         left = previous;
     } else if (left == WormState::PARACHUTE) {
@@ -360,8 +360,7 @@ void set_state(Worm& worm, WormState state, MatchDelivery& delivery) {
         send_registered(delivery, 0, RegistryKind::MANAGER, HoldCamera{});
         set_focus(match, entity.x, Fixed::from_int(match.data.frame.water_level));
         const std::uint32_t kind = block.weapon;
-        detonate_nuclear_bomb(delivery, match.setup.weapons[kind < WEAPON_COUNT ? kind : 0],
-                              static_cast<std::int32_t>(block.team));
+        detonate_nuclear_bomb(delivery, held_kind_def(match.setup, kind), static_cast<std::int32_t>(block.team));
         break;
     }
     case WormState::SUICIDE_BOMBER:
