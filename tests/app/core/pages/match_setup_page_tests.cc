@@ -163,8 +163,11 @@ TEST_CASE("the Teams window shows each team's colour, name and line, and the ope
 
 TEST_CASE("a team the bot plays says so on its row and in its controls", "[app]") {
     wh::game::MatchTeams teams = two_teams();
+    CHECK(wh::app::match_teams_values(teams, std::nullopt).at("bot_note") == PageValue{false});
     teams.step_player(1, StepWay::UP);
     const PageValues open = wh::app::match_teams_values(teams, std::size_t{1});
+    // A note says how the bot's teams are recorded.
+    CHECK(open.at("bot_note") == PageValue{true});
     const auto& rows = std::get<wh::rmlui::PageRows>(open.at("teams"));
     CHECK(rows[0].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap")});
     CHECK(rows[1].at("line") ==
@@ -195,6 +198,7 @@ TEST_CASE("a team WA's computer plays says so with its level, and a saved comput
     wh::game::MatchTeams teams = two_teams();
     teams.step_player(1, StepWay::DOWN);
     const PageValues open = wh::app::match_teams_values(teams, std::size_t{1});
+    CHECK(open.at("bot_note") == PageValue{false});
     const auto& rows = std::get<wh::rmlui::PageRows>(open.at("teams"));
     CHECK(rows[0].at("line") == wh::rmlui::PageField{std::string("3 worms · no handicap")});
     CHECK(rows[1].at("line") ==

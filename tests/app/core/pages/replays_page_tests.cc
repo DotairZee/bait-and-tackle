@@ -47,6 +47,7 @@ TEST_CASE("the Replays page asks for the game's folder while there is none", "[a
                                            {"row_right", std::string("none")},
                                            {"card_facts", false},
                                            {"card_teams", PageRows{}},
+                                           {"card_bot", false},
                                            {"card_length", std::string()},
                                            {"card_made", std::string()},
                                            {"card_map_box", false},
@@ -139,6 +140,7 @@ TEST_CASE("the Replays card tells about the recording of the lit row, and where 
                      {"row_right", std::string("#card-play")},
                      {"card_facts", false},
                      {"card_teams", PageRows{}},
+                     {"card_bot", false},
                      {"card_length", std::string()},
                      {"card_made", std::string()},
                      {"card_map_box", true},
@@ -189,6 +191,42 @@ TEST_CASE("the Replays card tells of the sides, the teams, the length and the ga
     CHECK(values.at("card_made") == PageValue{std::string("3.8.1")});
     CHECK(values.at("card_old") == PageValue{false});
     CHECK(values.at("row_right") == PageValue{std::string("#card-play")});
+}
+
+TEST_CASE("the Replays card tags the teams the recording's name says the bot played, and says how WA plays it",
+          "[app]") {
+    const std::vector<ReplayEntry> entries{
+        {.file = "c.WAgame",
+         .date = "2026-12-17 16:20",
+         .kind = "Offline",
+         .title = "11-UP (B&T bot), 1-UP, 2-UP (B&T bot)",
+         .bot = true},
+        {.file = "d.WAgame", .date = "2026-12-17 16:30", .kind = "Offline", .title = "1-UP, 2-UP"},
+    };
+    const ReplayFacts facts{.logic_version = 500,
+                            .made_by_3_8_1 = true,
+                            .teams = {{.name = "1-UP", .alliance = 0, .worms = 4},
+                                      {.name = "2-UP", .alliance = 1, .worms = 1},
+                                      {.name = "11-UP", .alliance = 2, .worms = 2}},
+                            .length_ms = std::nullopt};
+
+    const PageValues values = replay_card_values(entries, 0, facts).value();
+    CHECK(values.at("card_bot") == PageValue{true});
+    // 1-UP's name is the end of 11-UP's, which the bot played, not 1-UP.
+    CHECK(values.at("card_teams") ==
+          PageValue{PageRows{
+              {{"name", std::string("1-UP")}, {"colour", std::string("team-0")}, {"worms", std::string("4 worms")}},
+              {{"name", std::string("2-UP")},
+               {"colour", std::string("team-1")},
+               {"worms", std::string("B&T bot · 1 worm")}},
+              {{"name", std::string("11-UP")},
+               {"colour", std::string("team-2")},
+               {"worms", std::string("B&T bot · 2 worms")}}}});
+
+    const PageValues plain = replay_card_values(entries, 1, facts).value();
+    CHECK(plain.at("card_bot") == PageValue{false});
+    CHECK(std::get<PageRows>(plain.at("card_teams"))[1].at("worms") == PageField{std::string("1 worm")});
+    CHECK(replays_values({.has_game = true, .entries = entries}).at("card_bot") == PageValue{false});
 }
 
 TEST_CASE("the Replays card's length and game are what the file tells", "[app]") {

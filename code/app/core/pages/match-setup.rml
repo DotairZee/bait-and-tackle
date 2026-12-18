@@ -198,6 +198,7 @@ between rounds, End the match ends it, as B or Esc lights it.
 </div>
 </div>
 <div class="note team-full" data-if="!can_add &amp;&amp; !between">The match is full.</div>
+<div id="setup-bot-note" class="note team-full" data-if="bot_note &amp;&amp; !between">The B&amp;T bot's teams are recorded as players' teams, so WA plays the recording too. Its name marks the bot's teams.</div>
 <div class="well team-controls" data-if="team_open">
 <div class="setting" focus-lights="">
 <div class="setting-text">Colour</div>

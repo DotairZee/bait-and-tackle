@@ -18,6 +18,9 @@ struct ReplayEntry {
     std::string kind;
     // Who played, as WA wrote them; the whole name when it isn't one of WA's.
     std::string title;
+    // Whether the app's bot played a team, as BOT_MARK in the name says
+    // (rounds/recording_name.hh).
+    bool bot = false;
     // Whether it's too old to play, once its logic version is read
     // (read_logic_version); the name doesn't tell.
     bool too_old = false;

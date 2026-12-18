@@ -35,7 +35,8 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // colour, worms and handicap: `teams`, a row each, with its `name`, a `line`
 // ("3 worms · no handicap"), its `colour` class ("team-0" for red),
 // its `action` ("team:0:open"), whether it is `open`, and where Down from it
-// goes, `down`; `team_note` ("2 of 6"), `no_teams`, `can_add` while the
+// goes, `down`; `team_note` ("2 of 6"), `no_teams`, `bot_note` while the
+// app's bot plays a team, `can_add` while the
 // match has room, and where Down from Add a team goes, `add_down`. Down
 // from the list's last control goes to the open team's Colour ("#team-colour"),
 // and from every other "auto". Then the open team's: `team_open`,

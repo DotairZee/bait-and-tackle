@@ -7,6 +7,7 @@
 #include <wh/sim/command.hh>
 #include <wh/sim/setup/match_request.hh>
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -30,6 +31,9 @@ public:
         RecordingKind kind = RecordingKind::OFFLINE;
         // The match's rounds before this one.
         std::int32_t before = 0;
+        // The teams the app's bot plays, by their places among the teams,
+        // from 0: their names take BOT_MARK in the recording's name.
+        std::vector<std::size_t> bot_teams;
     };
 
     explicit RoundLog(Round&& round) : round_(std::move(round)) {}
@@ -41,9 +45,9 @@ public:
                                                                   std::span<const sim::Command> recorded) const;
 
 private:
-    // Who the name lists: offline the teams, in the order they play;
-    // online the players, in the lobby's order, this machine's with "@"
-    // before it.
+    // Who the name lists: offline the teams, in the order they play, each
+    // the bot plays with BOT_MARK after it; online the players, in the
+    // lobby's order, this machine's with "@" before it.
     [[nodiscard]] std::vector<std::vector<std::uint8_t>> participants() const;
 
     Round round_;

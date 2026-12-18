@@ -57,7 +57,9 @@ struct ReplaysShown {
 // `place_note`, the row's place among the entries, "4 of 14"; `row_right`,
 // the button's id, where Right on a row goes, "none" without a button;
 // `card_facts`, whether the file was read; `card_teams`, a row a team with
-// its `name`, its alliance's `colour` and its `worms`; `card_length`, how
+// its `name`, its alliance's `colour` and its `worms`, "B&T bot · 4 worms"
+// for a team the recording's name says the app's bot played; `card_bot`,
+// whether it says the bot played one; `card_length`, how
 // long the match runs, empty when the file doesn't tell; `card_made`,
 // which game recorded it; `card_map_box`, whether the card keeps the map's
 // room, which it does while the map is read, so the words under it stay put;

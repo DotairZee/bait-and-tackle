@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -286,6 +287,8 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         {"team_note", rounds != nullptr ? wins_note(rounds->played.needed)
                                         : std::format("{} of {}", in.size(), match_setup::LIVE_TEAM_SLOTS)},
         {"no_teams", in.empty()},
+        {"bot_note", std::ranges::any_of(std::views::iota(std::size_t{0}, in.size()),
+                                         [&teams](std::size_t team) { return teams.played_by_bot(team); })},
         {"can_add", !teams.full()},
         {"team_open", shown},
         {"add_down", past_rows},

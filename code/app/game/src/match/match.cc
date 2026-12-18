@@ -273,6 +273,19 @@ RecordingKind recording_kind(LocalScreen screen) {
     return RecordingKind::OFFLINE;
 }
 
+// The places of the teams the app's bot plays, which the recording's name
+// marks.
+std::vector<std::size_t> bot_teams(const MatchTeams& teams) {
+    std::vector<std::size_t> places;
+    for (std::size_t team = 0; team < teams.teams().size(); ++team) {
+        if (teams.played_by_bot(team)) {
+            places.push_back(team);
+        }
+    }
+
+    return places;
+}
+
 // The match's map, for the log.
 std::string local_map_text(const MatchMapSource& map) {
     if (const auto* library = std::get_if<LibraryMap>(&map)) {
@@ -1070,7 +1083,8 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
                   .map_block = map_block(request->request.map, std::move(live.map_thm)),
                   .started = sdl::utc_seconds().value_or(0),
                   .kind = recording_kind(choices.screen),
-                  .before = rounds_before});
+                  .before = rounds_before,
+                  .bot_teams = bot_teams(choices.teams)});
 
     auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
                                              set_up->start_checksum, game_folder, std::move(set_up->land_dat),
@@ -1109,7 +1123,8 @@ std::expected<Match, std::string> Match::start_mission(const match_setup::Missio
          .map_block = match_setup::recorded_map_block(request->request.map),
          .started = sdl::utc_seconds().value_or(0),
          .kind = choices.kind == assets::MissionKind::TRAINING ? RecordingKind::TRAINING : RecordingKind::MISSION,
-         .before = 0});
+         .before = 0,
+         .bot_teams = {}});
     auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
                                              set_up->start_checksum, game_folder, std::move(set_up->land_dat),
                                              std::move(heard_with), bindings, std::move(log));
@@ -1157,7 +1172,8 @@ std::expected<Match, std::string> Match::start_online(const OnlineRound& round,
                   .map_block = map_block(launch->live.request.map, std::vector(round.choices.map_thm)),
                   .started = sdl::utc_seconds().value_or(0),
                   .kind = RecordingKind::ONLINE,
-                  .before = round.rounds_before});
+                  .before = round.rounds_before,
+                  .bot_teams = {}});
     auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
                                              set_up->start_checksum, game_folder, std::move(set_up->land_dat), nullptr,
                                              bindings, std::move(log), std::move(play));

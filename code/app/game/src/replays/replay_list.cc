@@ -61,6 +61,7 @@ std::string_view trimmed(std::string_view text) {
 ReplayEntry entry_of(const std::filesystem::path& file) {
     const std::string name = utils::utf8_text(file.stem());
     ReplayEntry entry{.file = file, .date = {}, .kind = {}, .title = name};
+    entry.bot = name.contains(BOT_MARK);
     if (!starts_with_stamp(name)) {
         return entry;
     }

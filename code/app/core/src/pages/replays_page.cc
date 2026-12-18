@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <pages/replays_page.hh>
 
+#include <wh/game/rounds/recording_name.hh>
+
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -10,6 +12,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -20,6 +23,10 @@ namespace {
 constexpr std::string_view PLAY_ACTION = "replays:play:";
 constexpr std::string_view ROW_ID = "replay-";
 constexpr std::string_view NO_NAVIGATION = "none";
+// What goes between the teams a recording's name lists.
+constexpr std::string_view BETWEEN_TEAMS = ", ";
+// What a team the bot played has before its worms on the card.
+constexpr std::string_view BOT_NOTE = "B&T bot · ";
 // The picture replays.rml's card shows as the map.
 constexpr std::string_view MAP_PICTURE = "replay-map";
 
@@ -53,13 +60,30 @@ std::string sides_of(const std::vector<game::ReplayTeam>& teams) {
     return sides;
 }
 
-rmlui::PageRows team_rows(const std::vector<game::ReplayTeam>& teams) {
+// Whether the recording's name `title` gives the team `name` the bot's mark
+// (game::BOT_MARK): the name and the mark, at the start of the list of who
+// played or after the ", " between them.
+bool bot_played(std::string_view title, std::string_view name) {
+    const std::string marked = std::format("{}{}", name, game::BOT_MARK);
+    for (std::size_t at = title.find(marked); at != std::string_view::npos; at = title.find(marked, at + 1)) {
+        if (at == 0 || title.substr(0, at).ends_with(BETWEEN_TEAMS)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A row a team, its worms and, for one the bot played, BOT_NOTE.
+rmlui::PageRows team_rows(const game::ReplayEntry& entry, const std::vector<game::ReplayTeam>& teams) {
     rmlui::PageRows rows;
     rows.reserve(teams.size());
     for (const game::ReplayTeam& team : teams) {
+        const std::string worms = std::format("{} worm{}", team.worms, team.worms == 1 ? "" : "s");
         rows.push_back({{"name", team.name},
                         {"colour", std::format("team-{}", team.alliance)},
-                        {"worms", std::format("{} worm{}", team.worms, team.worms == 1 ? "" : "s")}});
+                        {"worms", entry.bot && bot_played(entry.title, team.name) ? std::format("{}{}", BOT_NOTE, worms)
+                                                                                  : worms}});
     }
 
     return rows;
@@ -115,6 +139,7 @@ rmlui::PageValues replays_values(const ReplaysShown& shown) {
         {"lit", std::string()},
         {"card", false},
         {"card_title", std::string()},
+        {"card_bot", false},
         {"card_when", std::string()},
         {"card_old", false},
         {"card_action", std::string()},
@@ -152,7 +177,8 @@ std::optional<rmlui::PageValues> replay_card_values(std::span<const game::Replay
         {"place_note", std::format("{} of {}", row + 1, entries.size())},
         {"row_right", old ? std::string(NO_NAVIGATION) : std::string("#card-play")},
         {"card_facts", facts.has_value()},
-        {"card_teams", facts ? team_rows(facts->teams) : rmlui::PageRows{}},
+        {"card_teams", facts ? team_rows(entry, facts->teams) : rmlui::PageRows{}},
+        {"card_bot", entry.bot},
         {"card_length", facts && facts->length_ms ? length_text(*facts->length_ms) : std::string()},
         {"card_made", facts ? std::string(facts->made_by_3_8_1 ? "3.8.1" : "Another version") : std::string()},
         {"card_map_box", true},

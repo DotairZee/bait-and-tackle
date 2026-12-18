@@ -12,7 +12,9 @@ many there are, or the lit row's place among them. The lit row's
 `focus-shows` names its action in `lit`, and the app fills the card beside
 the list from it (`card` and the values after it) and from the recording's
 file: the teams in their sides' colours, the match's length and the game
-that recorded it, with a button that plays the row. Over them the map, the
+that recorded it, with a button that plays the row. A recording whose name
+says the app's bot played a team tags that team's line and says how WA
+plays it back (`card_bot`). Over them the map, the
 picture "replay-map", once the app has read it (`card_map`); its box stays
 blank while the app reads it (`card_map_box`), so the words don't jump down
 when it comes. A recording too old to play is dimmed and tagged in the list
@@ -76,6 +78,7 @@ of its own, and RmlUi's models don't nest.
 <div class="card-teams" data-if="card_facts">
 <div class="card-team" data-for="team : card_teams"><div data-attr-class="'team-dot ' + team.colour"></div><div class="team-name">{{ team.name }}</div><div class="team-worms">{{ team.worms }}</div></div>
 </div>
+<div class="about-text card-bot-note" data-if="card_bot">The B&amp;T bot played a team by pressing its keys, as a player does. WA plays this recording too, and shows that team as a player's.</div>
 <div class="about-line" data-if="card_length != ''"><div>Length</div><div class="about-value">{{ card_length }}</div></div>
 <div class="about-line" data-if="card_made != ''"><div>Made with</div><div class="about-value">{{ card_made }}</div></div>
 </div>

@@ -1228,6 +1228,31 @@ std::optional<std::size_t> played_back(const SyntheticGame& game, const wh::game
 
 }  // namespace
 
+TEST_CASE("a match the bot plays a team in is saved with the bot's mark after that team's name, and plays back",
+          "[game]") {
+    SyntheticGame game;
+    wh::testing::install_match_files(game);
+    LocalChoices chosen = ending_soon();
+    chosen.teams.step_player(1, StepWay::UP);
+    REQUIRE(chosen.teams.played_by_bot(1));
+    auto match = Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                              wh::controls::default_bindings())
+                     .value();
+    REQUIRE(play_to_end(match).has_value());
+    const auto saved_as = match.save_recording();
+    REQUIRE(saved_as.has_value());
+    REQUIRE(saved_as->has_value());
+
+    const auto saved = recordings(game);
+    REQUIRE(saved.size() == 1);
+    CHECK(saved[0].title == "Team 0, Team 1 (B&T bot)");
+    CHECK(saved[0].bot);
+    // The file is a player's match as any other.
+    CHECK(played_back(game, saved[0]) == match.steps());
+    CHECK(
+        saved_as->value().first_round_name.value_or("").contains("[Offline Round 1] Team 0, Team 1 (B&T bot).WAgame"));
+}
+
 TEST_CASE("a match played here is saved as WA saves its round's recording, which plays back as it was played",
           "[game]") {
     SyntheticGame game;
@@ -1247,6 +1272,7 @@ TEST_CASE("a match played here is saved as WA saves its round's recording, which
     REQUIRE(saved.size() == 1);
     CHECK(saved[0].kind == "Offline");
     CHECK(saved[0].title == "Team 0, Team 1");
+    CHECK_FALSE(saved[0].bot);
     CHECK(played_back(game, saved[0]) == match.steps());
     CHECK(saved_as->value().name == saved[0].file.filename().string());
     // Were a second round played, the first's name would say so.

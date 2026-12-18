@@ -45,8 +45,13 @@ std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
     std::vector<std::vector<std::uint8_t>> names;
     if (round_.kind != RecordingKind::ONLINE) {
         for (const auto& team : request.teams) {
-            if (team) {
-                names.push_back(name_bytes(team->name));
+            if (!team) {
+                continue;
+            }
+
+            std::vector<std::uint8_t>& name = names.emplace_back(name_bytes(team->name));
+            if (std::ranges::contains(round_.bot_teams, names.size() - 1)) {
+                name.insert(name.end(), BOT_MARK.begin(), BOT_MARK.end());
             }
         }
 

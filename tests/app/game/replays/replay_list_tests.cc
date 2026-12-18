@@ -52,6 +52,21 @@ TEST_CASE("a recording WA named tells its date, its kind and who played", "[game
                                          .title = "2-UP, 3-UP"});
 }
 
+TEST_CASE("a recording whose name gives a team the bot's mark says the bot played", "[game]") {
+    const TempFolder temp("wh-app-game-replays");
+    const auto games = games_folder(temp, {"2026-12-17 16.20.05 [Offline] 1-UP, 2-UP (B&T bot).WAgame",
+                                           "2026-12-17 16.30.05 [Offline] 1-UP, 2-UP.WAgame"});
+
+    const std::vector<ReplayEntry> entries = list_replays(temp.root());
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[1] == ReplayEntry{.file = games / "2026-12-17 16.20.05 [Offline] 1-UP, 2-UP (B&T bot).WAgame",
+                                    .date = "2026-12-17 16:20",
+                                    .kind = "Offline",
+                                    .title = "1-UP, 2-UP (B&T bot)",
+                                    .bot = true});
+    CHECK_FALSE(entries[0].bot);
+}
+
 TEST_CASE("a recording named otherwise is listed by its whole name", "[game]") {
     const TempFolder temp("wh-app-game-replays");
     games_folder(temp, {"best shot ever.WAgame", "2026-07-03 no time.WAgame", "2026-07-03 22.34.53.WAgame",

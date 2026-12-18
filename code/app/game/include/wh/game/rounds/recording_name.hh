@@ -30,6 +30,12 @@ enum class RecordingKind : std::uint8_t {
 // The folder of the game's folder WA saves its recordings in.
 inline constexpr std::string_view RECORDINGS_FOLDER = "User\\Games";
 
+// What follows a team's name in the name of a recording when the app's bot
+// played it: Bait & Tackle's own mark, which WA.exe never writes. The bot
+// presses a player's keys, so the file itself shows the team as a player's
+// and WA plays it back as any other.
+inline constexpr std::string_view BOT_MARK = " (B&T bot)";
+
 // The name WA.exe gives a round's recording: when it started, `started` seconds
 // after 1970 began in UTC, as that moment's UTC date and time "2026-07-03
 // 22.34.53", the kind in brackets and a space, then `participants` (WA's
