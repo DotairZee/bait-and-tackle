@@ -29,6 +29,7 @@ add_executable(wh-app-core-tests
     pages/controls_page_tests.cc
     pages/crash_report_page_tests.cc
     pages/field_text_tests.cc
+    pages/game_page_tests.cc
     pages/hints_page_tests.cc
     pages/host_game_page_tests.cc
     pages/join_game_page_tests.cc

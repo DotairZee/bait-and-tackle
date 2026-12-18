@@ -1699,7 +1699,7 @@ TEST_CASE("the WormNET page's JOIN GAME has no LATER tag with a game on the loca
     CHECK(tagged == 0);
 }
 
-TEST_CASE("the Game page's footer and PLAY tell what the key presses: a lit row, PLAY or EDIT TEAMS", "[app]") {
+TEST_CASE("the Game page's footer and PLAY stay the same wherever the focus is", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
@@ -1754,21 +1754,22 @@ TEST_CASE("the Game page's footer and PLAY tell what the key presses: a lit row,
     const wh::testing::Picture on_teams = lit("edit-teams");
     const wh::testing::Picture on_tab = lit("tab-game");
 
-    // The key plays only where the footer's hint says so: WormNET's row
-    // opens its page, and the hint is the rows' own. Whole frames' lines
+    // The footer's hint says the key chooses, whatever is lit: a hint that
+    // changed with the focus only flickered as it moved. Whole frames' lines
     // aren't for the report of a failure.
     CHECK((foot(on_wormnet) == foot(on_local)));
     CHECK((foot(on_wormnet) == foot(on_steam)));
-    CHECK((foot(on_wormnet) != foot(on_play)));
-    CHECK((foot(on_teams) != foot(on_wormnet)));
-    CHECK((foot(on_teams) != foot(on_play)));
+    CHECK((foot(on_wormnet) == foot(on_play)));
+    CHECK((foot(on_wormnet) == foot(on_teams)));
+    CHECK((foot(on_wormnet) == foot(on_tab)));
 
-    // PLAY shows its key while nothing else on the page takes the key, as
-    // with the page's tab lit, and none while a row or EDIT TEAMS is lit.
+    // PLAY shows no key, lit or not; unlit, it is drawn the same whatever
+    // else is lit.
     CHECK((play(on_wormnet) == play(on_teams)));
     CHECK((play(on_local) == play(on_teams)));
     CHECK((play(on_steam) == play(on_teams)));
-    CHECK((play(on_tab) != play(on_teams)));
+    CHECK((play(on_tab) == play(on_teams)));
+    CHECK((play(on_play) != play(on_teams)));
 }
 
 TEST_CASE("on the Game page the arrows go down the rows to PLAY and back up them to the Game tab, and never sideways",

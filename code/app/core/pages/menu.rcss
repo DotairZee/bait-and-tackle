@@ -636,18 +636,9 @@ body {
     background-color: #4A3A85;
 }
 
-/* While EDIT TEAMS is lit, the footer tells about it, and PLAY shows no key:
-   the key presses EDIT TEAMS. While a kind of game is lit the key chooses
-   it, which is to play only a Local Game, so PLAY shows no key then
-   either. */
+/* While EDIT TEAMS is lit, the footer's help tells about it. */
 .page-foot .to-teams,
-.page-foot .to-kind,
-#kinds:focus ~ .page-foot .hint.to-play,
-#kinds:focus ~ #play .play-glyph,
-#kinds:focus ~ #play .play-key,
-#edit-teams:focus ~ .page-foot .to-play,
-#edit-teams:focus ~ #play .play-glyph,
-#edit-teams:focus ~ #play .play-key {
+#edit-teams:focus ~ .page-foot .to-play {
     display: none;
 }
 
@@ -655,30 +646,11 @@ body {
     display: block;
 }
 
-#kinds:focus ~ .page-foot .hint.to-kind,
-#edit-teams:focus ~ .page-foot .hint.to-teams {
-    display: flex;
-}
-
 /* On a narrow window the help line goes: the two buttons take its room. */
 @media (max-width: 760dp) {
     #play-help {
         display: none;
     }
-}
-
-.play-key {
-    font-size: 13dp;
-    line-height: 26dp;
-}
-
-.glyph.round.play-glyph {
-    flex: 0 0 auto;
-    width: 26dp;
-    padding: 0;
-    font-size: 13dp;
-    line-height: 26dp;
-    border-radius: 15dp;
 }
 
 /* A window over the page, between the title line and the footer, as wide
