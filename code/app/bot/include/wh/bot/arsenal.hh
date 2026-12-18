@@ -82,6 +82,10 @@ struct ThinkOptions {
     // plans, not always the best, with a slip: a few degrees of aim, a
     // little power or a step of a walk off.
     Difficulty difficulty = Difficulty::MEDIUM;
+    // The threads that rehearse plans at once. The plans are judged in the
+    // same order however many there are, so with no clock the thought is
+    // the same with one or many.
+    std::size_t workers = 1;
     // Whether the hands take their time as a player does: the turn is
     // chosen as quick as the hands go, then played paced() if its rehearsal
     // ends the same. Off for the tools that measure the bot against replays.

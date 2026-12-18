@@ -32,16 +32,19 @@ namespace wh::bot {
 
 // The most teams a match has, numbered from 1.
 inline constexpr std::size_t MOST_TEAMS = 6;
-// The rehearsed frames the player thinks a turn through in: some seconds on
-// a desktop of 2025, about the hot seat's wait before an offline turn's
-// time starts, so the turn's time is left for the plan.
-inline constexpr std::int64_t PLAYER_THINK_FRAMES = 250'000;
+// The most rehearsed frames the player thinks a turn through in: about
+// every plan a turn offers. Its clock (STOP_MARGIN_STEPS) stops it sooner
+// on a machine that cannot rehearse them all in the hot seat's wait before
+// an offline turn's time starts.
+inline constexpr std::int64_t PLAYER_THINK_FRAMES = 1'000'000;
 // The match's steps the bot gives itself to think a turn through: 5
 // seconds of the match.
 inline constexpr std::uint32_t PLAYER_THINK_STEPS = 250;
 // The steps before its hands start at which a thought still going is
 // stopped, so that the best plan so far is ready in time on a slow machine.
 inline constexpr std::uint32_t STOP_MARGIN_STEPS = 25;
+// The most threads a thought takes, however many the machine has.
+inline constexpr std::size_t MOST_WORKERS = 12;
 
 struct PlayerOptions {
     // The teams the bot plays, by their number less one.
@@ -64,6 +67,10 @@ struct PlayerOptions {
     // Off, the frames alone bound it, the same on every machine: for the
     // tests that compare thoughts.
     bool timed = true;
+    // The threads each thought rehearses plans on (ThinkOptions::workers):
+    // 0 for all the machine's but one, which the game keeps, at most
+    // MOST_WORKERS.
+    std::size_t workers = 0;
     // How lethal each team's worms are, by the team's number less one.
     std::array<Difficulty, MOST_TEAMS> difficulties{Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM,
                                                     Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM};

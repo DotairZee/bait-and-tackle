@@ -334,6 +334,19 @@ TEST_CASE("a turn weighed against the enemy's replies keeps within its budget an
     CHECK(nearest.value == plain.value);
 }
 
+TEST_CASE("on many workers a turn is thought the same as on one", "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    constexpr std::size_t MANY = 4;
+    const Thought alone = think(from, match.turn, {.most_frames = TEST_BUDGET});
+    const Thought together = think(from, match.turn, {.most_frames = TEST_BUDGET, .workers = MANY});
+    CHECK(together.plan.words == alone.plan.words);
+    CHECK(together.value == alone.value);
+    CHECK(together.checksum == alone.checksum);
+    CHECK(together.plans_tried == alone.plans_tried);
+    CHECK(together.frames == alone.frames);
+}
+
 TEST_CASE("a turn with a reasonable attack takes one, rather than only moving the worm", "[arsenal]") {
     const testing::BotMatch match;
     const Moment from = match.moment();

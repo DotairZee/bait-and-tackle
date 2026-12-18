@@ -8,11 +8,13 @@
 #include <wh/match_engine/timing_phase.hh>
 #include <wh/sim/state/match_state.hh>
 
+#include <algorithm>
 #include <chrono>  // NOLINT: the player looks whether its thought is ready, without waiting for it
 #include <cstddef>
 #include <cstdint>
 #include <future>
 #include <memory>
+#include <thread>  // NOLINT: a thought rehearses its plans on the machine's threads
 #include <utility>
 
 namespace wh::bot {
@@ -104,8 +106,12 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
                                      .rope = options_.rope,
                                      .difficulty = options_.difficulties.at(turn.team - 1),
                                      .paced = options_.paced};
+            const std::size_t workers =
+                options_.workers != 0
+                    ? options_.workers
+                    : std::clamp<std::size_t>(std::max(std::thread::hardware_concurrency(), 2U) - 1, 1, MOST_WORKERS);
             thinking_ = std::async(std::launch::async, [copy = copy_.get(), turn, think, steps = options_.think_steps,
-                                                        timed = options_.timed] {
+                                                        timed = options_.timed, workers] {
                 const WallClock clock(
                     static_cast<std::int64_t>(steps > STOP_MARGIN_STEPS ? steps - STOP_MARGIN_STEPS : 0) *
                     static_cast<std::int64_t>(FRAME_MS));
@@ -122,6 +128,7 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
                 from.luck = copy->luck == 0 ? 0 : luck_after(copy->luck, 1);
                 ThinkOptions options = think;
                 options.clock = timed ? &clock : nullptr;
+                options.workers = workers;
                 return bot::think(from, turn, options);
             });
         }

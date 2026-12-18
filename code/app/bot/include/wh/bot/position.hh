@@ -18,6 +18,12 @@ inline constexpr std::int32_t EXPOSED_RANGE = 800;
 // What each such enemy worm costs: about a third of a Bazooka's hit on the
 // worm, as judge_turn counts the turn's own health.
 inline constexpr std::int64_t EXPOSED_VALUE = 150;
+// A clear line the other way is a shot of its own next turn: a worm that
+// sees at least one enemy worm within EXPOSED_RANGE earns SETUP_VALUE, twice
+// what one such line costs. A worm with no shot from where it stands goes
+// where it has one, rather than waiting in a pit turn after turn; where it
+// can choose, it faces one enemy worm rather than several.
+inline constexpr std::int64_t SETUP_VALUE = 300;
 // Land this far above the worm keeps off what falls: the strikes, a mortar,
 // a grenade lobbed high.
 inline constexpr std::int32_t ROOF_HEIGHT = 120;
@@ -51,6 +57,11 @@ inline constexpr std::int64_t DANGER_POINT = 2;
 // each, as position_value() counts them; 0 for a worm dead or gone.
 [[nodiscard]] std::int64_t exposure_value(const sim::MatchState& state, Turn turn);
 
+// SETUP_VALUE where the worm of `turn` sees an enemy worm within
+// EXPOSED_RANGE, as position_value() counts it; else 0, and 0 for a worm dead
+// or gone.
+[[nodiscard]] std::int64_t setup_value(const sim::MatchState& state, Turn turn);
+
 // What being far from the fight costs the worm of `turn`: 0 within
 // FAR_FROM_FIGHT of an enemy worm, or for a worm dead or gone.
 [[nodiscard]] std::int64_t approach_value(const sim::MatchState& state, Turn turn);
@@ -59,9 +70,9 @@ inline constexpr std::int64_t DANGER_POINT = 2;
 // DANGER_RANGE).
 [[nodiscard]] std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team);
 
-// How well the worm of `turn` stands, as the sum of the costs above: 0 for a
-// worm no enemy sees, with no roof, out of the water's reach and near the
-// fight. A worm dead or gone counts 0, its loss counted as health.
+// How well the worm of `turn` stands, as the sum of the costs and worths
+// above: 0 for a worm no enemy sees, with no roof, out of the water's reach
+// and near the fight. A worm dead or gone counts 0, its loss counted as health.
 [[nodiscard]] std::int64_t position_value(const sim::MatchState& state, Turn turn);
 
 }  // namespace wh::bot
