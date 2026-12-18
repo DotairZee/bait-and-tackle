@@ -48,6 +48,10 @@ constexpr std::int32_t BUFFALO_HOTKEY_GROUP = 11;
 
 // The Sticky Grenade's blast: Worms W.M.D's, up to 45 damage.
 constexpr std::int32_t STICKY_BLAST = 45;
+// The Boomerang flies for up to ten seconds, as WA's Homing Missile may, and
+// bounces off worms as low as a grenade thrown on the low bounce.
+constexpr std::int32_t BOOMERANG_FLIGHT_MS = 10000;
+constexpr std::int32_t BOOMERANG_BOUNCE_PERCENT = 30;
 
 const WeaponDef& wa_weapon(const std::array<WeaponDef, WEAPON_COUNT>& wa, Weapon kind) {
     return wa[ids::weapon_index(kind)];
@@ -129,6 +133,26 @@ WeaponDef sticky_grenade(const WeaponDef& grenade) {
     return weapon;
 }
 
+// The Boomerang (Worms 2: Armageddon, Worms: Open Warfare 2, Worms 3): thrown
+// as the Grenade is, it does no harm. A worm it hits takes a push, and the
+// land it touches keeps it, as landscape worms can walk across. Its worm's
+// fire key turns it back, and caught it is back among the team's weapons.
+// It picks up crates on the way. It looks like WA's Grenade until it has art
+// of its own.
+WeaponDef boomerang(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& boomerang = launch.shots.first_shot;
+        boomerang.flight = Flight::BOOMERANG;
+        boomerang.detonation = Detonation::RETURNS;
+        boomerang.explosion_size = 0;
+        boomerang.fuse_ms = BOOMERANG_FLIGHT_MS;
+        boomerang.fuse_shown_ms = 0;
+        boomerang.bounce_percent = BOOMERANG_BOUNCE_PERCENT;
+    });
+    return weapon;
+}
+
 }  // namespace
 
 void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa) {
@@ -138,6 +162,7 @@ void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std
     weapons[ids::bt_weapon_index(Weapon::HOMING_AIR_STRIKE)] = homing_air_strike(wa_weapon(wa, Weapon::AIR_STRIKE));
     weapons[ids::bt_weapon_index(Weapon::CLONED_SHEEP)] =
         cloned_sheep(wa_weapon(wa, Weapon::MAD_COW), wa_weapon(wa, Weapon::SHEEP));
+    weapons[ids::bt_weapon_index(Weapon::BOOMERANG)] = boomerang(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::STICKY_GRENADE)] = sticky_grenade(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::BUFFALO_OF_LIES)] = buffalo_of_lies(wa_weapon(wa, Weapon::SHEEP));
 }

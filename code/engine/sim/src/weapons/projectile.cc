@@ -6,6 +6,7 @@
 #include <match/camera.hh>
 #include <match/draws.hh>
 #include <match/handles.hh>
+#include <match/registry.hh>
 #include <match/send.hh>
 #include <objects/fire.hh>
 #include <teams/team_records.hh>
@@ -20,6 +21,7 @@
 #include <world/entities.hh>
 #include <world/entity_sound.hh>
 #include <world/explosions.hh>
+#include <world/girder.hh>
 #include <world/physics.hh>
 
 #include <wh/ids/sprite_ids.hh>
@@ -28,6 +30,7 @@
 #include <wh/sim/events/effects_thrown.hh>
 #include <wh/sim/events/shown_only.hh>
 #include <wh/sim/frame_rate.hh>
+#include <wh/sim/messages/push.hh>
 #include <wh/sim/messages/team_header.hh>
 #include <wh/sim/messages/team_message.hh>
 #include <wh/sim/messages/turn_time_extended.hh>
@@ -38,6 +41,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -92,6 +96,22 @@ constexpr std::uint32_t WATER_LAYER = layer_bit(Layer::WATER);
 // A shot's extra layer bit 30 makes it throw sparks.
 constexpr std::uint32_t SPARKLES_BIT = 0x40000000;
 constexpr std::int32_t STEER_STEP = 0x5B0;
+// The worms' world lists, as collision layer bits.
+constexpr std::uint32_t WORM_LAYERS = layer_bit(Layer::STANDING_WORMS) | layer_bit(Layer::MOVING_WORMS) |
+                                      layer_bit(Layer::JUMPING_WORMS) | layer_bit(Layer::SWINGING_WORMS) |
+                                      layer_bit(Layer::FLOATING_WORMS) | layer_bit(Layer::SWIMMING_WORMS);
+// Bait & Tackle's Boomerang pushes a worm it hits by half its speed, without
+// harm, as the Prod pushes; its worm catches it within 12 pixels each way.
+constexpr std::int32_t BOOMERANG_PUSH_SHARE = 2;
+constexpr std::int32_t CATCH_PIXELS = 12;
+// Stuck in land, the Boomerang becomes landscape: a low arch 12 pixels wide
+// that worms can walk across.
+constexpr std::array<std::string_view, 3> BOOMERANG_PICTURE{
+    "    ####    ",
+    "  ########  ",
+    "####    ####",
+};
+constexpr std::size_t BITS_A_BYTE = 8;
 
 // What it tells the manager (payload [team]).
 
@@ -292,6 +312,81 @@ bool charges_on(const MatchState& match, const Projectile& projectile) {
            shot_state(entity) == ProjectileState::EXPLODING;
 }
 
+// The Boomerang's picture as landscape, one bit a pixel.
+CollisionMask boomerang_picture() {
+    CollisionMask picture;
+    const std::size_t width = BOOMERANG_PICTURE[0].size();
+    picture.width = static_cast<std::int32_t>(width);
+    picture.height = static_cast<std::int32_t>(BOOMERANG_PICTURE.size());
+    picture.stride = (width + BITS_A_BYTE - 1) / BITS_A_BYTE;
+    picture.rows.assign(picture.stride * BOOMERANG_PICTURE.size(), 0);
+
+    for (std::size_t row = 0; row < BOOMERANG_PICTURE.size(); ++row) {
+        for (std::size_t column = 0; column < width; ++column) {
+            if (BOOMERANG_PICTURE[row][column] == '#') {
+                std::uint8_t& byte = picture.rows[(row * picture.stride) + (column / BITS_A_BYTE)];
+                byte = static_cast<std::uint8_t>(byte | (1U << (column % BITS_A_BYTE)));
+            }
+        }
+    }
+
+    return picture;
+}
+
+// The worm who threw the Boomerang, while it is in the match.
+ObjectId thrower_of(const MatchState& match, const ProjectileBlock& block) {
+    if (block.launch.team == 0 || block.launch.worm == 0) {
+        return NO_OBJECT;
+    }
+
+    return find_worm(match.objects, block.launch.team, block.launch.worm);
+}
+
+// The Boomerang stuck in land: its picture becomes landscape where it is,
+// and it is gone.
+void stick_boomerang(Projectile& projectile, MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    const EntityBlock& entity = projectile.entity.block;
+    land_image(match, boomerang_picture(), entity.x.whole(), entity.y.whole());
+    hold_physics(match, 12);
+    destroy_projectile(projectile, delivery);
+}
+
+// The Boomerang on its way back turns toward its worm, who catches it
+// within 12 pixels each way: it is back among the team's weapons, unless
+// they are endless, and gone (true). Without its worm, or in the water, it
+// falls as it flew out.
+bool fly_back(Projectile& projectile, MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    ProjectileBlock& block = projectile.block;
+    const EntityBlock& entity = projectile.entity.block;
+    const ObjectId thrower = thrower_of(match, block);
+    const EntityBase* const worm = thrower != NO_OBJECT ? entity_of(match, thrower) : nullptr;
+    if (worm == nullptr || entity.drowned != 0) {
+        block.shot.flight = Flight::BOOMERANG;
+        block.homing_started = 0;
+        return false;
+    }
+
+    block.launch.target_x = worm->block.x;
+    block.launch.target_y = worm->block.y;
+    if (wrapping_abs(wrapping_sub(worm->block.x.whole(), entity.x.whole())) <= CATCH_PIXELS &&
+        wrapping_abs(wrapping_sub(worm->block.y.whole(), entity.y.whole())) <= CATCH_PIXELS) {
+        const auto team = static_cast<std::uint32_t>(block.launch.team);
+        std::int32_t& count = ammo_count(match, static_cast<std::size_t>(alliance_of(match, team)), Weapon::BOOMERANG);
+        if (count >= 0) {
+            count = wrapping_add(count, 1);
+        }
+
+        hold_physics(match, 12);
+        destroy_projectile(projectile, delivery);
+        return true;
+    }
+
+    turn_toward_target(projectile, match);
+    return false;
+}
+
 }  // namespace
 
 bool launch_explosion_holds_physics(const MatchState& match) { return match.setup.cluster_drop_keeps_countdown == 0; }
@@ -479,6 +574,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::BALLISTIC:
     case Flight::UNKNOWN_5:
     case Flight::STICKY:
+    case Flight::BOOMERANG:
         entity.bounce_y = percent(shot.bounce_percent);
 
         if (settings.friction_from_percent) {
@@ -557,6 +653,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::WALKING:
     case Flight::UNKNOWN_5:
     case Flight::STICKY:
+    case Flight::BOOMERANG:
         entity.collides_with = shot.extra_layers | shot.hits;
         break;
     case Flight::BURROWING:
@@ -713,6 +810,12 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         entity.speed_y = {};
     }
 
+    // The Boomerang that touched land sticks into it.
+    if (flies_as_boomerang(shot.flight) && entity.settle_hold != 0) {
+        stick_boomerang(projectile, delivery);
+        return;
+    }
+
     const Fixed fall = entity.speed_y;
 
     if (entity.drowned == 0) {
@@ -789,7 +892,16 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         dig(projectile, delivery);
         break;
     case Flight::UNKNOWN_5:
+    case Flight::BOOMERANG:
         collect_crates_in_flight(projectile, delivery);
+        break;
+    case Flight::BOOMERANG_BACK:
+        collect_crates_in_flight(projectile, delivery);
+
+        if (fly_back(projectile, delivery)) {
+            return;
+        }
+
         break;
     default:
         break;
@@ -919,6 +1031,12 @@ void fire_key(Projectile& projectile, const Message& message, MatchDelivery& del
         shot.fuse_shown_ms = 0;
         shot.detonation = Detonation::NONE;
         block.fuse_left_ms = static_cast<std::int32_t>((draw_match_random(match) & 0xFFFF) % 500);
+        return;
+    case Detonation::RETURNS:
+        // The Boomerang turns back toward its worm.
+        shot.detonation = Detonation::NONE;
+        shot.flight = Flight::BOOMERANG_BACK;
+        block.homing_started = 0;
         return;
     default:
         return;
@@ -1088,6 +1206,24 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
         return true;
     }
 
+    // The Boomerang sticks into the land it touches. Its own worm stops it on
+    // its way back, to catch it; other worms it pushes, after its bounce.
+    const bool pushes_worm = flies_as_boomerang(shot.flight) && (hit_layer & WORM_LAYERS) != 0;
+    if (flies_as_boomerang(shot.flight)) {
+        if ((hit_layer & layer_bit(Layer::LANDSCAPE)) != 0) {
+            entity.speed_x = {};
+            entity.speed_y = {};
+            entity.settle_hold = 1;
+            return true;
+        }
+
+        if (pushes_worm && shot.flight == Flight::BOOMERANG_BACK && other == thrower_of(match, block)) {
+            entity.speed_x = {};
+            entity.speed_y = {};
+            return true;
+        }
+    }
+
     // A sticky shot holds where it first touches land, as WA's arrows do,
     // until its fuse runs out.
     if (shot.flight == Flight::STICKY && (hit_layer & layer_bit(Layer::LANDSCAPE)) != 0) {
@@ -1127,6 +1263,19 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
     }
 
     base_confirm_hit(delivery, projectile.entity, other, direction);
+
+    // The worm the Boomerang hit takes a push of half its speed without harm,
+    // as from the Prod.
+    if (pushes_worm) {
+        send_to(delivery, other,
+                Push{.kind = PushKind::PROD,
+                     .x = entity.x,
+                     .y = entity.y,
+                     .dx = speed_x.raw() / BOOMERANG_PUSH_SHARE,
+                     .dy = speed_y.raw() / BOOMERANG_PUSH_SHARE,
+                     .damage = 0,
+                     .team = block.launch.team});
+    }
 
     if (bounces && shot.bounce_explosion_size != 0) {
         const Fixed x = entity.x;

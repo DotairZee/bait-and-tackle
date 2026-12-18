@@ -108,7 +108,6 @@ TEST_CASE("the Cloned Sheep lets go a herd as the Mad Cows do, each one the Shee
 
 TEST_CASE("the kinds not built yet are empty", "[setup][bt weapons]") {
     const Tables tables;
-    CHECK(tables.bt_weapon(Weapon::BOOMERANG) == WeaponDef{});
     CHECK(tables.bt_weapon(Weapon::BLACK_HOLE_GRENADE) == WeaponDef{});
 }
 
@@ -153,4 +152,26 @@ TEST_CASE("the Sticky Grenade is thrown as the Grenade is and sticks", "[setup][
     CHECK(same_shot(shots_of(sticky).first_shot, expected));
     CHECK(weapon_traits(sticky).shows_fuse == weapon_traits(grenade).shows_fuse);
     CHECK(weapon_traits(sticky).shows_bounce == weapon_traits(grenade).shows_bounce);
+}
+
+TEST_CASE("the Boomerang is thrown as the Grenade is, harmless, and turns back", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& boomerang = tables.bt_weapon(Weapon::BOOMERANG);
+    const WeaponDef& grenade = tables.wa_weapon(Weapon::GRENADE);
+    CHECK(boomerang.aim_style == grenade.aim_style);
+    ShotConfig expected = shots_of(grenade).first_shot;
+    expected.flight = Flight::BOOMERANG;
+    expected.detonation = Detonation::RETURNS;
+    expected.explosion_size = 0;
+    expected.fuse_ms = 10000;
+    expected.fuse_shown_ms = 0;
+    expected.bounce_percent = 30;
+    CHECK(same_shot(shots_of(boomerang).first_shot, expected));
+    // Its power is charged; no fuse or bounce is set for it, and its worm can
+    // turn it back.
+    const WeaponTraits traits = weapon_traits(boomerang);
+    CHECK(traits.charges_power == 1);
+    CHECK(traits.shows_fuse == 0);
+    CHECK(traits.shows_bounce == 0);
+    CHECK(traits.detonates == 1);
 }

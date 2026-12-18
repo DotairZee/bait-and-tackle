@@ -73,4 +73,8 @@ constexpr void set_second_trail(ShotConfig& shot, const SecondTrail& trail) {
 // A homing shot's frame after its physics.
 void home(Projectile& projectile, MatchDelivery& delivery);
 
+// One frame's turn toward the shot's target, as a homing shot turns once it
+// homes: Bait & Tackle's Boomerang flies back to its worm so.
+void turn_toward_target(Projectile& projectile, MatchState& match);
+
 }  // namespace wh::sim

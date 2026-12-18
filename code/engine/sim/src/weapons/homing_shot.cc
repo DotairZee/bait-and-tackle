@@ -207,4 +207,6 @@ void home(Projectile& projectile, MatchDelivery& delivery) {
     }
 }
 
+void turn_toward_target(Projectile& projectile, MatchState& match) { steer(projectile, match); }
+
 }  // namespace wh::sim

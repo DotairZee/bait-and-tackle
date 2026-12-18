@@ -10,11 +10,13 @@
 #include <world/line.hh>
 
 #include <wh/ids/sprite_ids.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/random.hh>
 #include <wh/sim/events/effects_thrown.hh>
 #include <wh/sim/events/local_request.hh>
 #include <wh/sim/events/shown_only.hh>
+#include <wh/sim/messages/push.hh>
 
 #include <support/match_checks.hh>
 #include <support/raw_payload.hh>
@@ -2602,4 +2604,229 @@ TEST_CASE("a sticky shot holds where it first touches land until its fuse runs o
         range.frame(id);
     }
     CHECK(range.gone(id));
+}
+
+namespace {
+
+// A boomerang's shot: thrown as a grenade is, harmless, turned back by its
+// worm's fire key.
+ShotConfig boomerang_shot() {
+    ShotConfig shot = fused_shot();
+    shot.flight = Flight::BOOMERANG;
+    shot.detonation = Detonation::RETURNS;
+    shot.fuse_ms = 10000;
+    return shot;
+}
+
+// Whether landscape pixel (x, y) is land.
+bool land_at(const MatchState& match, std::int32_t x, std::int32_t y) {
+    const CollisionMask& mask = match.landscape.mask;
+    const std::size_t at = (static_cast<std::size_t>(y) * mask.stride) + static_cast<std::size_t>(x / 8);
+    return ((mask.rows[at] >> (x % 8)) & 1U) != 0;
+}
+
+// The speed team 2's worm at (40, 10) has after a shot flying `flight` hits
+// it at (4, 2) pixels a frame, its fire key pressed first when `turned`.
+std::pair<Fixed, Fixed> worm_speed_after_hit(Flight flight, bool turned) {
+    Range range;
+    range.state.data.frame.water_level = 1000;
+    range.place_worm(2, 1, 40, 10);
+    ShotConfig shot = boomerang_shot();
+    shot.flight = flight;
+    const ObjectId id = range.fire(weapon_of(shot), launch_at(20, 10));
+    if (turned) {
+        range.send(id, FIRE_KEY, payload_of({1}));
+    }
+
+    EntityBlock& entity = range.projectile(id).entity.block;
+    entity.speed_x = px(4);
+    entity.speed_y = px(2);
+    static_cast<void>(range.hit(id, range.worm_id(2, 1), HitSide::RIGHT));
+    const EntityBlock& worm = range.worm(2, 1).entity.block;
+    return {worm.speed_x, worm.speed_y};
+}
+
+// The speed team 2's worm at (40, 10) has after team 1's Prod pushes it from
+// (20, 10) by (2, 1) pixels a frame, without harm.
+std::pair<Fixed, Fixed> worm_speed_after_prod() {
+    Range range;
+    range.place_worm(2, 1, 40, 10);
+    const Payload words = encode(Push{.kind = PushKind::PROD,
+                                      .x = px(20),
+                                      .y = px(10),
+                                      .dx = px(2).raw(),
+                                      .dy = px(1).raw(),
+                                      .damage = 0,
+                                      .team = 1});
+    range.deliver(range.worm_id(2, 1), Message{.id = MessageId::PUSH, .payload = words, .size = PAYLOAD_SIZE});
+    const EntityBlock& worm = range.worm(2, 1).entity.block;
+    return {worm.speed_x, worm.speed_y};
+}
+
+// Team 1's count of Boomerangs.
+std::int32_t& boomerangs(Range& range) {
+    return range.state.bt.inventories[0].counts[wh::ids::bt_weapon_index(Weapon::BOOMERANG)];
+}
+
+}  // namespace
+
+TEST_CASE("a boomerang pushes the worms it hits and sticks into land as landscape", "[projectile][bt weapons]") {
+    Range range;
+    range.state.data.frame.water_level = 1000;
+    const ObjectId id = range.fire(weapon_of(boomerang_shot()), launch_at(20, 10));
+    REQUIRE(id != NO_OBJECT);
+    EntityBlock& entity = range.projectile(id).entity.block;
+
+    // It flies, bounces and rolls as a grenade does.
+    Range grenade_range;
+    ShotConfig grenade = boomerang_shot();
+    grenade.flight = Flight::BALLISTIC;
+    const ObjectId grenade_id = grenade_range.fire(weapon_of(grenade), launch_at(20, 10));
+    REQUIRE(grenade_id != NO_OBJECT);
+    const EntityBlock& thrown = grenade_range.projectile(grenade_id).entity.block;
+    CHECK(entity.bounce_y == thrown.bounce_y);
+    CHECK(entity.collides_with == thrown.collides_with);
+
+    // In the air it flies on.
+    range.frame(id);
+    CHECK_FALSE(range.gone(id));
+    CHECK(range.block(id).shot.flight == Flight::BOOMERANG);
+
+    // A worm it hits takes half its speed as the Prod's push, without harm,
+    // where a grenade gives it nothing, and it bounces on.
+    CHECK(worm_speed_after_hit(Flight::BALLISTIC, false) == std::pair{Fixed(), Fixed()});
+    CHECK(worm_speed_after_hit(Flight::BOOMERANG, false) == worm_speed_after_prod());
+    range.place_worm(2, 1, 40, 10);
+    const std::int32_t health = range.state.data.teams.teams[1].worms[0].health;
+    entity.speed_x = px(4);
+    entity.speed_y = px(2);
+    CHECK(range.hit(id, range.worm_id(2, 1), HitSide::RIGHT));
+    CHECK(range.state.data.teams.teams[1].worms[0].health == health);
+    CHECK(entity.settle_hold == 0);
+
+    // Anything else it bounces off as a grenade does.
+    const ObjectId stone = range.add_stone(30, 30);
+    entity.speed_x = px(4);
+    CHECK(range.hit(id, stone, HitSide::RIGHT));
+    CHECK(entity.settle_hold == 0);
+
+    // Land keeps it: at its next frame its picture is landscape, a low arch
+    // 12 pixels wide centred where it stuck, and it is gone.
+    entity.speed_x = px(4);
+    CHECK(range.hit(id, range.landscape, HitSide::DOWN));
+    CHECK(entity.settle_hold == 1);
+    CHECK(entity.speed_x == Fixed());
+    entity.x = px(30);
+    entity.y = px(20);
+    range.frame(id);
+    CHECK(range.gone(id));
+    CHECK(range.state.transient.weapon_load == 0);
+    for (std::int32_t x = 24; x < 36; ++x) {
+        const bool top = x >= 28 && x < 32;
+        const bool middle = x >= 26 && x < 34;
+        const bool bottom = x < 28 || x >= 32;
+        CHECK(land_at(range.state, x, 19) == top);
+        CHECK(land_at(range.state, x, 20) == middle);
+        CHECK(land_at(range.state, x, 21) == bottom);
+    }
+    CHECK_FALSE(land_at(range.state, 23, 21));
+    CHECK_FALSE(land_at(range.state, 36, 21));
+}
+
+TEST_CASE("the fire key turns a boomerang back to its worm, who catches it", "[projectile][bt weapons]") {
+    Range range;
+    range.state.data.frame.water_level = 1000;
+    range.place_worm(1, 1, 20, 40);
+    boomerangs(range) = 2;
+    LaunchParams launch = launch_at(60, 10);
+    const ObjectId id = range.fire(weapon_of(boomerang_shot()), launch);
+    REQUIRE(id != NO_OBJECT);
+    EntityBlock& entity = range.projectile(id).entity.block;
+    entity.speed_x = px(3);
+    entity.speed_y = px(-1);
+
+    // Only its own team's fire key turns it.
+    range.send(id, FIRE_KEY, payload_of({2}));
+    CHECK(range.block(id).shot.flight == Flight::BOOMERANG);
+    range.send(id, FIRE_KEY, payload_of({1}));
+    CHECK(range.block(id).shot.flight == Flight::BOOMERANG_BACK);
+    CHECK(range.block(id).shot.detonation == Detonation::NONE);
+
+    // It turns toward its worm, down and to the left, gaining speed.
+    range.frame(id);
+    CHECK(range.block(id).launch.target_x == px(20));
+    CHECK(range.block(id).launch.target_y == px(40));
+    CHECK(entity.speed_x < px(3));
+    CHECK(entity.speed_y > px(-1));
+
+    // Within 12 pixels each way of its worm it is caught: one more in the
+    // team's weapons.
+    entity.x = px(33);
+    entity.y = px(28);
+    range.frame(id);
+    CHECK_FALSE(range.gone(id));
+    entity.x = px(32);
+    entity.y = px(27);
+    range.frame(id);
+    CHECK_FALSE(range.gone(id));
+    entity.y = px(28);
+    range.frame(id);
+    CHECK(range.gone(id));
+    CHECK(boomerangs(range) == 3);
+
+    // Endless Boomerangs stay endless.
+    Range endless;
+    endless.state.data.frame.water_level = 1000;
+    endless.place_worm(1, 1, 20, 40);
+    boomerangs(endless) = -1;
+    const ObjectId caught = endless.fire(weapon_of(boomerang_shot()), launch_at(24, 36));
+    REQUIRE(caught != NO_OBJECT);
+    endless.send(caught, FIRE_KEY, payload_of({1}));
+    endless.frame(caught);
+    CHECK(endless.gone(caught));
+    CHECK(boomerangs(endless) == -1);
+}
+
+TEST_CASE("a returning boomerang pushes other worms, not its own, and falls without its worm",
+          "[projectile][bt weapons]") {
+    Range range;
+    range.state.data.frame.water_level = 1000;
+    range.place_worm(1, 1, 20, 40);
+    range.place_worm(2, 1, 40, 10);
+    const ObjectId id = range.fire(weapon_of(boomerang_shot()), launch_at(60, 10));
+    REQUIRE(id != NO_OBJECT);
+    EntityBlock& entity = range.projectile(id).entity.block;
+    range.send(id, FIRE_KEY, payload_of({1}));
+
+    // Its own worm stops it, untouched, to catch it.
+    entity.speed_x = px(-4);
+    entity.speed_y = px(4);
+    CHECK(range.hit(id, range.worm_id(1, 1), HitSide::LEFT));
+    CHECK(entity.speed_x == Fixed());
+    CHECK(entity.speed_y == Fixed());
+    CHECK(range.worm(1, 1).entity.block.speed_x == Fixed());
+
+    // Another worm takes its push.
+    CHECK(worm_speed_after_hit(Flight::BOOMERANG, true) == worm_speed_after_prod());
+
+    // In the water it falls as it flew out.
+    entity.drowned = 1;
+    range.frame(id);
+    CHECK(range.block(id).shot.flight == Flight::BOOMERANG);
+
+    // Thrown by no worm, or by a worm no longer in the match, it falls too.
+    for (const auto [team, worm] : {std::pair{0, 1}, std::pair{1, 0}, std::pair{1, 5}}) {
+        Range lone;
+        lone.state.data.frame.water_level = 1000;
+        LaunchParams launch = launch_at(60, 10);
+        launch.team = team;
+        launch.worm = worm;
+        ShotConfig shot = boomerang_shot();
+        shot.flight = Flight::BOOMERANG_BACK;
+        shot.detonation = Detonation::NONE;
+        const ObjectId thrown = lone.fire(weapon_of(shot), launch);
+        REQUIRE(thrown != NO_OBJECT);
+        lone.frame(thrown);
+        CHECK(lone.block(thrown).shot.flight == Flight::BOOMERANG);
+    }
 }

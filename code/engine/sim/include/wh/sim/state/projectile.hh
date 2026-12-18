@@ -50,11 +50,24 @@ enum class Flight : std::int32_t {
     // Bait & Tackle's own, never in a WA match: flies as a ballistic shot
     // until it first touches land, then holds there: the Sticky Grenade.
     STICKY = 6,
+    // Bait & Tackle's own, never in a WA match: the Boomerang. Thrown, it flies
+    // as a ballistic shot, pushes the worms it hits and sticks into the land
+    // it touches; its worm's fire key turns it back (BOOMERANG_BACK).
+    BOOMERANG = 7,
+    // The Boomerang on its way back: it turns toward its worm as a homing shot
+    // turns toward its target, and its worm catches it.
+    BOOMERANG_BACK = 8,
 };
 
 // A shot that flies, bounces and rolls, as WA's grenades do.
 [[nodiscard]] constexpr bool flies_ballistic(Flight flight) {
-    return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY;
+    return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY ||
+           flight == Flight::BOOMERANG;
+}
+
+// The Boomerang, on its way out or back.
+[[nodiscard]] constexpr bool flies_as_boomerang(Flight flight) {
+    return flight == Flight::BOOMERANG || flight == Flight::BOOMERANG_BACK;
 }
 
 // What the fire key does to a shot in flight (ShotConfig::detonation,
@@ -63,6 +76,9 @@ enum class Detonation : std::int32_t {
     NONE = 0,
     EXPLODES = 1,   // at its next frame: the sheep, the Super Banana, the Salvation Army, the Skunk
     CUTS_FUSE = 2,  // its fuse is cut to under half a second
+    // Bait & Tackle's own, never in a WA match: the Boomerang turns back
+    // toward its worm.
+    RETURNS = 3,
 };
 
 // What a shot leaves when it explodes (the first of the seven words
