@@ -4,16 +4,23 @@
 #include <weapons/black_hole.hh>
 
 #include <match/send.hh>
+#include <objects/crate.hh>
+#include <objects/fire.hh>
+#include <objects/gravestone.hh>
 #include <objects/mine.hh>
 #include <objects/oil_drum.hh>
 #include <weapons/projectile_sound.hh>
 #include <world/entities.hh>
+#include <world/explosions.hh>
 #include <worms/worm.hh>
 
 #include <wh/math/distance.hh>
+#include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
+#include <wh/sim/messages/blast_message.hh>
 #include <wh/sim/messages/push.hh>
 #include <wh/sim/messages/team_message.hh>
+#include <wh/sim/state/fire.hh>
 #include <wh/sim/state/manager.hh>
 
 #include <algorithm>
@@ -22,6 +29,7 @@
 #include <cstdint>
 #include <optional>
 #include <type_traits>
+#include <variant>
 #include <vector>
 
 namespace wh::sim {
@@ -32,7 +40,10 @@ namespace {
 enum class Pulled : std::uint8_t {
     WORM,
     MINE,
-    OIL_DRUM
+    OIL_DRUM,
+    CRATE,
+    GRAVESTONE,
+    FIRE
 };
 
 struct Caught {
@@ -59,6 +70,10 @@ std::optional<Pulled> pulled_kind(const MatchState& match, ObjectId id) {
         return Pulled::MINE;
     case KindTag::OIL_DRUM:
         return Pulled::OIL_DRUM;
+    case KindTag::CRATE:
+        return Pulled::CRATE;
+    case KindTag::GRAVESTONE:
+        return Pulled::GRAVESTONE;
     default:
         return std::nullopt;
     }
@@ -73,8 +88,13 @@ void hold_still(EntityBlock& entity) {
 }
 
 // What reaches the middle is gone: a worm as one gone off the map's side, a
-// mine or a drum without a blast.
+// mine, a drum or a crate without a blast, a fire put out.
 void swallow(const Caught& caught, MatchDelivery& delivery) {
+    if (caught.kind == Pulled::FIRE) {
+        put_out_fire(delivery.context(), caught.id);
+        return;
+    }
+
     delivery.call(caught.id, [](auto& object, MatchDelivery& own) {
         using Object = std::remove_cvref_t<decltype(object)>;
         if constexpr (std::is_same_v<Object, Worm>) {
@@ -85,13 +105,17 @@ void swallow(const Caught& caught, MatchDelivery& delivery) {
             destroy_mine(own, own.self());
         } else if constexpr (std::is_same_v<Object, OilDrum>) {
             swallow_oil_drum(object, own);
+        } else if constexpr (std::is_same_v<Object, Crate>) {
+            remove_crate(own, own.self());
+        } else if constexpr (std::is_same_v<Object, Gravestone>) {
+            swallow_gravestone(own, own.self());
         }
     });
 }
 
 // The rest are pulled toward the middle: a worm as a prod pushes it, without
-// harm, which lifts it off the ground; a mine or a drum is nudged, which sets
-// neither off.
+// harm, which lifts it off the ground; a fire drifts faster toward it; the
+// others are nudged, which sets off none of them.
 void tug(const Projectile& projectile, const Caught& caught, MatchDelivery& delivery) {
     const auto length = static_cast<std::int64_t>(
         math::square_root(static_cast<std::uint64_t>(caught.dx * caught.dx + caught.dy * caught.dy)));
@@ -107,6 +131,13 @@ void tug(const Projectile& projectile, const Caught& caught, MatchDelivery& deli
                      .dy = dy,
                      .damage = 0,
                      .team = projectile.block.launch.team});
+        return;
+    }
+
+    if (caught.kind == Pulled::FIRE) {
+        FireBlock& fire = delivery.context().objects.get<Fire>(caught.id).block;
+        fire.speed_x = math::Fixed::from_raw(math::wrapping_add(fire.speed_x.raw(), dx));
+        fire.speed_y = math::Fixed::from_raw(math::wrapping_add(fire.speed_y.raw(), dy));
         return;
     }
 
@@ -141,6 +172,19 @@ void pull(const Projectile& projectile, std::int32_t age, MatchDelivery& deliver
         }
     }
 
+    for (const auto& node : match.objects) {
+        const auto* const fire = std::get_if<Fire>(&node.kind);
+        if (fire == nullptr || node.removed) {
+            continue;
+        }
+
+        const std::int64_t dx = std::int64_t{hole.x.whole()} - fire->block.x.whole();
+        const std::int64_t dy = std::int64_t{hole.y.whole()} - fire->block.y.whole();
+        if ((dx * dx) + (dy * dy) <= reach * reach) {
+            in_reach.push_back({.id = node.id, .kind = Pulled::FIRE, .dx = dx, .dy = dy});
+        }
+    }
+
     constexpr std::int64_t SWALLOWED = std::int64_t{BLACK_HOLE_SWALLOW} * BLACK_HOLE_SWALLOW;
     for (const Caught& caught : in_reach) {
         if ((caught.dx * caught.dx) + (caught.dy * caught.dy) <= SWALLOWED) {
@@ -148,6 +192,29 @@ void pull(const Projectile& projectile, std::int32_t age, MatchDelivery& deliver
         } else {
             tug(projectile, caught, delivery);
         }
+    }
+}
+
+// A fifth vortex closes the one open longest: its health is gone, and it
+// closes at its next frame.
+void make_room(const Projectile& opening, MatchState& match) {
+    ProjectileBlock* oldest = nullptr;
+    std::int32_t open = 0;
+    for (auto& node : match.objects) {
+        auto* const other = std::get_if<Projectile>(&node.kind);
+        if (other == nullptr || other == &opening || node.removed ||
+            other->block.shot.flight != Flight::BLACK_HOLE_OPEN || other->block.fuse_left_ms <= 0) {
+            continue;
+        }
+
+        ++open;
+        if (oldest == nullptr || other->block.dig_time < oldest->dig_time) {
+            oldest = &other->block;
+        }
+    }
+
+    if (open >= BLACK_HOLE_MOST_OPEN) {
+        oldest->fuse_left_ms = 0;
     }
 }
 
@@ -160,12 +227,22 @@ void open_black_hole(Projectile& projectile, MatchDelivery& delivery) {
     block.dig_time = turn_number(delivery.context());
     block.heading = block.dig_time;
     block.dig_frames = BLACK_HOLE_PULL_FRAMES;
+    block.fuse_left_ms = BLACK_HOLE_HEALTH;
     hold_still(projectile.entity.block);
     stop_flight_sound(delivery);
+    make_room(projectile, delivery.context());
 
     if (block.launch.team != 0) {
         send_manager(delivery, ProjectileGone{.team = block.launch.team});
     }
+}
+
+void black_hole_blasted(Projectile& projectile, const Message& message, MatchDelivery& delivery) {
+    const auto blast = decode<Explosion>(message);
+    // The blast's push is undone at its next frame, which holds it still.
+    const std::int32_t hit =
+        blast_push(delivery, projectile.entity, blast.push_percent, blast.strength, blast.x, blast.y);
+    projectile.block.fuse_left_ms = math::wrapping_sub(projectile.block.fuse_left_ms, hit);
 }
 
 bool black_hole_frame(Projectile& projectile, MatchDelivery& delivery) {
@@ -173,7 +250,7 @@ bool black_hole_frame(Projectile& projectile, MatchDelivery& delivery) {
     hold_still(projectile.entity.block);
     const std::int32_t turn = turn_number(delivery.context());
     const std::int32_t age = math::wrapping_sub(turn, block.dig_time);
-    if (age >= BLACK_HOLE_TURNS) {
+    if (age >= BLACK_HOLE_TURNS || block.fuse_left_ms <= 0) {
         // Its team heard it was gone when it opened.
         block.launch.team = 0;
         return false;

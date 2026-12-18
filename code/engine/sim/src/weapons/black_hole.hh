@@ -2,8 +2,9 @@
 // Bait & Tackle's Black Hole Grenade (Worms 3, Worms 4), never in a WA
 // match: a heavy container, thrown as the Grenade is, opens a vortex where it
 // comes to rest. The vortex stays for three turns, reaching further each turn,
-// and pulls in the worms, mines and oil drums in its reach; what reaches its
-// middle is gone.
+// and pulls in the worms, mines, oil drums, crates, gravestones and fires in
+// its reach; what reaches its middle is gone. Explosions wear it down and can
+// close it early, and at most four are open at once.
 #pragma once
 
 #include <match/handlers.hh>
@@ -29,11 +30,20 @@ inline constexpr std::int32_t BLACK_HOLE_SWALLOW = 10;
 // quarter of a pixel a frame, which lifts a worm off the ground.
 inline constexpr std::int32_t BLACK_HOLE_PULL = 0x4000;
 
+// Its health: what explosions take from it, as they would from a worm where
+// it is. At none it closes.
+inline constexpr std::int32_t BLACK_HOLE_HEALTH = 50;
+// The most vortices open at once: a fifth closes the one open longest.
+inline constexpr std::int32_t BLACK_HOLE_MOST_OPEN = 4;
+
 // The container comes to rest and the vortex opens there: it holds still and
 // its team hears that its shot is gone, so the turn may end while it stays.
 void open_black_hole(Projectile& projectile, MatchDelivery& delivery);
 
-// A frame of the open vortex. False once its turns are over: it no longer
+// Message EXPLOSION while it is open: the blast is taken from its health.
+void black_hole_blasted(Projectile& projectile, const Message& message, MatchDelivery& delivery);
+
+// A frame of the open vortex. False once its turns are over or its health is gone: it no longer
 // counts as its team's shot, and the caller destroys it.
 [[nodiscard]] bool black_hole_frame(Projectile& projectile, MatchDelivery& delivery);
 

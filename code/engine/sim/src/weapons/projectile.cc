@@ -1137,6 +1137,11 @@ void receive(Projectile& projectile, const Message& message, MatchDelivery& deli
         frame(projectile, message, delivery);
         return;
     case MessageId::EXPLOSION:
+        if (block.shot.flight == Flight::BLACK_HOLE_OPEN) {
+            black_hole_blasted(projectile, message, delivery);
+            return;
+        }
+
         hit_by_explosion(projectile, message, delivery);
         return;
     case MessageId::DETONATE:

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A weapon's shot in flight: its launch, its frame and the
 // messages it takes, its destruction and its hits.
+#include <objects/crate.hh>
+#include <objects/fire.hh>
+#include <objects/gravestone.hh>
 #include <objects/mine.hh>
 #include <objects/oil_drum.hh>
 #include <setup/bt_weapon_defaults.hh>
@@ -3022,4 +3025,159 @@ TEST_CASE("a black hole swallows what reaches its middle", "[projectile][bt weap
     CHECK(range.gone(drum));
     CHECK(range.gone(mine));
     CHECK_FALSE(range.gone(id));
+}
+
+namespace {
+
+// An explosion of `strength` at pixel (x, y).
+Payload blast_at(std::int32_t x, std::int32_t y, std::int32_t strength) {
+    return payload_of({1, px(x).raw(), px(y).raw(), 100, strength, 0, 0});
+}
+
+}  // namespace
+
+TEST_CASE("explosions wear a black hole down until it closes", "[projectile][bt weapons]") {
+    Range range;
+    range.state.data.frame.movement_speed = 1;
+    turn_number(range) = 1;
+    const ObjectId id = open_hole(range, 200, 100);
+    REQUIRE(range.block(id).fuse_left_ms == BLACK_HOLE_HEALTH);
+
+    // Ten pixels off, a blast of 30 takes 25 of its health, and its push is
+    // undone at its next frame.
+    range.send(id, MessageId::EXPLOSION, blast_at(200, 110, 30));
+    CHECK(range.block(id).fuse_left_ms == BLACK_HOLE_HEALTH - 25);
+    range.frame(id);
+    CHECK(range.projectile(id).entity.block.speed_y == Fixed());
+    CHECK_FALSE(range.gone(id));
+
+    // One out of reach takes nothing.
+    range.send(id, MessageId::EXPLOSION, blast_at(500, 100, 30));
+    CHECK(range.block(id).fuse_left_ms == BLACK_HOLE_HEALTH - 25);
+
+    // With its health gone it closes before its turns are over.
+    range.send(id, MessageId::EXPLOSION, blast_at(200, 110, 30));
+    CHECK(range.block(id).fuse_left_ms <= 0);
+    range.frame(id);
+    CHECK(range.gone(id));
+    CHECK(range.team(1).block.busy == 0);
+}
+
+TEST_CASE("a black hole pulls in and swallows crates, gravestones and fires", "[projectile][bt weapons]") {
+    Range range;
+    EventListener listener{};
+    listener.keys = {.first = 0, .second = static_cast<std::uint8_t>(RegistryKind::FIRES)};
+    range.state.objects.add(range.root, listener);
+    range.state.settings.max_fires = 4;
+    const ObjectId id = open_hole(range, 200, 100);
+
+    CrateContents contents{};
+    contents.kind = CrateKind::WEAPON;
+    contents.weapon = Weapon::BAZOOKA;
+    contents.amount = 1;
+    contents.drop_x = px(240);
+    contents.drop_y = px(100);
+    ObjectId crate = NO_OBJECT;
+    ObjectId stone = NO_OBJECT;
+    range.with_delivery([&](MatchDelivery& delivery) {
+        crate = spawn_crate(delivery, contents, CrateEntry::PARACHUTE);
+        stone = spawn_gravestone(delivery, 1, px(160), px(100), 1);
+    });
+    REQUIRE(crate != NO_OBJECT);
+    REQUIRE(stone != NO_OBJECT);
+    EntityBlock& crate_entity = range.state.objects.get<Crate>(crate).entity.block;
+    EntityBlock& stone_entity = range.state.objects.get<Gravestone>(stone).entity.block;
+    for (EntityBlock* entity : {&crate_entity, &stone_entity}) {
+        entity->speed_x = {};
+        entity->speed_y = {};
+    }
+    crate_entity.x = px(240);
+    crate_entity.y = px(100);
+    stone_entity.x = px(160);
+    stone_entity.y = px(100);
+
+    FireLaunch still{};
+    still.lifetime_ms = 1000;
+    still.team = 1;
+    FireLaunch far_fire = still;
+    far_fire.x = px(230);
+    far_fire.y = px(100);
+    FireLaunch near_fire = still;
+    near_fire.x = px(205);
+    near_fire.y = px(100);
+    FireLaunch out_of_reach = still;
+    out_of_reach.x = px(400);
+    out_of_reach.y = px(100);
+    const ObjectId drifting = construct_fire(range.state, far_fire);
+    const ObjectId doused = construct_fire(range.state, near_fire);
+    const ObjectId untouched = construct_fire(range.state, out_of_reach);
+    REQUIRE(drifting != NO_OBJECT);
+    REQUIRE(doused != NO_OBJECT);
+    REQUIRE(untouched != NO_OBJECT);
+
+    // In reach, a crate and a gravestone are drawn in, and a fire drifts
+    // toward it; a fire at its middle goes out.
+    range.frame(id);
+    CHECK(crate_entity.speed_x < Fixed());
+    CHECK(stone_entity.speed_x > Fixed());
+    CHECK(range.state.objects.get<Fire>(drifting).block.speed_x < Fixed());
+    CHECK(range.gone(doused));
+    CHECK(range.state.objects.get<Fire>(untouched).block.speed_x == Fixed());
+    CHECK_FALSE(range.gone(crate));
+
+    // At its middle a crate and a gravestone are gone.
+    const std::int32_t crates = range.state.transient.crate_count;
+    crate_entity.x = px(205);
+    stone_entity.x = px(195);
+    range.frame(id);
+    CHECK(range.gone(crate));
+    CHECK(range.gone(stone));
+    CHECK(range.state.transient.crate_count == crates - 1);
+}
+
+TEST_CASE("a fifth black hole closes the one open longest", "[projectile][bt weapons]") {
+    Range range;
+    turn_number(range) = 1;
+    const ObjectId oldest = open_hole(range, 100, 100);
+    turn_number(range) = 2;
+    const ObjectId second = open_hole(range, 200, 100);
+    const ObjectId third = open_hole(range, 300, 100);
+    const ObjectId fourth = open_hole(range, 400, 100);
+
+    // A container still in flight is not yet a vortex.
+    LaunchParams launch = launch_at(600, 100);
+    const ObjectId flying = range.fire(weapon_of(black_hole_shot()), launch);
+    REQUIRE(flying != NO_OBJECT);
+
+    // The fifth closes the first, at its next frame.
+    turn_number(range) = 3;
+    const ObjectId fifth = open_hole(range, 500, 100);
+    CHECK(range.block(oldest).fuse_left_ms == 0);
+    for (const ObjectId id : {second, third, fourth, fifth}) {
+        CHECK(range.block(id).fuse_left_ms == BLACK_HOLE_HEALTH);
+    }
+
+    // A closing one no longer counts: a sixth closes the second, the first
+    // of those opened in the same turn.
+    const ObjectId sixth = open_hole(range, 700, 100);
+    CHECK(range.block(second).fuse_left_ms == 0);
+    CHECK(range.block(third).fuse_left_ms == BLACK_HOLE_HEALTH);
+    range.frame(oldest);
+    CHECK(range.gone(oldest));
+    range.frame(third);
+    CHECK_FALSE(range.gone(third));
+
+    // One gone no longer counts either.
+    range.frame(second);
+    const ObjectId seventh = open_hole(range, 800, 100);
+    CHECK(range.block(third).fuse_left_ms == 0);
+    CHECK(range.block(sixth).fuse_left_ms == BLACK_HOLE_HEALTH);
+    CHECK(range.block(seventh).fuse_left_ms == BLACK_HOLE_HEALTH);
+
+    // The one open longest goes, wherever it is among the match's objects.
+    range.block(seventh).dig_time = 1;
+    const ObjectId eighth = open_hole(range, 900, 100);
+    CHECK(range.block(seventh).fuse_left_ms == 0);
+    CHECK(range.block(fourth).fuse_left_ms == BLACK_HOLE_HEALTH);
+    CHECK(range.block(eighth).fuse_left_ms == BLACK_HOLE_HEALTH);
 }

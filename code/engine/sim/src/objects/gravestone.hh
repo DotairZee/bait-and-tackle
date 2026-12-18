@@ -19,4 +19,8 @@ namespace wh::sim {
 ObjectId spawn_gravestone(MatchDelivery& delivery, std::int32_t team, math::Fixed x, math::Fixed y,
                           std::int32_t facing);
 
+// Bait & Tackle's Black Hole Grenade swallows the gravestone: its handle goes
+// back and it leaves the match.
+void swallow_gravestone(MatchDelivery& delivery, ObjectId gravestone_id);
+
 }  // namespace wh::sim

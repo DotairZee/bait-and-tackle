@@ -115,6 +115,12 @@ ObjectId spawn_gravestone(MatchDelivery& delivery, std::int32_t team, Fixed x, F
     return id;
 }
 
+void swallow_gravestone(MatchDelivery& delivery, ObjectId gravestone_id) {
+    MatchState& match = delivery.context();
+    release_handle(match, match.objects.get<Gravestone>(gravestone_id).block.handle_slot);
+    destroy_entity(delivery, gravestone_id);
+}
+
 void receive(Gravestone& gravestone, const Message& message, MatchDelivery& delivery) {
     switch (message.id) {
     case MessageId::FRAME:

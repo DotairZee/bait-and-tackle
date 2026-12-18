@@ -24,6 +24,10 @@ namespace wh::sim {
 // fire's own spreading lights its fires inside fire.cc.
 ObjectId construct_fire(MatchState& match, FireLaunch launch);
 
+// Bait & Tackle's Black Hole Grenade swallows the fire: it goes out, as one
+// that has cooled does.
+void put_out_fire(MatchState& match, ObjectId fire_id);
+
 // A shot's fire fragments: one fire where it explodes, falling, of the
 // shot's fragment words (`fragments` [2] / 2 generations, [3] spread time,
 // [4] lifetime, [5] lasting); the camera's look is drawing.

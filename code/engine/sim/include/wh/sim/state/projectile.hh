@@ -63,7 +63,8 @@ enum class Flight : std::int32_t {
     BLACK_HOLE = 9,
     // The open vortex, which stays for three turns. It keeps the turn it
     // opened in in its block's dig_time, the turn its pull last began in in
-    // heading, and the frames left of that pull in dig_frames.
+    // heading, the frames left of that pull in dig_frames, and its health in
+    // fuse_left_ms.
     BLACK_HOLE_OPEN = 10,
 };
 

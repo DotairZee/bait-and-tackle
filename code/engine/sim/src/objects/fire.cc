@@ -648,6 +648,8 @@ void hit_by_explosion(FireBlock& block, const Message& message, const MatchState
 
 ObjectId construct_fire(MatchState& match, FireLaunch launch) { return construct(match, launch, nullptr); }
 
+void put_out_fire(MatchState& match, ObjectId fire_id) { put_out(match, fire_id); }
+
 namespace {
 
 ObjectId construct(MatchState& match, FireLaunch launch, MatchDelivery* spreading) {
