@@ -447,7 +447,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
         shot.fuse_ms = launch.fuse_ms;
     }
 
-    if ((shot.flight == Flight::BALLISTIC || shot.flight == Flight::UNKNOWN_5) && shot.bounce_percent == 0) {
+    if (flies_ballistic(shot.flight) && shot.bounce_percent == 0) {
         shot.bounce_percent = launch.bounce;
     }
 
@@ -478,6 +478,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     switch (shot.flight) {
     case Flight::BALLISTIC:
     case Flight::UNKNOWN_5:
+    case Flight::STICKY:
         entity.bounce_y = percent(shot.bounce_percent);
 
         if (settings.friction_from_percent) {
@@ -555,6 +556,7 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::BALLISTIC:
     case Flight::WALKING:
     case Flight::UNKNOWN_5:
+    case Flight::STICKY:
         entity.collides_with = shot.extra_layers | shot.hits;
         break;
     case Flight::BURROWING:
@@ -705,6 +707,12 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         impulse(delivery, delivery.self(), dx, dy, 0);
     }
 
+    // A shot stuck to land keeps still, whatever pushes it.
+    if (shot.flight == Flight::STICKY && entity.settle_hold != 0) {
+        entity.speed_x = {};
+        entity.speed_y = {};
+    }
+
     const Fixed fall = entity.speed_y;
 
     if (entity.drowned == 0) {
@@ -752,8 +760,8 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         land(projectile, delivery);
     }
 
-    if ((shot.flight == Flight::BALLISTIC || shot.flight == Flight::UNKNOWN_5) && !physically_active(entity) &&
-        shot.bounces_left != 0 && (shot.bounce_directions & 8) != 0) {
+    if (flies_ballistic(shot.flight) && !physically_active(entity) && shot.bounces_left != 0 &&
+        (shot.bounce_directions & 8) != 0) {
         set_shot_state(entity, ProjectileState::EXPLODING);
     }
 
@@ -1080,8 +1088,17 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
         return true;
     }
 
-    const bool bounces = (shot.flight == Flight::BALLISTIC || shot.flight == Flight::UNKNOWN_5) &&
-                         (shot.bounce_directions & (1u << std::to_underlying(direction))) != 0;
+    // A sticky shot holds where it first touches land, as WA's arrows do,
+    // until its fuse runs out.
+    if (shot.flight == Flight::STICKY && (hit_layer & layer_bit(Layer::LANDSCAPE)) != 0) {
+        entity.speed_x = {};
+        entity.speed_y = {};
+        entity.settle_hold = 1;
+        return true;
+    }
+
+    const bool bounces =
+        flies_ballistic(shot.flight) && (shot.bounce_directions & (1u << std::to_underlying(direction))) != 0;
     if (bounces) {
         if (shot.bounces_left != 0) {
             shot.bounces_left = wrapping_sub(shot.bounces_left, 1);
@@ -1104,7 +1121,7 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
     const Fixed run = entity.speed_x;
 
     // A bouncing shot's bounce sound, as loud as a fifth of its speed.
-    if ((shot.flight == Flight::BALLISTIC || shot.flight == Flight::UNKNOWN_5) && bounce_sound(shot) != 0) {
+    if (flies_ballistic(shot.flight) && bounce_sound(shot) != 0) {
         const std::int32_t speed = wrapping_add(wrapping_abs(run.raw()), wrapping_abs(entity.speed_y.raw()));
         restart_own_table_sound(delivery, entity, bounce_sound(shot), speed / 5);
     }

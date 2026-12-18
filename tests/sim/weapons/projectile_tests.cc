@@ -2547,3 +2547,59 @@ TEST_CASE("in a Bait & Tackle match a walking shot with charges left blows up an
         CHECK(range.gone(id));
     }
 }
+
+TEST_CASE("a sticky shot holds where it first touches land until its fuse runs out", "[projectile][bt weapons]") {
+    Range range;
+    range.state.data.frame.water_level = 1000;
+    ShotConfig shot = fused_shot();
+    shot.flight = Flight::STICKY;
+    shot.fuse_ms = 100;
+    LaunchParams launch = launch_at(20, 10);
+    launch.speed_x = px(2);
+    launch.speed_y = px(3);
+    const ObjectId id = range.fire(weapon_of(shot), launch);
+    REQUIRE(id != NO_OBJECT);
+    EntityBlock& entity = range.projectile(id).entity.block;
+
+    // It flies, bounces and rolls as a grenade does.
+    Range grenade_range;
+    ShotConfig grenade = shot;
+    grenade.flight = Flight::BALLISTIC;
+    const ObjectId grenade_id = grenade_range.fire(weapon_of(grenade), launch);
+    REQUIRE(grenade_id != NO_OBJECT);
+    const EntityBlock& thrown = grenade_range.projectile(grenade_id).entity.block;
+    CHECK(entity.bounce_y == thrown.bounce_y);
+    CHECK(entity.friction == thrown.friction);
+    CHECK(entity.collides_with == thrown.collides_with);
+    CHECK(range.block(id).shot.bounce_percent == grenade_range.block(grenade_id).shot.bounce_percent);
+
+    // In the air it keeps its speed.
+    entity.speed_x = px(2);
+    range.frame(id);
+    CHECK(entity.speed_x == px(2));
+
+    // A worm it bounces off, as a grenade does.
+    CHECK(range.hit(id, range.worm_id(2, 1), HitSide::RIGHT));
+    CHECK(entity.settle_hold == 0);
+    CHECK(entity.speed_x != Fixed());
+
+    // Land holds it.
+    entity.speed_x = px(2);
+    entity.speed_y = px(3);
+    CHECK(range.hit(id, range.landscape, HitSide::DOWN));
+    CHECK(entity.settle_hold == 1);
+    CHECK(entity.speed_x == Fixed());
+    CHECK(entity.speed_y == Fixed());
+
+    // Whatever pushes it, it keeps still, and it goes off with its fuse.
+    entity.speed_x = px(5);
+    entity.speed_y = px(-5);
+    range.frame(id);
+    CHECK(entity.speed_x == Fixed());
+    CHECK(entity.speed_y == Fixed());
+    CHECK(shot_state(entity) == ProjectileState::FLYING);
+    for (int frame = 0; frame < 8 && !range.gone(id); ++frame) {
+        range.frame(id);
+    }
+    CHECK(range.gone(id));
+}

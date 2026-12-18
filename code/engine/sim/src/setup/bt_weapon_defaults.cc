@@ -46,6 +46,9 @@ constexpr std::int32_t EXPLODES_WHERE_STUCK = -1;
 // With WA's other animals, on F11.
 constexpr std::int32_t BUFFALO_HOTKEY_GROUP = 11;
 
+// The Sticky Grenade's blast: Worms W.M.D's, up to 45 damage.
+constexpr std::int32_t STICKY_BLAST = 45;
+
 const WeaponDef& wa_weapon(const std::array<WeaponDef, WEAPON_COUNT>& wa, Weapon kind) {
     return wa[ids::weapon_index(kind)];
 }
@@ -113,6 +116,19 @@ WeaponDef buffalo_of_lies(const WeaponDef& sheep) {
     return weapon;
 }
 
+// The Sticky Grenade (Worms 3D, Worms W.M.D): thrown as the Grenade is, with
+// its fuse, it sticks where it first touches land and goes off when the
+// fuse runs out. It looks like WA's Grenade until it has art of its own.
+WeaponDef sticky_grenade(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& sticky = launch.shots.first_shot;
+        sticky.flight = Flight::STICKY;
+        sticky.explosion_size = STICKY_BLAST;
+    });
+    return weapon;
+}
+
 }  // namespace
 
 void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa) {
@@ -122,6 +138,7 @@ void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std
     weapons[ids::bt_weapon_index(Weapon::HOMING_AIR_STRIKE)] = homing_air_strike(wa_weapon(wa, Weapon::AIR_STRIKE));
     weapons[ids::bt_weapon_index(Weapon::CLONED_SHEEP)] =
         cloned_sheep(wa_weapon(wa, Weapon::MAD_COW), wa_weapon(wa, Weapon::SHEEP));
+    weapons[ids::bt_weapon_index(Weapon::STICKY_GRENADE)] = sticky_grenade(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::BUFFALO_OF_LIES)] = buffalo_of_lies(wa_weapon(wa, Weapon::SHEEP));
 }
 

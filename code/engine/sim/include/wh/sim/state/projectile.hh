@@ -47,7 +47,15 @@ enum class Flight : std::int32_t {
     WALKING = 3,      // walks along the ground: the sheep, the Mole Bomb, the Skunk, the walkers
     BURROWING = 4,    // digs through the landscape: the Mole Bomb's second shot
     UNKNOWN_5 = 5,  // bounces as a ballistic shot does; no weapon of WA.exe's table flies so
+    // Bait & Tackle's own, never in a WA match: flies as a ballistic shot
+    // until it first touches land, then holds there: the Sticky Grenade.
+    STICKY = 6,
 };
+
+// A shot that flies, bounces and rolls, as WA's grenades do.
+[[nodiscard]] constexpr bool flies_ballistic(Flight flight) {
+    return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY;
+}
 
 // What the fire key does to a shot in flight (ShotConfig::detonation,
 // message DETONATE).

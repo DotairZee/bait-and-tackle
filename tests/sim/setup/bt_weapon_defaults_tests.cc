@@ -140,3 +140,17 @@ TEST_CASE("the Buffalo of Lies is let go as the Sheep is and charges six times w
     CHECK(shot.bounce_explosion_push == -1);  // blows up where it is stuck
     CHECK(weapon_traits(buffalo).detonates == 0);
 }
+
+TEST_CASE("the Sticky Grenade is thrown as the Grenade is and sticks", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& sticky = tables.bt_weapon(Weapon::STICKY_GRENADE);
+    const WeaponDef& grenade = tables.wa_weapon(Weapon::GRENADE);
+    CHECK(sticky.aim_style == grenade.aim_style);
+    CHECK(sticky.hotkey_group == grenade.hotkey_group);
+    ShotConfig expected = shots_of(grenade).first_shot;
+    expected.flight = Flight::STICKY;
+    expected.explosion_size = 45;
+    CHECK(same_shot(shots_of(sticky).first_shot, expected));
+    CHECK(weapon_traits(sticky).shows_fuse == weapon_traits(grenade).shows_fuse);
+    CHECK(weapon_traits(sticky).shows_bounce == weapon_traits(grenade).shows_bounce);
+}

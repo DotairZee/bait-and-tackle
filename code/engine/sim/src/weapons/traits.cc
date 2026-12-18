@@ -25,6 +25,7 @@ void read_shot(const ShotConfig& shot, WeaponTraits& traits) {
         break;
     case Flight::BALLISTIC:
     case Flight::UNKNOWN_5:
+    case Flight::STICKY:
         if (shot.bounce_percent == 0) {
             traits.shows_bounce = 1;
         }
