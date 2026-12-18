@@ -51,6 +51,14 @@ TEST_CASE("a recording is named for when its round started, its kind and its tea
           "2026-07-03 02.04.05 [Quick CPU] 2-UP, 3-UP.WAgame");
 }
 
+TEST_CASE("a Bait & Tackle match's recording takes its own extension", "[game][bt weapons]") {
+    const std::vector<std::vector<std::uint8_t>> teams{bytes("2-UP"), bytes("3-UP")};
+    CHECK(recording_name(STARTED, RecordingKind::OFFLINE, teams, 0, wh::game::BT_EXTENSION) ==
+          "2026-07-03 02.04.05 [Offline] 2-UP, 3-UP.BTgame");
+    CHECK(recording_name(STARTED, RecordingKind::OFFLINE, teams, 2, wh::game::BT_EXTENSION) ==
+          "2026-07-03 02.04.05 [Offline Round 2] 2-UP, 3-UP.BTgame");
+}
+
 TEST_CASE("a recording's name has '_' for what no file name takes, and for the signs WA's code page row drops",
           "[game]") {
     // " > < | * ? : \ / and the control bytes.

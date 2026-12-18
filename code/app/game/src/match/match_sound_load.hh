@@ -3,6 +3,7 @@
 // music from the game's files.
 #pragma once
 
+#include <wh/assets/dir_archive.hh>
 #include <wh/assets/load_step.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/sim/setup/match_request.hh>
@@ -16,9 +17,11 @@ namespace wh::game {
 // `folder`: its teams' banks where `request` has them, its music not
 // started (sound::MatchSound::start_music). `step` hears the steps of the
 // loading WA.exe's loading screen counts. None, with a warning, when the
-// banks are named past what WA holds.
+// banks are named past what WA holds. A Bait & Tackle match passes `bt`,
+// bt.dir, for its own weapons' sounds.
 [[nodiscard]] std::shared_ptr<sound::MatchSound> load_match_sound(const sim::setup::MatchRequest& request,
                                                                   const filesystem::GameFolder& folder,
-                                                                  const assets::LoadStep& step = {});
+                                                                  const assets::LoadStep& step = {},
+                                                                  const assets::DirArchive* bt = nullptr);
 
 }  // namespace wh::game

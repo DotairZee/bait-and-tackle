@@ -169,8 +169,9 @@ wh_source_groups(wh-app-core)
 # wh_source_groups, whose tree holds only the source folder.
 wh_build_version(wh-app-core)
 
-# Copies the menu's fonts, with their licences, and its pages next to
-# `target`, where the app opens them (app.cc and menu_screen.cc).
+# Copies the menu's fonts, with their licences, its pages, and Bait & Tackle's
+# own art and sounds (art/bt.dir) next to `target`, where the app opens them
+# (app.cc, menu_screen.cc and the match's resources).
 function(wh_app_files target)
     set(folder ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
     wh_rmlui_fonts(${target} ${folder}/fonts/Nunito-Bold.ttf ${folder}/fonts/Nunito-OFL.txt
@@ -192,6 +193,7 @@ function(wh_app_files target)
                    ${folder}/pages/host-game.rml ${folder}/pages/lobby.rml ${folder}/pages/training.rml
                    ${folder}/pages/missions.rml ${folder}/pages/single-player.rml
                    ${folder}/pages/deathmatch.rml)
+    wh_rmlui_copy(${target} art ${folder}/art/bt.dir)
 endfunction()
 
 add_executable(wormhead main.cc)

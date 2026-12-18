@@ -1251,7 +1251,8 @@ void RunningApp::start_match() {
         offline_.emplace(game::LocalChoices{.scheme = choices.scheme,
                                             .teams = choices.teams,
                                             .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
-                                            .rolling_seed = sdl::random_bits()});
+                                            .rolling_seed = sdl::random_bits(),
+                                            .bt = {.on = choices.bt_weapons}});
     }
 
     const OfflineMatch& offline = offline_.value();

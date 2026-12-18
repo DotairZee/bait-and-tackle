@@ -67,6 +67,9 @@ struct MatchChoices {
     // The match's map (game::build_match_map), once the app has rolled one
     // or the Map editor made one.
     std::optional<game::MatchMapSource> map;
+    // Whether the match is a Bait & Tackle match, with its own weapons
+    // besides WA's.
+    bool bt_weapons = false;
 
     bool operator==(const MatchChoices&) const = default;
 };

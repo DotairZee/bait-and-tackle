@@ -103,6 +103,14 @@ TEST_CASE("the recordings are listed newest first, and only the recordings", "[g
     CHECK(titles(list_replays(temp.root())) == std::vector<std::string>{"new", "morning", "old"});
 }
 
+TEST_CASE("Bait & Tackle matches' recordings are listed with WA's", "[game][bt weapons]") {
+    const TempFolder temp("wh-app-game-replays");
+    games_folder(temp, {"2026-07-03 22.34.53 [Offline] bt.BTgame", "2026-07-03 09.00.00 [Offline] wa.WAgame",
+                        "2026-07-03 10.00.00 [Offline] lower.btgame"});
+
+    CHECK(titles(list_replays(temp.root())) == std::vector<std::string>{"bt", "lower", "wa"});
+}
+
 TEST_CASE("the game's folder is found whatever the case of its folders' names", "[game]") {
     const TempFolder temp("wh-app-game-replays");
     std::filesystem::create_directories(temp.root() / "user" / "games");

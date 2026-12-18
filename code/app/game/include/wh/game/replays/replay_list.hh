@@ -28,7 +28,7 @@ struct ReplayEntry {
     friend bool operator==(const ReplayEntry&, const ReplayEntry&) = default;
 };
 
-// The .WAgame files in `game_folder`'s User\Games: the ones WA named, the
+// The .WAgame and .BTgame files in `game_folder`'s User\Games: the ones WA named, the
 // newest first, then the others by name. None when the folder isn't there.
 [[nodiscard]] std::vector<ReplayEntry> list_replays(const std::filesystem::path& game_folder);
 

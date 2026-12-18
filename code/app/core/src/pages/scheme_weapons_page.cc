@@ -49,6 +49,7 @@ constexpr std::string_view WEAPON_ID = "weapon-";
 constexpr std::string_view SUPER_ID = "super-";
 constexpr std::string_view TEAM_WEAPONS_ID = "team-weapons";
 constexpr std::string_view SUPER_WEAPONS_ID = "super-weapons";
+constexpr std::string_view BT_WEAPONS_ID = "bt-weapons";
 // The control over the tiles that chooses their value.
 constexpr std::string_view SHOW_ID = "weapon-show";
 
@@ -190,7 +191,18 @@ rmlui::PageValues scheme_weapons_values(const game::MatchScheme& scheme, WeaponV
 std::expected<void, std::string> add_scheme_weapons_model(rmlui::UI& ui) {
     rmlui::PageValues values = scheme_weapons_values(game::MatchScheme(), WeaponValue::AMMO, "");
     values.emplace(std::string(ICONS), false);
+    values.merge(bt_weapons_values(false));
     return ui.add_model(SCHEME_WEAPONS_MODEL, values);
+}
+
+rmlui::PageValues bt_weapons_values(bool on) { return {{"bt_weapons", on_off(on)}}; }
+
+void show_bt_weapons(rmlui::UI& ui, bool on) {
+    for (const auto& [name, value] : bt_weapons_values(on)) {
+        if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, name, value); !set) {
+            spdlog::error("the scheme's weapons can't show {}: {}", name, set.error());
+        }
+    }
 }
 
 void show_scheme_weapons(rmlui::UI& ui, const game::MatchScheme& scheme, WeaponValue shown, std::string_view lit) {
@@ -264,8 +276,8 @@ std::string lit_weapon(std::string_view focused, std::string_view before) {
         return std::string(before);
     }
 
-    const bool own =
-        tile_named(focused) || focused == TEAM_WEAPONS_ID || focused == SUPER_WEAPONS_ID || focused == SHOW_ID;
+    const bool own = tile_named(focused) || focused == TEAM_WEAPONS_ID || focused == SUPER_WEAPONS_ID ||
+                     focused == BT_WEAPONS_ID || focused == SHOW_ID;
     return own ? std::string(focused) : std::string();
 }
 

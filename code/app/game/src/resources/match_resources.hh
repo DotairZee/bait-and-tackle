@@ -5,6 +5,7 @@
 #include <resources/panel_picture.hh>
 #include <world/chat_panel.hh>
 
+#include <wh/assets/dir_archive.hh>
 #include <wh/assets/load_step.hh>
 #include <wh/assets/text/font.hh>
 #include <wh/controls/engine/chat_line.hh>
@@ -46,10 +47,12 @@ public:
     // The resources of the match set up with `settings` on the land
     // `land_dat`, for a screen `width` pixels wide, worded in `language`.
     // `step` hears the steps of the loading the art makes
-    // (renderer::build_match_art).
+    // (renderer::build_match_art). A Bait & Tackle match passes `bt`,
+    // bt.dir, for its own weapons' sprites and icons.
     [[nodiscard]] static std::expected<std::unique_ptr<MatchResources>, std::string> load(
         const filesystem::GameFolder& folder, std::string_view language, std::vector<std::uint8_t>&& land_dat,
-        const sim::SettingsBlock& settings, std::int32_t width, const assets::LoadStep& step = {});
+        const sim::SettingsBlock& settings, std::int32_t width, const assets::LoadStep& step = {},
+        const assets::DirArchive* bt = nullptr);
 
     // Its parts point at each other.
     MatchResources(const MatchResources&) = delete;

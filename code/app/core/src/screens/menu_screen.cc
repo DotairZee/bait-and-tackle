@@ -269,7 +269,8 @@ SetupWindow window_of(std::string_view control) {
 // Whether Match setup's `action` changes the match: its scheme, its teams
 // or its map, or opens a page that does.
 bool changes_match(std::string_view action) {
-    if (scheme_step(action) || team_step(action) || scheme_window_action(action) || action == NEW_MAP_ACTION) {
+    if (scheme_step(action) || team_step(action) || scheme_window_action(action) || action == NEW_MAP_ACTION ||
+        action == BT_WEAPONS_ACTION) {
         return true;
     }
 
@@ -746,6 +747,12 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
         // As the game options window's clicks, going round at the ends.
         choices_.scheme.step_rule(step->rule, step->way, match_setup::StepEnds::WRAP);
         show_scheme_rules(ui, choices_.scheme, rules_group_);
+        return ScreenRequest::NONE;
+    }
+
+    if (action == BT_WEAPONS_ACTION) {
+        choices_.bt_weapons = !choices_.bt_weapons;
+        show_bt_weapons(ui, choices_.bt_weapons);
         return ScreenRequest::NONE;
     }
 
@@ -2242,6 +2249,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
 
     if (page == menu::MenuPage::SCHEME_WEAPONS) {
         show_scheme_weapons(ui, choices_.scheme, weapon_value_, weapon_lit_);
+        show_bt_weapons(ui, choices_.bt_weapons);
     }
 
     // The page opens on the scheme.

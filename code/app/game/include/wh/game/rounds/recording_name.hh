@@ -36,16 +36,21 @@ inline constexpr std::string_view RECORDINGS_FOLDER = "User\\Games";
 // and WA plays it back as any other.
 inline constexpr std::string_view BOT_MARK = " (B&T bot)";
 
+// A recording's extension: WA's, and a Bait & Tackle match's own, which
+// WA.exe can't play and its Replays list doesn't show.
+inline constexpr std::string_view WA_EXTENSION = ".WAgame";
+inline constexpr std::string_view BT_EXTENSION = ".BTgame";
+
 // The name WA.exe gives a round's recording: when it started, `started` seconds
 // after 1970 began in UTC, as that moment's UTC date and time "2026-07-03
 // 22.34.53", the kind in brackets and a space, then `participants` (WA's
-// Windows-1252 bytes) joined with ", ", and ".WAgame". The characters no file
-// name takes are mapped as WA maps them. From `round` 1 on, " Round n" follows
-// the kind inside the brackets, put in after the mapping; round 0 is a match's
-// first round while no second has been played. In UTF-8.
+// Windows-1252 bytes) joined with ", ", and `extension`. The characters no
+// file name takes are mapped as WA maps them. From `round` 1 on, " Round n"
+// follows the kind inside the brackets, put in after the mapping; round 0 is
+// a match's first round while no second has been played. In UTF-8.
 [[nodiscard]] std::string recording_name(std::int64_t started, RecordingKind kind,
                                          std::span<const std::vector<std::uint8_t>> participants,
-                                         std::int32_t round = 0);
+                                         std::int32_t round = 0, std::string_view extension = WA_EXTENSION);
 
 // A round's recording as saved: its file's name, and for a match's first
 // round the name the file takes once a second round starts ("[... Round 1]"),

@@ -30,7 +30,6 @@ namespace {
 constexpr std::array<std::string_view, 6> KIND_TEXT{"Offline",  "Online",     "Mission",
                                                     "Training", "Deathmatch", "Quick CPU"};
 constexpr std::string_view KIND_END = "] ";
-constexpr std::string_view EXTENSION = ".WAgame";
 constexpr std::string_view BETWEEN_PARTICIPANTS = ", ";
 constexpr std::uint8_t IN_PLACE = '_';
 // The bytes WA.exe puts '_' in place of: the control bytes, those
@@ -145,7 +144,8 @@ std::optional<std::filesystem::path> recording_path(const filesystem::GameFolder
 }  // namespace
 
 std::string recording_name(std::int64_t started, RecordingKind kind,
-                           std::span<const std::vector<std::uint8_t>> participants, std::int32_t round) {
+                           std::span<const std::vector<std::uint8_t>> participants, std::int32_t round,
+                           std::string_view extension) {
     const UtcFields at = utc_fields(started);
     const std::string stamp = std::format("{:04}-{:02}-{:02} {:02}.{:02}.{:02} [{}", at.year, at.month, at.day, at.hour,
                                           at.minute, at.second, KIND_TEXT.at(std::to_underlying(kind)));
@@ -162,7 +162,7 @@ std::string recording_name(std::int64_t started, RecordingKind kind,
         name.insert(name.end(), participants[index].begin(), participants[index].end());
     }
 
-    append(name, EXTENSION);
+    append(name, extension);
     for (std::uint8_t& byte : name) {
         if (!kept(byte)) {
             byte = IN_PLACE;

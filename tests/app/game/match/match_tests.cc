@@ -442,6 +442,34 @@ TEST_CASE("a match on a map file starts on that file, as data\\current.thm", "[g
     CHECK(match->checksum() == set_up_checksum(expected, game));
 }
 
+TEST_CASE("a Bait & Tackle match sets up with its own weapons, and loads and shows as WA's does",
+          "[game][bt weapons]") {
+    constexpr std::int32_t WIDTH = 640;
+    constexpr std::int32_t HEIGHT = 480;
+    SyntheticGame game;
+    wh::testing::install_match_files(game);
+    wh::testing::install_library_map(game, "Bridge");
+    LocalChoices chosen = choices(2);
+    chosen.map = wh::game::LibraryMap{.name = "Bridge", .seed = 1};
+    chosen.bt = {.on = true};
+
+    auto match = Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                              wh::controls::default_bindings());
+    REQUIRE(match.has_value());
+    wh::match_setup::LiveChoices expected = screen_choices(chosen);
+    expected.named_map = "Bridge";
+    expected.rolling_seed = 1;
+    expected.bt = chosen.bt;
+    CHECK(match->checksum() == set_up_checksum(expected, game));
+    expected.bt = {};
+    CHECK(match->checksum() != set_up_checksum(expected, game));
+
+    // Without bt.dir beside the tests its weapons borrow WA's looks, and the
+    // match loads and shows all the same.
+    REQUIRE(match->load_art(WIDTH));
+    CHECK(match->show(WIDTH, HEIGHT, {}));
+}
+
 TEST_CASE("a match's loading tells the steps WA's loading screen counts: its sound's, then its art's", "[game]") {
     constexpr std::int32_t WIDTH = 640;
     constexpr std::int32_t HEIGHT = 480;

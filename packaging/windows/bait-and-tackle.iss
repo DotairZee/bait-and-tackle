@@ -71,6 +71,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; An update replaces the app's folders whole, so a page or a font the new
 ; version no longer has does not stay behind.
 [InstallDelete]
+Type: filesandordirs; Name: "{app}\art"
 Type: filesandordirs; Name: "{app}\fonts"
 Type: filesandordirs; Name: "{app}\pages"
 Type: filesandordirs; Name: "{app}\third-party"

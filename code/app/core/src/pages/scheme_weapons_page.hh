@@ -25,6 +25,10 @@ namespace wh::app {
 // The data model the scheme's weapons page (pages/scheme-weapons.rml)
 // reads.
 inline constexpr std::string_view SCHEME_WEAPONS_MODEL = "weapons";
+// What the B&T weapons switch asks for: Bait & Tackle's own weapons turned
+// on or off for the match (game::LocalChoices::bt), which is no byte of the
+// scheme.
+inline constexpr std::string_view BT_WEAPONS_ACTION = "match:bt-weapons";
 
 // What the page shows of `scheme` with the value `shown` chosen and the
 // control `lit`: `shown` ("ammo", "power", "delay" or "crates"), `about`,
@@ -48,6 +52,10 @@ inline constexpr std::string_view SCHEME_WEAPONS_MODEL = "weapons";
 // lit.
 void show_scheme_weapons(rmlui::UI& ui, const game::MatchScheme& scheme, match_setup::WeaponValue shown,
                          std::string_view lit);
+// The B&T weapons switch's `bt_weapons`, "On" or "Off".
+[[nodiscard]] rmlui::PageValues bt_weapons_values(bool on);
+void show_bt_weapons(rmlui::UI& ui, bool on);
+
 // The page's card and footer tell about `lit`, as `about` and `lit_off`.
 void show_lit_weapon(rmlui::UI& ui, const game::MatchScheme& scheme, std::string_view lit);
 

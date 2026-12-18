@@ -229,6 +229,7 @@ TEST_CASE(
     CHECK(lit_weapon("super-18", "") == "super-18");
     CHECK(lit_weapon("team-weapons", "weapon-2") == "team-weapons");
     CHECK(lit_weapon("super-weapons", "weapon-2") == "super-weapons");
+    CHECK(lit_weapon("bt-weapons", "weapon-2") == "bt-weapons");
     CHECK(lit_weapon("weapon-show", "weapon-2") == "weapon-show");
     CHECK(lit_weapon("tab-game", "weapon-2").empty());
     CHECK(lit_weapon("weapon-39", "weapon-2").empty());
@@ -265,4 +266,11 @@ TEST_CASE("the tiles' icons are WA.exe's, named by their tiles, and none with on
     const WeaponIcons none = weapon_icons({});
     CHECK(none.read == 0);
     CHECK(none.pictures.empty());
+}
+
+TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's own weapons", "[app][bt weapons]") {
+    CHECK(wh::app::bt_weapons_values(true) == PageValues{{"bt_weapons", std::string("On")}});
+    CHECK(wh::app::bt_weapons_values(false) == PageValues{{"bt_weapons", std::string("Off")}});
+    // It changes the match, not the scheme.
+    CHECK_FALSE(weapon_change(wh::app::BT_WEAPONS_ACTION, "bt-weapons").has_value());
 }

@@ -56,7 +56,7 @@ NOTICES = ("LICENSE", "NOTICE.md", "TRADEMARK.md")
 
 # What the build copies beside the executable (code/app/core/CMakeLists.txt,
 # wh_app_files).
-APP_FOLDERS = ("fonts", "pages")
+APP_FOLDERS = ("art", "fonts", "pages")
 
 # The macOS app bundle, and where in it the executable and the app's folders
 # are.

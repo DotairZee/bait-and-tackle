@@ -206,7 +206,8 @@ MatchResources::~MatchResources() = default;
 
 std::expected<std::unique_ptr<MatchResources>, std::string> MatchResources::load(
     const filesystem::GameFolder& folder, std::string_view language, std::vector<std::uint8_t>&& land_dat,
-    const sim::SettingsBlock& settings, std::int32_t width, const assets::LoadStep& step) {
+    const sim::SettingsBlock& settings, std::int32_t width, const assets::LoadStep& step,
+    const assets::DirArchive* bt) {
     auto files = ArtFiles::open(folder, std::move(land_dat));
     if (!files) {
         return std::unexpected(std::move(files).error());
@@ -215,8 +216,10 @@ std::expected<std::unique_ptr<MatchResources>, std::string> MatchResources::load
     // The art keeps nothing of the files, nor of the teams' pictures in the
     // settings.
     const auto teams = team_pictures(settings);
+    renderer::MatchArtFiles art_files = files->files(teams);
+    art_files.bt = bt;
     auto art = renderer::build_match_art(
-        files->files(teams),
+        art_files,
         {.logic_version = settings.logic_version,
          .local_build_560_to_1130 = sim::setup::version_compat_flags(settings).local_build_560_to_1130},
         step);

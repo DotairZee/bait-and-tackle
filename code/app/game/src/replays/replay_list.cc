@@ -19,7 +19,9 @@ namespace wh::game {
 
 namespace {
 
+// WA's recordings, and Bait & Tackle matches' own.
 constexpr std::string_view EXTENSION = ".wagame";
+constexpr std::string_view BT_EXTENSION = ".btgame";
 // "2026-07-03 22.34.53", a digit at each 0.
 constexpr std::string_view STAMP = "0000-00-00 00.00.00";
 // Up to the minutes, with the time's '.' as ':'.
@@ -27,7 +29,8 @@ constexpr std::size_t DATE_LENGTH = 16;
 constexpr std::size_t HOUR_MARK = 13;
 
 bool is_recording(const std::filesystem::path& file) {
-    return ids::equal_ignoring_case(utils::utf8_text(file.extension()), EXTENSION);
+    const std::string extension = utils::utf8_text(file.extension());
+    return ids::equal_ignoring_case(extension, EXTENSION) || ids::equal_ignoring_case(extension, BT_EXTENSION);
 }
 
 bool starts_with_stamp(std::string_view name) {

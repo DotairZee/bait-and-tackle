@@ -29,6 +29,7 @@ add_executable(wh-app-game-tests
     replays/replay_list_tests.cc
     replays/replay_map_tests.cc
     resources/art_files_tests.cc
+    resources/bt_files_tests.cc
     resources/art_pictures_tests.cc
     resources/match_language_tests.cc
     resources/match_resources_tests.cc
@@ -64,9 +65,12 @@ target_include_directories(wh-app-game-tests
 target_link_libraries(wh-app-game-tests
     PRIVATE wh-app-game wh-app-sound wh-match-engine wh-match-setup wh-protocol wh-renderer wh-renderer-cpu
             wh-renderer-gpu wh-renderer-match-view wh-assets wh-filesystem wh-ids wh-zlib wh-test-support spdlog::spdlog)
-# The recordings the repository holds, which play on a game folder the tests write.
+# The recordings the repository holds, which play on a game folder the tests write,
+# and the app's own files as the build copies them beside the program
+# (art\bt.dir).
 target_compile_definitions(wh-app-game-tests
-    PRIVATE WH_PROTOCOL_DATASET_DIR="${PROJECT_SOURCE_DIR}/tests/protocol/dataset")
+    PRIVATE WH_PROTOCOL_DATASET_DIR="${PROJECT_SOURCE_DIR}/tests/protocol/dataset"
+            WH_APP_FILES_DIR="${PROJECT_SOURCE_DIR}/code/app/core")
 wh_warnings(wh-app-game-tests)
 wh_source_groups(wh-app-game-tests)
 catch_discover_tests(wh-app-game-tests TEST_PREFIX "app-game: " DISCOVERY_MODE PRE_TEST)

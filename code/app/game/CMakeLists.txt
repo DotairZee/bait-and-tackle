@@ -99,6 +99,8 @@ add_library(wh-app-game STATIC
     src/resources/art_files.hh
     src/resources/art_pictures.cc
     src/resources/art_pictures.hh
+    src/resources/bt_files.cc
+    src/resources/bt_files.hh
     src/resources/bt_names.cc
     src/resources/bt_names.hh
     src/resources/match_language.cc

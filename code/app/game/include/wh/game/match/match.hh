@@ -19,6 +19,7 @@
 #include <wh/match_setup/mission_request.hh>
 #include <wh/renderer/gpu/layers.hh>
 #include <wh/renderer/palette/palette.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <cstddef>
 #include <cstdint>
@@ -87,6 +88,9 @@ struct LocalChoices {
     // own seed instead (LibraryMap::seed).
     std::uint32_t rolling_seed = 0;
     LocalScreen screen = LocalScreen::MATCH_SETUP;
+    // Whether it is a Bait & Tackle match, with its own weapons besides WA's
+    // (sim::setup::apply_bt_choice); off, it is WA's match.
+    sim::setup::BtChoice bt{};
 };
 
 // The choices an offline match's next round starts on: `played`'s, with

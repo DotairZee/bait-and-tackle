@@ -85,12 +85,14 @@ std::expected<SavedRecording, std::string> RoundLog::save(const filesystem::Game
 
     // The first round's name has no round in it until a second is played;
     // the later ones count from 2.
+    // A Bait & Tackle match's recording takes its own extension.
     const auto names = participants();
-    SavedRecording saved{
-        .name = recording_name(round_.started, round_.kind, names, round_.before == 0 ? 0 : round_.before + 1),
-        .first_round_name = {}};
+    const std::string_view extension = round_.request.bt.on ? BT_EXTENSION : WA_EXTENSION;
+    SavedRecording saved{.name = recording_name(round_.started, round_.kind, names,
+                                                round_.before == 0 ? 0 : round_.before + 1, extension),
+                         .first_round_name = {}};
     if (round_.before == 0) {
-        saved.first_round_name = recording_name(round_.started, round_.kind, names, 1);
+        saved.first_round_name = recording_name(round_.started, round_.kind, names, 1, extension);
     }
 
     const std::optional<std::string> narrow = filesystem::narrow_file_name(saved.name);

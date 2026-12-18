@@ -7,6 +7,7 @@
 #include <match/frame_slew.hh>
 #include <match/match_sound_load.hh>
 #include <match/sound_hooks.hh>
+#include <resources/bt_files.hh>
 #include <resources/match_resources.hh>
 #include <rounds/online_play.hh>
 #include <rounds/round_log.hh>
@@ -148,8 +149,9 @@ std::span<const std::uint8_t> name_bytes(const wagame::CountedString<MAX>& name)
 }
 
 // The sound of the match `request` set up with `settings`, from the game's
-// files in `folder`, its loading told to `steps`: the total of the steps
-// WA.exe's loading screen counts first, the sound once it is loaded.
+// files in `folder` (and a Bait & Tackle match's from bt.dir), its loading
+// told to `steps`: the total of the steps WA.exe's loading screen counts
+// first, the sound once it is loaded.
 std::shared_ptr<sound::MatchSound> sound_loaded(const sim::setup::MatchRequest& request,
                                                 const sim::SettingsBlock& settings,
                                                 const filesystem::GameFolder& folder, const MatchLoadSteps& steps) {
@@ -157,7 +159,8 @@ std::shared_ptr<sound::MatchSound> sound_loaded(const sim::setup::MatchRequest& 
         steps.set_up(match_engine::LoadProgress::total_steps(true, settings.team_count));
     }
 
-    auto sound = load_match_sound(request, folder, steps.step);
+    const std::optional<assets::DirArchive> bt = request.bt.on ? open_bt_files() : std::nullopt;
+    auto sound = load_match_sound(request, folder, steps.step, bt ? &*bt : nullptr);
     if (sound && steps.heard) {
         steps.heard(sound);
     }
@@ -238,6 +241,7 @@ match_setup::LiveChoices live_choices(const LocalChoices& local) {
     choices.builtin_scheme = static_cast<std::int8_t>(local.scheme.builtin());
     choices.teams = local.teams.live_teams();
     choices.rolling_seed = local.rolling_seed;
+    choices.bt = local.bt;
     if (const auto* library = std::get_if<LibraryMap>(&local.map)) {
         choices.named_map = library->name;
         choices.rolling_seed = library->seed;
@@ -1093,6 +1097,7 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
         next.map = request->request.map;
         next.rolling_seed = request->request.rolling_seed;
         next.logic_version = request->request.logic_version;
+        next.bt = request->request.bt;
         request->request = std::move(next);
     }
 
@@ -1326,8 +1331,10 @@ std::expected<void, std::string> Match::load_art(std::int32_t width, const asset
         return std::unexpected("a match's art is loaded once, before it is shown");
     }
 
+    // A Bait & Tackle match draws its own weapons from bt.dir.
+    const std::optional<assets::DirArchive> bt = playing.engine.match().setup.bt.on ? open_bt_files() : std::nullopt;
     auto resources = MatchResources::load(playing.folder, assets::BASE_LANGUAGE, std::move(playing.land_dat),
-                                          playing.settings, width, step);
+                                          playing.settings, width, step, bt ? &*bt : nullptr);
     if (!resources) {
         return std::unexpected(std::move(resources.error()));
     }
