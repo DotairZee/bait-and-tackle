@@ -7,6 +7,9 @@
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/settings_block.hh>
 
+#include <cstdint>
+#include <vector>
+
 namespace wh::sim {
 
 // With fewer spawn keys than worms, the players place the worms by hand, unless
@@ -19,6 +22,13 @@ namespace wh::sim {
 // The keys are then thinned to one per worm: by turns the last, the first and
 // three drawn by weight, each leaving the list, until a draw finds none. Both
 // loops count the same turns.
+//
+// In a Bait & Tackle match, after the placed objects and before the thinning,
+// the setup's Sentry Guns on land each take a key drawn by weight, while more
+// keys than worms are left; the keys they took are returned, for the guns to
+// be set down once the match can deliver messages.
+[[nodiscard]] std::vector<std::int32_t> seed_spawns(MatchState& match, const SettingsBlock& settings,
+                                                    std::int32_t sentry_guns);
 void seed_spawns(MatchState& match, const SettingsBlock& settings);
 
 }  // namespace wh::sim

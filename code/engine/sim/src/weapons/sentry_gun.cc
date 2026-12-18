@@ -8,6 +8,7 @@
 #include <teams/team_records.hh>
 #include <weapons/projectile.hh>
 #include <weapons/projectile_sound.hh>
+#include <weapons/weapon_settings.hh>
 #include <world/entities.hh>
 #include <world/explosions.hh>
 #include <world/line.hh>
@@ -27,6 +28,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
+#include <variant>
 
 namespace wh::sim {
 
@@ -47,6 +50,8 @@ constexpr std::array MOVING_STATES{WormState::WALKING,        WormState::NINJA_R
 std::int32_t turn_number(const MatchState& match) {
     return match.objects.get<Manager>(match.objects.root()).turn.turn_number;
 }
+
+void set_mode(ProjectileBlock& block, SentryMode mode) { block.homing_speed_y = std::to_underlying(mode); }
 
 ObjectId target_of(const ProjectileBlock& block) { return ObjectId{static_cast<std::uint32_t>(block.homing_speed_x)}; }
 
@@ -161,39 +166,65 @@ ObjectId bullet_hits(const MatchState& match, Muzzle muzzle, Fixed dx, Fixed dy)
     return hit;
 }
 
-// One bullet at its target, strayed by up to its error either way.
-void fire_bullet(Projectile& projectile, ObjectId target, MatchDelivery& delivery) {
-    MatchState& match = delivery.context();
+// Its gun turns toward its target by up to its turn a frame. What is left of
+// the turn after it, in sine-table units either way.
+std::int32_t turn_gun(Projectile& projectile, ObjectId target, const MatchState& match) {
     const Muzzle muzzle = muzzle_of(projectile);
     const EntityBlock& aim = entity_of(match, target)->block;
-    Fixed dx = Fixed::from_int(math::wrapping_sub(aim.x.whole(), muzzle.x));
-    Fixed dy = Fixed::from_int(math::wrapping_sub(aim.y.whole(), muzzle.y));
-    static_cast<void>(math::normalize(dx, dy, match.settings.logic_version));
+    const math::Angle wanted = math::atan2(Fixed::from_int(math::wrapping_sub(aim.y.whole(), muzzle.y)),
+                                           Fixed::from_int(math::wrapping_sub(aim.x.whole(), muzzle.x)));
+    ProjectileBlock& block = projectile.block;
+    std::int32_t off = (std::int32_t{wanted.units} - block.heading) & 0xFFFF;
+    if (off >= 0x8000) {
+        off -= 0x10000;
+    }
 
+    const std::int32_t step = std::clamp(off, -SENTRY_TURN, SENTRY_TURN);
+    block.heading = (block.heading + step) & 0xFFFF;
+    return off - step;
+}
+
+// One bullet along its gun, strayed by up to its error either way.
+void fire_bullet(Projectile& projectile, MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    const Muzzle muzzle = muzzle_of(projectile);
     const auto roll = static_cast<std::int32_t>(draw_match_random(match) & 0xFFFFU);
-    const std::int32_t units = (2 * SENTRY_ERROR * (roll - 0x8000)) / 0x10000;
-    const math::Angle turn{static_cast<std::uint16_t>(units)};
-    const std::int32_t cosine = math::cosine(turn).raw();
-    const std::int32_t sine = math::sine(turn).raw();
-    const auto rotate = [](std::int32_t a, std::int32_t b) {
-        return static_cast<std::int32_t>((std::int64_t{a} * b) >> 16);
-    };
-    const Fixed path_x = Fixed::from_raw(rotate(dx.raw(), cosine) - rotate(dy.raw(), sine));
-    const Fixed path_y = Fixed::from_raw(rotate(dx.raw(), sine) + rotate(dy.raw(), cosine));
+    const std::int32_t stray = (2 * SENTRY_ERROR * (roll - 0x8000)) / 0x10000;
+    const math::Angle path{static_cast<std::uint16_t>((projectile.block.heading + stray) & 0xFFFF)};
+    const Fixed path_x = math::cosine(path);
+    const Fixed path_y = math::sine(path);
 
     const ObjectId hit = bullet_hits(match, muzzle, path_x, path_y);
     if (hit == NO_OBJECT) {
         return;
     }
 
+    const auto push = [](Fixed along) {
+        return static_cast<std::int32_t>((std::int64_t{along.raw()} * SENTRY_PUSH) >> 16);
+    };
     send_to(delivery, hit,
             Push{.kind = PushKind::GUNFIRE,
                  .x = Fixed::from_int(muzzle.x),
                  .y = Fixed::from_int(muzzle.y),
-                 .dx = rotate(path_x.raw(), SENTRY_PUSH),
-                 .dy = rotate(path_y.raw(), SENTRY_PUSH),
+                 .dx = push(path_x),
+                 .dy = push(path_y),
                  .damage = SENTRY_BULLET_DAMAGE,
                  .team = projectile.block.dig_time});
+}
+
+// A team has one gun at a time: setting down another takes down the rest.
+void take_down_others(const Projectile& projectile, std::int32_t team, MatchState& match) {
+    const SlotList& entities = match.world.entities;
+    for (std::size_t index = 0; index < entities.size(); ++index) {
+        auto* const node = match.objects.find(entities[index]);
+        auto* const other = std::get_if<Projectile>(&node->kind);
+        if (other == nullptr || other == &projectile || other->block.shot.flight != Flight::SENTRY_ARMED ||
+            other->block.dig_time != team) {
+            continue;
+        }
+
+        set_mode(other->block, SentryMode::TAKEN_DOWN);
+    }
 }
 
 // It stands on the land below it; with none there it falls.
@@ -223,11 +254,15 @@ void break_down(Projectile& projectile) {
 
 }  // namespace
 
+SentryMode sentry_mode(const ProjectileBlock& block) { return static_cast<SentryMode>(block.homing_speed_y); }
+
 void arm_sentry_gun(Projectile& projectile, MatchDelivery& delivery) {
     ProjectileBlock& block = projectile.block;
     block.shot.flight = Flight::SENTRY_ARMED;
     block.dig_time = block.launch.team;
-    block.heading = math::wrapping_sub(turn_number(delivery.context()), 1);
+    block.heading = block.launch.speed_x.raw() < 0 ? std::int32_t{math::HALF_TURN.units} : 0;
+    block.jump_sound_frame = math::wrapping_sub(turn_number(delivery.context()), 1);
+    set_mode(block, SentryMode::GUARDING);
     block.fuse_left_ms = SENTRY_HEALTH;
     block.dig_frames = 0;
     block.surfaced = 0;
@@ -235,6 +270,7 @@ void arm_sentry_gun(Projectile& projectile, MatchDelivery& delivery) {
     stop_flight_sound(delivery);
 
     if (block.launch.team != 0) {
+        take_down_others(projectile, block.launch.team, delivery.context());
         send_manager(delivery, ProjectileGone{.team = block.launch.team});
         // Its team heard it was gone; its blast is its own.
         block.launch.team = 0;
@@ -255,12 +291,34 @@ void sentry_gun_struck(Projectile& projectile, const Message& message) {
     break_down(projectile);
 }
 
+void switch_off_sentry_gun(Projectile& projectile) {
+    if (sentry_mode(projectile.block) == SentryMode::GUARDING) {
+        set_mode(projectile.block, SentryMode::SWITCHED_OFF);
+        projectile.entity.block.settle_hold = 0;
+    }
+}
+
+void swallow_sentry_gun(Projectile& projectile) { set_mode(projectile.block, SentryMode::TAKEN_DOWN); }
+
+void set_down_sentry_gun(MatchDelivery& delivery, ObjectId launcher, Fixed x, Fixed y) {
+    const WeaponDef& gun = delivery.context().setup.bt.weapons[ids::bt_weapon_index(Weapon::SENTRY_GUN)];
+    LaunchParams launch{};
+    launch.x = x;
+    launch.y = y;
+    drop_projectile(delivery, launcher, weapon_settings<LaunchSettings>(gun).shots, launch);
+}
+
 bool sentry_gun_frame(Projectile& projectile, MatchDelivery& delivery) {
     const MatchState& match = delivery.context();
     ProjectileBlock& block = projectile.block;
     EntityBlock& entity = projectile.entity.block;
-    if (entity.drowned != 0) {
+    if (entity.drowned != 0 || sentry_mode(block) == SentryMode::TAKEN_DOWN) {
         return false;
+    }
+
+    // Switched off, it lies where the pull or its fall leaves it.
+    if (sentry_mode(block) == SentryMode::SWITCHED_OFF) {
+        return true;
     }
 
     if (standing(match, entity)) {
@@ -274,7 +332,7 @@ bool sentry_gun_frame(Projectile& projectile, MatchDelivery& delivery) {
 
     // One burst a turn.
     const std::int32_t turn = turn_number(match);
-    if (block.heading == turn) {
+    if (block.jump_sound_frame == turn) {
         return true;
     }
 
@@ -297,15 +355,20 @@ bool sentry_gun_frame(Projectile& projectile, MatchDelivery& delivery) {
         return true;
     }
 
+    const std::int32_t off = turn_gun(projectile, target, match);
     if (block.dig_frames > 0) {
         --block.dig_frames;
         return true;
     }
 
-    fire_bullet(projectile, target, delivery);
+    if (off < -SENTRY_AIMED || off > SENTRY_AIMED) {
+        return true;
+    }
+
+    fire_bullet(projectile, delivery);
     block.dig_frames = 1;
     if (--block.surfaced == 0) {
-        block.heading = turn;
+        block.jump_sound_frame = turn;
         set_target(block, NO_OBJECT);
     }
 

@@ -5,11 +5,17 @@
 #include <manager/event_listener_construct.hh>
 #include <manager/manager_construct.hh>
 #include <match/handlers.hh>
+#include <match/registry.hh>
 #include <objects/placed_objects.hh>
 #include <teams/team_construct.hh>
+#include <weapons/sentry_gun.hh>
 #include <world/landscape_entity_construct.hh>
 
+#include <wh/math/fixed.hh>
+
 #include <cassert>
+#include <cstdint>
+#include <vector>
 
 namespace wh::sim::setup {
 
@@ -49,7 +55,17 @@ std::expected<void, SetupStop> construct_objects(BuiltMatch& built) {
     const ObjectId manager = construct_manager_base(match, settings);
     construct_landscape_entity(match, manager);
     construct_projectile_listener(match, manager);
-    seed_spawns(match, settings);
+    const std::vector<std::int32_t> sentry_keys =
+        seed_spawns(match, settings, match.setup.bt.on ? match.setup.bt.sentry_guns_on_land : 0);
+    if (!sentry_keys.empty()) {
+        const ObjectId launcher = find_registered(match.objects, 0, RegistryKind::LAUNCHER);
+        stage.call(manager, [&](auto&, MatchDelivery& delivery) {
+            for (const std::int32_t key : sentry_keys) {
+                set_down_sentry_gun(delivery, launcher, math::Fixed::from_int(key >> 16),
+                                    math::Fixed::from_int(key & 0xFFFF));
+            }
+        });
+    }
 
     if (auto teams = construct_teams(stage, manager, settings); !teams) {
         return teams;

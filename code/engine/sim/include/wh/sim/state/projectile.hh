@@ -70,10 +70,12 @@ enum class Flight : std::int32_t {
     // Dynamite is, which falls as a ballistic shot and stands guard where it
     // comes to rest (SENTRY_ARMED).
     SENTRY = 11,
-    // The gun standing guard. It keeps its team in its block's dig_time, the
-    // turn it last fired its burst in in heading, its health in fuse_left_ms,
-    // the frames to its next bullet in dig_frames, the bullets left of its
-    // burst in surfaced, and its target's object in homing_speed_x.
+    // The gun standing guard. It keeps its team in its block's dig_time, its
+    // gun's angle in heading, the turn it last fired its burst in in
+    // jump_sound_frame, its health in fuse_left_ms, the frames to its next
+    // bullet in dig_frames, the bullets left of its burst in surfaced, its
+    // target's object in homing_speed_x and what it is doing in
+    // homing_speed_y (SentryMode).
     SENTRY_ARMED = 12,
 };
 

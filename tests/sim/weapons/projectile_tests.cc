@@ -3221,7 +3221,7 @@ std::int32_t hits_on(Range& range, std::uint32_t team) { return range.worm(team,
 // The worms' own frames, which let each be struck again, are not run, so
 // that is done here.
 void run_burst(Range& range, ObjectId id) {
-    for (std::int32_t frame = 0; frame < 50 && range.block(id).heading != turn_number(range); ++frame) {
+    for (std::int32_t frame = 0; frame < 150 && range.block(id).jump_sound_frame != turn_number(range); ++frame) {
         range.worm(1, 1).block.struck_this_frame = 0;
         range.worm(2, 1).block.struck_this_frame = 0;
         range.frame(id);
@@ -3252,7 +3252,7 @@ TEST_CASE("a sentry gun falls as dynamite does and stands guard where it rests",
     CHECK(range.block(id).shot.flight == Flight::SENTRY_ARMED);
     CHECK(range.block(id).dig_time == 1);
     CHECK(range.block(id).fuse_left_ms == SENTRY_HEALTH);
-    CHECK(range.block(id).heading == 3);
+    CHECK(range.block(id).jump_sound_frame == 3);
     CHECK(range.block(id).launch.team == 0);
     CHECK(range.team(1).block.busy == 0);
 
@@ -3318,7 +3318,7 @@ TEST_CASE("a sentry gun fires a burst a turn at the nearest enemy worm it sees m
     CHECK(range.block(id).dig_frames == SENTRY_LOCK_FRAMES);
     CHECK(range.block(id).surfaced == SENTRY_BURST);
     run_burst(range, id);
-    CHECK(range.block(id).heading == 1);
+    CHECK(range.block(id).jump_sound_frame == 1);
     CHECK(hits_on(range, 2) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);
     CHECK(hits_on(range, 1) == 0);
     range.frame(id);
@@ -3408,7 +3408,7 @@ TEST_CASE("a sentry gun's bullets hit the first worm in their way", "[projectile
     const ObjectId far_gun = stand_gun(far);
     far.place_worm(2, 1, 30 + SENTRY_RANGE - 10, 34).speed_x = px(1);
     run_burst(far, far_gun);
-    CHECK(far.block(far_gun).heading == 1);
+    CHECK(far.block(far_gun).jump_sound_frame == 1);
     CHECK(hits_on(far, 2) < SENTRY_BURST * SENTRY_BULLET_DAMAGE);
 }
 
@@ -3437,4 +3437,111 @@ TEST_CASE("explosions and blows wear a sentry gun down until it blows up", "[pro
     const ObjectId flying = thrown.fire(weapon_of(sentry_shot()), launch_at(30, 40));
     thrown.send(flying, MessageId::PUSH, payload_of({std::to_underlying(PushKind::GUNFIRE), 0, 0, 0, 0, 20, 0}));
     CHECK(thrown.block(flying).fuse_left_ms == 10000);
+}
+
+TEST_CASE("a sentry gun turns its gun at 90 degrees a second before it fires", "[projectile][bt weapons]") {
+    // Set down by a worm facing left, its gun points left.
+    Range range;
+    turn_number(range) = 1;
+    range.state.data.frame.water_level = 1000;
+    range.solid(0, 44, 63, 63);
+    LaunchParams launch = launch_at(30, 40);
+    launch.speed_x = -px(1);
+    const ObjectId id = range.fire(weapon_of(sentry_shot()), launch);
+    EntityBlock& entity = range.projectile(id).entity.block;
+    entity.speed_x = {};
+    entity.speed_y = {};
+    range.frame(id);
+    REQUIRE(range.block(id).heading == 0x8000);
+
+    // An enemy to its right: half a turn takes two seconds, so no bullet
+    // flies in the first second, though it locked on long before.
+    range.place_worm(2, 1, 70, 34).speed_x = px(1);
+    for (std::int32_t frame = 0; frame < 50; ++frame) {
+        range.frame(id);
+    }
+    CHECK(hits_on(range, 2) == 0);
+    CHECK(range.block(id).heading == 0x8000 - (50 - 1) * SENTRY_TURN);
+
+    // Then it fires its burst, pointing at the worm.
+    run_burst(range, id);
+    CHECK(hits_on(range, 2) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);
+    CHECK(range.block(id).heading <= SENTRY_AIMED);
+
+    // It turns the short way: up and to the right is a turn the other way
+    // from a gun pointing left.
+    Range up;
+    turn_number(up) = 1;
+    up.state.data.frame.water_level = 1000;
+    up.solid(0, 44, 63, 63);
+    const ObjectId left = up.fire(weapon_of(sentry_shot()), launch);
+    up.projectile(left).entity.block.speed_x = {};
+    up.projectile(left).entity.block.speed_y = {};
+    up.frame(left);
+    up.place_worm(2, 1, 100, 0).speed_x = px(1);
+    up.frame(left);
+    up.frame(left);
+    CHECK(up.block(left).heading == 0x8000 + SENTRY_TURN);
+    // Still turning when its lock-on time is up, it holds its fire.
+    for (std::int32_t frame = 0; frame < SENTRY_LOCK_FRAMES + 5; ++frame) {
+        up.frame(left);
+    }
+    CHECK(up.block(left).surfaced == SENTRY_BURST);
+    CHECK(hits_on(up, 2) == 0);
+}
+
+TEST_CASE("a team has one sentry gun at a time", "[projectile][bt weapons]") {
+    Range range;
+    turn_number(range) = 1;
+    const ObjectId first = stand_gun(range, 1);
+    const ObjectId theirs = stand_gun(range, 2);
+    const ObjectId lone = stand_gun(range, 0);
+    // A shot still on its way is no gun yet.
+    const ObjectId flying = range.fire(weapon_of(sentry_shot()), launch_at(10, 10));
+    const ObjectId second = stand_gun(range, 1);
+    CHECK(sentry_mode(range.block(first)) == SentryMode::TAKEN_DOWN);
+    CHECK(sentry_mode(range.block(theirs)) == SentryMode::GUARDING);
+    CHECK(sentry_mode(range.block(lone)) == SentryMode::GUARDING);
+    CHECK(range.block(flying).shot.flight == Flight::SENTRY);
+    CHECK(sentry_mode(range.block(second)) == SentryMode::GUARDING);
+
+    // The first goes at its next frame, without a blast.
+    range.frame(first);
+    CHECK(range.gone(first));
+    CHECK(range.block(second).fuse_left_ms == SENTRY_HEALTH);
+
+    // Guns set down by no team are never taken down.
+    const ObjectId other_lone = stand_gun(range, 0);
+    CHECK(sentry_mode(range.block(lone)) == SentryMode::GUARDING);
+    CHECK(sentry_mode(range.block(other_lone)) == SentryMode::GUARDING);
+}
+
+TEST_CASE("a black hole switches off the sentry guns it reaches and swallows them", "[projectile][bt weapons]") {
+    Range range;
+    turn_number(range) = 1;
+    const ObjectId gun = stand_gun(range, 1);
+    const ObjectId hole = open_hole(range, 30 + BLACK_HOLE_REACH - 5, 40, 2);
+    range.frame(hole);
+    CHECK(sentry_mode(range.block(gun)) == SentryMode::SWITCHED_OFF);
+    CHECK(range.projectile(gun).entity.block.settle_hold == 0);
+
+    // Switched off, it fires at nobody, and stays switched off.
+    range.place_worm(2, 1, 70, 34).speed_x = px(1);
+    run_burst(range, gun);
+    CHECK(hits_on(range, 2) == 0);
+    CHECK(target_of_gun(range, gun) == NO_OBJECT);
+    range.frame(hole);
+    CHECK(sentry_mode(range.block(gun)) == SentryMode::SWITCHED_OFF);
+
+    // At the middle it is swallowed: gone at its next frame, without a blast.
+    Range middle;
+    turn_number(middle) = 1;
+    const ObjectId close = stand_gun(middle, 1);
+    const ObjectId eater = open_hole(middle, 30 + BLACK_HOLE_SWALLOW - 2, 40, 2);
+    middle.frame(eater);
+    CHECK(sentry_mode(middle.block(close)) == SentryMode::TAKEN_DOWN);
+    switch_off_sentry_gun(middle.projectile(close));
+    CHECK(sentry_mode(middle.block(close)) == SentryMode::TAKEN_DOWN);
+    middle.frame(close);
+    CHECK(middle.gone(close));
 }

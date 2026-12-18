@@ -10,7 +10,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <optional>
+#include <vector>
 
 namespace wh::sim {
 
@@ -102,14 +104,15 @@ void place_object(MatchState& match, const SettingsBlock& settings, ObjectId own
 
 }  // namespace
 
-void seed_spawns(MatchState& match, const SettingsBlock& settings) {
+std::vector<std::int32_t> seed_spawns(MatchState& match, const SettingsBlock& settings, std::int32_t sentry_guns) {
+    std::vector<std::int32_t> sentry_keys;
     const std::int32_t worms = worm_total(settings);
     if (key_count(match) < worms) {
         if (match.setup.worm_placement >= PlacementRule::SPAWN_KEYS) {
             match.setup.worm_placement = PlacementRule::BY_HAND;
         }
 
-        return;
+        return sentry_keys;
     }
 
     const ObjectId owner = find_registered(match.objects, 0, RegistryKind::LAUNCHER);
@@ -126,15 +129,31 @@ void seed_spawns(MatchState& match, const SettingsBlock& settings) {
         ++turn;
     }
 
+    while (std::ssize(sentry_keys) < sentry_guns && key_count(match) > worms) {
+        const std::optional<std::int32_t> key = drawn_key(match);
+        if (!key) {
+            break;
+        }
+
+        remove_spawn_key(match.spawn_keys, *key);
+        sentry_keys.push_back(*key);
+    }
+
     // The thinning carries on with the objects' turn.
     for (; key_count(match) > worms; ++turn) {
         const std::optional<std::int32_t> key = key_to_drop(match, turn);
         if (!key) {
-            return;
+            break;
         }
 
         remove_spawn_key(match.spawn_keys, *key);
     }
+
+    return sentry_keys;
+}
+
+void seed_spawns(MatchState& match, const SettingsBlock& settings) {
+    static_cast<void>(seed_spawns(match, settings, 0));
 }
 
 }  // namespace wh::sim

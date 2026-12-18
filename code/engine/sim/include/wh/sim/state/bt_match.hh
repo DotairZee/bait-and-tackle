@@ -35,6 +35,9 @@ struct BtSetup {
     // The definitions of kinds 71 on, by bt_weapon_index().
     std::array<WeaponDef, BT_WEAPON_COUNT> weapons{};
     std::array<BtWeaponRow, BT_WEAPON_COUNT> rows{};
+    // Sentry Guns set down on the land at the start, by no team (Worms 3's
+    // "sentry guns on land"), each at a spawn point as the scheme's mines are.
+    std::int32_t sentry_guns_on_land = 0;
 
     friend bool operator==(const BtSetup&, const BtSetup&) = default;
 };

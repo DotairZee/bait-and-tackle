@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <tuple>
 #include <utility>
@@ -207,4 +208,32 @@ TEST_CASE("the thinning stops when a draw finds no key", "[placed_objects]") {
     built.state.spawn_keys = keys(12, 0x10000);
     seed_spawns(built.state, built.settings);
     CHECK(built.state.spawn_keys.entries.size() == 10);
+}
+
+TEST_CASE("Sentry Guns on land take drawn keys after the placed objects, one per worm at least left",
+          "[placed_objects][bt weapons]") {
+    setup::BuiltMatch built = eight_worms();
+    add_launcher(built);
+    built.state.spawn_keys = keys(12);
+    const SpawnKeys all = keys(12);
+    const std::vector<std::int32_t> taken = seed_spawns(built.state, built.settings, 2);
+    REQUIRE(taken.size() == 2);
+    for (const std::int32_t key : taken) {
+        CHECK(std::ranges::contains(all.entries, key, &SpawnKey::key));
+        CHECK_FALSE(std::ranges::contains(built.state.spawn_keys.entries, key, &SpawnKey::key));
+    }
+    CHECK(built.state.spawn_keys.entries.size() == 8);
+
+    // No more than leaves a key for each worm.
+    setup::BuiltMatch many = eight_worms();
+    many.state.spawn_keys = keys(12);
+    CHECK(seed_spawns(many.state, many.settings, 9).size() == 4);
+
+    // None when a draw finds no key, or with fewer keys than worms.
+    setup::BuiltMatch none = eight_worms();
+    none.state.spawn_keys = keys(12, 0x10000);
+    CHECK(seed_spawns(none.state, none.settings, 2).empty());
+    setup::BuiltMatch few = eight_worms();
+    few.state.spawn_keys = keys(7);
+    CHECK(seed_spawns(few.state, few.settings, 2).empty());
 }

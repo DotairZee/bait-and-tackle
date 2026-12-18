@@ -10,6 +10,7 @@
 #include <objects/mine.hh>
 #include <objects/oil_drum.hh>
 #include <weapons/projectile_sound.hh>
+#include <weapons/sentry_gun.hh>
 #include <world/entities.hh>
 #include <world/explosions.hh>
 #include <worms/worm.hh>
@@ -43,7 +44,9 @@ enum class Pulled : std::uint8_t {
     OIL_DRUM,
     CRATE,
     GRAVESTONE,
-    FIRE
+    FIRE,
+    // A standing Sentry Gun: the vortex switches it off and pulls it in.
+    SENTRY_GUN
 };
 
 struct Caught {
@@ -74,6 +77,15 @@ std::optional<Pulled> pulled_kind(const MatchState& match, ObjectId id) {
         return Pulled::CRATE;
     case KindTag::GRAVESTONE:
         return Pulled::GRAVESTONE;
+    case KindTag::PROJECTILE: {
+        const auto* const node = match.objects.find(id);
+        const auto* const gun = node == nullptr ? nullptr : std::get_if<Projectile>(&node->kind);
+        if (gun != nullptr && gun->block.shot.flight == Flight::SENTRY_ARMED) {
+            return Pulled::SENTRY_GUN;
+        }
+
+        return std::nullopt;
+    }
     default:
         return std::nullopt;
     }
@@ -109,6 +121,8 @@ void swallow(const Caught& caught, MatchDelivery& delivery) {
             remove_crate(own, own.self());
         } else if constexpr (std::is_same_v<Object, Gravestone>) {
             swallow_gravestone(own, own.self());
+        } else if constexpr (std::is_same_v<Object, Projectile>) {
+            swallow_sentry_gun(object);
         }
     });
 }
@@ -142,6 +156,10 @@ void tug(const Projectile& projectile, const Caught& caught, MatchDelivery& deli
     }
 
     delivery.call(caught.id, [](auto& object, MatchDelivery&) {
+        if constexpr (std::is_same_v<std::remove_cvref_t<decltype(object)>, Projectile>) {
+            switch_off_sentry_gun(object);
+        }
+
         if constexpr (Entity<std::remove_cvref_t<decltype(object)>>) {
             object.entity.block.settle_hold = std::max(object.entity.block.settle_hold, 0);
         }

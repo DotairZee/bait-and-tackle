@@ -12,7 +12,9 @@
 #include <wh/sim/setup/finalize.hh>
 #include <wh/sim/setup/match_objects.hh>
 #include <wh/sim/setup/match_world.hh>
+#include <wh/sim/setup/weapon_table.hh>
 #include <wh/sim/state/match_setup.hh>
+#include <wh/sim/state/projectile.hh>
 
 #include <support/dataset_files.hh>
 #include <support/datasets.hh>
@@ -227,5 +229,25 @@ TEST_CASE("a map without a border gets its decor, one with a border none", "[set
         const auto decor = std::ranges::count_if(
             built.state.objects, [](const auto& node) { return std::holds_alternative<Decor>(node.kind); });
         CHECK((decor > 0) == !border);
+    }
+}
+
+TEST_CASE("a Bait & Tackle match sets its Sentry Guns on land down by no team", "[setup][bt weapons]") {
+    for (const bool bt : {true, false}) {
+        setup::BuiltMatch built = wh::testing::synthetic_before_tree({});
+        built.state.setup.bt.on = bt;
+        built.state.setup.bt.sentry_guns_on_land = 2;
+        REQUIRE(setup::build_weapon_table(built.settings, built.state).has_value());
+        REQUIRE(setup::construct_objects(built).has_value());
+        std::int32_t guns = 0;
+        for (const auto& node : built.state.objects) {
+            const auto* const gun = std::get_if<Projectile>(&node.kind);
+            if (gun != nullptr && gun->block.shot.flight == Flight::SENTRY) {
+                CHECK(gun->block.launch.team == 0);
+                ++guns;
+            }
+        }
+
+        CHECK(guns == (bt ? 2 : 0));
     }
 }
