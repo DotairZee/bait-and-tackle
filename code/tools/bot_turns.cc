@@ -8,6 +8,7 @@
 // written as one line of JSON beside what the player did:
 //
 //   wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] [--difficulty LEVEL]
+//                [--deadline-ms N]
 //                OUT-DIR FILE.WAgame|DIRECTORY...
 //
 // OUT-DIR/NAME.jsonl gets a line for each turn: the turn's number (counted
@@ -18,8 +19,11 @@
 // rehearsed frames a turn's thought takes, in thousands: 250 (the app's
 // budget) by default. With --rope the bot tries rope turns built a move at
 // a time too (wh::bot::ThinkOptions::rope). --difficulty is easy, medium
-// (the default) or hard (wh::bot::Difficulty). The game's folder is
-// --game-dir's, else the current folder.
+// (the default) or hard (wh::bot::Difficulty). --deadline-ms stops each
+// thought after that many milliseconds of the clock on the wall, as the
+// app's player stops it when its turn's keys are due, and paces the plan as
+// the app's does; each line then also says how long the thought took. The
+// game's folder is --game-dir's, else the current folder.
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
@@ -39,7 +43,10 @@
 #include <wh/sim/match.hh>
 
 #include <algorithm>
+#include <atomic>
 #include <charconv>
+#include <chrono>  // NOLINT: --deadline-ms times a thought by the clock on the wall
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -48,12 +55,15 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <mutex>
 #include <optional>
 #include <print>
 #include <span>
+#include <stop_token>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>  // NOLINT: --deadline-ms stops a thought from a timer of its own
 #include <utility>
 #include <vector>
 
@@ -154,12 +164,13 @@ private:
 class TurnThinker {
 public:
     TurnThinker(std::ofstream& out, std::int64_t think_frames, std::size_t most_turns, bool rope,
-                wh::bot::Difficulty difficulty)
+                wh::bot::Difficulty difficulty, std::int64_t deadline_ms)
         : out_(out)
         , think_frames_(think_frames)
         , most_turns_(most_turns)
         , rope_(rope)
-        , difficulty_(difficulty) {}
+        , difficulty_(difficulty)
+        , deadline_ms_(deadline_ms) {}
 
     void after_step(const wh::sim::MatchState& state, const Players& players) {
         ++step_;
@@ -196,12 +207,55 @@ private:
                                      .now_ms = step_ * wh::bot::FRAME_MS,
                                      .timing = {},
                                      .online = state.setup.network};
-        const wh::bot::Thought thought =
-            wh::bot::think(moment, turn_, {.most_frames = think_frames_, .rope = rope_, .difficulty = difficulty_});
+        std::atomic<bool> stop = false;
+        std::mutex lock;
+        std::condition_variable_any woken;
+        const auto started = std::chrono::steady_clock::now();
+        std::jthread timer;
+        if (deadline_ms_ > 0) {
+            timer = std::jthread([&](const std::stop_token& done) {
+                std::unique_lock held(lock);
+                static_cast<void>(
+                    woken.wait_for(held, done, std::chrono::milliseconds(deadline_ms_), [] { return false; }));
+                // The thought ended first: nothing to stop.
+                if (!done.stop_requested()) {
+                    stop = true;
+                }
+            });
+        }
+
+        // The thought's clock, as the app's player gives it one.
+        class Deadline final : public wh::bot::ThinkClock {
+        public:
+            Deadline(std::chrono::steady_clock::time_point started, std::int64_t ms) : started_(started), ms_(ms) {}
+
+            [[nodiscard]] std::int64_t ms_left() const override {
+                return ms_ - std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                                                   started_)
+                                 .count();
+            }
+
+        private:
+            std::chrono::steady_clock::time_point started_;
+            std::int64_t ms_;
+        };
+
+        const Deadline deadline(started, deadline_ms_);
+        const wh::bot::Thought thought = wh::bot::think(moment, turn_,
+                                                        {.most_frames = think_frames_,
+                                                         .stop = deadline_ms_ > 0 ? &stop : nullptr,
+                                                         .clock = deadline_ms_ > 0 ? &deadline : nullptr,
+                                                         .rope = rope_,
+                                                         .difficulty = difficulty_,
+                                                         .paced = deadline_ms_ > 0});
+        timer.request_stop();
+        const auto took =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
         pending_ = std::format(
-            R"({{"turn":{},"team":{},"worm":{},"step":{},"before":{},"bot":{{"weapon":{},"plan":{},"value":{},"after":{},"plans":{},"frames":{}}})",
+            R"({{"turn":{},"team":{},"worm":{},"step":{},"before":{},"bot":{{"weapon":{},"plan":{},"value":{},"after":{},"plans":{},"frames":{},"ms":{},"stopped":{}}})",
             number_, turn_.team, turn_.worm, step_, list(wh::bot::healths(state)), std::to_underlying(thought.weapon),
-            json_text(thought.plan.words), thought.value, list(thought.after), thought.plans_tried, thought.frames);
+            json_text(thought.plan.words), thought.value, list(thought.after), thought.plans_tried, thought.frames,
+            took.count(), stop.load());
         ++thought_turns_;
     }
 
@@ -220,6 +274,7 @@ private:
     std::size_t most_turns_;
     bool rope_;
     wh::bot::Difficulty difficulty_;
+    std::int64_t deadline_ms_;
     std::uint64_t step_ = 0;
     std::size_t number_ = 0;
     std::size_t thought_turns_ = 0;
@@ -305,6 +360,7 @@ int main(int argc, char** argv) {
     std::size_t most_turns = SIZE_MAX;
     bool rope = false;
     wh::bot::Difficulty difficulty = wh::bot::Difficulty::MEDIUM;
+    std::int64_t deadline_ms = 0;
     std::vector<fs::path> paths;
     bool understood = true;
     for (std::size_t index = 0; index < arguments.size(); ++index) {
@@ -324,6 +380,10 @@ int main(int argc, char** argv) {
             const auto value = number(arguments[++index]);
             understood = understood && value.has_value();
             think_thousands = value.value_or(DEFAULT_THINK_THOUSANDS);
+        } else if (argument == "--deadline-ms" && valued) {
+            const auto value = number(arguments[++index]);
+            understood = understood && value.has_value();
+            deadline_ms = value.value_or(0);
         } else if (argument == "--most-turns" && valued) {
             const auto value = number(arguments[++index]);
             understood = understood && value.has_value();
@@ -336,7 +396,7 @@ int main(int argc, char** argv) {
     if (!understood || paths.size() < 2) {
         std::println(std::cerr,
                      "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] "
-                     "[--difficulty easy|medium|hard] OUT-DIR FILE.WAgame|DIRECTORY...");
+                     "[--difficulty easy|medium|hard] [--deadline-ms N] OUT-DIR FILE.WAgame|DIRECTORY...");
         return 2;
     }
 
@@ -359,7 +419,7 @@ int main(int argc, char** argv) {
     fs::create_directories(out_dir);
     for (const fs::path& path : replays) {
         std::ofstream out(out_dir / path.filename().replace_extension(".jsonl"));
-        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope, difficulty);
+        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope, difficulty, deadline_ms);
         std::println("{}: {}", path.filename().string(), play(path, folder, thinker));
     }
 
