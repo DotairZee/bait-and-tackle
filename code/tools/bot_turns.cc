@@ -172,7 +172,10 @@ public:
         finish(state);
         ++number_;
         turn_ = {.team = team, .worm = manager.turn.worm};
-        if (manager.turn.cursors.placing_worms != 0 || thought_turns_ >= most_turns_ || wh::bot::replay_due(state)) {
+        // A computer team's turn is WA's computer's: the bot plays only a
+        // player's team.
+        if (manager.turn.cursors.placing_worms != 0 || thought_turns_ >= most_turns_ || wh::bot::replay_due(state) ||
+            state.settings.roster.at(team - 1).player < 0) {
             return;
         }
 
