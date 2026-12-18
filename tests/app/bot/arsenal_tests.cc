@@ -341,3 +341,50 @@ TEST_CASE("a turn with a reasonable attack takes one, rather than only moving th
     CHECK(attacks_with(thought.weapon));
     CHECK(reasonable_attack(healths(from.state), thought.after, match.turn));
 }
+
+namespace {
+
+// A clock that is always out of time.
+class OutOfTime final : public ThinkClock {
+public:
+    [[nodiscard]] std::int64_t ms_left() const override { return 0; }
+};
+
+// A clock that moves a millisecond each time it is read, from `ms` left.
+class Ticking final : public ThinkClock {
+public:
+    explicit Ticking(std::int64_t ms) : left_(ms) {}
+
+    [[nodiscard]] std::int64_t ms_left() const override { return left_--; }
+
+private:
+    mutable std::int64_t left_;
+};
+
+}  // namespace
+
+TEST_CASE("a thought out of time before it judged a plan still plays one: the nearest shots and the rough plans",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    const OutOfTime clock;
+    const Thought thought = think(match.moment(), match.turn, {.most_frames = TEST_BUDGET, .clock = &clock});
+    REQUIRE_FALSE(thought.plan.steps.empty());
+    CHECK(thought.weapon != Weapon::NONE);
+    CHECK(thought.frames <= RESCUE_FRAMES + (std::int64_t{2} * MOST_REHEARSAL_FRAMES) + ROUND_END_FRAMES);
+
+    const Rehearsed again = rehearse(match.moment(), thought.plan, match.turn);
+    CHECK(again.after == thought.after);
+}
+
+TEST_CASE("with a clock, the thought rehearses what its time holds at its pace, not its whole budget", "[arsenal]") {
+    const testing::BotMatch match;
+    const Thought untimed = think(match.moment(), match.turn, {.most_frames = TEST_BUDGET, .rope = true});
+    const Ticking clock(300);
+    const Thought timed =
+        think(match.moment(), match.turn, {.most_frames = TEST_BUDGET, .clock = &clock, .rope = true});
+    REQUIRE_FALSE(timed.plan.steps.empty());
+    CHECK(timed.frames < untimed.frames);
+
+    const Rehearsed again = rehearse(match.moment(), timed.plan, match.turn);
+    CHECK(again.after == timed.after);
+}

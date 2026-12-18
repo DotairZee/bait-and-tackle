@@ -12,12 +12,17 @@
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/sim/checksum/match_checksum.hh>
+#include <wh/sim/state/crate.hh>
+#include <wh/sim/state/crate_kind.hh>
+#include <wh/sim/state/match_setup.hh>
+#include <wh/sim/state/weapon_def.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <variant>
 #include <vector>
 
 using namespace wh::bot;
@@ -108,4 +113,71 @@ TEST_CASE("a rehearsal counts how near the turn's shots came to an enemy worm", 
     CHECK_FALSE(flight.stopped);
     CHECK(flight.closest < nearest({}, {}));
     CHECK(flight.frames < rehearse(from, lob, match.turn).frames);
+}
+
+TEST_CASE("with luck of its own a rehearsal guesses what chance decides and what an unspied utility crate holds",
+          "[choice]") {
+    CHECK(luck_after(0, 0) != 0);
+    CHECK(luck_after(7, 1) != luck_after(7, 2));
+    CHECK(luck_after(7, 1) != luck_after(8, 1));
+
+    const testing::BotMatch match;
+    auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    const auto add_crate = [&state](wh::sim::CrateKind kind, Weapon weapon) {
+        wh::sim::Crate crate{};
+        crate.block.contents.kind = kind;
+        crate.block.contents.weapon = weapon;
+        static_cast<void>(state->objects.add(state->objects.root(), crate));
+    };
+
+    add_crate(wh::sim::CrateKind::UTILITY, Weapon::CRATE_SHOWER);
+    add_crate(wh::sim::CrateKind::WEAPON, Weapon::BANANA_BOMB);
+    const Moment from = match.moment();
+    const auto seen = [&](std::uint32_t luck) {
+        return std::make_unique<Rehearsal>(Moment{.state = *state,
+                                                  .input = from.input,
+                                                  .devices = from.devices,
+                                                  .now_ms = from.now_ms,
+                                                  .timing = from.timing,
+                                                  .online = from.online,
+                                                  .luck = luck});
+    };
+    const auto crates = [](const wh::sim::MatchState& seen_state) {
+        std::vector<Weapon> held;
+        for (const auto& node : seen_state.objects) {
+            if (const auto* const crate = std::get_if<wh::sim::Crate>(&node.kind); crate != nullptr) {
+                held.push_back(crate->block.contents.weapon);
+            }
+        }
+
+        return held;
+    };
+
+    // Without luck the copy is the match itself.
+    const auto foreseen = seen(0);
+    CHECK(foreseen->state().data.random.match_random == state->data.random.match_random);
+    CHECK(foreseen->state().data.random.secondary_random == state->data.random.secondary_random);
+    CHECK(crates(foreseen->state()) == std::vector{Weapon::CRATE_SHOWER, Weapon::BANANA_BOMB});
+
+    // With it, the generators are its own; a weapon crate's weapon shows on
+    // the crate, a utility crate's is guessed.
+    bool guessed_another = false;
+    for (std::uint32_t luck = 1; luck <= 8; ++luck) {
+        const auto guessed = seen(luck);
+        CHECK(guessed->state().data.random.match_random == luck_after(luck, 1));
+        CHECK(guessed->state().data.random.secondary_random == luck_after(luck, 2));
+        const std::vector<Weapon> held = crates(guessed->state());
+        REQUIRE(held.size() == 2);
+        CHECK(held[0] >= Weapon::JET_PACK);
+        CHECK(held[0] <= Weapon::CRATE_SHOWER);
+        CHECK(held[1] == Weapon::BANANA_BOMB);
+        guessed_another = guessed_another || held[0] != Weapon::CRATE_SHOWER;
+    }
+
+    CHECK(guessed_another);
+
+    // The team's Crate Spy shows what the crates hold.
+    const auto bit = static_cast<std::uint32_t>(wh::sim::weapon_def(state->setup, Weapon::CRATESPY).parameter) & 0x1FU;
+    state->data.teams.teams.at(match.turn.team - 1).flags |= 1U << bit;
+    CHECK(crates(seen(5)->state()) == std::vector{Weapon::CRATE_SHOWER, Weapon::BANANA_BOMB});
 }

@@ -10,7 +10,11 @@
 // a retreat after it tried too. Where an attack is reasonable (judge.hh),
 // the turn attacks, from any range; with none it moves the worm, to cover
 // or toward the next attack. Only where everything costs the team more
-// than a worm is the turn skipped.
+// than a worm is the turn skipped. With a clock, the budget is what the
+// time left holds at the pace the thought goes; a thought that ran out of
+// time before it judged anything judges the nearest shots and rough plans
+// anyway, so a turn is never stood idle. Where the moment's luck is guessed
+// (Moment::luck), the finalists are judged over a few guesses of it.
 #pragma once
 
 #include <wh/bot/judge.hh>
@@ -28,10 +32,33 @@ namespace wh::bot {
 // a desktop of 2025.
 inline constexpr std::int64_t DEFAULT_THINK_FRAMES = 2'500'000;
 
+// A thought's clock: how long it has before its turn's keys are due.
+class ThinkClock {
+public:
+    ThinkClock() = default;
+    ThinkClock(const ThinkClock&) = delete;
+    ThinkClock& operator=(const ThinkClock&) = delete;
+    ThinkClock(ThinkClock&&) = delete;
+    ThinkClock& operator=(ThinkClock&&) = delete;
+    virtual ~ThinkClock() = default;
+
+    // The milliseconds left; 0 or less once they are up.
+    [[nodiscard]] virtual std::int64_t ms_left() const = 0;
+};
+
+// The rehearsed frames a thought that ran out of time before it found a
+// plan to play judges anyway, from the nearest flights and the rough plans:
+// a turn begun a moment late rather than one stood idle.
+inline constexpr std::int64_t RESCUE_FRAMES = 25'000;
+
 struct ThinkOptions {
     std::int64_t most_frames = DEFAULT_THINK_FRAMES;
     // Set from another thread, the thought stops at its next plan.
     const std::atomic<bool>* stop = nullptr;
+    // With a clock, each stage's frames are what the time left holds at the
+    // pace the thought has rehearsed at so far, short of a reserve for the
+    // rope's turns and the end; without one, most_frames alone.
+    const ThinkClock* clock = nullptr;
     // How a turn counts where its worm ends. By its position, the turns
     // that only move the worm are tried too: a walk, a jump, a tunnel
     // burned or drilled, a girder between it and the nearest enemy worm.

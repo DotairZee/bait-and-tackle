@@ -42,7 +42,18 @@ struct Moment {
     match_engine::TimingPhase timing{};
     // The match runs over a network.
     bool online = false;
+    // Not 0: the luck a player cannot know is not the match's. A copy plays
+    // with random generators of its own drawn from it, so what chance
+    // decides (a cluster's spread, a dud mine, a fuse left to chance, where
+    // the crates fall) is guessed, not foreseen; and the utility crates the
+    // team's Crate Spy has not shown hold a stand-in it draws. 0: the copy
+    // plays as the match will, for the tools that measure the bot.
+    std::uint32_t luck = 0;
 };
+
+// The `draw`th luck after `luck`: another guess at what chance decides,
+// never 0.
+[[nodiscard]] std::uint32_t luck_after(std::uint32_t luck, std::uint32_t draw);
 
 class Rehearsal final : public match_engine::LiveInput {
 public:

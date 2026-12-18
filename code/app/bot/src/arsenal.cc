@@ -68,6 +68,18 @@ constexpr std::int32_t AIM_ROUNDS = 8;
 constexpr std::int32_t ON_TARGET = 10;
 constexpr std::size_t AIM_PLAYED = 8;
 constexpr std::int32_t NEAR_SHOT = 120;
+// Where the luck is guessed (Moment::luck), each finalist is played with
+// this many lucks at most, and judged by their mean.
+constexpr std::uint32_t LUCK_GUESSES = 3;
+// The draws of luck_after() the guesses take, past those the rehearsal
+// itself takes.
+constexpr std::uint32_t GUESS_DRAWS = 100;
+// With a clock (ThinkOptions::clock): the time a thought keeps for its end,
+// a share of what it had; the time it rehearses for before it trusts its
+// pace; and the flights it keeps for a rescue.
+constexpr std::int64_t END_SHARE = 8;
+constexpr std::int64_t PACE_SAMPLE_MS = 100;
+constexpr std::size_t RESCUE_FLIGHTS = 6;
 
 struct Candidate {
     Plan plan;
@@ -414,15 +426,40 @@ std::vector<Candidate> interleaved(std::vector<std::vector<Candidate>>&& items) 
 
 class Search {
 public:
-    Search(const Moment& from, Turn turn, const ThinkOptions& options)
+    // With a clock, the search leaves `kept_ms` of the time it has for
+    // what comes after it.
+    Search(const Moment& from, Turn turn, const ThinkOptions& options, std::int64_t kept_ms = 0)
         : from_(from)
         , turn_(turn)
         , frames_left_(options.most_frames)
         , stop_(options.stop)
+        , clock_(options.clock)
+        , started_ms_(options.clock == nullptr ? 0 : options.clock->ms_left())
+        , kept_ms_(kept_ms)
         , judging_(options.judging)
         , difficulty_(options.difficulty) {}
 
-    [[nodiscard]] bool spent() const { return frames_left_ <= 0 || (stop_ != nullptr && stop_->load()); }
+    [[nodiscard]] bool spent() const { return frames_left() <= 0 || (stop_ != nullptr && stop_->load()); }
+
+    // The frames the search may still rehearse: its own, and with a clock
+    // no more than the time it has left holds at its pace so far.
+    [[nodiscard]] std::int64_t frames_left() const { return std::min(frames_left_, frames_in_time(kept_ms_)); }
+
+    // The frames the time left holds, short of `kept_ms`, at the search's
+    // pace so far; without a clock, or before the pace is known, any.
+    [[nodiscard]] std::int64_t frames_in_time(std::int64_t kept_ms) const {
+        if (clock_ == nullptr) {
+            return std::numeric_limits<std::int64_t>::max();
+        }
+
+        const std::int64_t left = clock_->ms_left();
+        const std::int64_t taken = started_ms_ - left;
+        if (taken < PACE_SAMPLE_MS || frames_ <= 0) {
+            return left <= kept_ms ? 0 : std::numeric_limits<std::int64_t>::max();
+        }
+
+        return std::max<std::int64_t>(left - kept_ms, 0) * frames_ / taken;
+    }
 
     // `candidate` rehearsed and judged, unless it was tried before.
     void judge(Candidate&& candidate) {
@@ -521,10 +558,26 @@ public:
         frames_left_ -= std::max<std::int64_t>(flight.frames, LEAST_FRAMES);
         frames_ += flight.frames;
         ++tried_elsewhere_;
-        return flight.stopped ? nearest({}, {}) : flight.closest;
+        const std::int32_t closest = flight.stopped ? nearest({}, {}) : flight.closest;
+        if (!flight.stopped) {
+            flights_.push_back({.candidate = candidate, .closest = closest});
+            std::ranges::stable_sort(flights_, {}, &Flown::closest);
+            if (flights_.size() > RESCUE_FLIGHTS) {
+                flights_.resize(RESCUE_FLIGHTS);
+            }
+        }
+
+        return closest;
     }
 
-    [[nodiscard]] std::int64_t frames_left() const { return frames_left_; }
+    // A shot flown and how near it came.
+    struct Flown {
+        Candidate candidate;
+        std::int32_t closest = 0;
+    };
+
+    // The nearest few shots flown, the nearest first.
+    [[nodiscard]] const std::vector<Flown>& nearest_flights() const { return flights_; }
 
     // Plans tried and frames spent outside the search, counted with its own.
     void spent_elsewhere(std::size_t tried, std::int64_t frames) {
@@ -544,8 +597,12 @@ private:
     std::int64_t frames_ = 0;
     std::size_t tried_elsewhere_ = 0;
     const std::atomic<bool>* stop_ = nullptr;
+    const ThinkClock* clock_ = nullptr;
+    std::int64_t started_ms_ = 0;
+    std::int64_t kept_ms_ = 0;
     Judging judging_ = Judging::POSITION;
     Difficulty difficulty_ = Difficulty::MEDIUM;
+    std::vector<Flown> flights_;
     std::set<std::string> tried_;
     std::vector<Judged> kept_;
     std::vector<Judged> attacks_;
@@ -562,10 +619,7 @@ private:
 // within NEAR_SHOT after, so that the search judges a far shot on target
 // rather than the first coarse try at it.
 void aim_shots(const sim::MatchState& state, Turn turn, std::vector<std::vector<Candidate>>& items, Search& search) {
-    struct Flown {
-        Candidate candidate;
-        std::int32_t closest = 0;
-    };
+    using Flown = Search::Flown;
 
     const std::int32_t toward = way_to_fight(state, turn);
     std::vector<std::vector<Candidate>> shots;
@@ -579,8 +633,13 @@ void aim_shots(const sim::MatchState& state, Turn turn, std::vector<std::vector<
     }
 
     std::erase_if(items, [](const std::vector<Candidate>& plans) { return plans.empty(); });
-    const std::int64_t stop_at = search.frames_left() - (search.frames_left() / AIM_SHARE);
-    const auto spent = [&search, stop_at] { return search.spent() || search.frames_left() <= stop_at; };
+    // The stage's share of what the search has, what it took counted in:
+    // with a clock, what the search has changes with its pace.
+    const std::int64_t from_frames = search.frames();
+    const auto spent = [&search, from_frames] {
+        const std::int64_t taken = search.frames() - from_frames;
+        return search.spent() || taken * AIM_SHARE >= taken + search.frames_left();
+    };
     std::vector<Flown> flown;
     for (Candidate& shot : interleaved(std::move(shots))) {
         if (spent()) {
@@ -785,13 +844,13 @@ namespace {
 // The finalists of `search`, each weighed against the enemy's reply within
 // the frames the search left; the best. The skipped turn is weighed with
 // them only when none is worth more than a worm of the team's own.
-Thought weighed(const Moment& from, Turn turn, const Search& search, const ThinkOptions& options) {
-    std::vector<Judged> finalists = search.finalists();
+Thought weighed(const Moment& from, Turn turn, const Search& search, std::vector<Judged> finalists,
+                const ThinkOptions& options) {
     std::size_t tried = search.tried();
     std::int64_t frames = search.frames();
     if (finalists.front().value < -OWN_KILLED && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
-        Search skip(from, turn,
-                    {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
+        // Judged however late: a skip chosen beats a turn stood idle.
+        Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .judging = options.judging});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
         tried += 1;
         frames += skip.frames();
@@ -824,6 +883,72 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, const Think
             .checksum = chosen.checksum,
             .plans_tried = tried,
             .frames = frames};
+}
+
+// Where the luck is guessed, each finalist played with more lucks and its
+// value made their mean, so that a plan good only with the luck guessed
+// first is not chosen for it; the best first again. A plan whose second
+// luck leaves the teams as its first did is left at that: chance has no
+// say in it.
+void guessed(const Moment& from, Turn turn, std::vector<Judged>& finalists, Search& search,
+             const ThinkOptions& options) {
+    if (from.luck == 0) {
+        return;
+    }
+
+    for (Judged& finalist : finalists) {
+        if ((options.stop != nullptr && options.stop->load()) || search.frames_in_time(0) <= 0) {
+            break;
+        }
+
+        const Before before = before_of(from.state, finalist.candidate.weapon);
+        std::int64_t total = finalist.value;
+        std::int64_t count = 1;
+        for (std::uint32_t draw = 1; draw < LUCK_GUESSES; ++draw) {
+            Moment other = from;
+            other.luck = luck_after(from.luck, GUESS_DRAWS + draw);
+            const Rehearsed done = rehearse(other, finalist.candidate.plan, turn);
+            search.spent_elsewhere(1, done.frames);
+            if (done.stopped) {
+                continue;
+            }
+
+            total += judge_turn(finalist.candidate.weapon, before, done.rehearsal->state(), turn, options.judging,
+                                options.difficulty);
+            ++count;
+            if (draw == 1 && done.after == finalist.after) {
+                break;
+            }
+        }
+
+        finalist.value = total / count;
+    }
+
+    std::ranges::stable_sort(finalists, std::greater{}, &Judged::value);
+}
+
+// A thought out of time with nothing to play: the nearest shots flown and
+// the rough plans judged within RESCUE_FRAMES however late, the nearest
+// first, then the turns that move; the finalists of those.
+std::vector<Judged> rescued(const Moment& from, Turn turn, const ThinkOptions& options, Search& search) {
+    Search rescue(from, turn,
+                  {.most_frames = RESCUE_FRAMES, .judging = options.judging, .difficulty = options.difficulty});
+    for (const Search::Flown& flown : search.nearest_flights()) {
+        Candidate shot = flown.candidate;
+        rescue.judge(std::move(shot));
+    }
+
+    std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
+    if (options.judging == Judging::POSITION) {
+        std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
+    }
+
+    for (Candidate& candidate : interleaved(std::move(items))) {
+        rescue.judge(std::move(candidate));
+    }
+
+    search.spent_elsewhere(rescue.tried(), rescue.frames());
+    return rescue.finalists();
 }
 
 // On Easy, one of the better rough plans: of those kept worth at least an
@@ -893,7 +1018,12 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     ThinkOptions searching = options;
     searching.most_frames = replies ? options.most_frames - (options.most_frames / REPLY_SHARE) : options.most_frames;
     searching.most_frames = easy ? options.most_frames / EASY_FRAMES : searching.most_frames;
-    Search search(from, turn, searching);
+    // With a clock, the search leaves the rope's share of the time and the
+    // end's.
+    const bool ropes_too = options.rope && options.judging == Judging::POSITION && !easy;
+    const std::int64_t had_ms = options.clock == nullptr ? 0 : options.clock->ms_left();
+    const std::int64_t end_ms = had_ms / END_SHARE;
+    Search search(from, turn, searching, end_ms + (ropes_too ? had_ms / ROPE_SHARE : 0));
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
     // Easy's worms fire their first rough tries; the others aim.
     if (!easy) {
@@ -934,9 +1064,10 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     // The rope's turns last, with frames of their own: a thought stopped
     // before its end loses them rather than the weapons' plans. The best
     // of them are weighed with the plans the search kept.
-    if (options.rope && options.judging == Judging::POSITION && !easy) {
+    const std::int64_t rope_frames = std::min(options.most_frames / ROPE_SHARE, search.frames_in_time(end_ms));
+    if (ropes_too && rope_frames > 0) {
         RopeTurns ropes = rope_turns(from, turn,
-                                     {.most_frames = options.most_frames / ROPE_SHARE,
+                                     {.most_frames = rope_frames,
                                       .stop = options.stop,
                                       .judging = options.judging,
                                       .difficulty = options.difficulty});
@@ -947,9 +1078,14 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
         }
     }
 
-    const std::vector<Judged> finalists = search.finalists();
+    std::vector<Judged> finalists = search.finalists();
+    if (finalists.empty()) {
+        finalists = rescued(from, turn, options, search);
+    }
+
+    guessed(from, turn, finalists, search, options);
     if (replies && !finalists.empty()) {
-        return weighed(from, turn, search, options);
+        return weighed(from, turn, search, std::move(finalists), options);
     }
 
     // Nothing to do, or nothing that does not cost the team more than a worm
@@ -958,8 +1094,8 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
                                : finalists.empty() ? nullptr
                                                    : &finalists.front();
     if ((best == nullptr || best->value < -OWN_KILLED) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
-        Search skip(from, turn,
-                    {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
+        // Judged however late: a skip chosen beats a turn stood idle.
+        Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .judging = options.judging});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
         if (!skip.kept().empty() && (best == nullptr || skip.kept().front().value > best->value)) {
             const Judged& skipped = skip.kept().front();

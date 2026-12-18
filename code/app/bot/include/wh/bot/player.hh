@@ -55,6 +55,15 @@ struct PlayerOptions {
     bool rope = true;
     // Whether the hands take a player's time (ThinkOptions::paced).
     bool paced = true;
+    // Whether the bot sees what chance will decide (Moment::luck 0). Off, it
+    // guesses with luck of its own each turn, as a player must; on only
+    // where a turn is to play as it was rehearsed.
+    bool foresees = false;
+    // Whether each thought keeps to the time the app's frames give it
+    // before its hands are due (ThinkOptions::clock), on whatever machine.
+    // Off, the frames alone bound it, the same on every machine: for the
+    // tests that compare thoughts.
+    bool timed = true;
     // How lethal each team's worms are, by the team's number less one.
     std::array<Difficulty, MOST_TEAMS> difficulties{Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM,
                                                     Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM};

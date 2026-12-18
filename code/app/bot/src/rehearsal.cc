@@ -6,12 +6,17 @@
 #include <wh/controls/commands/match_input.hh>
 #include <wh/match_engine/engine_options.hh>
 #include <wh/match_engine/round_end.hh>
+#include <wh/sim/state/crate.hh>
+#include <wh/sim/state/crate_kind.hh>
+#include <wh/sim/state/match_setup.hh>
+#include <wh/sim/state/weapon_def.hh>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace wh::bot {
@@ -25,14 +30,71 @@ constexpr std::uint64_t MS_A_SECOND = 1000;
 // 16.16.
 constexpr std::int32_t ONE_FRAME_ELAPSED = 0x10000;
 
+// The first and last utilities a crate holds.
+constexpr std::int32_t FIRST_UTILITY = std::to_underlying(ids::Weapon::JET_PACK);
+constexpr std::int32_t LAST_UTILITY = std::to_underlying(ids::Weapon::CRATE_SHOWER);
+
+// A 32-bit mix of `value`, each bit of it moving about half of the result's.
+constexpr std::uint32_t mixed(std::uint32_t value) {
+    value ^= value >> 16U;
+    value *= 0x7FEB352DU;
+    value ^= value >> 15U;
+    value *= 0x846CA68BU;
+    value ^= value >> 16U;
+    return value;
+}
+
+// Whether `team`'s Crate Spy shows what the crates hold.
+bool spied(const sim::MatchState& state, std::uint32_t team) {
+    if (team < 1 || team > state.data.teams.teams.size()) {
+        return false;
+    }
+
+    const auto bit = static_cast<std::uint32_t>(sim::weapon_def(state.setup, ids::Weapon::CRATESPY).parameter) & 0x1FU;
+    return (state.data.teams.teams[team - 1].flags & (1U << bit)) != 0;
+}
+
+// The match as `from` sees it (Moment::luck): with its luck, the copy's
+// random generators are its own, and each utility crate not spied holds a
+// utility drawn from it.
+sim::MatchState seen(const Moment& from) {
+    sim::MatchState state(from.state);
+    if (from.luck == 0) {
+        return state;
+    }
+
+    state.data.random.match_random = luck_after(from.luck, 1);
+    state.data.random.secondary_random = luck_after(from.luck, 2);
+    if (spied(state, turn_of(state).team)) {
+        return state;
+    }
+
+    for (auto& node : state.objects) {
+        if (auto* const crate = std::get_if<sim::Crate>(&node.kind);
+            crate != nullptr && !node.removed && crate->block.contents.kind == sim::CrateKind::UTILITY) {
+            const std::uint32_t pick = luck_after(from.luck, 3U + static_cast<std::uint32_t>(crate->block.handle_slot));
+            crate->block.contents.weapon = static_cast<ids::Weapon>(
+                FIRST_UTILITY +
+                static_cast<std::int32_t>(pick % static_cast<std::uint32_t>(LAST_UTILITY - FIRST_UTILITY + 1)));
+        }
+    }
+
+    return state;
+}
+
 }  // namespace
+
+std::uint32_t luck_after(std::uint32_t luck, std::uint32_t draw) {
+    const std::uint32_t next = mixed(luck + (draw * 0x9E3779B9U));
+    return next == 0 ? 1 : next;
+}
 
 Rehearsal::Rehearsal(const Moment& from)
     : online_(from.online)
     , input_(from.input)
     , devices_(from.devices)
     , now_ms_(from.now_ms)
-    , engine_(wh::sim::MatchState(from.state), 0,
+    , engine_(seen(from), 0,
               {.clock = [this] { return now_ms_ * CLOCK_TICKS_A_SECOND / MS_A_SECOND; },
                .observer = &input_,
                .after_step =

@@ -17,6 +17,27 @@
 
 namespace wh::bot {
 
+namespace {
+
+// The clock on the wall, counting down from the time the thought has before
+// the step its hands start at, as the app's frames come at the game's pace.
+class WallClock final : public ThinkClock {
+public:
+    explicit WallClock(std::int64_t budget_ms) : budget_ms_(budget_ms) {}
+
+    [[nodiscard]] std::int64_t ms_left() const override {
+        const auto taken =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started_);
+        return budget_ms_ - taken.count();
+    }
+
+private:
+    std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
+    std::int64_t budget_ms_;
+};
+
+}  // namespace
+
 // The match as the turn started, which the thought reads while the app's
 // match goes on.
 struct Player::Copy {
@@ -26,10 +47,16 @@ struct Player::Copy {
     std::uint64_t now_ms = 0;
     match_engine::TimingPhase timing;
     bool online = false;
+    std::uint32_t luck = 0;
 
     [[nodiscard]] Moment moment() const {
-        return {
-            .state = state, .input = input, .devices = devices, .now_ms = now_ms, .timing = timing, .online = online};
+        return {.state = state,
+                .input = input,
+                .devices = devices,
+                .now_ms = now_ms,
+                .timing = timing,
+                .online = online,
+                .luck = luck};
     }
 };
 
@@ -68,14 +95,20 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
         if (plays(turn.team)) {
             turn_ = turn;
             // Built in place: a match's state is too big for the stack.
-            copy_ = std::make_unique<Copy>(now.state, now.input, devices_, now.now_ms, now.timing, now.online);
+            // The turn's luck, its own: drawn from the step and the team.
+            const std::uint32_t luck = options_.foresees ? 0 : luck_after(now.state.data.frame.frame, turn.team);
+            copy_ = std::make_unique<Copy>(now.state, now.input, devices_, now.now_ms, now.timing, now.online, luck);
             start_step_ = now.state.data.frame.frame + options_.think_steps;
             const ThinkOptions think{.most_frames = options_.think_frames,
                                      .stop = &stop_,
                                      .rope = options_.rope,
                                      .difficulty = options_.difficulties.at(turn.team - 1),
                                      .paced = options_.paced};
-            thinking_ = std::async(std::launch::async, [copy = copy_.get(), turn, think, steps = options_.think_steps] {
+            thinking_ = std::async(std::launch::async, [copy = copy_.get(), turn, think, steps = options_.think_steps,
+                                                        timed = options_.timed] {
+                const WallClock clock(
+                    static_cast<std::int64_t>(steps > STOP_MARGIN_STEPS ? steps - STOP_MARGIN_STEPS : 0) *
+                    static_cast<std::int64_t>(FRAME_MS));
                 // The match as the hands will find it.
                 auto ahead = std::make_unique<Rehearsal>(copy->moment());
                 Hands idle({}, turn);
@@ -83,7 +116,13 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
                     ahead->frame(idle);
                 }
 
-                return bot::think(ahead->moment(), turn, think);
+                // The copy ahead has its luck already; the thought guesses
+                // again, with luck of its own.
+                Moment from = ahead->moment();
+                from.luck = copy->luck == 0 ? 0 : luck_after(copy->luck, 1);
+                ThinkOptions options = think;
+                options.clock = timed ? &clock : nullptr;
+                return bot::think(from, turn, options);
             });
         }
     }

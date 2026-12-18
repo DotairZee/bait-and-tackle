@@ -36,6 +36,8 @@ constexpr std::int64_t MOST_SPINS = 10'000'000'000;
 PlayerOptions options_for(std::uint32_t team) {
     PlayerOptions options{.teams = {}, .think_frames = TEST_THINK_FRAMES, .think_steps = TEST_THINK_STEPS};
     options.teams.at(team - 1) = true;
+    // The thoughts compared here are bound by their frames alone.
+    options.timed = false;
     return options;
 }
 
@@ -73,6 +75,20 @@ TEST_CASE("the player tries rope turns too, unless its options say not to", "[pl
     // The rope's turns take frames on top of the rest of the search's.
     CHECK(with_rope.frames > without_rope.frames);
     CHECK(with_rope.plans_tried > without_rope.plans_tried);
+}
+
+TEST_CASE("timed, the player plays a turn whatever its time held, and guesses the luck unless it foresees",
+          "[player]") {
+    const testing::BotMatch match;
+    PlayerOptions options = options_for(match.turn.team);
+    options.timed = true;
+    CHECK_FALSE(options.foresees);
+    const Thought guessing = first_thought(options);
+    CHECK_FALSE(guessing.plan.steps.empty());
+    CHECK(guessing.weapon != Weapon::NONE);
+    options.foresees = true;
+    const Thought foreseeing = first_thought(options);
+    CHECK_FALSE(foreseeing.plan.steps.empty());
 }
 
 TEST_CASE("the player plays each team at its difficulty, Medium unless told", "[player]") {
