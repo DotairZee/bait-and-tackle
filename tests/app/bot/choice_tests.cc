@@ -77,3 +77,35 @@ TEST_CASE("the rope catches only at the aims where it hangs the worm", "[choice]
         CHECK((at.way == -1 || at.way == 1));
     }
 }
+
+TEST_CASE("a rehearsal counts how near the turn's shots came to an enemy worm", "[choice]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const std::vector<Place> targets = enemies(from.state, match.turn.team);
+    // No weapon is out as the turn starts.
+    CHECK(nearest_shot(from.state, targets) == nearest({}, {}));
+    std::vector<Plan> plans = plans_for(Weapon::BAZOOKA, Use::CHARGED, from.state, match.turn, {});
+    REQUIRE(plans.size() > 4);
+    plans.resize(4);
+    const Tried best = choose(from, plans, Weapon::BAZOOKA, Use::CHARGED, match.turn);
+    REQUIRE(best.plan < plans.size());
+    // The test match's best shot goes off at the barrel, and counts from
+    // where the worm stands, as a turn that fires nothing does.
+    const wh::sim::Worm* const worm = worm_of(from.state, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    const std::int32_t stands = nearest(place_of(*worm), targets);
+    const Rehearsed shot = rehearse(from, plans[best.plan], match.turn);
+    CHECK(shot.closest == stands);
+    CHECK(fly(from, plans[best.plan], match.turn).closest == stands);
+    const Rehearsed walk = rehearse(from, {.steps = {hold(Key::LEFT, 20)}, .words = "walk"}, match.turn);
+    CHECK(walk.closest == stands);
+    // A shot up and away is seen in flight, and flown for a few hundred
+    // frames where the turn played out takes more.
+    const Plan lob{
+        .steps = {select(Weapon::BAZOOKA), face(1), aim(AIM_LEVEL + (60 * AIM_DEGREE)), hold(Key::SPACE, 30)},
+        .words = "lob"};
+    const Flight flight = fly(from, lob, match.turn);
+    CHECK_FALSE(flight.stopped);
+    CHECK(flight.closest < nearest({}, {}));
+    CHECK(flight.frames < rehearse(from, lob, match.turn).frames);
+}

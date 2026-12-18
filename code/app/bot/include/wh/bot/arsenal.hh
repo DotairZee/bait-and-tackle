@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::bot -- a turn of a real match: the bot picks its own item from what
 // its team can choose, and how to use it, within a budget of rehearsed
-// frames. First a coarse try of every item's plans, taken in turn so each
-// item has its share of the budget; then the best few are tuned a step at a
-// time (the aim, the power, a walk, a fuse, a point), with a walk before the
-// shot and a retreat after it tried too. Where nothing is worth doing, the
-// turn is skipped.
+// frames. First the aimed shots are aimed, on flights that end where the
+// shot lands: each coarse aim and power flown, the nearest to an enemy worm
+// refined a step at a time, and those near enough played out. Then a coarse
+// try of every other item's plans, taken in turn so each item has its share
+// of the budget; then the best few attacks are tuned a step at a time (the
+// aim, the power, a walk, a fuse, a point), with a walk before the shot and
+// a retreat after it tried too. Where an attack is reasonable (judge.hh),
+// the turn attacks, from any range; with none it moves the worm, to cover
+// or toward the next attack. Only where everything costs the team more
+// than a worm is the turn skipped.
 #pragma once
 
 #include <wh/bot/judge.hh>
@@ -44,10 +49,11 @@ struct ThinkOptions {
     // cost the bot its best shot on many turns in the expert replays' weapon
     // fights; tried first, a thought stopped late lost the weapons' plans.
     bool rope = false;
-    // How lethal the turn is to be (judge.hh). On Easy the plans are never
-    // refined, nor rope turns or the enemy's replies tried, and the turn
-    // plays one of the better rough plans, not always the best, with a slip:
-    // a few degrees of aim, a little power or a step of a walk off.
+    // How lethal the turn is to be (judge.hh). On Easy the shots are not
+    // aimed on flights, the plans are never refined, nor rope turns or the
+    // enemy's replies tried, and the turn plays one of the better rough
+    // plans, not always the best, with a slip: a few degrees of aim, a
+    // little power or a step of a walk off.
     Difficulty difficulty = Difficulty::MEDIUM;
     // Whether the hands take their time as a player does: the turn is
     // chosen as quick as the hands go, then played paced() if its rehearsal

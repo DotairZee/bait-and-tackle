@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <limits>
 #include <numbers>
 #include <optional>
@@ -33,7 +34,8 @@ namespace wh::bot {
 
 namespace {
 
-// The plans kept for tuning, the best first.
+// The plans kept to choose from, and the attacks kept for tuning, the best
+// first.
 constexpr std::size_t KEPT = 4;
 // On Easy, the rough plans worth at least this share of the best's worth
 // (a half) are the ones the turn may play.
@@ -56,6 +58,16 @@ constexpr std::array WALKS_BEFORE{30, 80};
 constexpr std::array RETREATS{40, 100};
 // A plan's frames are at least one, so the budget always runs down.
 constexpr std::int64_t LEAST_FRAMES = 1;
+// Aiming: the share of the search's frames the flights take at most (a
+// half); the nearest flights refined, and the rounds of refining each at
+// most; a shot this near an enemy worm is on target; and the flights
+// played out in full, the nearest first, those this near at most.
+constexpr std::int64_t AIM_SHARE = 2;
+constexpr std::size_t AIM_REFINED = 4;
+constexpr std::int32_t AIM_ROUNDS = 8;
+constexpr std::int32_t ON_TARGET = 10;
+constexpr std::size_t AIM_PLAYED = 8;
+constexpr std::int32_t NEAR_SHOT = 120;
 
 struct Candidate {
     Plan plan;
@@ -69,7 +81,9 @@ struct Judged {
     std::int64_t value = 0;
     std::vector<std::int32_t> after;
     std::uint32_t checksum = 0;
-    bool tuned = false;  // its neighbours have been tried
+    bool tuned = false;       // its neighbours have been tried
+    bool reasonable = false;  // a reasonable attack (judge.hh)
+    std::int32_t closest = 0; // how near its shots came to an enemy worm
 };
 
 // A plan's steps as text, so a plan tried once is not tried again.
@@ -432,9 +446,22 @@ public:
                       .value = value,
                       .after = done.after,
                       .checksum = done.checksum,
-                      .tuned = false};
+                      .tuned = false,
+                      .reasonable = reasonable_attack(before.health, done.after, turn_),
+                      .closest = done.closest};
         if (judged.candidate.moves && (!best_move_ || judged.value > best_move_->value)) {
             best_move_ = judged;
+        }
+
+        // The attacks are tuned apart from the turns that only move, which
+        // would crowd out a far shot that missed: the nearest misses first.
+        if (!judged.candidate.moves) {
+            attacks_.push_back(judged);
+            std::ranges::stable_sort(attacks_, std::greater{},
+                                     [](const Judged& one) { return one.value + near_miss_value(one.closest); });
+            if (attacks_.size() > KEPT) {
+                attacks_.resize(KEPT);
+            }
         }
 
         kept_.push_back(std::move(judged));
@@ -444,28 +471,60 @@ public:
         }
     }
 
-    // The best kept plan not yet tuned, if any.
+    // The best kept attack not yet tuned, if any.
     Judged* untuned() {
-        const auto found = std::ranges::find(kept_, false, &Judged::tuned);
-        return found == kept_.end() ? nullptr : &*found;
+        const auto found = std::ranges::find(attacks_, false, &Judged::tuned);
+        return found == attacks_.end() ? nullptr : &*found;
     }
 
     [[nodiscard]] const std::vector<Judged>& kept() const { return kept_; }
 
-    // The plans worth weighing against the enemy's reply: those kept, and
-    // the best that only moves the worm.
+    // The plans to choose from, the best first: those kept, the reasonable
+    // attacks kept for tuning, and the best turn that only moves the worm.
+    // Where any is a reasonable attack, only those: a turn that can hurt
+    // the enemy does, from any range.
     [[nodiscard]] std::vector<Judged> finalists() const {
-        std::vector<Judged> all = kept_;
-        if (best_move_ && std::ranges::none_of(all, [this](const Judged& one) {
-                return key_of(one.candidate.plan) == key_of(best_move_->candidate.plan);
-            })) {
-            all.push_back(*best_move_);
+        std::vector<Judged> all;
+        std::set<std::string> keys;
+        const auto add = [&all, &keys](const Judged& one) {
+            if (keys.insert(key_of(one.candidate.plan)).second) {
+                all.push_back(one);
+            }
+        };
+
+        std::ranges::for_each(kept_, add);
+        for (const Judged& attack : attacks_) {
+            if (attack.reasonable) {
+                add(attack);
+            }
         }
 
+        if (best_move_) {
+            add(*best_move_);
+        }
+
+        if (std::ranges::any_of(all, &Judged::reasonable)) {
+            std::erase_if(all, [](const Judged& one) { return !one.reasonable; });
+        }
+
+        std::ranges::stable_sort(all, std::greater{}, &Judged::value);
         return all;
     }
 
     [[nodiscard]] std::size_t tried() const { return tried_.size() + tried_elsewhere_; }
+
+    // How near `candidate`'s shots come to an enemy worm, flown and not
+    // played out (choice.hh), its frames taken from the budget; far for a
+    // plan the hands could not finish.
+    std::int32_t fly(const Candidate& candidate) {
+        const Flight flight = wh::bot::fly(from_, candidate.plan, turn_);
+        frames_left_ -= std::max<std::int64_t>(flight.frames, LEAST_FRAMES);
+        frames_ += flight.frames;
+        ++tried_elsewhere_;
+        return flight.stopped ? nearest({}, {}) : flight.closest;
+    }
+
+    [[nodiscard]] std::int64_t frames_left() const { return frames_left_; }
 
     // Plans tried and frames spent outside the search, counted with its own.
     void spent_elsewhere(std::size_t tried, std::int64_t frames) {
@@ -489,8 +548,86 @@ private:
     Difficulty difficulty_ = Difficulty::MEDIUM;
     std::set<std::string> tried_;
     std::vector<Judged> kept_;
+    std::vector<Judged> attacks_;
     std::optional<Judged> best_move_;
 };
+
+// Whether `use` is aimed and charged: the shots the planner aims on flights.
+[[nodiscard]] bool aimed(Use use) { return use == Use::CHARGED || use == Use::HOMING || use == Use::DOUBLED; }
+
+// The aimed shots of `items` taken out and aimed: each flown, toward the
+// fight first, within AIM_SHARE of the search's frames; the nearest few
+// refined a step of aim, power or fuse at a time while a step brings them
+// nearer; then played out in full, the refined first and the flights
+// within NEAR_SHOT after, so that the search judges a far shot on target
+// rather than the first coarse try at it.
+void aim_shots(const sim::MatchState& state, Turn turn, std::vector<std::vector<Candidate>>& items, Search& search) {
+    struct Flown {
+        Candidate candidate;
+        std::int32_t closest = 0;
+    };
+
+    const std::int32_t toward = way_to_fight(state, turn);
+    std::vector<std::vector<Candidate>> shots;
+    for (std::vector<Candidate>& plans : items) {
+        if (!plans.empty() && aimed(plans.front().use)) {
+            std::ranges::stable_partition(plans,
+                                          [toward](const Candidate& shot) { return way_of(shot.plan) != -toward; });
+            shots.push_back(std::move(plans));
+            plans.clear();
+        }
+    }
+
+    std::erase_if(items, [](const std::vector<Candidate>& plans) { return plans.empty(); });
+    const std::int64_t stop_at = search.frames_left() - (search.frames_left() / AIM_SHARE);
+    const auto spent = [&search, stop_at] { return search.spent() || search.frames_left() <= stop_at; };
+    std::vector<Flown> flown;
+    for (Candidate& shot : interleaved(std::move(shots))) {
+        if (spent()) {
+            break;
+        }
+
+        const std::int32_t closest = search.fly(shot);
+        flown.push_back({.candidate = std::move(shot), .closest = closest});
+    }
+
+    std::ranges::stable_sort(flown, {}, &Flown::closest);
+    std::vector<Flown> refined;
+    for (std::size_t index = 0; index < flown.size() && index < AIM_REFINED; ++index) {
+        Flown best = flown[index];
+        for (std::int32_t round = 0; round < AIM_ROUNDS && best.closest > ON_TARGET && !spent(); ++round) {
+            std::optional<Flown> nearer;
+            for (Plan& plan : neighbours(best.candidate.plan)) {
+                if (spent()) {
+                    break;
+                }
+
+                Candidate step{.plan = std::move(plan), .weapon = best.candidate.weapon, .use = best.candidate.use};
+                if (const std::int32_t closest = search.fly(step);
+                    closest < (nearer ? nearer->closest : best.closest)) {
+                    nearer = Flown{.candidate = std::move(step), .closest = closest};
+                }
+            }
+
+            if (!nearer) {
+                break;
+            }
+
+            best = std::move(*nearer);
+        }
+
+        refined.push_back(std::move(best));
+    }
+
+    for (Flown& shot : refined) {
+        search.judge(std::move(shot.candidate));
+    }
+
+    for (std::size_t index = 0; index < flown.size() && index < AIM_PLAYED && flown[index].closest <= NEAR_SHOT;
+         ++index) {
+        search.judge(std::move(flown[index].candidate));
+    }
+}
 
 // The aim, in whole degrees above level, from `from` straight at `to`.
 std::int32_t degrees_at(Place from, Place to) {
@@ -645,13 +782,14 @@ bool attacks_with(Weapon weapon) {
 
 namespace {
 
-// The finalists of `search`, and the skipped turn, each weighed against the
-// enemy's reply within the frames the search left; the best.
+// The finalists of `search`, each weighed against the enemy's reply within
+// the frames the search left; the best. The skipped turn is weighed with
+// them only when none is worth more than a worm of the team's own.
 Thought weighed(const Moment& from, Turn turn, const Search& search, const ThinkOptions& options) {
     std::vector<Judged> finalists = search.finalists();
     std::size_t tried = search.tried();
     std::int64_t frames = search.frames();
-    if (can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
+    if (finalists.front().value < -OWN_KILLED && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         Search skip(from, turn,
                     {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
@@ -757,6 +895,11 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     searching.most_frames = easy ? options.most_frames / EASY_FRAMES : searching.most_frames;
     Search search(from, turn, searching);
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
+    // Easy's worms fire their first rough tries; the others aim.
+    if (!easy) {
+        aim_shots(from.state, turn, items, search);
+    }
+
     if (options.judging == Judging::POSITION) {
         std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
     }
@@ -765,9 +908,10 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
         search.judge(std::move(candidate));
     }
 
-    // The best few tuned, a step at a time, until the budget runs out or
-    // no step betters them; each tuned plan tried with a walk first and a
-    // retreat after once. The turns that only move are not tuned.
+    // The best few attacks tuned, a step at a time, until the budget runs
+    // out or no step betters them; each tuned plan tried with a walk first
+    // and a retreat after once. The turns that only move come in lengths
+    // enough already, and are not tuned.
     std::set<std::string> moved;
     while (!easy && !search.spent()) {
         Judged* const next = search.untuned();
@@ -777,12 +921,6 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
 
         next->tuned = true;
         const Candidate base = next->candidate;
-        // A turn that only moves comes in lengths enough already: tuned, its
-        // waits and walks would take the weapons' share.
-        if (base.moves) {
-            continue;
-        }
-
         std::vector<Plan> tries = neighbours(base.plan);
         if (moved.insert(key_of(base.plan)).second && base.plan.steps.size() > 1) {
             std::ranges::move(moves_around(base.plan), std::back_inserter(tries));
@@ -809,15 +947,17 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
         }
     }
 
-    if (replies && !search.kept().empty()) {
+    const std::vector<Judged> finalists = search.finalists();
+    if (replies && !finalists.empty()) {
         return weighed(from, turn, search, options);
     }
 
-    // Nothing worth doing: the turn is skipped, which is worth nothing.
-    const Judged* const best = easy                    ? rough_pick(search.kept(), from.state, turn)
-                               : search.kept().empty() ? nullptr
-                                                       : &search.kept().front();
-    if ((best == nullptr || best->value < 0) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
+    // Nothing to do, or nothing that does not cost the team more than a worm
+    // of its own: the turn is skipped.
+    const Judged* const best = easy                ? rough_pick(finalists, from.state, turn)
+                               : finalists.empty() ? nullptr
+                                                   : &finalists.front();
+    if ((best == nullptr || best->value < -OWN_KILLED) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         Search skip(from, turn,
                     {.most_frames = MOST_REHEARSAL_FRAMES, .stop = options.stop, .judging = options.judging});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});

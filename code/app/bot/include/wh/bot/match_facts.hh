@@ -52,6 +52,11 @@ inline constexpr std::uint32_t MOST_WORMS = 8;
 // How far `place` is from the nearest of `others`; far for none.
 [[nodiscard]] std::int32_t nearest(Place place, std::span<const Place> others);
 
+// How near the weapons in flight (the shots, the arrows) and the charges
+// lit on the map come to the nearest of `targets`: the nearest of them;
+// far, as nearest() says it, for none.
+[[nodiscard]] std::int32_t nearest_shot(const sim::MatchState& state, std::span<const Place> targets);
+
 // The crates on the map, or those holding `holding`.
 [[nodiscard]] std::vector<Place> crates(const sim::MatchState& state, Weapon holding = Weapon::NONE);
 

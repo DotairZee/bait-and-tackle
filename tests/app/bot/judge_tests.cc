@@ -11,6 +11,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <cstdint>
+#include <vector>
 
 using namespace wh::bot;
 
@@ -50,4 +51,22 @@ TEST_CASE("health lost counts ten a point for the other team and twenty against 
     }
 
     CHECK(judge(Weapon::BAZOOKA, Use::CHARGED, before, state, match.turn) == (10 * 10) - (20 * 10));
+}
+
+TEST_CASE("an attack is reasonable once the enemy lost ten health in all, and more than the team's own", "[judge]") {
+    const Turn turn{.team = 1, .worm = 1};
+    const std::vector<std::int32_t> before{400, 400, 400};
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{400, 395, 395}, turn));
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{380, 370, 400}, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{400, 391, 400}, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{370, 370, 400}, turn));
+    CHECK_FALSE(reasonable_attack(before, before, turn));
+}
+
+TEST_CASE("a near miss orders the attacks tuned: a point less for each five pixels away, none past", "[judge]") {
+    CHECK(near_miss_value(0) == NEAR_MISS_VALUE);
+    CHECK(near_miss_value(-3) == NEAR_MISS_VALUE);
+    CHECK(near_miss_value(NEAR_MISS_PIXELS * 10) == NEAR_MISS_VALUE - 10);
+    CHECK(near_miss_value(NEAR_MISS_PIXELS * 100) == 0);
+    CHECK(near_miss_value(100'000) == 0);
 }

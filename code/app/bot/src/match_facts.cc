@@ -4,10 +4,14 @@
 
 #include <wh/controls/commands/weapon_keys.hh>
 #include <wh/ids/weapon.hh>
+#include <wh/sim/state/arrow.hh>
 #include <wh/sim/state/crate.hh>
+#include <wh/sim/state/entity_base.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/mine.hh>
+#include <wh/sim/state/projectile.hh>
 #include <wh/sim/state/team.hh>
+#include <wh/sim/state/timed_charge.hh>
 #include <wh/sim/state/weapon_def.hh>
 
 #include <algorithm>
@@ -94,6 +98,30 @@ Place place_of(const sim::Worm& worm) { return {.x = worm.entity.block.x.whole()
     std::int32_t best = 100'000;
     for (const Place other : others) {
         best = std::min(best, distance(place, other));
+    }
+
+    return best;
+}
+
+[[nodiscard]] std::int32_t nearest_shot(const wh::sim::MatchState& state, std::span<const Place> targets) {
+    std::int32_t best = nearest({}, {});
+    for (const auto& node : state.objects) {
+        if (node.removed) {
+            continue;
+        }
+
+        const wh::sim::EntityBase* entity = nullptr;
+        if (const auto* shot = std::get_if<wh::sim::Projectile>(&node.kind)) {
+            entity = &shot->entity;
+        } else if (const auto* arrow = std::get_if<wh::sim::Arrow>(&node.kind)) {
+            entity = &arrow->entity;
+        } else if (const auto* charge = std::get_if<wh::sim::TimedCharge>(&node.kind)) {
+            entity = &charge->entity;
+        }
+
+        if (entity != nullptr) {
+            best = std::min(best, nearest({.x = entity->block.x.whole(), .y = entity->block.y.whole()}, targets));
+        }
     }
 
     return best;

@@ -7,6 +7,7 @@
 #include <wh/bot/match_facts.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -14,6 +15,17 @@
 #include <vector>
 
 namespace wh::bot {
+
+namespace {
+
+// How near a turn's weapons came to `targets` when none was seen in flight:
+// one that goes off as it leaves goes off where the worm stands.
+std::int32_t from_worm(const sim::MatchState& state, Turn turn, std::span<const Place> targets) {
+    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    return worm != nullptr ? nearest(place_of(*worm), targets) : nearest({}, {});
+}
+
+}  // namespace
 
 Rehearsed rehearse(const Moment& from, const Plan& plan, Turn turn) {
     Rehearsed done;
@@ -26,6 +38,8 @@ Rehearsed rehearse(const Moment& from, const Plan& plan, Turn turn) {
     // then too. The turn's instant replay plays in the rehearsal as in the
     // match.
     bool between = false;
+    const std::vector<Place> targets = enemies(from.state, turn.team);
+    done.closest = nearest({}, {});
     for (std::int32_t frame = 1; frame <= MOST_REHEARSAL_FRAMES; ++frame) {
         done.rehearsal->frame(hands);
         ++done.frames;
@@ -33,10 +47,16 @@ Rehearsed rehearse(const Moment& from, const Plan& plan, Turn turn) {
                                   state_of(done.rehearsal->state(), turn.team, turn.worm) == WormState::BUNGEE);
         const std::uint32_t next_team = playing_team(done.rehearsal->state());
         between = between || next_team == 0;
+        done.closest = std::min(done.closest, nearest_shot(done.rehearsal->state(), targets));
+
         done.ended = round_over(done.rehearsal->state());
         if (done.ended || (between && next_team != 0)) {
             break;
         }
+    }
+
+    if (done.closest == nearest({}, {})) {
+        done.closest = from_worm(from.state, turn, targets);
     }
 
     done.after = healths(done.rehearsal->state());
@@ -52,6 +72,42 @@ Rehearsed rehearse(const Moment& from, const Plan& plan, Turn turn) {
 
     done.stopped = hands.stopped();
     return done;
+}
+
+Flight fly(const Moment& from, const Plan& plan, Turn turn) {
+    const std::int32_t far = nearest({}, {});
+    Flight flight{.closest = far, .frames = 0, .stopped = false};
+    const auto rehearsal = std::make_unique<Rehearsal>(from);
+    Hands hands(plan, turn);
+    const std::vector<Place> targets = enemies(from.state, turn.team);
+    bool between = false;
+    bool out = false;
+    std::int32_t rested = 0;
+    for (std::int32_t frame = 1; frame <= MOST_REHEARSAL_FRAMES && !hands.stopped(); ++frame) {
+        rehearsal->frame(hands);
+        ++flight.frames;
+        const std::int32_t now = nearest_shot(rehearsal->state(), targets);
+        flight.closest = std::min(flight.closest, now);
+        // Gone once out: what was let go of has landed or gone off.
+        if (out && now == far) {
+            break;
+        }
+
+        out = out || now != far;
+        rested = hands.idle() ? rested + 1 : 0;
+        const std::uint32_t next_team = playing_team(rehearsal->state());
+        between = between || next_team == 0;
+        if (rested > FLIGHT_FRAMES || round_over(rehearsal->state()) || (between && next_team != 0)) {
+            break;
+        }
+    }
+
+    if (!out) {
+        flight.closest = from_worm(from.state, turn, targets);
+    }
+
+    flight.stopped = hands.stopped();
+    return flight;
 }
 
 Tried choose(const Moment& from, std::span<const Plan> plans, Weapon weapon, Use use, Turn turn) {

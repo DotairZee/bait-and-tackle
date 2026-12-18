@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace wh::bot {
@@ -115,6 +116,20 @@ std::int64_t finishing_value(const Before& before, const std::vector<std::int32_
     }
 
     return value;
+}
+
+bool reasonable_attack(std::span<const std::int32_t> before, std::span<const std::int32_t> after, Turn turn) {
+    std::int64_t enemies_lost = 0;
+    std::int64_t own_lost = 0;
+    for (std::size_t index = 0; index < before.size() && index < after.size(); ++index) {
+        (index + 1 == turn.team ? own_lost : enemies_lost) += before[index] - after[index];
+    }
+
+    return enemies_lost >= REASONABLE_DAMAGE && enemies_lost > own_lost;
+}
+
+std::int64_t near_miss_value(std::int32_t closest) {
+    return std::max<std::int64_t>(NEAR_MISS_VALUE - (std::max(closest, 0) / NEAR_MISS_PIXELS), 0);
 }
 
 std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn, Judging judging,

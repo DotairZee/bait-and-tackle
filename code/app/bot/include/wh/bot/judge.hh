@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace wh::bot {
@@ -89,6 +90,23 @@ inline constexpr std::int64_t WASTED_VALUE = 30;
 inline constexpr std::int64_t CRATE_VALUE = 200;
 inline constexpr std::int64_t HARD_KILLED = 800;
 inline constexpr std::int64_t FINISH_VALUE = 600;
+
+// A reasonable attack: the enemy teams lost REASONABLE_DAMAGE health or more
+// in all, and more than the team's own. A turn with one attacks, from any
+// range: a turn that only moves the worm, for cover or toward the fight, is
+// played when no attack is reasonable.
+inline constexpr std::int32_t REASONABLE_DAMAGE = 10;
+[[nodiscard]] bool reasonable_attack(std::span<const std::int32_t> before, std::span<const std::int32_t> after,
+                                     Turn turn);
+
+// How near an attack's shots came to an enemy worm, as the search orders the
+// attacks it tunes: NEAR_MISS_VALUE, less a point for each NEAR_MISS_PIXELS
+// they stayed from the nearest, and nothing past that. A shot that missed by
+// a little is tuned before one that missed by a lot, so a far shot is walked
+// onto its target. Only the order of tuning: not the turn's value.
+inline constexpr std::int64_t NEAR_MISS_VALUE = 100;
+inline constexpr std::int32_t NEAR_MISS_PIXELS = 5;
+[[nodiscard]] std::int64_t near_miss_value(std::int32_t closest);
 
 [[nodiscard]] std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn,
                                       Judging judging = Judging::POSITION, Difficulty difficulty = Difficulty::MEDIUM);

@@ -41,10 +41,29 @@ struct Rehearsed {
     bool stopped = false;     // the hands stopped at a step they could not do
     bool hung = false;        // the worm hung on the Bungee's line at some time
     bool ended = false;       // the round is over
+    // How near the turn's weapons came to the enemy worms as they stood
+    // when it began (nearest_shot()), until the next turn started; with
+    // none seen in flight, as one that goes off as it leaves would: from
+    // where the worm stood.
+    std::int32_t closest = 0;
 };
 
 // `plan` played from `from` until the next turn starts or the round ends.
 [[nodiscard]] Rehearsed rehearse(const Moment& from, const Plan& plan, Turn turn);
+
+// A shot's flight: how near the weapons `plan` let go of came to the enemy
+// worms (as Rehearsed counts it), played only until they are gone, or
+// FLIGHT_FRAMES after the hands rest, or the next turn starts. A far shot
+// is aimed on flights, which take a few hundred frames where a turn played
+// out takes several times that.
+struct Flight {
+    std::int32_t closest = 0;
+    std::int32_t frames = 0;
+    bool stopped = false;  // the hands stopped at a step they could not do
+};
+
+inline constexpr std::int32_t FLIGHT_FRAMES = 300;
+[[nodiscard]] Flight fly(const Moment& from, const Plan& plan, Turn turn);
 
 // Each plan in a rehearsal from `from`, played until the next turn starts:
 // the best, by judge().

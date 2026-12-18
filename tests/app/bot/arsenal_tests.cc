@@ -70,7 +70,8 @@ TEST_CASE("a bigger budget tunes the best plans: never worse than the coarse pas
     CHECK(big.plans_tried > small.plans_tried);
 }
 
-TEST_CASE("with no budget the planner tries one plan, and skips the turn if that is worth less", "[arsenal]") {
+TEST_CASE("with no budget the planner tries one plan, and plays it unless it costs the team more than a worm",
+          "[arsenal]") {
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();
     const wh::sim::Worm* const worm = worm_of(state, match.turn.team, match.turn.worm);
@@ -79,10 +80,11 @@ TEST_CASE("with no budget the planner tries one plan, and skips the turn if that
     const std::int64_t skipped = position_value(state, match.turn);
     const Thought thought = think(match.moment(), match.turn, {.most_frames = 1});
     CHECK(thought.plans_tried >= 1);
-    CHECK(thought.value >= skipped);
     if (thought.weapon == Weapon::SKIP_GO) {
         CHECK(thought.plan.words == "skip the turn");
         CHECK(thought.value == skipped);
+    } else {
+        CHECK(thought.value >= -OWN_KILLED);
     }
 }
 
@@ -330,4 +332,12 @@ TEST_CASE("a turn weighed against the enemy's replies keeps within its budget an
     const Thought plain = think(from, match.turn, {.most_frames = TEST_BUDGET, .judging = Judging::NEAREST});
     CHECK(nearest.plan.words == plain.plan.words);
     CHECK(nearest.value == plain.value);
+}
+
+TEST_CASE("a turn with a reasonable attack takes one, rather than only moving the worm", "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const Thought thought = think(from, match.turn, {.most_frames = TEST_BUDGET});
+    CHECK(attacks_with(thought.weapon));
+    CHECK(reasonable_attack(healths(from.state), thought.after, match.turn));
 }
