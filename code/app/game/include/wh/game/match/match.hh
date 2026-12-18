@@ -249,7 +249,8 @@ public:
     [[nodiscard]] DrawBackend backend() const;
 
     // The look a shown match is drawn with now: the one it was shown with,
-    // as its screen keys changed it. None before it is shown.
+    // as its screen keys and its chat line's keys changed it. None before it
+    // is shown.
     [[nodiscard]] std::optional<MatchLook> look() const;
 
     // The engine frames due by `now_ms`, in the app's milliseconds; none

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <wh/controls/engine/chat_setup.hh>
+
 #include <cstdint>
 
 namespace wh::game {
@@ -34,6 +36,11 @@ struct MatchLook {
     // The land and the things in the world cast a darker copy of themselves
     // on the sky and the scenery behind them.
     bool drop_shadow = true;
+    // The chat's lines, open and with the history, and whether the history
+    // is pinned (Options\ChatLines, PinnedChatLines and ChatPinned), which
+    // Ctrl with the arrows and Ctrl with PageDown or PageUp change. Out of
+    // the box the open lines are the screen's own.
+    controls::ChatOptions chat{};
 
     bool operator==(const MatchLook&) const = default;
 };

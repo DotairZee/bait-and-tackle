@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/app/settings.hh>
 #include <wh/controls/actions/action.hh>
+#include <wh/controls/engine/chat_setup.hh>
 #include <wh/controls/events/gamepad_button.hh>
 #include <wh/controls/events/key.hh>
 #include <wh/controls/profile/default_bindings.hh>
@@ -70,15 +71,19 @@ TEST_CASE(
     settings.player.name = "Skipper";
     settings.hosting.wormnat2 = false;
     settings.updates = {.check = false, .automatic = true};
-    settings.match = {
-        .detail = 3, .see_through_tags = false, .replay_info = true, .energy_bars = false, .drop_shadow = false};
+    settings.match = {.detail = 3,
+                      .see_through_tags = false,
+                      .replay_info = true,
+                      .energy_bars = false,
+                      .drop_shadow = false,
+                      .chat = {.open_lines = 12, .history_lines = 4, .history = true}};
 
     REQUIRE(settings.save(file).has_value());
     CHECK(contents(file) ==
           "[game]\nfolder = \"\"\n\n"
           "[hosting]\nwormnat2 = false\n\n"
-          "[match]\ndetail = 3\ndrop_shadow = false\nenergy_bars = false\nreplay_info = true\nsee_through_tags = "
-          "false\n\n"
+          "[match]\nchat_lines = 12\nchat_pinned = true\ndetail = 3\ndrop_shadow = false\nenergy_bars = false\n"
+          "pinned_chat_lines = 4\nreplay_info = true\nsee_through_tags = false\n\n"
           "[player]\nname = \"Skipper\"\n\n"
           "[sound]\ngame_music = 60\ngame_volume = 20\nin_background = true\nui_audio = 40\nui_music = 30\n\n"
           "[ui]\nscale = \"2.5x\"\n\n"
@@ -362,8 +367,8 @@ TEST_CASE("a match's look is WA's defaults with the drop shadow on, also when mi
     const auto [text, warnings] =
         GENERATE(std::pair("", 0U), std::pair("[match]\n", 0U),
                  std::pair("[match]\ndetail = 2.0\nsee_through_tags = 0\nreplay_info = \"no\"\ndrop_shadow = 1\n"
-                           "energy_bars = 0\n",
-                           5U));
+                           "energy_bars = 0\nchat_lines = 10.0\npinned_chat_lines = \"7\"\nchat_pinned = 1\n",
+                           8U));
     CAPTURE(text);
     write(file, text);
     CHECK(Settings::load(file).match == defaults);
@@ -390,6 +395,22 @@ TEST_CASE("the detail level loads from 0 to the most, and out of range takes the
     CAPTURE(detail);
     write(file, std::format("[match]\ndetail = {}\n", detail));
     CHECK(Settings::load(file).match.detail == loaded);
+    CHECK(logs.warnings().size() == warnings);
+}
+
+TEST_CASE("the chat's lines load from their default to the most, and out of range take their default", "[app]") {
+    const TempFolder temp("wh-app-core-tests");
+    const std::filesystem::path file = temp.root() / FILE_NAME;
+    const CapturedLogs logs;
+    // 0 open lines are the screen's own, and -1 lines with the history WA's.
+    const auto [lines, open, pinned, warnings] =
+        GENERATE(std::tuple(0, 0, 0, 0U), std::tuple(-1, 0, -1, 1U), std::tuple(1, 1, 1, 0U),
+                 std::tuple(32, 32, 32, 0U), std::tuple(-2, 0, -1, 2U), std::tuple(33, 0, -1, 2U));
+    CAPTURE(lines);
+    write(file, std::format("[match]\nchat_lines = {0}\npinned_chat_lines = {0}\n", lines));
+    const wh::controls::ChatOptions loaded = Settings::load(file).match.chat;
+    CHECK(loaded.open_lines == open);
+    CHECK(loaded.history_lines == pinned);
     CHECK(logs.warnings().size() == warnings);
 }
 

@@ -22,6 +22,7 @@
 #include <wh/controls/actions/action.hh>
 #include <wh/controls/actions/trigger.hh>
 #include <wh/controls/devices/devices.hh>
+#include <wh/controls/engine/chat_setup.hh>
 #include <wh/controls/events/control.hh>
 #include <wh/controls/events/gamepad_axis.hh>
 #include <wh/controls/events/gamepad_button.hh>
@@ -791,6 +792,54 @@ TEST_CASE("a maximized window that goes fullscreen keeps its maximize, for leavi
     app.handle_events();
     CHECK(app.settings().window ==
           Settings::Window{.width = defaults.width, .height = defaults.height, .maximized = true});
+}
+
+TEST_CASE("the window's size, maximize, fullscreen and screen are saved once they stand still, not only at exit",
+          "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    constexpr std::uint64_t STILL = App::SAVE_DELAY_MS;
+    App app = hidden_app();
+    app.handle_events();
+    app.advance(0);
+    std::ignore = app.take_settings_changed();
+    std::uint64_t now = 1;
+    // Whether the settings are to be saved after the events pushed, at `now`.
+    const auto saved_at = [&](std::uint64_t at) {
+        now = at;
+        app.handle_events();
+        app.advance(now);
+        return app.take_settings_changed();
+    };
+
+    // A drag's resizes are saved once, a while after the last.
+    push_resized(1024, 600);
+    CHECK_FALSE(saved_at(now));
+    push_resized(1000, 580);
+    CHECK_FALSE(saved_at(now + 1));
+    CHECK_FALSE(saved_at(now + STILL - 1));
+    CHECK(saved_at(now + 1));
+    CHECK(app.settings().window == Settings::Window{.width = 1000, .height = 580});
+
+    // So is each of the window's states, however it changed.
+    for (const SDL_EventType type : {SDL_EVENT_WINDOW_MAXIMIZED, SDL_EVENT_WINDOW_RESTORED,
+                                     SDL_EVENT_WINDOW_ENTER_FULLSCREEN, SDL_EVENT_WINDOW_LEAVE_FULLSCREEN}) {
+        CAPTURE(type);
+        push(type);
+        CHECK_FALSE(saved_at(now + 1));
+        CHECK(saved_at(now + STILL));
+    }
+
+    CHECK(app.settings().window == Settings::Window{.width = 1000, .height = 580});
+
+    // What changes nothing saves nothing.
+    push_resized(1000, 580);
+    push(SDL_EVENT_WINDOW_RESTORED);
+    push(SDL_EVENT_WINDOW_LEAVE_FULLSCREEN);
+    CHECK_FALSE(saved_at(now + 1));
+    CHECK_FALSE(saved_at(now + STILL));
 }
 
 TEST_CASE("the Display section's Window stepper changes the app's window", "[app]") {
@@ -2238,6 +2287,62 @@ TEST_CASE("the look a match's keys left is kept for the next match, as WA saves 
     CHECK(app.settings().match ==
           wh::game::MatchLook{.detail = 0, .see_through_tags = false, .replay_info = true, .energy_bars = false});
     CHECK(app.take_settings_changed());
+}
+
+TEST_CASE("the chat's lines and pinned history a match's keys left are kept for the next match, as WA keeps them",
+          "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    // A second of the app's time: the match is under way.
+    constexpr std::uint64_t PLAYED_MS = 1000;
+
+    const GameWithRecordings game;
+    App app = ready_to_start(game, game.settings());
+    REQUIRE(app.settings().match.chat == wh::controls::ChatOptions{});
+    static_cast<void>(start_match(app));
+    std::uint64_t now = 0;
+    const auto frame = [&] {
+        app.handle_events();
+        app.advance(now);
+        now += FrameClock::FRAME_MS;
+    };
+
+    while (now <= PLAYED_MS) {
+        frame();
+    }
+
+    // Ctrl+PageDown: the history is pinned. Ctrl+Down: it shows a line more
+    // than WA's 7.
+    push_key(SDL_SCANCODE_LCTRL, SDLK_LCTRL, true);
+    push_key(SDL_SCANCODE_PAGEDOWN, SDLK_PAGEDOWN, true);
+    frame();
+    push_key(SDL_SCANCODE_PAGEDOWN, SDLK_PAGEDOWN, false);
+    frame();
+    push_key(SDL_SCANCODE_DOWN, SDLK_DOWN, true);
+    frame();
+    push_key(SDL_SCANCODE_DOWN, SDLK_DOWN, false);
+    push_key(SDL_SCANCODE_LCTRL, SDLK_LCTRL, false);
+    frame();
+
+    escape_match(app, now);
+    REQUIRE(std::holds_alternative<MenuScreen>(AppAccess::screen(app)));
+    const wh::controls::ChatOptions kept = app.settings().match.chat;
+    CHECK(kept.history);
+    CHECK(kept.history_lines == 8);
+    CHECK(kept.open_lines >= kept.history_lines);
+    CHECK(app.take_settings_changed());
+
+    // The next match's chat starts as the last one left it.
+    static_cast<void>(start_match(app));
+    now = 0;
+    while (now <= PLAYED_MS) {
+        frame();
+    }
+
+    escape_match(app, now);
+    CHECK(app.settings().match.chat == kept);
 }
 
 TEST_CASE("the look a match's keys left is kept as the app quits or its window closes during it", "[app]") {

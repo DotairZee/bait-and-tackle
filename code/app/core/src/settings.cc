@@ -4,6 +4,7 @@
 #include <wh/controls/actions/action.hh>
 #include <wh/controls/actions/binding_set.hh>
 #include <wh/controls/actions/bindings_text.hh>
+#include <wh/controls/engine/chat_line.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/utils/utf8.hh>
@@ -33,6 +34,11 @@ namespace {
 // A side outside these is a broken value, not a size anyone chose.
 constexpr std::int64_t MIN_WINDOW_SIDE = 64;
 constexpr std::int64_t MAX_WINDOW_SIDE = 16384;
+
+// The chat options' values for a default: the open lines the screen's own,
+// the history's WA's (controls::ChatOptions).
+constexpr std::int32_t SCREEN_CHAT_LINES = 0;
+constexpr std::int32_t DEFAULT_PINNED_CHAT_LINES = -1;
 
 // A byte of UTF-8 whose first two bits are 10 goes on with the letter
 // before it.
@@ -151,6 +157,23 @@ std::int32_t detail(const toml::table& table, std::string_view path, std::int32_
 
     spdlog::warn("settings: {} should be a whole number from 0 to {}; using {}", path, game::MatchLook::MOST_DETAIL,
                  fallback);
+    return fallback;
+}
+
+// The chat's lines in `path`, from `fewest` (which stands for a default:
+// the screen's own, or WA's) to the most the chat shows.
+std::int32_t chat_lines(const toml::table& table, std::string_view path, std::int32_t fewest, std::int32_t fallback) {
+    if (missing(table, path, fallback)) {
+        return fallback;
+    }
+
+    const std::optional<std::int64_t> value = table.at_path(path).value_exact<std::int64_t>();
+    if (value && *value >= fewest && *value <= controls::ChatLine::MOST_LINES) {
+        return static_cast<std::int32_t>(*value);
+    }
+
+    spdlog::warn("settings: {} should be a whole number from {} to {}; using {}", path, fewest,
+                 controls::ChatLine::MOST_LINES, fallback);
     return fallback;
 }
 
@@ -397,6 +420,10 @@ Settings Settings::load(const std::filesystem::path& file) {
     settings.match.replay_info = flag(table, "match.replay_info", look.replay_info);
     settings.match.drop_shadow = flag(table, "match.drop_shadow", look.drop_shadow);
     settings.match.energy_bars = flag(table, "match.energy_bars", look.energy_bars);
+    settings.match.chat.open_lines = chat_lines(table, "match.chat_lines", SCREEN_CHAT_LINES, look.chat.open_lines);
+    settings.match.chat.history_lines =
+        chat_lines(table, "match.pinned_chat_lines", DEFAULT_PINNED_CHAT_LINES, look.chat.history_lines);
+    settings.match.chat.history = flag(table, "match.chat_pinned", look.chat.history);
     settings.controls.bindings = bindings(table);
     return settings;
 }
@@ -461,6 +488,9 @@ std::expected<void, std::string> Settings::save(const std::filesystem::path& fil
                 {"replay_info", match.replay_info},
                 {"drop_shadow", match.drop_shadow},
                 {"energy_bars", match.energy_bars},
+                {"chat_lines", match.chat.open_lines},
+                {"pinned_chat_lines", match.chat.history_lines},
+                {"chat_pinned", match.chat.history},
             },
         },
     };

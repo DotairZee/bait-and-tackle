@@ -370,6 +370,9 @@ private:
     // The look a match's keys left is kept for the next, as WA saves its
     // options after every match.
     void keep_match_look();
+    // The window's maximize or fullscreen `kept` in the settings is `now`,
+    // saved soon after when that changes it.
+    void keep_window_flag(bool& kept, bool now);
     // The round the lobby of the game hosted or joined handed over is set
     // up, and loads on the loading screen in the menu's place, its peers
     // told how far; one that doesn't start is given back as a round that

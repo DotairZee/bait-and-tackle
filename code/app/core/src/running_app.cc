@@ -1826,9 +1826,12 @@ void RunningApp::keep_match_look() {
     const auto* shown = std::get_if<MatchScreen>(&screen_);
     const std::optional<game::MatchLook> look = shown != nullptr ? shown->match().look() : std::nullopt;
     if (look && *look != settings_.match) {
-        spdlog::info("the match's keys left detail {}, see-through tags {}, replay info {}, energy bars {}",
-                     look->detail, look->see_through_tags ? "on" : "off", look->replay_info ? "on" : "off",
-                     look->energy_bars ? "in" : "out");
+        spdlog::info(
+            "the match's keys left detail {}, see-through tags {}, replay info {}, energy bars {}, "
+            "chat lines {}, pinned chat lines {}, chat {}",
+            look->detail, look->see_through_tags ? "on" : "off", look->replay_info ? "on" : "off",
+            look->energy_bars ? "in" : "out", look->chat.open_lines, look->chat.history_lines,
+            look->chat.history ? "pinned" : "not pinned");
         settings_.match = *look;
         settings_changed_ = true;
     }
@@ -2172,15 +2175,29 @@ void RunningApp::handle(const sdl::WindowResized& resized) {
     spdlog::debug("window resized to {}x{}", resized.width, resized.height);
     // SDL sends a maximize, and the entry to fullscreen, before the resize it
     // causes, so neither's size replaces the one the window returns to.
-    if (!settings_.window.maximized && !settings_.window.fullscreen) {
+    if (!settings_.window.maximized && !settings_.window.fullscreen &&
+        (resized.width != settings_.window.width || resized.height != settings_.window.height)) {
         settings_.window.width = resized.width;
         settings_.window.height = resized.height;
+        // Saved once the size stands still: a drag resizes it many times.
+        held_change_ = true;
+    }
+}
+
+// The window's maximize or fullscreen, however it changed, by the window
+// system's keys and buttons or the Display section's, saved for the next run
+// as it changes, not only at exit, which a run killed never reaches. Saved
+// with the resize that comes with it.
+void RunningApp::keep_window_flag(bool& kept, bool now) {
+    if (kept != now) {
+        kept = now;
+        held_change_ = true;
     }
 }
 
 void RunningApp::handle(const sdl::WindowMaximized& /*maximized*/) {
     spdlog::info("window maximized");
-    settings_.window.maximized = true;
+    keep_window_flag(settings_.window.maximized, true);
 }
 
 void RunningApp::handle(const sdl::WindowRestored& /*restored*/) {
@@ -2188,19 +2205,19 @@ void RunningApp::handle(const sdl::WindowRestored& /*restored*/) {
     // A maximized window going fullscreen is restored on the way, and
     // maximized again when it leaves: its maximize is kept for then.
     if (!settings_.window.fullscreen) {
-        settings_.window.maximized = false;
+        keep_window_flag(settings_.window.maximized, false);
     }
 }
 
 void RunningApp::handle(const sdl::WindowEnteredFullscreen& /*entered*/) {
     spdlog::info("window fullscreen");
-    settings_.window.fullscreen = true;
+    keep_window_flag(settings_.window.fullscreen, true);
     show_settings(ui_, shown_settings());
 }
 
 void RunningApp::handle(const sdl::WindowLeftFullscreen& /*left*/) {
     spdlog::info("window left fullscreen");
-    settings_.window.fullscreen = false;
+    keep_window_flag(settings_.window.fullscreen, false);
     show_settings(ui_, shown_settings());
 }
 
@@ -2222,6 +2239,7 @@ void RunningApp::handle(const sdl::ScreensChanged& /*changed*/) {
         spdlog::info("window on screen {}", on.name);
         settings_.window.screen = std::move(on.name);
         settings_.window.screen_id = std::move(on.id);
+        held_change_ = true;
     }
 
     show_screens_now();

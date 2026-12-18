@@ -308,22 +308,38 @@ std::int32_t pan_threshold(const controls::Devices& devices) {
     return devices.steered() ? 0 : controls::camera_unlock_threshold(controls::DEFAULT_CAMERA_UNLOCK_SPEED);
 }
 
-// The match's chat set-up for a screen `screen_height` rows tall: the
-// participants, this machine's player, and the allied markers and groups the
-// alliances give it. The F-keys are ordered for a network match alone here: a
-// recording plays no chat line.
-void set_up_chat(controls::ChatLine& chat, const sim::SettingsBlock& settings, bool online,
-                 std::int32_t screen_height) {
+// The match's chat set-up for a screen `screen_height` rows tall, with the
+// player's chat `options`: the participants, this machine's player, and the
+// allied markers and groups the alliances give it. The F-keys are ordered for
+// a network match alone here: a recording plays no chat line.
+void set_up_chat(controls::ChatLine& chat, const controls::ChatOptions& options, const sim::SettingsBlock& settings,
+                 bool online, std::int32_t screen_height) {
     const std::vector<std::string> names = renderer::match_view::chat_names(settings);
     const std::vector<std::string_view> named(names.begin(), names.end());
     const renderer::match_view::TeamsSeen seen = renderer::match_view::teams_seen(settings);
-    controls::set_up_chat(chat, {},
+    controls::set_up_chat(chat, options,
                           {.names = named,
                            .local = settings.local_player,
                            .ordered = online,
                            .markers = seen.allied_markers,
                            .groups = seen.local_mask},
                           screen_height);
+}
+
+// The chat options a match's chat line leaves, from the `given` ones it was
+// set up with, which gave it `set_up`'s lines: the history pinned or not as it
+// is, and its lines as the keys left them once they changed either. Lines
+// not changed stay as given, so a screen's own number stays the screen's.
+controls::ChatOptions kept_chat(const controls::ChatOptions& given, const controls::ChatOptions& set_up,
+                                const controls::ChatLine& chat) {
+    controls::ChatOptions kept = given;
+    kept.history = chat.history;
+    if (chat.open_lines != set_up.open_lines || chat.history_lines != set_up.history_lines) {
+        kept.open_lines = chat.open_lines;
+        kept.history_lines = chat.history_lines;
+    }
+
+    return kept;
 }
 
 // The player's keys and buttons for watching a recording, but the chat
@@ -600,6 +616,9 @@ struct Match::Playing {
 
     std::optional<Shown> shown;
     std::optional<PictureSizes> sizes;
+    // The chat line's lines as the player's options set it up, which tell
+    // whether the keys changed them since.
+    controls::ChatOptions chat_set_up;
     // The camera a restart puts back (the engine's saved copy), once a restart
     // was asked while this machine looked around freely; until then the
     // start's.
@@ -1333,7 +1352,8 @@ void Match::Playing::show_world(std::int32_t width, std::int32_t height, const M
     if (keys) {
         controls::MatchInput& input = keys->input;
         input.set_panel_line_height(resources->panel_line_height());
-        set_up_chat(input.chat(), settings, online != nullptr, height);
+        set_up_chat(input.chat(), look.chat, settings, online != nullptr, height);
+        chat_set_up = {.open_lines = input.chat().open_lines, .history_lines = input.chat().history_lines};
         chat_host = std::make_unique<ScreenChatHost>(width, height, resources->fonts());
         input.set_chat_host(chat_host.get());
         world->show_chat(input.chat());
@@ -1385,7 +1405,12 @@ std::optional<MatchLook> Match::look() const {
         return std::nullopt;
     }
 
-    return playing_->world->look();
+    MatchLook seen = playing_->world->look();
+    if (playing_->keys) {
+        seen.chat = kept_chat(seen.chat, playing_->chat_set_up, playing_->keys->input.chat());
+    }
+
+    return seen;
 }
 
 void Match::advance(std::uint64_t now_ms, controls::Devices& devices) {

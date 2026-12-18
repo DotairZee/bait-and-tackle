@@ -107,11 +107,12 @@ public:
     // Kept up with the window's size and state, to save for the next run.
     [[nodiscard]] const Settings& settings() const;
 
-    // Whether a page changed the settings since the last call, so they're
-    // saved then and not only at exit. A slider's moves and a name's keys
-    // count once they have stood still for SAVE_DELAY_MS: a drag, a key held
-    // down or a name typed changes them many times a second, and the file is
-    // written once for them.
+    // Whether a page, a match's keys or the window changed the settings
+    // since the last call, so they're saved then and not only at exit. A
+    // slider's moves, a name's keys and the window's size, maximize,
+    // fullscreen and screen count once they have stood still for
+    // SAVE_DELAY_MS: a drag, a key held down or a name typed changes them
+    // many times a second, and the file is written once for them.
     [[nodiscard]] bool take_settings_changed();
 
     // As the app ends, once its window has gone: installs a new version

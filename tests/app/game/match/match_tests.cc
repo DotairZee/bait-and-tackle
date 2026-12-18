@@ -7,6 +7,7 @@
 #include <wh/controls/actions/action.hh>
 #include <wh/controls/actions/binding_set.hh>
 #include <wh/controls/devices/devices.hh>
+#include <wh/controls/engine/chat_setup.hh>
 #include <wh/controls/events/gamepad_button.hh>
 #include <wh/controls/events/gamepad_button_event.hh>
 #include <wh/controls/events/gamepad_event.hh>
@@ -733,12 +734,14 @@ constexpr std::int32_t PLAYED_WIDTH = 640;
 constexpr std::int32_t PLAYED_HEIGHT = 480;
 
 // How a match is played here and shown: with `bindings`, with `heard` the
-// one sound in the game's files, `width` by `height`.
+// one sound in the game's files, `width` by `height`, with the player's
+// `look`.
 struct PlayedHereOptions {
     wh::controls::BindingSet bindings = wh::controls::default_bindings();
     std::optional<EffectSample> heard{};
     std::int32_t width = PLAYED_WIDTH;
     std::int32_t height = PLAYED_HEIGHT;
+    wh::game::MatchLook look{};
 };
 
 // A match Match setup chose, played here with a gamepad connected and shown,
@@ -756,7 +759,7 @@ struct PlayedHere {
         , chat_cell(options.height >= TALL_HEIGHT ? TALL_CELL : SHORT_CELL)
         // The chat band's picture on the screen: 33 cells, and 6.
         , chat_band_height((33 * chat_cell) + 6) {
-        REQUIRE(match.show(options.width, options.height, {}));
+        REQUIRE(match.show(options.width, options.height, options.look));
         devices.apply(wh::controls::GamepadEvent{.gamepad = 0, .connected = true});
     }
 
@@ -1908,6 +1911,37 @@ std::vector<std::uint8_t> keyed(const SyntheticGame& game, wh::controls::Key key
 }
 
 }  // namespace
+
+TEST_CASE("a match played here whose chat keys aren't pressed leaves the player's chat options as they were",
+          "[game]") {
+    PlayedHere played;
+    static_cast<void>(played.play_until(TURN_STARTED_MS));
+    // The screen's own open lines stay the screen's, for a screen of
+    // another size next time.
+    REQUIRE(played.match.look().has_value());
+    CHECK(played.match.look().value_or(wh::game::MatchLook{}).chat == wh::controls::ChatOptions{});
+}
+
+TEST_CASE("a match played here starts its chat from the player's options, and its look has what its keys left",
+          "[game]") {
+    using wh::controls::Key;
+    PlayedHereOptions options;
+    options.look.chat = {.open_lines = 12, .history_lines = 5, .history = true};
+    PlayedHere played(options);
+    static_cast<void>(played.play_until(TURN_STARTED_MS));
+    // The chat options of the match's look now, none before it is shown.
+    const auto chat = [&played] { return played.match.look().value_or(wh::game::MatchLook{}).chat; };
+    REQUIRE(played.match.look().has_value());
+    CHECK(chat() == options.look.chat);
+
+    // Ctrl+Down: the pinned history shows a line more. Ctrl+PageUp: it is
+    // no longer pinned.
+    played.devices.apply(wh::controls::KeyEvent{.key = Key::LEFT_CTRL, .down = true});
+    played.press(Key::DOWN);
+    CHECK(chat() == wh::controls::ChatOptions{.open_lines = 12, .history_lines = 6, .history = true});
+    played.press(Key::PAGE_UP);
+    CHECK(chat() == wh::controls::ChatOptions{.open_lines = 12, .history_lines = 6, .history = false});
+}
 
 // Three tests, each quick: every check plays a match of its own.
 TEST_CASE("Insert in a match played here changes what its next frame shows", "[game]") {
