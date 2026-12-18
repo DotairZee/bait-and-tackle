@@ -323,3 +323,47 @@ TEST_CASE("a stockpiling request's alliances carry their stocked rows into its h
     const wagame::Header unstocked = wh::match_setup::header_from_request(plain, 20);
     CHECK_FALSE(std::get<wagame::MatchSetup>(unstocked.setup).alliances.order.value().alliances[1].stock.has_value());
 }
+
+TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never reads, and a WA match's none",
+          "[replay request][bt weapons]") {
+    wh::sim::setup::MatchRequest request;
+    request.logic_version = 500;
+    request.scheme = wh::assets::test::made_builtin_schemes().load(2).bytes;
+    request.builtin_scheme = 2;
+    wh::sim::setup::TeamChoice team;
+    team.name = std::vector<std::uint8_t>{'A'};
+    team.worm_names.fill(std::vector<std::uint8_t>{'W'});
+    request.teams[0] = team;
+    CHECK(wh::match_setup::header_from_request(request, 1234).trailing.empty());
+
+    request.bt = {.on = true, .sentry_guns_on_land = 0x01020304};
+    const wagame::Header header = wh::match_setup::header_from_request(request, 1234);
+    CHECK(header.trailing == std::vector<std::uint8_t>{'B', '&', 'T', 0, 1, 1, 4, 3, 2, 1});
+    const auto written = wagame::write_header(header);
+    REQUIRE(written.has_value());
+    const auto again = wagame::parse_header(written.value(), 20);
+    REQUIRE(again.has_value());
+    const auto read =
+        wh::match_setup::request_from_header(again.value(), HostSwitches{}, wh::assets::test::made_builtin_schemes());
+    REQUIRE(read.has_value());
+    CHECK(read->bt == request.bt);
+
+    // Bytes that are not the mark, a later version, or too few read as a WA
+    // match.
+    for (const std::vector<std::uint8_t>& trailing : {std::vector<std::uint8_t>{'B', '&', 'T', 0, 1, 1, 4, 3, 2},
+                                                      std::vector<std::uint8_t>{'B', '&', 'X', 0, 1, 1, 4, 3, 2, 1},
+                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 2, 1, 4, 3, 2, 1}}) {
+        wagame::Header other = small_header();
+        other.trailing = trailing;
+        const auto other_request =
+            wh::match_setup::request_from_header(other, HostSwitches{}, wh::assets::test::made_builtin_schemes());
+        REQUIRE(other_request.has_value());
+        CHECK_FALSE(other_request->bt.on);
+    }
+
+    // A flag byte of 0 keeps the match a WA match.
+    wagame::Header off = small_header();
+    off.trailing = {'B', '&', 'T', 0, 1, 0, 0, 0, 0, 0};
+    CHECK_FALSE(
+        wh::match_setup::request_from_header(off, HostSwitches{}, wh::assets::test::made_builtin_schemes())->bt.on);
+}

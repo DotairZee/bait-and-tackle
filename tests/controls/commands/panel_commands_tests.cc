@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/controls/profile/default_bindings.hh>
+#include <wh/ids/weapon.hh>
 
 #include <support/input_match.hh>
 
@@ -643,4 +644,34 @@ TEST_CASE("a front end's own panel shut by the match gives the arrows back, and 
     // Taken again while shut, its keys are not live.
     match.input.set_own_panel(true);
     CHECK_FALSE(match.input.reader().contexts().contains(Context::PANEL));
+}
+
+TEST_CASE("in a Bait & Tackle match its own kinds alone open the panel, for the team and between turns",
+          "[bt weapons]") {
+    InputMatch match(2);
+    match.start_turn();
+    // A Bait & Tackle match with nothing in stock.
+    match.state.setup.bt.on = true;
+    static_cast<void>(click(match, MouseButton::RIGHT));
+    CHECK_FALSE(match.input.panel().open());
+
+    match.state.setup.bt.on = false;
+    match.state.bt.inventories[0].counts[wh::ids::bt_weapon_index(sim::Weapon::STICKY_GRENADE)] = 1;
+    static_cast<void>(click(match, MouseButton::RIGHT));
+    CHECK_FALSE(match.input.panel().open());
+
+    match.state.setup.bt.on = true;
+    static_cast<void>(click(match, MouseButton::RIGHT));
+    CHECK(match.input.panel().open());
+    static_cast<void>(click(match, MouseButton::RIGHT));
+    CHECK_FALSE(match.input.panel().open());
+
+    InputMatch between(2);
+    between.team(1).block.has_turn = 0;
+    between.state.bt.inventories[1].counts[wh::ids::bt_weapon_index(sim::Weapon::STICKY_GRENADE)] = 1;
+    static_cast<void>(click(between, MouseButton::RIGHT));
+    CHECK_FALSE(between.input.panel().open());
+    between.state.setup.bt.on = true;
+    static_cast<void>(click(between, MouseButton::RIGHT));
+    CHECK(between.input.panel().open());
 }

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/controls/panel/weapon_panel.hh>
+#include <wh/ids/weapon.hh>
 
 #include <support/input_match.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -560,4 +562,51 @@ TEST_CASE("a pick asked for is taken once") {
     panel.ask_pick();
     CHECK(panel.take_pick());
     CHECK_FALSE(panel.take_pick());
+}
+
+TEST_CASE("a Bait & Tackle match's own kinds fill rows of their own below WA's, five a row", "[bt weapons]") {
+    InputMatch match;
+    stock(match, BAZOOKA, 1);
+    const std::array bt_kinds{sim::Weapon::HOMING_CLUSTER_BOMB, sim::Weapon::CLONED_SHEEP, sim::Weapon::BOOMERANG,
+                              sim::Weapon::STICKY_GRENADE,      sim::Weapon::SENTRY_GUN,   sim::Weapon::BUFFALO_OF_LIES,
+                              sim::Weapon::BLACK_HOLE_GRENADE};
+    for (const sim::Weapon kind : bt_kinds) {
+        match.state.bt.inventories[0].counts[wh::ids::bt_weapon_index(kind)] = 1;
+    }
+
+    // A WA match shows none of them.
+    CHECK(built(match).grid().row_count == 1);
+
+    match.state.setup.bt.on = true;
+    const WeaponPanel panel = built(match);
+    const WeaponGrid& grid = panel.grid();
+    REQUIRE(grid.row_count == 3);
+    CHECK(grid.row_groups[1] == WeaponGrid::BT_GROUP);
+    CHECK(grid.row_groups[2] == WeaponGrid::BT_GROUP);
+    CHECK(grid.cells[1][0] == sim::Weapon::HOMING_CLUSTER_BOMB);
+    CHECK(grid.cells[1][4] == sim::Weapon::SENTRY_GUN);
+    CHECK(grid.cells[2][0] == sim::Weapon::BUFFALO_OF_LIES);
+    CHECK(grid.cells[2][1] == sim::Weapon::BLACK_HOLE_GRENADE);
+    CHECK(grid.cells[2][2] == sim::Weapon::NONE);
+    CHECK(panel.height() == LINE_HEIGHT + 3 * 29 + 6);
+
+    // Five fill one row, and one held back by its delay is shown only before
+    // logic version 406.
+    match.state.bt.inventories[0].counts[wh::ids::bt_weapon_index(sim::Weapon::BUFFALO_OF_LIES)] = 0;
+    match.state.bt.inventories[0].delays[wh::ids::bt_weapon_index(sim::Weapon::BLACK_HOLE_GRENADE)] = -2;
+    CHECK(built(match).grid().row_count == 2);
+    match.state.settings.logic_version = 405;
+    CHECK(built(match).grid().row_count == 3);
+}
+
+TEST_CASE("a Bait & Tackle kind waiting out its delay cannot be chosen", "[bt weapons]") {
+    InputMatch match;
+    match.state.setup.bt.on = true;
+    match.state.data.teams.teams[0].active_worm = 1;
+    WeaponPanel panel;
+    panel.start(match.state, 0, false, LINE_HEIGHT);
+    panel.set_team(match.state, 1);
+    CHECK_FALSE(panel.unusable(match.state, sim::Weapon::SENTRY_GUN));
+    match.state.bt.inventories[0].delays[wh::ids::bt_weapon_index(sim::Weapon::SENTRY_GUN)] = 2;
+    CHECK(panel.unusable(match.state, sim::Weapon::SENTRY_GUN));
 }

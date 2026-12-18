@@ -4,6 +4,7 @@
 #include <wh/assets/landgen/random_terrain.hh>
 #include <wh/match_setup/team_speech.hh>
 #include <wh/sim/checksum/match_checksum.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/finalize.hh>
 #include <wh/sim/setup/land_limits.hh>
 #include <wh/sim/setup/match_objects.hh>
@@ -157,6 +158,7 @@ std::expected<SetUpMatch, sim::setup::SetupStop> set_up_match(const sim::setup::
     }
 
     setup::BuiltMatch& built = **world;
+    setup::apply_bt_choice(built.state.setup, request.bt);
 
     if (trace != nullptr) {
         trace->world = std::make_unique<const setup::BuiltMatch>(built);

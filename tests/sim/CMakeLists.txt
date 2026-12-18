@@ -64,6 +64,7 @@ add_executable(wh-sim-tests
     setup/version_compat_flags_tests.cc
     setup/finalize_tests.cc
     setup/alliance_rows_tests.cc
+    setup/bt_choice_tests.cc
     setup/bt_weapon_defaults_tests.cc
     setup/collision_shapes_tests.cc
     setup/compat_overrides_tests.cc

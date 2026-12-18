@@ -472,3 +472,12 @@ TEST_CASE("WA.exe's offline matches set up from the team file give their recorde
 
     CHECK(matches > 0);
 }
+
+TEST_CASE("a live request carries the screen's Bait & Tackle choice", "[live request][bt weapons]") {
+    LiveChoices choices = two_teams();
+    CHECK_FALSE(wh::match_setup::live_request(choices, wh::assets::test::made_builtin_schemes())->request.bt.on);
+    choices.bt = {.on = true, .sentry_guns_on_land = 3};
+    const auto live = wh::match_setup::live_request(choices, wh::assets::test::made_builtin_schemes());
+    REQUIRE(live.has_value());
+    CHECK(live->request.bt == choices.bt);
+}

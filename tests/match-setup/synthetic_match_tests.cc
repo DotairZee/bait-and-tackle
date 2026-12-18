@@ -370,3 +370,24 @@ TEST_CASE("an image landscape's seed comes from its ImgHoles table, or is the ra
     CHECK(wh::match_setup::recorded_map_block(map) == std::vector<std::uint8_t>{0xFB, 0xFF, 0xFF, 0xFF, 9, 0, 0, 0});
     CHECK(game.folder().root().filename().string().starts_with("wh-match-setup-tests-"));
 }
+
+TEST_CASE("a Bait & Tackle request sets up a Bait & Tackle match with its starting stock", "[setup][bt weapons]") {
+    const SyntheticGame game;
+    install(game, wh::match_setup::test::gfx_records());
+    wh::match_setup::LiveRequest offline = offline_match();
+    const auto wa =
+        wh::match_setup::set_up_match(offline.request, offline.land, game.folder(), wh::match_setup::GfxArchive::GFX);
+    REQUIRE(wa.has_value());
+    CHECK_FALSE(wa.value().built->state.setup.bt.on);
+
+    offline.request.bt = {.on = true, .sentry_guns_on_land = 0};
+    const auto bt =
+        wh::match_setup::set_up_match(offline.request, offline.land, game.folder(), wh::match_setup::GfxArchive::GFX);
+    REQUIRE(bt.has_value());
+    const wh::sim::MatchSetup& setup = bt.value().built->state.setup;
+    CHECK(setup.bt.on);
+    CHECK(setup.bt.rows == wh::sim::setup::bt_starting_rows());
+    CHECK(bt.value().built->state.bt.inventories[0].counts ==
+          std::array<std::int32_t, wh::sim::BT_WEAPON_COUNT>{1, 1, 1, 2, 3, 1, 1, 1});
+    CHECK(bt.value().start_checksum != wa.value().start_checksum);
+}

@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the front end chose about Bait & Tackle's own weapons for a match:
+// whether it is a Bait & Tackle match at all, and how many Sentry Guns stand
+// on the land at the start. A WA match chooses nothing here.
+#pragma once
+
+#include <wh/sim/state/match_setup.hh>
+
+#include <cstdint>
+
+namespace wh::sim::setup {
+
+struct BtChoice {
+    bool on = false;
+    std::int32_t sentry_guns_on_land = 0;
+
+    friend bool operator==(const BtChoice&, const BtChoice&) = default;
+};
+
+// Each Bait & Tackle kind's ammunition and delay as a match starts, the same
+// for every alliance, until a scheme can say otherwise. A super weapon's
+// stock is small and comes late, as WA's super weapons' do.
+[[nodiscard]] std::array<BtWeaponRow, BT_WEAPON_COUNT> bt_starting_rows();
+
+// Lays the choice over a match's setup before its data is finalized: a
+// Bait & Tackle match gets the starting rows and its Sentry Guns on land; a
+// WA match is left as it is.
+void apply_bt_choice(MatchSetup& setup, const BtChoice& choice);
+
+}  // namespace wh::sim::setup

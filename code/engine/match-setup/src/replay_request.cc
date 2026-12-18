@@ -7,6 +7,7 @@
 #include <wh/assets/game_files/scheme.hh>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
@@ -25,6 +26,41 @@ namespace setup = sim::setup;
 
 // Header format 3 adds the built-in scheme byte.
 constexpr std::uint16_t BUILTIN_BYTE_FORMAT = 3;
+
+// A Bait & Tackle match's choice, kept after the header's last field, where
+// WA.exe never reads: the mark, then a version byte, the choice's flag byte
+// and its Sentry Guns on land as 32 bits, least significant byte first.
+constexpr std::array<std::uint8_t, 4> BT_MARK{'B', '&', 'T', 0};
+constexpr std::uint8_t BT_VERSION = 1;
+constexpr std::size_t BT_SIZE = BT_MARK.size() + 1 + 1 + 4;
+
+std::vector<std::uint8_t> bt_bytes(const setup::BtChoice& choice) {
+    std::vector<std::uint8_t> bytes(BT_MARK.begin(), BT_MARK.end());
+    bytes.push_back(BT_VERSION);
+    bytes.push_back(static_cast<std::uint8_t>(choice.on));
+    const auto guns = static_cast<std::uint32_t>(choice.sentry_guns_on_land);
+    for (std::size_t shift = 0; shift < 32; shift += 8) {
+        bytes.push_back(static_cast<std::uint8_t>(guns >> shift));
+    }
+
+    return bytes;
+}
+
+// The choice the header's trailing bytes keep; a WA.exe recording keeps
+// none.
+setup::BtChoice bt_choice_of(std::span<const std::uint8_t> trailing) {
+    if (trailing.size() < BT_SIZE || !std::ranges::equal(trailing.first(BT_MARK.size()), BT_MARK) ||
+        trailing[BT_MARK.size()] != BT_VERSION) {
+        return {};
+    }
+
+    std::uint32_t guns = 0;
+    for (std::size_t at = 0; at < 4; ++at) {
+        guns |= std::uint32_t{trailing[BT_MARK.size() + 2 + at]} << (8 * at);
+    }
+
+    return {.on = trailing[BT_MARK.size() + 1] != 0, .sentry_guns_on_land = static_cast<std::int32_t>(guns)};
+}
 
 setup::TeamChoice::Name name_of(const wagame::Name& name) {
     return std::visit(
@@ -284,6 +320,10 @@ wagame::Header header_from_request(const setup::MatchRequest& request, std::uint
 
     header.build_stamp = build_stamp;
     put_teams(header, request);
+    if (request.bt.on) {
+        header.trailing = bt_bytes(request.bt);
+    }
+
     return header;
 }
 
@@ -341,6 +381,7 @@ std::expected<setup::MatchRequest, setup::SetupStop> request_from_header(const w
     request.alliances = alliances_of(match->alliances);
     request.rolling_seed = match->seed;
     request.host = host;
+    request.bt = bt_choice_of(header.trailing);
     return request;
 }
 

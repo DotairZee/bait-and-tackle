@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <commands/match_view.hh>
 
+#include <wh/sim/state/weapon_stock.hh>
 #include <wh/sim/teams/cursor_view.hh>
 
 #include <algorithm>
@@ -89,12 +90,11 @@ std::int32_t alliance_of(const sim::MatchState& match, std::int32_t team) {
 }
 
 std::int32_t available_ammo(const sim::MatchState& match, std::int32_t team, sim::Weapon weapon) {
-    const sim::AllianceInventory& inventory =
-        match.data.teams.inventories[static_cast<std::size_t>(alliance_of(match, team))];
-    const std::size_t index = ids::weapon_index(weapon);
+    const auto alliance = static_cast<std::size_t>(alliance_of(match, team));
     const sim::Rules rules{match.setup.weapon_rules_version};
-    if (inventory.flags[index] != 0 && (match.data.teams.worm_awaiting_spawn == 0 ||
-                                        (rules.delays_hold_while_placing() && weapon != sim::Weapon::TELEPORT))) {
+    if (sim::stock_delay(match, alliance, weapon) != 0 &&
+        (match.data.teams.worm_awaiting_spawn == 0 ||
+         (rules.delays_hold_while_placing() && weapon != sim::Weapon::TELEPORT))) {
         return 0;
     }
 
@@ -102,7 +102,7 @@ std::int32_t available_ammo(const sim::MatchState& match, std::int32_t team, sim
         return 0;
     }
 
-    return inventory.counts[index];
+    return sim::stock_count(match, alliance, weapon);
 }
 
 }  // namespace wh::controls

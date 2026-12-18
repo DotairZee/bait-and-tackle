@@ -6,6 +6,7 @@
 
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
+#include <wh/sim/state/weapon_stock.hh>
 
 #include <algorithm>
 #include <bit>
@@ -151,11 +152,9 @@ bool WeaponPanel::matches_own_alliance(const sim::MatchState& match) const {
 }
 
 bool WeaponPanel::unusable(const sim::MatchState& match, sim::Weapon weapon) const {
-    const std::size_t kind = ids::weapon_index(weapon);
-
-    // The kinds end at 70, the last of the amounts.
-    if (match.data.teams.inventories[static_cast<std::size_t>(alliance())].flags[kind] != 0 ||
-        std::to_underlying(weapon) >= FIRST_AMOUNT) {
+    // WA's kinds end at 70, the last of the amounts.
+    if (sim::stock_delay(match, static_cast<std::size_t>(alliance()), weapon) != 0 ||
+        (!ids::bt_weapon(weapon) && std::to_underlying(weapon) >= FIRST_AMOUNT)) {
         return true;
     }
 
@@ -167,7 +166,7 @@ bool WeaponPanel::unusable(const sim::MatchState& match, sim::Weapon weapon) con
         return true;
     }
 
-    const sim::WeaponDef& definition = match.setup.weapons[kind];
+    const sim::WeaponDef& definition = sim::weapon_def(match.setup, weapon);
     const sim::TeamRecord& record = match.data.teams.teams[static_cast<std::size_t>(team_ - 1)];
 
     // A utility already in use, by its bit in the team's flags.
@@ -358,7 +357,7 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
     if ((playback && player == sim::SPECTATOR_PLAYER) || player_in_alliance(match, player, shown)) {
         const sim::AllianceInventory& stock = match.data.teams.inventories[static_cast<std::size_t>(shown)];
 
-        for (std::int32_t group = 0; group < static_cast<std::int32_t>(WeaponGrid::MAX_ROWS); ++group) {
+        for (std::int32_t group = 0; group < static_cast<std::int32_t>(WeaponGrid::WA_ROWS); ++group) {
             std::int32_t count = 0;
             for (std::int32_t kind = FIRST_KIND; kind <= LAST_KIND && count < WeaponGrid::COLUMNS; ++kind) {
                 const auto index = static_cast<std::size_t>(kind);
@@ -371,6 +370,30 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
 
             if (count != 0) {
                 grid_.row_groups[static_cast<std::size_t>(rows++)] = group;
+            }
+        }
+
+        // A Bait & Tackle match's own kinds, in kind order below WA's.
+        if (match.setup.bt.on) {
+            std::int32_t count = 0;
+            for (std::size_t index = 0; index < ids::BT_WEAPON_COUNT; ++index) {
+                const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
+                const auto at = static_cast<std::size_t>(shown);
+                if (sim::stock_count(match, at, weapon) == 0 ||
+                    (sim::stock_delay(match, at, weapon) < -1 && settings.rules().panel_hides_delayed())) {
+                    continue;
+                }
+
+                if (count == WeaponGrid::COLUMNS) {
+                    grid_.row_groups[static_cast<std::size_t>(rows++)] = WeaponGrid::BT_GROUP;
+                    count = 0;
+                }
+
+                grid_.cells[static_cast<std::size_t>(rows)][static_cast<std::size_t>(count++)] = weapon;
+            }
+
+            if (count != 0) {
+                grid_.row_groups[static_cast<std::size_t>(rows++)] = WeaponGrid::BT_GROUP;
             }
         }
     }
@@ -386,9 +409,9 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
         const std::int32_t alliance = active_[static_cast<std::size_t>(index)];
         if (std::bit_cast<std::uint32_t>(alliance) >= settings.alliance_count) {
             grid_ = WeaponGrid{.column_count = WeaponGrid::COLUMNS,
-                               .row_count = static_cast<std::int32_t>(WeaponGrid::MAX_ROWS)};
+                               .row_count = static_cast<std::int32_t>(WeaponGrid::WA_ROWS)};
 
-            for (std::size_t row = 0; row < WeaponGrid::MAX_ROWS; ++row) {
+            for (std::size_t row = 0; row < WeaponGrid::WA_ROWS; ++row) {
                 grid_.row_groups[row] = static_cast<std::int32_t>(row);
             }
 

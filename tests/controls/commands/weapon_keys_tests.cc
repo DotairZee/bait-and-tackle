@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/controls/commands/weapon_keys.hh>
 #include <wh/controls/profile/default_bindings.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/sim/messages/weapon_choice.hh>
 
 #include <support/input_match.hh>
@@ -258,4 +259,23 @@ TEST_CASE("the steps need the team's worm, and a weapon that takes them") {
     match.team(1).transient.weapon_traits.shows_fuse = 0;
     match.team(1).transient.weapon_traits.aims_at_target = 1;
     CHECK(gamepad_values(match, GamepadButton::DPAD_UP).empty());
+}
+
+TEST_CASE("in a Bait & Tackle match its own kinds follow WA's in their group's key", "[bt weapons]") {
+    InputMatch match = group_match();
+    const std::size_t boomerang = wh::ids::bt_weapon_index(sim::Weapon::BOOMERANG);
+    match.state.setup.bt.weapons[boomerang].hotkey_group = 1;
+    match.state.bt.inventories[0].counts[boomerang] = 1;
+    // A WA match passes it over.
+    CHECK(group_key_pick(match.state, 1, 1, MORTAR) == BAZOOKA);
+
+    match.state.setup.bt.on = true;
+    CHECK(group_key_pick(match.state, 1, 1, MORTAR) == sim::Weapon::BOOMERANG);
+    CHECK(group_key_pick(match.state, 1, 1, sim::Weapon::BOOMERANG) == BAZOOKA);
+    // One out of stock, or of another group, is passed over.
+    match.state.bt.inventories[0].delays[boomerang] = 1;
+    CHECK(group_key_pick(match.state, 1, 1, MORTAR) == BAZOOKA);
+    match.state.bt.inventories[0].delays[boomerang] = 0;
+    match.state.setup.bt.weapons[boomerang].hotkey_group = 2;
+    CHECK(group_key_pick(match.state, 1, 1, MORTAR) == BAZOOKA);
 }

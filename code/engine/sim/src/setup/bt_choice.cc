@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A Bait & Tackle match's starting stock and setup choice
+// (wh/sim/setup/bt_choice.hh).
+#include <wh/sim/setup/bt_choice.hh>
+
+#include <wh/ids/weapon.hh>
+
+namespace wh::sim::setup {
+
+namespace {
+
+using ids::Weapon;
+
+struct StartingRow {
+    Weapon weapon = Weapon::NONE;
+    BtWeaponRow row;
+};
+
+// Worms 2's three are its Cluster Bomb, Air Strike and Mad Cows homing or
+// cloned, stocked as WA stocks those; the later games' weapons one or a few
+// each, the strongest held back a few turns.
+constexpr std::array<StartingRow, BT_WEAPON_COUNT> STARTING_ROWS{{
+    {.weapon = Weapon::HOMING_CLUSTER_BOMB, .row = {.ammo = 1, .delay = 2}},
+    {.weapon = Weapon::HOMING_AIR_STRIKE, .row = {.ammo = 1, .delay = 5}},
+    {.weapon = Weapon::CLONED_SHEEP, .row = {.ammo = 1, .delay = 3}},
+    {.weapon = Weapon::BOOMERANG, .row = {.ammo = 2, .delay = 0}},
+    {.weapon = Weapon::STICKY_GRENADE, .row = {.ammo = 3, .delay = 0}},
+    {.weapon = Weapon::SENTRY_GUN, .row = {.ammo = 1, .delay = 2}},
+    {.weapon = Weapon::BUFFALO_OF_LIES, .row = {.ammo = 1, .delay = 3}},
+    {.weapon = Weapon::BLACK_HOLE_GRENADE, .row = {.ammo = 1, .delay = 6}},
+}};
+
+}  // namespace
+
+std::array<BtWeaponRow, BT_WEAPON_COUNT> bt_starting_rows() {
+    std::array<BtWeaponRow, BT_WEAPON_COUNT> rows{};
+    for (const StartingRow& start : STARTING_ROWS) {
+        rows[ids::bt_weapon_index(start.weapon)] = start.row;
+    }
+
+    return rows;
+}
+
+void apply_bt_choice(MatchSetup& setup, const BtChoice& choice) {
+    if (!choice.on) {
+        return;
+    }
+
+    setup.bt.on = true;
+    setup.bt.rows = bt_starting_rows();
+    setup.bt.sentry_guns_on_land = choice.sentry_guns_on_land;
+}
+
+}  // namespace wh::sim::setup

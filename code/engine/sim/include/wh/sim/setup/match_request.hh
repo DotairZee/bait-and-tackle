@@ -5,6 +5,7 @@
 #pragma once
 
 #include <wh/sim/setup/alliance_choice.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/host_switches.hh>
 #include <wh/sim/setup/mission_choice.hh>
 #include <wh/sim/setup/player_choice.hh>
@@ -66,6 +67,9 @@ struct MatchRequest {
     HostSwitches host;
     // A mission's or a training lesson's settings (header kinds 2 and 3).
     std::optional<MissionChoice> mission;
+    // Bait & Tackle's own weapons; a Bait & Tackle match's recording keeps
+    // the choice where WA.exe never reads.
+    BtChoice bt;
 
     friend bool operator==(const MatchRequest&, const MatchRequest&) = default;
 };

@@ -129,6 +129,7 @@ std::expected<LiveRequest, setup::SetupStop> live_request(const LiveChoices& cho
     request.plays_recording = false;
     request.scheme = choices.scheme;
     request.builtin_scheme = choices.builtin_scheme;
+    request.bt = choices.bt;
 
     if (request.builtin_scheme >= 0) {
         const auto file = builtins.file(request.builtin_scheme);

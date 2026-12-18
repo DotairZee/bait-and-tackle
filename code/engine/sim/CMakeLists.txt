@@ -75,6 +75,7 @@ add_library(wh-sim STATIC
     include/wh/sim/setup/collision_shapes.hh
     include/wh/sim/setup/finalize.hh
     include/wh/sim/setup/game_data.hh
+    include/wh/sim/setup/bt_choice.hh
     include/wh/sim/setup/host_switches.hh
     include/wh/sim/setup/land_facts.hh
     include/wh/sim/setup/land_limits.hh
@@ -154,6 +155,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/unported.hh
     include/wh/sim/state/weapon_def.hh
     include/wh/sim/state/weapon_parameters.hh
+    include/wh/sim/state/weapon_stock.hh
     include/wh/sim/state/world.hh
     include/wh/sim/state/worm.hh
     include/wh/sim/state/worm_state.hh
@@ -288,6 +290,7 @@ add_library(wh-sim STATIC
     src/setup/target_images.cc
     src/setup/team_selection.cc
     src/setup/version_compat_flags.cc
+    src/setup/bt_choice.cc
     src/setup/bt_weapon_defaults.cc
     src/setup/bt_weapon_defaults.hh
     src/setup/weapon_defaults.cc

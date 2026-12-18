@@ -6,6 +6,7 @@
 
 #include <wh/sim/messages/weapon_choice.hh>
 #include <wh/sim/messages/weapon_setting.hh>
+#include <wh/sim/state/weapon_stock.hh>
 
 #include <array>
 #include <cstddef>
@@ -44,7 +45,7 @@ constexpr std::int32_t KEPT_ZERO_FUSE = 0xFF;
 
 // The kinds of a group the team can use now, in kind order.
 [[nodiscard]] std::size_t collect_group(const sim::MatchState& match, std::int32_t team, std::int32_t group,
-                                        std::array<sim::Weapon, sim::WEAPON_COUNT>& kinds) {
+                                        std::array<sim::Weapon, ids::ALL_WEAPON_COUNT>& kinds) {
     std::size_t count = 0;
 
     for (std::int32_t kind = 1; kind < static_cast<std::int32_t>(sim::WEAPON_COUNT); ++kind) {
@@ -54,13 +55,25 @@ constexpr std::int32_t KEPT_ZERO_FUSE = 0xFF;
         }
     }
 
+    // A Bait & Tackle kind comes after WA's in the group of the weapon it
+    // grew from.
+    if (match.setup.bt.on) {
+        for (std::size_t index = 0; index < ids::BT_WEAPON_COUNT; ++index) {
+            const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
+            if (available_ammo(match, team, weapon) != 0 &&
+                sim::weapon_def(match.setup, weapon).hotkey_group == group) {
+                kinds[count++] = weapon;
+            }
+        }
+    }
+
     return count;
 }
 
 }  // namespace
 
 sim::Weapon group_key_pick(const sim::MatchState& match, std::int32_t team, std::int32_t group, sim::Weapon held) {
-    std::array<sim::Weapon, sim::WEAPON_COUNT> kinds{};
+    std::array<sim::Weapon, ids::ALL_WEAPON_COUNT> kinds{};
     const std::size_t count = collect_group(match, team, group, kinds);
     if (count == 0) {
         return sim::Weapon::NONE;

@@ -16,6 +16,7 @@
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/landgen/land_builder.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/host_switches.hh>
 #include <wh/sim/setup/match_request.hh>
 #include <wh/sim/setup/setup_stop.hh>
@@ -72,6 +73,8 @@ struct LiveChoices {
     // The registry's option divided by 20, 0 by default.
     std::uint8_t rope_knock_default = 0;
     sim::setup::HostSwitches host;
+    // Bait & Tackle's own weapons: off for a WA match.
+    sim::setup::BtChoice bt;
 };
 
 struct LiveRequest {

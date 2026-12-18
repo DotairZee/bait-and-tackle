@@ -27,7 +27,12 @@ namespace wh::controls {
 
 struct WeaponGrid {
     static constexpr std::int32_t COLUMNS = 5;
-    static constexpr std::size_t MAX_ROWS = 13;
+    // WA's thirteen rows, one a function-key group, and in a Bait & Tackle
+    // match two more for its own kinds.
+    static constexpr std::size_t WA_ROWS = 13;
+    static constexpr std::size_t MAX_ROWS = WA_ROWS + 2;
+    // The group the Bait & Tackle rows are shown as.
+    static constexpr std::int32_t BT_GROUP = 13;
 
     // Five once built, and the rows that have a weapon.
     std::int32_t column_count = 0;
