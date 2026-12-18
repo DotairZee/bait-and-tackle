@@ -105,13 +105,15 @@ struct Fixture {
 };
 
 // Follows `updater` at `now_ms` until a check or download has ended: what
-// that moment's following found.
+// that moment's following found. An idle updater has nothing under way, as
+// `follow` and `check_now` start their checks before they return, so it has
+// settled: waiting on it spent 5000 sleeps, past the test's minute on Windows,
+// whose millisecond sleeps last a clock tick of about 16.
 UpdateNews follow_until_settled(Updater& updater, std::uint64_t now_ms, bool checking = true, bool automatic = false) {
     UpdateNews news = updater.follow(now_ms, checking, automatic);
     for (int tries = 0; tries < 5000; ++tries) {
         const UpdateState state = updater.status().state;
-        if (news != UpdateNews::NONE ||
-            (state != UpdateState::CHECKING && state != UpdateState::DOWNLOADING && state != UpdateState::IDLE)) {
+        if (news != UpdateNews::NONE || (state != UpdateState::CHECKING && state != UpdateState::DOWNLOADING)) {
             return news;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
