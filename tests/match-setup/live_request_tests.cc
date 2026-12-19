@@ -398,8 +398,11 @@ TEST_CASE("WA.exe's offline matches set up from the team file give their recorde
         const auto header = wagame::parse_header(file.value().header, file.value().container_format);
         REQUIRE(header.has_value());
 
-        // Matches of logic version 500, from this install's team file.
-        if (header.value().prefix.logic_version != wh::match_setup::LIVE_LOGIC_VERSION) {
+        // Matches of logic version 500, from this install's team file. A
+        // recording of a mission's or a lesson's kind sets up from its .wam
+        // file instead, whatever its name says.
+        if (header.value().prefix.logic_version != wh::match_setup::LIVE_LOGIC_VERSION ||
+            !std::holds_alternative<wagame::MatchSetup>(header.value().setup)) {
             continue;
         }
 
