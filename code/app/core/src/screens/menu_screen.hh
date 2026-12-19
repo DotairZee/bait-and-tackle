@@ -4,6 +4,7 @@
 #include <match/match_rounds.hh>
 #include <online/password_window.hh>
 #include <pages/map_files_window.hh>
+#include <pages/scheme_weapons_page.hh>
 #include <pages/scheme_window.hh>
 #include <screens/menu_world.hh>
 #include <screens/screen_request.hh>
@@ -34,6 +35,7 @@
 #include <wh/rmlui/ui.hh>
 #include <wh/sdl/gpu/frame.hh>
 #include <wh/sdl/gpu/gpu.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
@@ -68,8 +70,9 @@ struct MatchChoices {
     // or the Map editor made one.
     std::optional<game::MatchMapSource> map;
     // Whether the match is a Bait & Tackle match, with its own weapons
-    // besides WA's.
+    // besides WA's, and their ammunition and delays.
     bool bt_weapons = false;
+    BtWeaponRows bt_rows = sim::setup::bt_starting_rows();
 
     bool operator==(const MatchChoices&) const = default;
 };

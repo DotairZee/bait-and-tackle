@@ -57,6 +57,7 @@
 #include <wh/game/replays/replay_list.hh>
 #include <wh/game/rounds/offline_round.hh>
 #include <wh/game/rounds/played_round.hh>
+#include <wh/game/schemes/bt_weapons.hh>
 #include <wh/game/schemes/user_schemes.hh>
 #include <wh/game/teams/new_team.hh>
 #include <wh/game/teams/team_commit.hh>
@@ -1026,7 +1027,18 @@ void RunningApp::follow_team_editor() {
 
 void RunningApp::follow_weapons_page() {
     const auto* menu = std::get_if<MenuScreen>(&screen_);
-    if (menu == nullptr || menu->page() != menu::MenuPage::SCHEME_WEAPONS || weapon_icons_folder_ == game_folder_) {
+    if (menu == nullptr || menu->page() != menu::MenuPage::SCHEME_WEAPONS) {
+        return;
+    }
+
+    // bt.dir is the program's own, the same whatever the game's folder: read
+    // once.
+    if (!bt_weapon_icons_shown_) {
+        bt_weapon_icons_shown_ = true;
+        show_bt_weapon_icons(ui_, game::bt_weapon_icons());
+    }
+
+    if (weapon_icons_folder_ == game_folder_) {
         return;
     }
 
@@ -1252,7 +1264,7 @@ void RunningApp::start_match() {
                                             .teams = choices.teams,
                                             .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
                                             .rolling_seed = sdl::random_bits(),
-                                            .bt = {.on = choices.bt_weapons}});
+                                            .bt = {.on = choices.bt_weapons, .rows = choices.bt_rows}});
     }
 
     const OfflineMatch& offline = offline_.value();

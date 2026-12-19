@@ -5,13 +5,16 @@
 
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/game/menu/menu_icon.hh>
+#include <wh/game/schemes/bt_weapons.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/game/schemes/weapon_icons.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_weapons.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/picture.hh>
 #include <wh/rmlui/ui.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -47,6 +50,7 @@ constexpr std::string_view NEXT_VALUE_ACTION = "weapons:next-value";
 constexpr std::string_view PREVIOUS_VALUE_ACTION = "weapons:previous-value";
 constexpr std::string_view WEAPON_ID = "weapon-";
 constexpr std::string_view SUPER_ID = "super-";
+constexpr std::string_view BT_ID = "bt-";
 constexpr std::string_view TEAM_WEAPONS_ID = "team-weapons";
 constexpr std::string_view SUPER_WEAPONS_ID = "super-weapons";
 constexpr std::string_view BT_WEAPONS_ID = "bt-weapons";
@@ -55,6 +59,13 @@ constexpr std::string_view SHOW_ID = "weapon-show";
 
 constexpr std::string_view PICTURE_SOURCE = "picture:";
 constexpr std::string_view ICONS = "icons";
+constexpr std::string_view BT_ICONS = "bt_icons";
+// The sim's infinite ammunition, where the tiles count 0 to INFINITE_AMMO.
+constexpr std::int32_t SIM_INFINITE_AMMO = -1;
+// What a Bait & Tackle weapon's Power and Crates read: it has neither.
+constexpr std::string_view NOT_APPLYING = "Doesn't apply";
+// The em dash, U+2014, in UTF-8, the tile's short text for it.
+constexpr std::string_view EM_DASH = "\xE2\x80\x94";
 // The tiles that show an icon: every one of both lists.
 constexpr std::size_t ICON_COUNT = match_setup::WINDOW_WEAPON_COUNT + assets::SCHEME_SUPER_WEAPON_COUNT;
 
@@ -123,29 +134,65 @@ rmlui::PageFields tile_row(std::string id, std::string_view name, bool on, const
 
 std::string on_off(bool on) { return on ? "On" : "Off"; }
 
-// The tile an id names: "weapon-" or "super-" and its number.
-std::optional<SchemeWeaponTile> tile_named(std::string_view id) {
-    const bool super = id.starts_with(SUPER_ID);
-    if (!super && !id.starts_with(WEAPON_ID)) {
+// The number after `prefix` in `id`, all the rest of it.
+std::optional<std::size_t> number_after(std::string_view id, std::string_view prefix) {
+    if (!id.starts_with(prefix)) {
         return std::nullopt;
     }
 
-    const std::string_view number = id.substr(super ? SUPER_ID.size() : WEAPON_ID.size());
+    const std::string_view number = id.substr(prefix.size());
     std::size_t index = 0;
     const auto [end, error] = std::from_chars(number.data(), number.data() + number.size(), index);
     if (error != std::errc() || end != number.data() + number.size()) {
         return std::nullopt;
     }
 
-    if (super) {
-        return index < assets::SCHEME_SUPER_WEAPON_COUNT
-                   ? std::optional<SchemeWeaponTile>(static_cast<assets::SchemeSuperWeapon>(index))
+    return index;
+}
+
+// The Bait & Tackle weapon an id names: "bt-" and its index.
+std::optional<std::size_t> bt_tile_named(std::string_view id) {
+    const auto index = number_after(id, BT_ID);
+    return index && *index < ids::BT_WEAPON_COUNT ? index : std::nullopt;
+}
+
+// The tile an id names: "weapon-" or "super-" and its number.
+std::optional<SchemeWeaponTile> tile_named(std::string_view id) {
+    if (const auto index = number_after(id, SUPER_ID)) {
+        return *index < assets::SCHEME_SUPER_WEAPON_COUNT
+                   ? std::optional<SchemeWeaponTile>(static_cast<assets::SchemeSuperWeapon>(*index))
                    : std::nullopt;
     }
 
-    return index < match_setup::WINDOW_WEAPON_COUNT
-               ? std::optional<SchemeWeaponTile>(static_cast<assets::SchemeWeapon>(index))
+    const auto index = number_after(id, WEAPON_ID);
+    return index && *index < match_setup::WINDOW_WEAPON_COUNT
+               ? std::optional<SchemeWeaponTile>(static_cast<assets::SchemeWeapon>(*index))
                : std::nullopt;
+}
+
+// A row's ammunition as the tiles count it, infinite as INFINITE_AMMO.
+std::int32_t tile_ammo(std::int32_t ammo) { return ammo < 0 ? match_setup::INFINITE_AMMO : ammo; }
+
+// A Bait & Tackle weapon's tile.
+rmlui::PageFields bt_tile_row(std::size_t index, const sim::BtWeaponRow& row) {
+    std::string id = std::format("{}{}", BT_ID, index);
+    const auto ammo = tile_ammo(row.ammo);
+    rmlui::PageFields fields{
+        {"name", std::string(game::bt_weapon_name(static_cast<ids::Weapon>(ids::WEAPON_COUNT + index)))},
+        {"icon", std::format("{}{}", PICTURE_SOURCE, id)},
+        {"action", std::format("{}{}", MORE_OF_ACTION, id)},
+        {"less_action", std::format("{}{}", LESS_OF_ACTION, id)},
+        {"ammo", value_text(WeaponValue::AMMO, ammo)},
+        {"ammo_tile", tile_text(WeaponValue::AMMO, ammo)},
+        {"delay", value_text(WeaponValue::DELAY, row.delay)},
+        {"delay_tile", tile_text(WeaponValue::DELAY, row.delay)},
+        {"power", std::string(NOT_APPLYING)},
+        {"power_tile", std::string(EM_DASH)},
+        {"crates", std::string(NOT_APPLYING)},
+        {"crates_tile", std::string(EM_DASH)},
+    };
+    fields.emplace("id", std::move(id));
+    return fields;
 }
 
 // Whether the tile `id` names is a team weapon's that is off.
@@ -191,14 +238,23 @@ rmlui::PageValues scheme_weapons_values(const game::MatchScheme& scheme, WeaponV
 std::expected<void, std::string> add_scheme_weapons_model(rmlui::UI& ui) {
     rmlui::PageValues values = scheme_weapons_values(game::MatchScheme(), WeaponValue::AMMO, "");
     values.emplace(std::string(ICONS), false);
-    values.merge(bt_weapons_values(false));
+    values.emplace(std::string(BT_ICONS), false);
+    values.emplace("lit_bt", false);
+    values.merge(bt_weapons_values(false, BtWeaponRows{}));
     return ui.add_model(SCHEME_WEAPONS_MODEL, values);
 }
 
-rmlui::PageValues bt_weapons_values(bool on) { return {{"bt_weapons", on_off(on)}}; }
+rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows) {
+    rmlui::PageRows tiles;
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        tiles.push_back(bt_tile_row(index, rows.at(index)));
+    }
 
-void show_bt_weapons(rmlui::UI& ui, bool on) {
-    for (const auto& [name, value] : bt_weapons_values(on)) {
+    return {{"bt_weapons", on_off(on)}, {"bt_on", on}, {"bt_weapons_tiles", std::move(tiles)}};
+}
+
+void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows) {
+    for (const auto& [name, value] : bt_weapons_values(on, rows)) {
         if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, name, value); !set) {
             spdlog::error("the scheme's weapons can't show {}: {}", name, set.error());
         }
@@ -214,7 +270,8 @@ void show_scheme_weapons(rmlui::UI& ui, const game::MatchScheme& scheme, WeaponV
 }
 
 void show_lit_weapon(rmlui::UI& ui, const game::MatchScheme& scheme, std::string_view lit) {
-    const rmlui::PageValues values{{"about", std::string(lit)}, {"lit_off", tile_off(scheme, lit)}};
+    const rmlui::PageValues values{
+        {"about", std::string(lit)}, {"lit_off", tile_off(scheme, lit)}, {"lit_bt", bt_tile_named(lit).has_value()}};
     for (const auto& [name, value] : values) {
         if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, name, value); !set) {
             spdlog::error("the scheme's weapons can't light {}: {}", name, set.error());
@@ -271,13 +328,36 @@ void show_weapon_icons(rmlui::UI& ui, std::span<const std::uint8_t> program) {
     }
 }
 
+void show_bt_weapon_icons(rmlui::UI& ui, game::BtWeaponIcons&& icons) {
+    game::BtWeaponIcons owned = std::move(icons);
+    bool shown = std::ranges::all_of(owned, [](const std::optional<game::MenuIcon>& icon) { return icon.has_value(); });
+    if (!shown) {
+        spdlog::warn("Bait & Tackle's weapon tiles show no icons: bt.dir lacks one or doesn't read");
+    }
+
+    for (std::size_t index = 0; shown && index < owned.size(); ++index) {
+        game::MenuIcon read = std::move(owned.at(index)).value();
+        const std::string id = std::format("{}{}", BT_ID, index);
+        if (const auto set = ui.set_picture(
+                id, rmlui::Picture{.width = read.width, .height = read.height, .rgba = std::move(read.rgba)});
+            !set) {
+            spdlog::error("Bait & Tackle's weapon tiles can't show the icon of {}: {}", id, set.error());
+            shown = false;
+        }
+    }
+
+    if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, BT_ICONS, shown); !set) {
+        spdlog::error("Bait & Tackle's weapon tiles can't show their icons: {}", set.error());
+    }
+}
+
 std::string lit_weapon(std::string_view focused, std::string_view before) {
     if (focused.empty()) {
         return std::string(before);
     }
 
-    const bool own = tile_named(focused) || focused == TEAM_WEAPONS_ID || focused == SUPER_WEAPONS_ID ||
-                     focused == BT_WEAPONS_ID || focused == SHOW_ID;
+    const bool own = tile_named(focused) || bt_tile_named(focused) || focused == TEAM_WEAPONS_ID ||
+                     focused == SUPER_WEAPONS_ID || focused == BT_WEAPONS_ID || focused == SHOW_ID;
     return own ? std::string(focused) : std::string();
 }
 
@@ -304,12 +384,17 @@ std::optional<WeaponChange> weapon_change(std::string_view action, std::string_v
         named = action.substr(LESS_OF_ACTION.size());
     }
 
+    const auto way = more ? match_setup::StepWay::UP : match_setup::StepWay::DOWN;
+    if (const auto bt = bt_tile_named(named)) {
+        return BtWeaponStep{.weapon = *bt, .way = way};
+    }
+
     const auto tile = tile_named(named);
     if (!tile) {
         return std::nullopt;
     }
 
-    return WeaponStep{.tile = *tile, .way = more ? match_setup::StepWay::UP : match_setup::StepWay::DOWN};
+    return WeaponStep{.tile = *tile, .way = way};
 }
 
 bool change_weapons(game::MatchScheme& scheme, const WeaponChange& change, WeaponValue shown) {
@@ -323,7 +408,12 @@ bool change_weapons(game::MatchScheme& scheme, const WeaponChange& change, Weapo
         return true;
     }
 
-    const auto& step = std::get<WeaponStep>(change);
+    const auto* step_of = std::get_if<WeaponStep>(&change);
+    if (step_of == nullptr) {
+        return false;
+    }
+
+    const WeaponStep& step = *step_of;
     if (const auto* super = std::get_if<assets::SchemeSuperWeapon>(&step.tile)) {
         scheme.step_super_weapon(*super, shown, step.way, match_setup::StepEnds::WRAP);
         return true;
@@ -335,6 +425,25 @@ bool change_weapons(game::MatchScheme& scheme, const WeaponChange& change, Weapo
     }
 
     scheme.step_weapon(weapon, shown, step.way, match_setup::StepEnds::WRAP);
+    return true;
+}
+
+bool change_bt_weapons(BtWeaponRows& rows, const BtWeaponStep& step, WeaponValue shown) {
+    if (shown != WeaponValue::AMMO && shown != WeaponValue::DELAY) {
+        return false;
+    }
+
+    sim::BtWeaponRow& row = rows.at(step.weapon);
+    const std::int32_t most = match_setup::most_weapon_value(shown);
+    const std::int32_t now = shown == WeaponValue::AMMO ? tile_ammo(row.ammo) : row.delay;
+    const std::int32_t next =
+        step.way == match_setup::StepWay::UP ? (now >= most ? 0 : now + 1) : (now <= 0 ? most : now - 1);
+    if (shown == WeaponValue::DELAY) {
+        row.delay = next;
+    } else {
+        row.ammo = next == match_setup::INFINITE_AMMO ? SIM_INFINITE_AMMO : next;
+    }
+
     return true;
 }
 

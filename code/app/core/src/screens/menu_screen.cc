@@ -752,7 +752,7 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
 
     if (action == BT_WEAPONS_ACTION) {
         choices_.bt_weapons = !choices_.bt_weapons;
-        show_bt_weapons(ui, choices_.bt_weapons);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
         return ScreenRequest::NONE;
     }
 
@@ -915,6 +915,16 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
 
     if (menu_.page() == menu::MenuPage::SCHEME_WEAPONS) {
         if (const auto change = weapon_change(action, weapon_lit_)) {
+            // A Bait & Tackle weapon's step changes the match's rows, not
+            // the scheme, and only its Ammo and Delay.
+            if (const auto* bt = std::get_if<BtWeaponStep>(&*change)) {
+                if (change_bt_weapons(choices_.bt_rows, *bt, weapon_value_)) {
+                    show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+                }
+
+                return ScreenRequest::NONE;
+            }
+
             // As the weapon window's clicks. A tile that's off takes none,
             // and its press and X's hint say so as they sound.
             if (change_weapons(choices_.scheme, *change, weapon_value_)) {
@@ -2249,7 +2259,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
 
     if (page == menu::MenuPage::SCHEME_WEAPONS) {
         show_scheme_weapons(ui, choices_.scheme, weapon_value_, weapon_lit_);
-        show_bt_weapons(ui, choices_.bt_weapons);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
     }
 
     // The page opens on the scheme.

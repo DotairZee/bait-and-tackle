@@ -17,7 +17,12 @@ on it, or X (F6) on the lit tile, takes one away, going round at the ends.
 The team weapons' tiles are off while Team weapons is off, and Y, X and the
 footer's More and Less go while one is lit. The two switches turn the team
 weapons and the super weapons on and off, and the third Bait & Tackle's own
-weapons, for the match rather than the scheme. The switches and the tiles scroll
+weapons, for the match rather than the scheme. While it is on, `bt_on`, the
+Bait & Tackle weapons' tiles show after the super weapons' (ids "bt-0" to
+"bt-7", their icons while `bt_icons` says the app has them): their Ammo and
+Delay are the match's and step as the others do, and Power and Crates, which
+they have none of, read as not applying and take no step; `lit_bt` says
+one is lit. The switches and the tiles scroll
 in a well, as the other pages' lists do, so a row cut at its edge reads as
 one to scroll to. The card and the footer tell about `about`, the tile,
 switch or Show the app has lit, and `lit_off` says that tile is off. The
@@ -53,6 +58,10 @@ page opens on the first tile.
 <div class="weapon-tiles">
 <div class="weapon-cell" data-for="w : super_weapons_tiles"><div class="face weapon-tile" data-attr-id="w.id" data-attr-action="w.action" data-attr-alternate-action="w.less_action" middle-action="weapons:next-value"><div class="tile-head"><img data-if="icons" class="tile-icon" data-attr-src="w.icon" width="32" height="32"/><div class="tile-name">{{ w.name }}</div></div><div class="tile-values"><div class="tile-value" data-class-lit="shown == 'ammo'">{{ w.ammo_tile }}</div><div class="tile-value" data-class-lit="shown == 'power'">{{ w.power_tile }}</div><div class="tile-value" data-class-lit="shown == 'delay'">{{ w.delay_tile }}</div><div class="tile-value" data-class-lit="shown == 'crates'">{{ w.crates_tile }}</div></div></div></div>
 </div>
+<div class="tiles-title" data-if="bt_on">Bait &amp; Tackle weapons</div>
+<div class="weapon-tiles" data-if="bt_on">
+<div class="weapon-cell" data-for="w : bt_weapons_tiles"><div class="face weapon-tile" data-attr-id="w.id" data-attr-sound="shown == 'ammo' || shown == 'delay' ? 'click' : 'refused'" data-attr-action="w.action" data-attr-alternate-action="w.less_action" middle-action="weapons:next-value"><div class="tile-head"><img data-if="bt_icons" class="tile-icon" data-attr-src="w.icon" width="32" height="32"/><div class="tile-name">{{ w.name }}</div></div><div class="tile-values"><div class="tile-value" data-class-lit="shown == 'ammo'">{{ w.ammo_tile }}</div><div class="tile-value" data-class-lit="shown == 'power'">{{ w.power_tile }}</div><div class="tile-value" data-class-lit="shown == 'delay'">{{ w.delay_tile }}</div><div class="tile-value" data-class-lit="shown == 'crates'">{{ w.crates_tile }}</div></div></div></div>
+</div>
 </div>
 </div>
 </div>
@@ -77,6 +86,16 @@ page opens on the first tile.
 <div class="weapon-fact" data-class-lit="shown == 'crates'"><div>Crates</div><div class="fact-value">{{ w.crates }}</div></div>
 </div>
 </div>
+<div data-for="w : bt_weapons_tiles" data-if="w.id == about">
+<div class="window-head"><div class="window-title">{{ w.name }}</div></div>
+<div class="weapon-facts">
+<div class="weapon-fact" data-class-lit="shown == 'ammo'"><div>Ammo</div><div class="fact-value">{{ w.ammo }}</div></div>
+<div class="weapon-fact" data-class-lit="shown == 'power'"><div>Power</div><div class="fact-value">{{ w.power }}</div></div>
+<div class="weapon-fact" data-class-lit="shown == 'delay'"><div>Delay</div><div class="fact-value">{{ w.delay }}</div></div>
+<div class="weapon-fact" data-class-lit="shown == 'crates'"><div>Crates</div><div class="fact-value">{{ w.crates }}</div></div>
+</div>
+<div class="note">A Bait &amp; Tackle weapon: its ammo and delay are this match's, the same for every team.</div>
+</div>
 <div data-if="about == 'team-weapons' || about == 'super-weapons' || about == 'bt-weapons' || about == 'weapon-show' || about == ''">
 <div class="window-head"><div class="window-title">Weapons</div></div>
 <div class="note">Light a weapon to see all four of its values.</div>
@@ -85,16 +104,17 @@ page opens on the first tile.
 </div>
 <div class="page-foot" data-model="weapons">
 <div class="help" data-if="shown == 'ammo' &amp;&amp; !lit_off &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'">How many of the weapon each team starts with.</div>
-<div class="help" data-if="shown == 'power' &amp;&amp; !lit_off &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'">How strong the weapon is, from 1 to 5; 3 is as the game made it.</div>
+<div class="help" data-if="shown == 'power' &amp;&amp; !lit_off &amp;&amp; !lit_bt &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'">How strong the weapon is, from 1 to 5; 3 is as the game made it.</div>
 <div class="help" data-if="shown == 'delay' &amp;&amp; !lit_off &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'">How many turns pass before the weapon can be used.</div>
-<div class="help" data-if="shown == 'crates' &amp;&amp; !lit_off &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'">How often the weapon comes in a weapon crate, from 0 to 5.</div>
+<div class="help" data-if="shown == 'crates' &amp;&amp; !lit_off &amp;&amp; !lit_bt &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'">How often the weapon comes in a weapon crate, from 0 to 5.</div>
+<div class="help" data-if="lit_bt &amp;&amp; (shown == 'power' || shown == 'crates')">Power and Crates don't apply to Bait &amp; Tackle's own weapons.</div>
 <div class="help" data-if="lit_off">A team weapon, off while Team weapons is off.</div>
 <div class="help" data-if="about == 'team-weapons'">Turns each team's own special weapon, the one its team file names, on or off.</div>
 <div class="help" data-if="about == 'super-weapons'">Turns the super weapons on or off.</div>
 <div class="help" data-if="about == 'bt-weapons'">Adds eight weapons from the other classic Worms games, in a row of their own on the weapon panel. The match's recordings are .BTgame files, which only Bait &amp; Tackle plays.</div>
 <div class="help" data-if="about == 'weapon-show'">Which of the four values the tiles show, and a press or More and Less on a tile change.</div>
-<div class="hint pressable" extra="" action="weapons:more" sound="click" data-if="!lit_off &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>More</div></div>
-<div class="hint pressable" alternate="" action="weapons:less" sound="click" data-if="!lit_off &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Less</div></div>
+<div class="hint pressable" extra="" action="weapons:more" sound="click" data-if="!lit_off &amp;&amp; !(lit_bt &amp;&amp; (shown == 'power' || shown == 'crates')) &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>More</div></div>
+<div class="hint pressable" alternate="" action="weapons:less" sound="click" data-if="!lit_off &amp;&amp; !(lit_bt &amp;&amp; (shown == 'power' || shown == 'crates')) &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show'"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Less</div></div>
 <div class="hint" data-if="about == 'team-weapons' || about == 'super-weapons' || about == 'bt-weapons'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div class="hint" data-if="about == 'weapon-show'"><div class="glyph">‹ ›</div><div>Value</div></div>
 <div class="hint pad-only" data-if="about != 'weapon-show'"><div class="glyph">RS</div><div>Value</div></div>

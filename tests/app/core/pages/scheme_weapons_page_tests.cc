@@ -8,6 +8,7 @@
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_weapons.hh>
 #include <wh/rmlui/page_values.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/weapon_icons_program.hh>
@@ -16,6 +17,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -25,6 +27,9 @@
 #include <utility>
 #include <variant>
 
+using wh::app::BtWeaponRows;
+using wh::app::BtWeaponStep;
+using wh::app::change_bt_weapons;
 using wh::app::change_weapons;
 using wh::app::lit_weapon;
 using wh::app::scheme_weapons_values;
@@ -38,6 +43,7 @@ using wh::app::WeaponSwitch;
 using wh::assets::SchemeSuperWeapon;
 using wh::assets::SchemeWeapon;
 using wh::game::MatchScheme;
+using wh::ids::Weapon;
 using wh::match_setup::StepEnds;
 using wh::match_setup::StepWay;
 using wh::match_setup::WeaponValue;
@@ -55,6 +61,8 @@ PageField field(std::string_view value) { return std::string(value); }
 
 // The infinity sign in UTF-8.
 constexpr std::string_view INFINITY_SIGN = "\xE2\x88\x9E";
+// The em dash in UTF-8.
+constexpr std::string_view EM_DASH = "\xE2\x80\x94";
 
 const PageFields& tile(const PageValues& values, std::string_view list, std::size_t index) {
     return std::get<PageRows>(values.at(std::string(list))).at(index);
@@ -268,9 +276,87 @@ TEST_CASE("the tiles' icons are WA.exe's, named by their tiles, and none with on
     CHECK(none.pictures.empty());
 }
 
-TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's own weapons", "[app][bt weapons]") {
-    CHECK(wh::app::bt_weapons_values(true) == PageValues{{"bt_weapons", std::string("On")}});
-    CHECK(wh::app::bt_weapons_values(false) == PageValues{{"bt_weapons", std::string("Off")}});
+TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's own weapons, and their tiles",
+          "[app][bt weapons]") {
+    const BtWeaponRows rows = wh::sim::setup::bt_starting_rows();
+    const PageValues on = wh::app::bt_weapons_values(true, rows);
+    CHECK(on.at("bt_weapons") == text("On"));
+    CHECK(on.at("bt_on") == PageValue(true));
+    const PageValues off = wh::app::bt_weapons_values(false, rows);
+    CHECK(off.at("bt_weapons") == text("Off"));
+    CHECK(off.at("bt_on") == PageValue(false));
     // It changes the match, not the scheme.
     CHECK_FALSE(weapon_change(wh::app::BT_WEAPONS_ACTION, "bt-weapons").has_value());
+
+    // A tile each, named and pictured as its weapon, with the match's Ammo
+    // and Delay; Power and Crates don't apply.
+    REQUIRE(std::get<PageRows>(on.at("bt_weapons_tiles")).size() == wh::ids::BT_WEAPON_COUNT);
+    const PageFields& boomerang = tile(on, "bt_weapons_tiles", wh::ids::bt_weapon_index(Weapon::BOOMERANG));
+    CHECK(boomerang.at("id") == field("bt-3"));
+    CHECK(boomerang.at("name") == field("Boomerang"));
+    CHECK(boomerang.at("icon") == field("picture:bt-3"));
+    CHECK(boomerang.at("action") == field("weapons:more:bt-3"));
+    CHECK(boomerang.at("less_action") == field("weapons:less:bt-3"));
+    CHECK(boomerang.at("ammo") == field("2"));
+    CHECK(boomerang.at("ammo_tile") == field("2"));
+    CHECK(boomerang.at("delay") == field("None"));
+    CHECK(boomerang.at("delay_tile") == field("0"));
+    CHECK(boomerang.at("power") == field("Doesn't apply"));
+    CHECK(boomerang.at("power_tile") == field(EM_DASH));
+    CHECK(boomerang.at("crates") == field("Doesn't apply"));
+    CHECK(boomerang.at("crates_tile") == field(EM_DASH));
+    const PageFields& black_hole = tile(on, "bt_weapons_tiles", wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE));
+    CHECK(black_hole.at("delay") == field("6 turns"));
+
+    // Infinite ammunition, the sim's -1, reads as the others' does.
+    BtWeaponRows endless = rows;
+    endless.at(0).ammo = -1;
+    const PageValues shown = wh::app::bt_weapons_values(true, endless);
+    CHECK(tile(shown, "bt_weapons_tiles", 0).at("ammo") == field("Infinite"));
+    CHECK(tile(shown, "bt_weapons_tiles", 0).at("ammo_tile") == field(INFINITY_SIGN));
+}
+
+TEST_CASE("a Bait & Tackle tile's press steps the match's Ammo or Delay, going round, and no other value",
+          "[app][bt weapons]") {
+    CHECK(weapon_change("weapons:more:bt-3", "") == WeaponChange(BtWeaponStep{.weapon = 3, .way = StepWay::UP}));
+    CHECK(weapon_change("weapons:less:bt-7", "") == WeaponChange(BtWeaponStep{.weapon = 7, .way = StepWay::DOWN}));
+    CHECK(weapon_change("weapons:more", "bt-0") == WeaponChange(BtWeaponStep{.weapon = 0, .way = StepWay::UP}));
+    CHECK_FALSE(weapon_change("weapons:more:bt-8", "").has_value());
+    CHECK_FALSE(weapon_change("weapons:more:bt-x", "").has_value());
+    CHECK(lit_weapon("bt-7", "weapon-2") == "bt-7");
+    CHECK(lit_weapon("bt-8", "weapon-2").empty());
+
+    BtWeaponRows rows = wh::sim::setup::bt_starting_rows();
+    const BtWeaponStep up{.weapon = 3, .way = StepWay::UP};
+    const BtWeaponStep down{.weapon = 3, .way = StepWay::DOWN};
+    REQUIRE(change_bt_weapons(rows, up, WeaponValue::AMMO));
+    CHECK(rows.at(3).ammo == 3);
+
+    // Ammo goes 9, infinite (-1), 0 and back.
+    rows.at(3).ammo = 9;
+    REQUIRE(change_bt_weapons(rows, up, WeaponValue::AMMO));
+    CHECK(rows.at(3).ammo == -1);
+    REQUIRE(change_bt_weapons(rows, up, WeaponValue::AMMO));
+    CHECK(rows.at(3).ammo == 0);
+    REQUIRE(change_bt_weapons(rows, down, WeaponValue::AMMO));
+    CHECK(rows.at(3).ammo == -1);
+    REQUIRE(change_bt_weapons(rows, down, WeaponValue::AMMO));
+    CHECK(rows.at(3).ammo == 9);
+
+    // Delay goes round from the most to none.
+    const std::int32_t most = wh::match_setup::most_weapon_value(WeaponValue::DELAY);
+    REQUIRE(change_bt_weapons(rows, down, WeaponValue::DELAY));
+    CHECK(rows.at(3).delay == most);
+    REQUIRE(change_bt_weapons(rows, up, WeaponValue::DELAY));
+    CHECK(rows.at(3).delay == 0);
+
+    // Power and Crates take no step, and the scheme takes none of these.
+    const BtWeaponRows before = rows;
+    CHECK_FALSE(change_bt_weapons(rows, up, WeaponValue::POWER));
+    CHECK_FALSE(change_bt_weapons(rows, up, WeaponValue::CRATES));
+    CHECK(rows == before);
+    MatchScheme scheme(wh::assets::test::made_builtin_schemes());
+    const MatchScheme unchanged = scheme;
+    CHECK_FALSE(change_weapons(scheme, BtWeaponStep{.weapon = 0, .way = StepWay::UP}, WeaponValue::AMMO));
+    CHECK(std::ranges::equal(scheme.bytes(), unchanged.bytes()));
 }

@@ -662,6 +662,8 @@ private:
     game::BuiltInGraveIcons editor_graves_{};
     // The game folder whose WA.exe the Weapons page's icons were read from.
     std::optional<std::filesystem::path> weapon_icons_folder_;
+    // Whether the Bait & Tackle weapons' tiles have been given bt.dir's icons.
+    bool bt_weapon_icons_shown_ = false;
     // The game folder whose WA.exe the built-in schemes were read from, and
     // the built-ins it holds.
     std::optional<std::filesystem::path> builtins_folder_;

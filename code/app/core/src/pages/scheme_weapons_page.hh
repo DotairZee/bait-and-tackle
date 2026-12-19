@@ -2,13 +2,17 @@
 #pragma once
 
 #include <wh/assets/game_files/scheme.hh>
+#include <wh/game/schemes/bt_weapons.hh>
 #include <wh/game/schemes/match_scheme.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_weapons.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/picture.hh>
 #include <wh/rmlui/ui.hh>
+#include <wh/sim/state/bt_match.hh>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -52,11 +56,20 @@ inline constexpr std::string_view BT_WEAPONS_ACTION = "match:bt-weapons";
 // lit.
 void show_scheme_weapons(rmlui::UI& ui, const game::MatchScheme& scheme, match_setup::WeaponValue shown,
                          std::string_view lit);
-// The B&T weapons switch's `bt_weapons`, "On" or "Off".
-[[nodiscard]] rmlui::PageValues bt_weapons_values(bool on);
-void show_bt_weapons(rmlui::UI& ui, bool on);
+// Each Bait & Tackle weapon's ammunition and delay for the match, by
+// ids::bt_weapon_index, as sim::setup::BtChoice::rows takes them: -1 is
+// infinite ammunition.
+using BtWeaponRows = std::array<sim::BtWeaponRow, ids::BT_WEAPON_COUNT>;
 
-// The page's card and footer tell about `lit`, as `about` and `lit_off`.
+// The B&T weapons switch's `bt_weapons`, "On" or "Off", and `bt_on`, which
+// shows the tiles of Bait & Tackle's own weapons, `bt_weapons_tiles`, rows
+// as the others' with ids "bt-0" to "bt-7": their Ammo and Delay are `rows`',
+// and Power and Crates, which they have none of, read as not applying.
+[[nodiscard]] rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows);
+void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows);
+
+// The page's card and footer tell about `lit`, as `about`, `lit_off` and
+// `lit_bt`, whether it is a Bait & Tackle weapon's tile.
 void show_lit_weapon(rmlui::UI& ui, const game::MatchScheme& scheme, std::string_view lit);
 
 // The tiles' icons read from `program`, WA.exe's bytes (game/weapon_icons.hh):
@@ -71,6 +84,9 @@ struct WeaponIcons {
 [[nodiscard]] WeaponIcons weapon_icons(std::span<const std::uint8_t> program);
 // The tiles show `program`'s icons, `icons` true, once all of them read.
 void show_weapon_icons(rmlui::UI& ui, std::span<const std::uint8_t> program);
+// Bait & Tackle's tiles show `icons` ("bt-0" on), `bt_icons` true, once all
+// of them read.
+void show_bt_weapon_icons(rmlui::UI& ui, game::BtWeaponIcons&& icons);
 
 // The control lit as the one with the id `focused` has the focus, `before`
 // lit until then: a tile, switch or the value's control ("weapon-show")
@@ -94,19 +110,33 @@ enum class WeaponSwitch : std::uint8_t {
     SUPER_WEAPONS,
 };
 
-using WeaponChange = std::variant<WeaponStep, WeaponSwitch>;
+// A step of a Bait & Tackle weapon's chosen value, by ids::bt_weapon_index.
+struct BtWeaponStep {
+    std::size_t weapon = 0;
+    match_setup::StepWay way = match_setup::StepWay::UP;
+
+    bool operator==(const BtWeaponStep&) const = default;
+};
+
+using WeaponChange = std::variant<WeaponStep, WeaponSwitch, BtWeaponStep>;
 
 // The change an action asks for: "weapons:more:" and a tile's id
 // ("weapon-3", "super-5"), as a press of the tile asks, or "weapons:less:"
 // and its id, as a right click on it does; "weapons:more", Y's, or
 // "weapons:less", X's, of the tile `lit`, the id of the lit control;
-// "weapons:team" or "weapons:super". None for any other action, or a tile
-// that isn't one.
+// "weapons:team" or "weapons:super". A Bait & Tackle tile's ("bt-3") is a
+// BtWeaponStep. None for any other action, or a tile that isn't one.
 [[nodiscard]] std::optional<WeaponChange> weapon_change(std::string_view action, std::string_view lit);
 
-// The scheme after the change, unless it is a step of a bar that is off:
-// whether it changed.
+// The scheme after the change, unless it is a step of a bar that is off,
+// or of a Bait & Tackle weapon, which is no byte of the scheme: whether it
+// changed.
 bool change_weapons(game::MatchScheme& scheme, const WeaponChange& change, match_setup::WeaponValue shown);
+
+// The rows after the step of `shown`, going round at the ends as WA's tiles
+// do: Ammo from 0 to infinite, Delay from 0 to the scheme's most. Power and
+// Crates take no step: whether it changed.
+bool change_bt_weapons(BtWeaponRows& rows, const BtWeaponStep& step, match_setup::WeaponValue shown);
 
 // The value an action chooses, `shown` chosen until then: "weapons:show:"
 // and its name, as a click on its key does, or "weapons:next-value", the one
