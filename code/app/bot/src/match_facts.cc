@@ -13,6 +13,7 @@
 #include <wh/sim/state/team.hh>
 #include <wh/sim/state/timed_charge.hh>
 #include <wh/sim/state/weapon_def.hh>
+#include <wh/sim/state/weapon_stock.hh>
 
 #include <algorithm>
 #include <cmath>
@@ -156,8 +157,8 @@ Place place_of(const sim::Worm& worm) { return {.x = worm.entity.block.x.whole()
 // The count of `weapon` the alliances have, the infinite ones left out.
 [[nodiscard]] std::int32_t ammo_of(const wh::sim::MatchState& state, Weapon weapon) {
     std::int32_t total = 0;
-    for (const wh::sim::AllianceInventory& inventory : state.data.teams.inventories) {
-        total += std::max(inventory.counts[wh::ids::weapon_index(weapon)], 0);
+    for (std::size_t alliance = 0; alliance < state.data.teams.inventories.size(); ++alliance) {
+        total += std::max(wh::sim::stock_count(state, alliance, weapon), 0);
     }
 
     return total;
@@ -224,8 +225,12 @@ std::vector<std::int32_t> alive_worms(const sim::MatchState& state) {
     return places;
 }
 
+std::int32_t hotkey_group(const wh::sim::MatchState& state, Weapon weapon) {
+    return wh::sim::weapon_def(state.setup, weapon).hotkey_group;
+}
+
 bool can_choose(const wh::sim::MatchState& state, std::uint32_t team, Weapon weapon) {
-    const std::int32_t group = state.setup.weapons[static_cast<std::size_t>(std::to_underlying(weapon))].hotkey_group;
+    const std::int32_t group = hotkey_group(state, weapon);
     if (!grouped(weapon, group)) {
         return ammo_of(state, weapon) != 0;
     }

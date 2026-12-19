@@ -332,8 +332,7 @@ private:
     // played to its end and judged.
     void shoot(const Part& part, Weapon weapon, std::string_view name) {
         const std::int32_t arrows = !part.steps.empty() && part.steps.back().what == Do::KEYS ? part.steps.back().b : 0;
-        const std::int32_t group =
-            from_.state.setup.weapons[static_cast<std::size_t>(std::to_underlying(weapon))].hotkey_group;
+        const std::int32_t group = hotkey_group(from_.state, weapon);
         if (!grouped(weapon, group)) {
             return;
         }

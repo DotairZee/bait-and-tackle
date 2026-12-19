@@ -70,3 +70,19 @@ TEST_CASE("the start has no crate, the scheme's mines lie on the map, and a team
                                                  std::max(state.data.teams.inventories[1].counts[bazooka], 0));
     CHECK(can_choose(state, match.turn.team, Weapon::DAMAGEX2) == (ammo_of(state, Weapon::DAMAGEX2) != 0));
 }
+
+TEST_CASE("a Bait & Tackle match's own weapons are counted, keyed and chosen as WA's are", "[facts][bt weapons]") {
+    const testing::BotMatch match({.bt = {.on = true}});
+    const wh::sim::MatchState& state = match.live->state();
+    CHECK(hotkey_group(state, Weapon::BUFFALO_OF_LIES) == 11);
+    CHECK(hotkey_group(state, Weapon::STICKY_GRENADE) == hotkey_group(state, Weapon::GRENADE));
+    // Each alliance starts with a few of each.
+    CHECK(ammo_of(state, Weapon::STICKY_GRENADE) > 0);
+    CHECK(can_choose(state, match.turn.team, Weapon::STICKY_GRENADE));
+    CHECK(can_choose(state, match.turn.team, Weapon::BOOMERANG));
+
+    // A WA match has none of them.
+    const testing::BotMatch wa;
+    CHECK(ammo_of(wa.live->state(), Weapon::STICKY_GRENADE) == 0);
+    CHECK_FALSE(can_choose(wa.live->state(), wa.turn.team, Weapon::STICKY_GRENADE));
+}

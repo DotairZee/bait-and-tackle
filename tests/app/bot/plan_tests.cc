@@ -39,4 +39,8 @@ TEST_CASE("the function keys cycle to the kinds before the panel's own, in a gro
     CHECK_FALSE(grouped(Weapon::BAZOOKA, -1));
     CHECK_FALSE(grouped(Weapon::BAZOOKA, static_cast<std::int32_t>(GROUP_KEYS.size())));
     CHECK_FALSE(grouped(Weapon::DAMAGEX2, 1));
+    // Bait & Tackle's kinds, past WA's, cycle with the weapons they grew from.
+    CHECK(grouped(Weapon::BUFFALO_OF_LIES, 11));
+    CHECK(grouped(Weapon::STICKY_GRENADE, 2));
+    CHECK_FALSE(grouped(Weapon::SENTRY_GUN, -1));
 }

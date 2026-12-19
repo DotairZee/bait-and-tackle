@@ -5,6 +5,7 @@
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/position.hh>
 #include <wh/sim/checksum/match_checksum.hh>
+#include <wh/sim/state/bt_hazards.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <algorithm>
@@ -158,6 +159,13 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
     if (hard) {
         value += finishing_value(before, worm_healths(after), turn) + danger_value(after, turn.team);
     }
+
+    // What Bait & Tackle's weapons left on the land will do: a Sentry Gun
+    // or a Black Hole set where the enemy stands is no wasted attack.
+    const std::vector<sim::BtHazard> hazards = sim::bt_hazards(after);
+    const std::int64_t hazard = hazard_value(after, hazards, turn.team);
+    value += hazard;
+    hurt = hurt || ((weapon == Weapon::SENTRY_GUN || weapon == Weapon::BLACK_HOLE_GRENADE) && hazard > 0);
 
     if (judging == Judging::POSITION) {
         // Hard cares half as much where its worm stands, but not less about

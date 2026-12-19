@@ -22,6 +22,25 @@
 
 using namespace wh::bot;
 
+TEST_CASE("Bait & Tackle's weapons are used as the weapons they grew from", "[plans][bt weapons]") {
+    const testing::BotMatch match({.bt = {.on = true}});
+    const wh::sim::MatchState& state = match.live->state();
+    // Its worm marks a target the bomblets turn toward.
+    CHECK(use_of(state, Weapon::HOMING_CLUSTER_BOMB) == Use::HOMING);
+    CHECK(use_of(state, Weapon::HOMING_AIR_STRIKE) == Use::TARGETED);
+    CHECK(use_of(state, Weapon::BOOMERANG) == Use::CHARGED);
+    CHECK(use_of(state, Weapon::STICKY_GRENADE) == Use::CHARGED);
+    CHECK(use_of(state, Weapon::BLACK_HOLE_GRENADE) == Use::CHARGED);
+    CHECK(use_of(state, Weapon::SENTRY_GUN) == Use::PLACED);
+    CHECK(use_of(state, Weapon::BUFFALO_OF_LIES) == Use::PLACED);
+    CHECK(use_of(state, Weapon::CLONED_SHEEP) == Use::PLACED);
+    for (const Weapon weapon : {Weapon::HOMING_CLUSTER_BOMB, Weapon::STICKY_GRENADE, Weapon::SENTRY_GUN}) {
+        CAPTURE(weapon);
+        CHECK_FALSE(coarse_plans(weapon, use_of(state, weapon), state, match.turn).empty());
+        CHECK_FALSE(plans_for(weapon, use_of(state, weapon), state, match.turn, {}).empty());
+    }
+}
+
 TEST_CASE("an item's use follows its aim and how it fires", "[plans]") {
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();

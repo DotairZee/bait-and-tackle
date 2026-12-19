@@ -7,8 +7,10 @@
 
 #include <wh/bot/plan.hh>
 #include <wh/sim/match.hh>
+#include <wh/sim/state/bt_hazards.hh>
 
 #include <cstdint>
+#include <span>
 
 namespace wh::bot {
 
@@ -46,6 +48,21 @@ inline constexpr std::int32_t APPROACH_PIXELS = 3;
 inline constexpr std::int32_t DANGER_RANGE = 150;
 inline constexpr std::int64_t DANGER_POINT = 2;
 
+// Bait & Tackle's weapons left on the land (sim::bt_hazards). A worm within
+// an open black hole's reach at its next pull is as good as gone: one of the
+// team's own costs HOLE_OWN_VALUE, as much as a worm of its own killed, and
+// an enemy worm earns HOLE_ENEMY_VALUE, a little less than one killed. A
+// worm that a gun of another team sees within its range takes a burst the
+// next time it moves, up to 24 damage: one of the team's own costs
+// SENTRY_OWN_VALUE, and an enemy worm that the team's own gun sees earns
+// SENTRY_ENEMY_VALUE, as judge_turn counts that much health.
+inline constexpr std::int64_t HOLE_OWN_VALUE = 600;
+inline constexpr std::int64_t HOLE_ENEMY_VALUE = 350;
+// A burst: three bullets of 8.
+inline constexpr std::int64_t SENTRY_BURST_DAMAGE = 24;
+inline constexpr std::int64_t SENTRY_OWN_VALUE = 15 * SENTRY_BURST_DAMAGE;
+inline constexpr std::int64_t SENTRY_ENEMY_VALUE = 10 * SENTRY_BURST_DAMAGE;
+
 // Whether the landscape is solid at `place`; outside the map, it is not.
 [[nodiscard]] bool land_at(const sim::MatchState& state, Place place);
 
@@ -69,6 +86,11 @@ inline constexpr std::int64_t DANGER_POINT = 2;
 // What the enemy worms of `team` standing near the water are worth (see
 // DANGER_RANGE).
 [[nodiscard]] std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team);
+
+// What `hazards` are worth to `team`, from where every living worm stands
+// (see HOLE_OWN_VALUE).
+[[nodiscard]] std::int64_t hazard_value(const sim::MatchState& state, std::span<const sim::BtHazard> hazards,
+                                        std::uint32_t team);
 
 // How well the worm of `turn` stands, as the sum of the costs and worths
 // above: 0 for a worm no enemy sees, with no roof, out of the water's reach

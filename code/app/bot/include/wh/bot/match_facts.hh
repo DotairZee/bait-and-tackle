@@ -92,6 +92,10 @@ struct CrateId {
 // The mines on the map.
 [[nodiscard]] std::vector<Place> mines(const sim::MatchState& state);
 
+// The group of function keys `weapon` is in, from its definition in the
+// match: Bait & Tackle's kinds in the groups of the weapons they grew from.
+[[nodiscard]] std::int32_t hotkey_group(const sim::MatchState& state, Weapon weapon);
+
 // Whether `team` can choose `weapon` now: with its group's key, or from the
 // weapon panel for an item no key cycles to.
 [[nodiscard]] bool can_choose(const sim::MatchState& state, std::uint32_t team, Weapon weapon);

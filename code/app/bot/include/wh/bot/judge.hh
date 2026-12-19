@@ -78,7 +78,9 @@ enum class Difficulty : std::uint8_t {
 // more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
 // share of its health it lost, danger_value() for the enemy worms pushed
 // toward the water, and half the worth of where the worm ends, all but its
-// approach_value().
+// approach_value(). In a Bait & Tackle match, hazard_value() of the black
+// holes and sentry guns left on the land, and a Sentry Gun or Black Hole
+// Grenade that leaves one threatening the enemy is no wasted attack.
 inline constexpr std::int64_t SPENT_VALUE = 40;
 // What each point of the team's own health, and each of its worms, lost
 // costs it.

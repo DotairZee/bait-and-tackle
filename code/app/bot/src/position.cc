@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace wh::bot {
@@ -119,6 +120,37 @@ std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team) {
     for (const Place enemy : enemies(state, team)) {
         const std::int32_t above = state.data.frame.water_level - enemy.y;
         value += DANGER_POINT * std::clamp(DANGER_RANGE - above, 0, DANGER_RANGE);
+    }
+
+    return value;
+}
+
+std::int64_t hazard_value(const sim::MatchState& state, std::span<const sim::BtHazard> hazards, std::uint32_t team) {
+    std::int64_t value = 0;
+    for (std::uint32_t other = 1; other <= state.data.teams.team_count; ++other) {
+        const bool own = other == team;
+        for (std::uint32_t slot = 1; slot <= MOST_WORMS; ++slot) {
+            const sim::Worm* const worm = worm_of(state, other, slot);
+            if (worm == nullptr || health_of(state, other, slot) <= 0) {
+                continue;
+            }
+
+            const Place at = place_of(*worm);
+            for (const sim::BtHazard& hazard : hazards) {
+                const Place middle{.x = hazard.x, .y = hazard.y};
+                if (distance(at, middle) > hazard.reach) {
+                    continue;
+                }
+
+                if (hazard.kind == sim::BtHazardKind::BLACK_HOLE) {
+                    value += own ? -HOLE_OWN_VALUE : HOLE_ENEMY_VALUE;
+                } else if (hazard.team != other && clear_between(state, middle, at)) {
+                    // A gun of a third team, or one the land started with,
+                    // is no help against the enemy.
+                    value += own ? -SENTRY_OWN_VALUE : hazard.team == team ? SENTRY_ENEMY_VALUE : 0;
+                }
+            }
+        }
     }
 
     return value;

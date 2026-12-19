@@ -208,4 +208,58 @@ TEST_CASE("a worm dead or gone stands nowhere", "[position]") {
     CHECK(setup_value(*state, match.turn) == 0);
 }
 
+TEST_CASE("a worm in an open black hole's reach is as good as gone, and one a gun of another team sees takes a burst",
+          "[position][bt weapons]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    const std::uint32_t team = match.turn.team;
+    const std::uint32_t enemy_team = team == 1 ? 2 : 1;
+    const sim::Worm* const own_worm = worm_of(*state, team, 1);
+    REQUIRE(own_worm != nullptr);
+    // The team's one worm left standing.
+    for (std::size_t slot = 1; slot < state->data.teams.teams[team - 1].worms.size(); ++slot) {
+        state->data.teams.teams[team - 1].worms.at(slot).health = 0;
+    }
+
+    const Place own = place_of(*own_worm);
+    const std::vector<Place> others = enemies(*state, team);
+    REQUIRE_FALSE(others.empty());
+    const Place enemy = others.front();
+    // Reaching only the worm it is put on.
+    constexpr std::int32_t NEAR = 2;
+    const auto hole = [](Place at) {
+        return sim::BtHazard{.kind = sim::BtHazardKind::BLACK_HOLE, .x = at.x, .y = at.y, .reach = NEAR};
+    };
+    const auto gun = [](Place at, std::uint32_t owner) {
+        return sim::BtHazard{.kind = sim::BtHazardKind::SENTRY_GUN, .x = at.x, .y = at.y, .reach = NEAR, .team = owner};
+    };
+
+    CHECK(hazard_value(*state, {}, team) == 0);
+    CHECK(hazard_value(*state, std::vector{hole(own)}, team) == -HOLE_OWN_VALUE);
+    CHECK(hazard_value(*state, std::vector{hole(enemy)}, team) == HOLE_ENEMY_VALUE);
+    CHECK(hazard_value(*state, std::vector{gun(enemy, team)}, team) == SENTRY_ENEMY_VALUE);
+    CHECK(hazard_value(*state, std::vector{gun(own, enemy_team)}, team) == -SENTRY_OWN_VALUE);
+    // A gun the land started with guards against every worm, and helps no
+    // team; a team's own gun leaves it be.
+    CHECK(hazard_value(*state, std::vector{gun(own, 0)}, team) == -SENTRY_OWN_VALUE);
+    CHECK(hazard_value(*state, std::vector{gun(enemy, 0)}, team) == 0);
+    CHECK(hazard_value(*state, std::vector{gun(own, team)}, team) == 0);
+    // Out of reach, or out of the gun's sight, nothing.
+    const Place away{.x = own.x + 40, .y = own.y};
+    CHECK(hazard_value(*state, std::vector{hole(away)}, team) == 0);
+    sim::BtHazard behind = gun(away, enemy_team);
+    behind.reach = 60;
+    for (std::int32_t y = own.y - 20; y <= own.y + 20; ++y) {
+        set_land(*state, {.x = own.x + 20, .y = y});
+    }
+    CHECK(hazard_value(*state, std::vector{behind}, team) == 0);
+
+    // A worm dead counts for nothing.
+    for (auto& worm : state->data.teams.teams[team - 1].worms) {
+        worm.health = 0;
+    }
+
+    CHECK(hazard_value(*state, std::vector{hole(own)}, team) == 0);
+}
+
 }  // namespace wh::bot

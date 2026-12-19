@@ -11,8 +11,10 @@
 namespace wh::bot {
 
 [[nodiscard]] bool grouped(Weapon weapon, std::int32_t group) {
+    // Bait & Tackle's kinds come after WA's in the group of the weapon each
+    // grew from.
     return group >= 0 && group < static_cast<std::int32_t>(GROUP_KEYS.size()) &&
-           wh::ids::weapon_index(weapon) < FIRST_UNGROUPED_KIND;
+           (wh::ids::weapon_index(weapon) < FIRST_UNGROUPED_KIND || wh::ids::bt_weapon(weapon));
 }
 
 [[nodiscard]] Step select(Weapon weapon) { return {.what = Do::SELECT, .weapon = weapon}; }

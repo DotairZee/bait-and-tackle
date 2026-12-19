@@ -305,7 +305,7 @@ Plan skip_plan() {
 // each with its coarse plans.
 std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& state, Turn turn) {
     std::vector<std::vector<Candidate>> all;
-    for (std::size_t kind = 1; kind < ids::WEAPON_COUNT; ++kind) {
+    for (std::size_t kind = 1; kind < sim::kind_count(state.setup); ++kind) {
         const Weapon weapon = sim::weapon_kind(kind);
         if (!attacks_with(weapon) || !can_choose(state, turn.team, weapon)) {
             continue;

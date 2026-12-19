@@ -18,6 +18,7 @@
 #include <wh/filesystem/game_folder.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/match_setup.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/built_match.hh>
 
 #include <support/builtin_schemes_program.hh>
@@ -177,13 +178,16 @@ struct SyntheticMatchOptions {
     std::int8_t worms_per_team = WORMS_PER_TEAM;
     // Keep the setup's checkpoints (SyntheticMatch::trace).
     bool traced = false;
+    // A Bait & Tackle match, with its own weapons besides WA's.
+    sim::setup::BtChoice bt{};
 };
 
 // The game folder with the match set up from it.
 struct SyntheticMatch {
     explicit SyntheticMatch(const SyntheticMatchOptions& options = {}) {
         install_match_files(game, options.sky);
-        const match_setup::LiveRequest offline = offline_request(options.rolling_seed, options.worms_per_team);
+        match_setup::LiveRequest offline = offline_request(options.rolling_seed, options.worms_per_team);
+        offline.request.bt = options.bt;
         auto set_up = match_setup::set_up_match(offline.request, offline.land, folder(), match_setup::GfxArchive::GFX,
                                                 options.traced ? &trace : nullptr);
         REQUIRE(set_up);

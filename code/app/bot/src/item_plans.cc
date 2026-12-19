@@ -511,6 +511,8 @@ std::vector<Plan> rope_plans(std::span<const RopeAim> aims) {
     case Weapon::HOMING_MISSILE:
     case Weapon::HOMING_PIGEON:
     case Weapon::MAGIC_BULLET:
+    // Its worm marks a target that the bomblets turn toward.
+    case Weapon::HOMING_CLUSTER_BOMB:
         return Use::HOMING;
     case Weapon::DAMAGEX2:
         return Use::DOUBLED;
@@ -522,7 +524,7 @@ std::vector<Plan> rope_plans(std::span<const RopeAim> aims) {
         break;
     }
 
-    const wh::sim::WeaponDef& def = state.setup.weapons[wh::ids::weapon_index(weapon)];
+    const wh::sim::WeaponDef& def = wh::sim::weapon_def(state.setup, weapon);
     switch (def.aim_style) {
     case wh::sim::AimStyle::AIMED:
         return wh::sim::firing_mode(def) == wh::sim::FiringMode::CHARGED ? Use::CHARGED : Use::SHOT;
@@ -543,7 +545,7 @@ std::vector<Plan> plans_for(Weapon weapon, Use use, const wh::sim::MatchState& s
     const wh::sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     const Place from =
         worm != nullptr ? Place{.x = worm->entity.block.x.whole(), .y = worm->entity.block.y.whole()} : Place{};
-    const wh::sim::WeaponDef& def = state.setup.weapons[wh::ids::weapon_index(weapon)];
+    const wh::sim::WeaponDef& def = wh::sim::weapon_def(state.setup, weapon);
     const bool thrown = wh::sim::aimed_type(def) == wh::sim::AimedType::THROWN;
     // The weapons the fire key sets off once they are out.
     const bool set_off = weapon == Weapon::SUPER_BANANA || weapon == Weapon::SHEEP_LAUNCHER;
@@ -603,7 +605,7 @@ std::vector<Plan> plans_for(Weapon weapon, Use use, const wh::sim::MatchState& s
 }
 
 std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& state, Turn turn) {
-    const sim::WeaponDef& def = state.setup.weapons[ids::weapon_index(weapon)];
+    const sim::WeaponDef& def = sim::weapon_def(state.setup, weapon);
     constexpr std::int32_t COARSE_AIM = 15;
     constexpr std::array COARSE_POWERS{12, 24, 36, 44};
     switch (use) {

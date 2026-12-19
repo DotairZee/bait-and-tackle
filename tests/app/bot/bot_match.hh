@@ -37,7 +37,7 @@ inline controls::MatchInput app_input() {
 }
 
 struct BotMatch {
-    BotMatch() {
+    explicit BotMatch(const wh::testing::SyntheticMatchOptions& options = {}) : synthetic(options) {
         live = std::make_unique<Rehearsal>(
             Moment{.state = synthetic.built->state, .input = input, .devices = devices, .now_ms = START_MS});
         Hands idle({}, {});

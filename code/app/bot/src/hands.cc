@@ -98,13 +98,11 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
             return;
         }
 
-        const std::int32_t group =
-            state.setup.weapons[static_cast<std::size_t>(std::to_underlying(step.weapon))].hotkey_group;
+        const std::int32_t group = hotkey_group(state, step.weapon);
         if (!grouped(step.weapon, group)) {
             // A utility used as it is picked (the Damage x2) never comes
             // to hand: its count goes down instead.
-            const std::int32_t count = state.data.teams.inventories[0].counts[wh::ids::weapon_index(step.weapon)] +
-                                       state.data.teams.inventories[1].counts[wh::ids::weapon_index(step.weapon)];
+            const std::int32_t count = ammo_of(state, step.weapon);
             if (tries_ == 0) {
                 count_at_pick_ = count;
             } else if (count != count_at_pick_) {
