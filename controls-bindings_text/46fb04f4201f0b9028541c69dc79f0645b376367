@@ -1,0 +1,3 @@
+[match]
+jump=n,KpEnter,Space,t
+walk_left=t,Insert, Gamepad.LeftX-,V

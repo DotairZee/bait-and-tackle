@@ -1,0 +1,7 @@
+
+[chat]
+text_paste=Insert, C,Shift+N
+[match]
+jump=R, K,t
+walk_left = L, Gamepad.LeftX-,Left
+Q

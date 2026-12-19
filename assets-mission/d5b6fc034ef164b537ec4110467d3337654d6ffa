@@ -1,0 +1,18 @@
+[Mission]
+MissionNumber=1ls here[Teams]
+TeamsInMission=2
+[HumanTeam]
+NumWorms=2
+A1
+tWorm1_XPosition=5
+Ammo_Armageddon=1
+[Enviroment]
+LandFile=data\land.dat
+Wind=-1
+Fixe_XPosition=10
+[CPUTeam1]$ÿe
+=30
+Worm1_XPosition=5
+Ammo_Armageddon=1
+[Enviroment]
+LandFil\

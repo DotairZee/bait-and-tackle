@@ -1,0 +1,13 @@
+[Mission]
+MissionNumber=1
+Wine[Teams]
+TeamsInMission=2
+[Htion=10
+[CPUTeam1]r=4
+Worm1_FixedWeapon=99
+Worm1_XPosition=5
+Ammo_Armageddon=1
+[Enviroment]
+LandFile=data\land.dat
+Wind=-0
+FixedW

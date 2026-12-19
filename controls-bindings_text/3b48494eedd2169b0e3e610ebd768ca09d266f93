@@ -1,0 +1,3 @@
+[match]
+jump=Gamepad.South
+fire=Gamepad.LeftX-, Gamepad.LeftX-

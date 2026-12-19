@@ -1,0 +1,12 @@
+[menu]
+minimize =e
+pause_menu = Escape
+[cursor]
+direction_left = Left
+shape_next =Right
+cursor_fast=R
+[match]
+jump = Return
+fire = S
+walk_left = Gamepad.DpadLeft
+[#7H

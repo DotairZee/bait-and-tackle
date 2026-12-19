@@ -1,0 +1,16 @@
+[Mission]
+MissionNumber=1
+Winniound£Time=-99
+[Teams]
+TeamsInMission=5
+[HumanTeam]
+NumberOfWorms=2
+Aition=10
+[CPUTeam1]
+TeamSkill=80
+AlliedGroup=2
+SoundBank="1Worm1_Fiˆšddon=1
+[Enviroment]
+LandFile=data\land.dat
+Wind=-1
+FixedWind=-35=3

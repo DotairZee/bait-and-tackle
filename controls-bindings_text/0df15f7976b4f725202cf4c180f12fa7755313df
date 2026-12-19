@@ -1,0 +1,5 @@
+#e&s
+[match]
+jump=n,r,h
+fire =SPace,t
+walk_left =t,G, t

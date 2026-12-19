@@ -1,0 +1,13 @@
+[Mission]
+MissionNumber=1
+WinningCondition=3
+[Description]
+Name=5
+[Opt*Ammo_Armageddon=1
+[Enviroment]
+LandFile=3
+[Sequence0003]
+Erent
+EventEnd=1
+kaý3
+D

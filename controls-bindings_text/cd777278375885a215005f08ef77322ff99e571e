@@ -1,0 +1,3 @@
+[match]
+jump= t
+walk_left=t, NoShift+Ctrl+NoAlt+Insert,t, G,Shift+Ctrl+Alt+V

@@ -1,0 +1,13 @@
+[Mission]Û
+MissionNumber=1
+W
+[Teams]
+TeamsInMission=2
+mo_Armageddon=1
+[Enviroment]
+LandFile=data\l=-0
+FixedeWeapon_Contenon=-1
+[Event0002]
+TypeOfEvent=2
+Retries=1
+P[laMissc

@@ -1,0 +1,10 @@
+
+[match]
+jump =r,Mouse.Left
+walk_left = L, Gamepad.LeftX-, t,V
+[camera]
+camera_lock= Home
+[menu]
+minimize = e, t, NoAlt+t,t, G,t, Gamepad.LeftX-,NoAlt+Insert,t,t, Alt+Insert, C, NoShift+Ctrl+N, Left, Gamepad.LeftX-,NoAlt+Insert,t,Ctrl+NoAlt+Insert, i
+[game]
+open_chat= E
