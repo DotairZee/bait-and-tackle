@@ -36,6 +36,11 @@ constexpr std::string_view USER_DEFINED = "[ User defined ]";
 // sorted by its export numbers 1 to 12.
 constexpr std::array<std::int32_t, 12> OFFERED{1, 2, 3, 15, 7, 11, 6, 14, 13, 9, 8, 16};
 
+// The schemes the stepper goes through, in order: the offered built-ins, then
+// the Worms 2 modes, then the player's files.
+constexpr std::size_t FIRST_MODE = OFFERED.size();
+constexpr std::size_t FIRST_FILE = FIRST_MODE + WORMS2_MODES.size();
+
 // The English names of the built-ins' language keys.
 constexpr std::array<std::pair<std::string_view, std::string_view>, 13> NAMES{{
     {"SCHM_BEGINNER", "Beginner"},
@@ -75,6 +80,10 @@ MatchScheme MatchScheme::from_file(std::string file, std::span<const std::uint8_
 }
 
 std::string MatchScheme::name() const {
+    if (worms2_mode_) {
+        return std::string(worms2_mode_name(*worms2_mode_)) + (quick_options_stepped_ ? " *" : "");
+    }
+
     if (builtin_ == CUSTOM) {
         return named_file_.and_then(filesystem::utf8_file_name).value_or(std::string(USER_DEFINED));
     }
@@ -93,13 +102,16 @@ std::uint8_t MatchScheme::quick_option(match_setup::QuickOption option) const { 
 
 std::vector<std::string> MatchScheme::step(const assets::BuiltinSchemes& builtins, match_setup::StepWay way,
                                            std::span<const UserScheme> files) {
-    // Where the scheme is among the built-ins and the files, if it is.
+    // Where the scheme is among the built-ins, the modes and the files, if it
+    // is.
     std::optional<std::size_t> at;
-    if (file_) {
+    if (worms2_mode_) {
+        at = FIRST_MODE + std::to_underlying(*worms2_mode_);
+    } else if (file_) {
         const auto found = std::ranges::find_if(
             files, [this](const UserScheme& scheme) { return ids::equal_ignoring_case(scheme.file, *file_); });
         if (found != files.end()) {
-            at = OFFERED.size() + static_cast<std::size_t>(std::distance(files.begin(), found));
+            at = FIRST_FILE + static_cast<std::size_t>(std::distance(files.begin(), found));
         }
     } else if (builtin_ != CUSTOM) {
         const auto found = std::ranges::find(OFFERED, builtin_);
@@ -108,7 +120,7 @@ std::vector<std::string> MatchScheme::step(const assets::BuiltinSchemes& builtin
         }
     }
 
-    const std::size_t count = OFFERED.size() + files.size();
+    const std::size_t count = FIRST_FILE + files.size();
     const bool up = way == match_setup::StepWay::UP;
     // From none up is the first and down the last.
     std::size_t next = at ? *at : (up ? count - 1 : 0);
@@ -120,7 +132,12 @@ std::vector<std::string> MatchScheme::step(const assets::BuiltinSchemes& builtin
             return passed;
         }
 
-        const UserScheme& file = files[next - OFFERED.size()];
+        if (next < FIRST_FILE) {
+            load_worms2(builtins, WORMS2_MODES[next - FIRST_MODE]);
+            return passed;
+        }
+
+        const UserScheme& file = files[next - FIRST_FILE];
         if (file.scheme) {
             *this = *file.scheme;
             return passed;
@@ -169,6 +186,7 @@ void MatchScheme::switch_super_weapons() {
 
 void MatchScheme::saved_as(std::string file) {
     builtin_ = CUSTOM;
+    worms2_mode_.reset();
     named_file_ = file;
     file_ = std::move(file);
 }
@@ -192,10 +210,17 @@ void MatchScheme::make_custom() {
     builtin_ = CUSTOM;
     file_.reset();
     named_file_.reset();
+    worms2_mode_.reset();
 }
 
 void MatchScheme::read_builtin(const assets::BuiltinSchemes& builtins) {
-    if (builtin_ != CUSTOM && !quick_options_stepped_) {
+    if (quick_options_stepped_) {
+        return;
+    }
+
+    if (worms2_mode_) {
+        load_worms2(builtins, *worms2_mode_);
+    } else if (builtin_ != CUSTOM) {
         load(builtins, builtin_);
     }
 }
@@ -205,7 +230,17 @@ void MatchScheme::load(const assets::BuiltinSchemes& builtins, std::int32_t buil
     quick_options_stepped_ = false;
     file_.reset();
     named_file_.reset();
+    worms2_mode_.reset();
     bytes_ = builtins.load(builtin).bytes;
+}
+
+void MatchScheme::load_worms2(const assets::BuiltinSchemes& builtins, Worms2Mode mode) {
+    builtin_ = CUSTOM;
+    quick_options_stepped_ = false;
+    file_.reset();
+    named_file_.reset();
+    worms2_mode_ = mode;
+    bytes_ = worms2_mode_scheme(mode, builtins.load(FIRST_BUILTIN).bytes);
 }
 
 std::span<const std::int32_t> offered_builtin_schemes() { return OFFERED; }

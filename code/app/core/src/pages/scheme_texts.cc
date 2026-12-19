@@ -61,8 +61,9 @@ std::string quick_text(QuickOption option, std::uint8_t byte) {
 }  // namespace
 
 rmlui::PageValues scheme_values(const game::MatchScheme& scheme) {
-    rmlui::PageValues values{{"scheme_name", scheme.name()},
-                             {"scheme_builtin", scheme.builtin() != game::MatchScheme::CUSTOM}};
+    rmlui::PageValues values{
+        {"scheme_name", scheme.name()},
+        {"scheme_builtin", scheme.builtin() != game::MatchScheme::CUSTOM || scheme.worms2_mode().has_value()}};
     for (const QuickValue& quick : QUICK_VALUES) {
         values.emplace(quick.value, quick_text(quick.option, scheme.quick_option(quick.option)));
     }

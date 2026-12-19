@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/game/schemes/match_scheme.hh>
+#include <wh/game/schemes/worms2_modes.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/match_setup/scheme_weapons.hh>
@@ -94,7 +95,7 @@ TEST_CASE("the built-ins offered are twelve named ones, each once, in the order 
 TEST_CASE("stepping up goes through every offered built-in by its name and comes round", "[match-scheme]") {
     MatchScheme scheme(wh::assets::test::made_builtin_schemes());
     std::vector<std::string> names{scheme.name()};
-    for (std::size_t step = 1; step < offered_builtin_schemes().size(); ++step) {
+    for (std::size_t step = 1; step + 1 < offered_builtin_schemes().size(); ++step) {
         CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
         names.emplace_back(scheme.name());
         CHECK(
@@ -102,18 +103,28 @@ TEST_CASE("stepping up goes through every offered built-in by its name and comes
     }
 
     CHECK(names == std::vector<std::string>{"Intermediate", "Pro", "Tournament", "Classic", "Retro", "Artillery",
-                                            "Sudden Sinking", "Strategic", "The Darkside", "Armageddon", "Blast Zone",
-                                            "Beginner"});
+                                            "Sudden Sinking", "Strategic", "The Darkside", "Armageddon", "Blast Zone"});
+    // The Worms 2 modes come after the last built-in, then it goes round.
+    for (const char* mode : {"Worms 2: Standard", "Worms 2: Original", "Worms 2: Director's Cut", "Worms 2: United",
+                             "Worms 2: Tournament", "Beginner"}) {
+        CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
+        CHECK(scheme.name() == mode);
+    }
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
+    CHECK(scheme.name() == "Intermediate");
     CHECK(scheme == MatchScheme(wh::assets::test::made_builtin_schemes()));
 }
 
-TEST_CASE("stepping down from the first built-in goes round to the last", "[match-scheme]") {
+TEST_CASE("stepping down from the first built-in goes round to the last Worms 2 mode", "[match-scheme]") {
     MatchScheme scheme(wh::assets::test::made_builtin_schemes());
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, {}).empty());
     CHECK(scheme.name() == "Beginner");
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, {}).empty());
-    CHECK(scheme.name() == "Blast Zone");
+    CHECK(scheme.name() == "Worms 2: Tournament");
+    CHECK(scheme.builtin() == MatchScheme::CUSTOM);
+    CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, {}).empty());
+    CHECK(scheme.name() == "Worms 2: United");
+    CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
     CHECK(scheme.name() == "Beginner");
 }
@@ -232,8 +243,7 @@ TEST_CASE("from a user-defined scheme a built-in is stepped to by the ends, and 
     CHECK(up.name() == "Beginner");
     CHECK(std::ranges::equal(up.bytes(), wh::assets::test::made_builtin_schemes().load(up.builtin()).bytes));
     CHECK(down.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, {}).empty());
-    CHECK(down.name() == "Blast Zone");
-    CHECK(std::ranges::equal(down.bytes(), wh::assets::test::made_builtin_schemes().load(down.builtin()).bytes));
+    CHECK(down.name() == "Worms 2: Tournament");
 }
 
 namespace {
@@ -265,7 +275,7 @@ TEST_CASE("stepping goes through the built-ins, then the player's files, passing
     const std::vector<wh::game::UserScheme> files{user_file("Alpha", 3), unreadable_file("Broken"),
                                                   user_file("Zulu", 1)};
     MatchScheme scheme(wh::assets::test::made_builtin_schemes());
-    // From Blast Zone, the last built-in, up is the first file.
+    // From the last Worms 2 mode, up is the first file.
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, files).empty());
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, files).empty());
     CHECK(scheme.name() == "Zulu");
@@ -274,7 +284,7 @@ TEST_CASE("stepping goes through the built-ins, then the player's files, passing
     CHECK(scheme.name() == "Alpha");
     CHECK(scheme == *files[0].scheme);
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, files).empty());
-    CHECK(scheme.name() == "Blast Zone");
+    CHECK(scheme.name() == "Worms 2: Tournament");
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, files).empty());
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, files) ==
           std::vector<std::string>{"Broken"});
@@ -305,7 +315,7 @@ TEST_CASE("with nothing but files that can't be read the built-ins are stepped t
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, files).empty());
     CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, files) ==
           std::vector<std::string>{"B", "A"});
-    CHECK(scheme.name() == "Blast Zone");
+    CHECK(scheme.name() == "Worms 2: Tournament");
 }
 
 TEST_CASE("a file's scheme stepped or edited is user-defined, and no longer the file's", "[match-scheme]") {
@@ -382,4 +392,78 @@ TEST_CASE("a file's name shows in UTF-8", "[match-scheme]") {
     CHECK(MatchScheme::from_file("\xFF", MatchScheme(wh::assets::test::made_builtin_schemes()).bytes()).name() ==
           "[ User defined ]");
 #endif
+}
+
+TEST_CASE("a Worms 2 mode is a CUSTOM scheme with no file, named by the mode, with \" *\" once a quick option steps",
+          "[match-scheme][worms2]") {
+    const auto& builtins = wh::assets::test::made_builtin_schemes();
+    MatchScheme scheme(builtins);
+    CHECK(scheme.step(builtins, StepWay::DOWN, {}).empty());
+    CHECK(scheme.step(builtins, StepWay::DOWN, {}).empty());
+    REQUIRE(scheme.name() == "Worms 2: Tournament");
+    CHECK(scheme.builtin() == MatchScheme::CUSTOM);
+    CHECK(scheme.file() == std::nullopt);
+    CHECK(scheme.named_file() == std::nullopt);
+    CHECK(scheme.worms2_mode() == wh::game::Worms2Mode::TOURNAMENT);
+    CHECK(std::ranges::equal(scheme.bytes(),
+                             wh::game::worms2_mode_scheme(wh::game::Worms2Mode::TOURNAMENT, builtins.load(2).bytes)));
+
+    scheme.step_quick_option(QuickOption::WINS, StepWay::UP, StepEnds::WRAP);
+    CHECK(scheme.name() == "Worms 2: Tournament *");
+    CHECK(scheme.worms2_mode() == wh::game::Worms2Mode::TOURNAMENT);
+    // The step goes on from the mode the scheme still is.
+    CHECK(scheme.step(builtins, StepWay::DOWN, {}).empty());
+    CHECK(scheme.name() == "Worms 2: United");
+}
+
+TEST_CASE("stepping goes from a built-in to the modes to the files and back", "[match-scheme][worms2]") {
+    const auto& builtins = wh::assets::test::made_builtin_schemes();
+    const std::vector<wh::game::UserScheme> files{user_file("Alpha", 3), user_file("Zulu", 1)};
+    MatchScheme scheme(builtins);
+    CHECK(scheme.step(builtins, StepWay::DOWN, files).empty());
+    CHECK(scheme.name() == "Beginner");
+    for (const char* name : {"Zulu", "Alpha", "Worms 2: Tournament", "Worms 2: United", "Worms 2: Director's Cut",
+                             "Worms 2: Original", "Worms 2: Standard", "Blast Zone"}) {
+        CHECK(scheme.step(builtins, StepWay::DOWN, files).empty());
+        CHECK(scheme.name() == name);
+    }
+    for (const char* name : {"Worms 2: Standard", "Worms 2: Original", "Worms 2: Director's Cut", "Worms 2: United",
+                             "Worms 2: Tournament", "Alpha", "Zulu", "Beginner"}) {
+        CHECK(scheme.step(builtins, StepWay::UP, files).empty());
+        CHECK(scheme.name() == name);
+    }
+}
+
+TEST_CASE("an edit, a save or a step to a built-in makes a Worms 2 mode no longer one", "[match-scheme][worms2]") {
+    const auto& builtins = wh::assets::test::made_builtin_schemes();
+    MatchScheme mode(builtins);
+    CHECK(mode.step(builtins, StepWay::DOWN, {}).empty());
+    CHECK(mode.step(builtins, StepWay::DOWN, {}).empty());
+    REQUIRE(mode.worms2_mode());
+    MatchScheme edited = mode;
+    edited.step_rule(SchemeRule::RETREAT_TIME, StepWay::UP, StepEnds::WRAP);
+    CHECK(edited.worms2_mode() == std::nullopt);
+    CHECK(edited.name() == "[ User defined ]");
+    MatchScheme saved = mode;
+    saved.saved_as("Mine");
+    CHECK(saved.worms2_mode() == std::nullopt);
+    CHECK(saved.name() == "Mine");
+    CHECK(mode.step(builtins, StepWay::UP, {}).empty());
+    CHECK(mode.name() == "Beginner");
+    CHECK(mode.worms2_mode() == std::nullopt);
+}
+
+TEST_CASE("a Worms 2 mode takes its bytes from newly read built-ins until a quick option steps",
+          "[match-scheme][worms2]") {
+    const auto& builtins = wh::assets::test::made_builtin_schemes();
+    MatchScheme scheme(builtins);
+    CHECK(scheme.step(builtins, StepWay::DOWN, {}).empty());
+    CHECK(scheme.step(builtins, StepWay::DOWN, {}).empty());
+    const MatchScheme before = scheme;
+    scheme.read_builtin(builtins);
+    CHECK(scheme == before);
+    scheme.step_quick_option(QuickOption::WINS, StepWay::UP, StepEnds::WRAP);
+    const MatchScheme stepped = scheme;
+    scheme.read_builtin(builtins);
+    CHECK(scheme == stepped);
 }

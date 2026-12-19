@@ -31,6 +31,7 @@ add_library(wh-app-game STATIC
     include/wh/game/schemes/match_scheme.hh
     include/wh/game/schemes/user_schemes.hh
     include/wh/game/schemes/weapon_icons.hh
+    include/wh/game/schemes/worms2_modes.hh
     include/wh/game/teams/new_team.hh
     include/wh/game/teams/own_grave.hh
     include/wh/game/teams/random_names.hh
@@ -119,6 +120,7 @@ add_library(wh-app-game STATIC
     src/schemes/match_scheme.cc
     src/schemes/user_schemes.cc
     src/schemes/weapon_icons.cc
+    src/schemes/worms2_modes.cc
     src/teams/new_team.cc
     src/teams/own_grave.cc
     src/teams/random_names.cc

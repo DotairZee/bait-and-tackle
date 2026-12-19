@@ -7,7 +7,8 @@
 namespace wh::app {
 
 // What a page shows of `scheme`: `scheme_name`; `scheme_builtin`, false
-// once it is user-defined, for Match setup's "Built in"; and each quick
+// once it is user-defined, for Match setup's "Built in", which a Worms 2
+// mode has too; and each quick
 // option's value as its stepper shows it, by its name: `turn_time` ("45 s",
 // or "Infinite"), `round_time` ("15 min", or "30 s" below 0), `wins`,
 // `worm_select` ("Off", "On" or "Random"), `worm_energy` and

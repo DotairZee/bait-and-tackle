@@ -2623,7 +2623,7 @@ TEST_CASE("on Match setup Left and Right step the lit stepper going round, and U
     CHECK(key(Key::LEFT) == std::vector<std::string>{"scheme:pick:down"});
     CHECK(screen.choices().scheme.name() == "Beginner");
     CHECK(key(Key::LEFT) == std::vector<std::string>{"scheme:pick:down"});
-    CHECK(screen.choices().scheme.name() == "Blast Zone");
+    CHECK(screen.choices().scheme.name() == "Worms 2: Tournament");
     CHECK(key(Key::RIGHT) == std::vector<std::string>{"scheme:pick:up"});
     // Enter on the scheme asks nothing yet, so it doesn't drop the quick
     // options stepped, and sounds refused.
@@ -2796,8 +2796,8 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     CHECK(screen.choices().scheme.file() == "Mine");
     const auto mine = stepper();
     CHECK(step("scheme:pick:down") == std::vector<std::string>{"Broken"});
-    CHECK(screen.choices().scheme.name() == "Blast Zone");
-    const auto blast_zone = stepper();
+    CHECK(screen.choices().scheme.name() == "Worms 2: Tournament");
+    const auto tournament = stepper();
     CHECK(step("scheme:pick:up") == std::vector<std::string>{"Broken"});
     CHECK((stepper() == mine));
     CHECK(step("scheme:pick:up").empty());
@@ -2807,8 +2807,8 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     // and alike for the same one. Whole lines aren't for a failure's report.
     CHECK((stepper() == beginner));
     CHECK((beginner != mine));
-    CHECK((mine != blast_zone));
-    CHECK((blast_zone != beginner));
+    CHECK((mine != tournament));
+    CHECK((tournament != beginner));
 }
 
 TEST_CASE("Match setup reads every value it names, whichever stepper is lit, and starts on the scheme it was given",

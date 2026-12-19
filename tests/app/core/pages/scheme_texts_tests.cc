@@ -73,6 +73,14 @@ TEST_CASE("a changed scheme is named as WA's scheme box names it, and is built i
     CHECK(scheme_values(edited).at("scheme_builtin") == PageValue(false));
 }
 
+TEST_CASE("a Worms 2 mode is shown as built in", "[app]") {
+    MatchScheme mode(wh::assets::test::made_builtin_schemes());
+    CHECK(mode.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, {}).empty());
+    CHECK(mode.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, {}).empty());
+    CHECK(scheme_values(mode).at("scheme_name") == PageValue(std::string("Worms 2: Tournament")));
+    CHECK(scheme_values(mode).at("scheme_builtin") == PageValue(true));
+}
+
 TEST_CASE("an infinite turn and a round time in seconds read as such", "[app]") {
     MatchScheme scheme(wh::assets::test::made_builtin_schemes());
     for (int step = 0; step < 4; ++step) {

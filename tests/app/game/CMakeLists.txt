@@ -41,6 +41,7 @@ add_executable(wh-app-game-tests
     schemes/match_scheme_tests.cc
     schemes/user_schemes_tests.cc
     schemes/weapon_icons_tests.cc
+    schemes/worms2_modes_tests.cc
     teams/new_team_tests.cc
     teams/own_grave_tests.cc
     teams/random_names_tests.cc

@@ -2889,14 +2889,14 @@ TEST_CASE("Match setup's scheme steps through the game folder's scheme files, an
     const wh::testing::CapturedLogs logs;
 
     // Down from Intermediate: Beginner, then the last file, then the one
-    // before it, which can't be read, passed over to the last built-in.
+    // before it, which can't be read, passed over to the last Worms 2 mode.
     key_on(app, SDL_SCANCODE_LEFT, SDLK_LEFT);
     CHECK(menu_of(app).choices().scheme.name() == "Beginner");
     key_on(app, SDL_SCANCODE_LEFT, SDLK_LEFT);
     CHECK(menu_of(app).choices().scheme.name() == "Mine");
     CHECK_FALSE(AppAccess::toast(app).shown());
     key_on(app, SDL_SCANCODE_LEFT, SDLK_LEFT);
-    CHECK(menu_of(app).choices().scheme.name() == "Blast Zone");
+    CHECK(menu_of(app).choices().scheme.name() == "Worms 2: Tournament");
     CHECK(AppAccess::toast(app).shown());
     CHECK(logged(logs, "the scheme Broken is passed over: ") == 1);
 }

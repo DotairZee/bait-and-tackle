@@ -15,9 +15,11 @@ note under it says so when it can't be built. The line under the box keeps
 its room, so the row under it stays put. New random map asks the app for
 another, Map library opens the game's own maps (pages/map-library.rml), and
 Map editor opens the Map editor (pages/map-editor.rml). The
-Scheme window has a stepper for the scheme, through WA's built-ins and then
-the player's own (the .wsc files in the game's User\Schemes), then one for
-each of its quick options.
+Scheme window has a stepper for the scheme, through WA's built-ins, then
+Bait & Tackle's five Worms 2 modes (Standard, Original, Director's Cut,
+United and Tournament, built from WA's Intermediate) and then the player's
+own (the .wsc files in the game's User\Schemes), then one for each of its
+quick options.
 Left and Right step the lit one down and up, going round at the ends, as
 does a press of either arrow; a press of a quick option's stepper steps it
 up. A press of the scheme's is refused for now: it will open the list of
