@@ -79,21 +79,54 @@ TEST_CASE("every other rule stays Intermediate's", "[worms2]") {
         const auto bytes = mode_bytes(mode);
         for (const SchemeRule which : wh::match_setup::SCHEME_RULES) {
             if (which == SchemeRule::ROUND_TIME || which == SchemeRule::TURN_TIME || which == SchemeRule::MINE_FUSE ||
-                which == SchemeRule::DUD_MINES || which == SchemeRule::WEAPON_CRATES) {
+                which == SchemeRule::DUD_MINES || which == SchemeRule::WEAPON_CRATES ||
+                which == SchemeRule::HEALTH_CRATES || which == SchemeRule::UTILITY_CRATES) {
                 continue;
             }
 
             CHECK(rule(bytes, which) == wh::match_setup::shown_scheme_rule(intermediate, which));
         }
 
-        // The weapons past the window's, the jet pack and the utilities, and the
-        // extended options too.
-        for (std::size_t at = wh::assets::SCHEME_WEAPONS_OFFSET + (4 * wh::match_setup::WINDOW_WEAPON_COUNT);
-             at < wh::assets::SCHEME_SUPER_WEAPONS_OFFSET; ++at) {
-            CHECK(bytes[at] == intermediate[at]);
+        // The utilities past the window's weapons, from the Jet Pack on, keep
+        // their power bytes (the Jet Pack's fuel); the extended options stay
+        // Intermediate's too.
+        for (std::size_t weapon = wh::match_setup::WINDOW_WEAPON_COUNT; weapon < wh::assets::SCHEME_WEAPON_COUNT;
+             ++weapon) {
+            const std::size_t power = wh::assets::SCHEME_WEAPONS_OFFSET + (4 * weapon) + 1;
+            CHECK(bytes[power] == intermediate[power]);
         }
         for (std::size_t at = wh::assets::SCHEME_EXTENDED_OFFSET; at < bytes.size(); ++at) {
             CHECK(bytes[at] == intermediate[at]);
+        }
+    }
+}
+
+TEST_CASE("a mode with no crates drops none; one with crates keeps Intermediate's health and utility crates",
+          "[worms2]") {
+    const auto intermediate = wh::assets::test::made_builtin_schemes().load(2).bytes;
+    for (const Worms2Mode mode : {Worms2Mode::ORIGINAL, Worms2Mode::DIRECTORS_CUT, Worms2Mode::TOURNAMENT}) {
+        const auto bytes = mode_bytes(mode);
+        CHECK(rule(bytes, SchemeRule::HEALTH_CRATES) == 0);
+        CHECK(rule(bytes, SchemeRule::UTILITY_CRATES) == 0);
+    }
+    for (const Worms2Mode mode : {Worms2Mode::STANDARD, Worms2Mode::UNITED}) {
+        const auto bytes = mode_bytes(mode);
+        for (const SchemeRule which : {SchemeRule::HEALTH_CRATES, SchemeRule::UTILITY_CRATES}) {
+            CHECK(rule(bytes, which) == wh::match_setup::shown_scheme_rule(intermediate, which));
+        }
+    }
+}
+
+TEST_CASE("Worms 2 has none of the utilities from the Jet Pack on", "[worms2]") {
+    for (const Worms2Mode mode : wh::game::WORMS2_MODES) {
+        const auto bytes = mode_bytes(mode);
+        for (const SchemeWeapon weapon :
+             {SchemeWeapon::JET_PACK, SchemeWeapon::LOW_GRAVITY, SchemeWeapon::LASER_SIGHT, SchemeWeapon::FAST_WALK,
+              SchemeWeapon::INVISIBILITY, SchemeWeapon::DAMAGE_X2}) {
+            const std::size_t at = wh::assets::SCHEME_WEAPONS_OFFSET + (4 * static_cast<std::size_t>(weapon));
+            CHECK(bytes[at] == 0);
+            CHECK(bytes[at + 2] == 0);
+            CHECK(bytes[at + 3] == 0);
         }
     }
 }

@@ -135,6 +135,12 @@ std::array<std::uint8_t, assets::SCHEME_BODY_SIZE> worms2_mode_scheme(Worms2Mode
     set_rule(bytes, match_setup::SchemeRule::MINE_FUSE, rules.mine_fuse);
     set_rule(bytes, match_setup::SchemeRule::DUD_MINES, rules.dud_mines ? 1 : 0);
     set_rule(bytes, match_setup::SchemeRule::WEAPON_CRATES, rules.crate_chance);
+    // A mode with no crates drops none of any kind; one with crates keeps
+    // Intermediate's health and utility crates.
+    if (rules.crate_chance == 0) {
+        set_rule(bytes, match_setup::SchemeRule::HEALTH_CRATES, 0);
+        set_rule(bytes, match_setup::SchemeRule::UTILITY_CRATES, 0);
+    }
 
     // Every weapon of the window and every super weapon reads 0 but the ones
     // the mode has.
@@ -143,6 +149,15 @@ std::array<std::uint8_t, assets::SCHEME_BODY_SIZE> worms2_mode_scheme(Worms2Mode
     }
     for (std::size_t weapon = 0; weapon < assets::SCHEME_SUPER_WEAPON_COUNT; ++weapon) {
         set_weapon(bytes, assets::SCHEME_SUPER_WEAPONS_OFFSET, weapon, {});
+    }
+    // Worms 2 has none of the utilities after the window's weapons, from the
+    // Jet Pack on: none in stock and none in crates. Their power bytes stay
+    // as they are (the Jet Pack's is its fuel).
+    for (std::size_t weapon = match_setup::WINDOW_WEAPON_COUNT; weapon < assets::SCHEME_WEAPON_COUNT; ++weapon) {
+        const std::size_t at = assets::SCHEME_WEAPONS_OFFSET + (WEAPON_SIZE * weapon);
+        bytes[at + std::to_underlying(match_setup::WeaponValue::AMMO)] = 0;
+        bytes[at + std::to_underlying(match_setup::WeaponValue::DELAY)] = 0;
+        bytes[at + std::to_underlying(match_setup::WeaponValue::CRATES)] = 0;
     }
 
     for (const auto& row : WEAPONS) {
