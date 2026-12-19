@@ -34,7 +34,8 @@ public:
     MatchLanguage& operator=(MatchLanguage&&) = delete;
     ~MatchLanguage() override = default;
 
-    // The short names, which the weapon panel and the teams' strip show.
+    // The short names, which the weapon panel and the teams' strip show, by
+    // kind: the game's weapons, then Bait & Tackle's own.
     [[nodiscard]] std::span<const std::string_view> weapon_names() const { return short_views_; }
 
     [[nodiscard]] std::string_view ready_label() const { return ready_label_; }
@@ -61,7 +62,7 @@ private:
     std::int32_t logic_version_;
     std::vector<std::string> short_names_;
     std::vector<std::string_view> short_views_;
-    // The long names, which the board's lines show.
+    // The long names, which the board's lines show, by kind as the short.
     std::vector<std::string> long_names_;
     std::vector<std::string_view> long_views_;
     std::string ready_label_;

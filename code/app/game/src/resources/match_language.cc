@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <resources/match_language.hh>
 
+#include <resources/bt_names.hh>
+
 #include <wh/assets/text/language.hh>
 #include <wh/assets/text/language_ids.hh>
 #include <wh/filesystem/game_folder.hh>
@@ -11,6 +13,7 @@
 #include <spdlog/spdlog.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -165,11 +168,20 @@ MatchLanguage::MatchLanguage(const filesystem::GameFolder& folder, std::string_v
 
     ready_label_ = word(S::GAME_SEC);
     util_label_ = word(S::GAME_UTIL);
-    short_names_.reserve(WEAPON_KEYS.size());
-    long_names_.reserve(WEAPON_KEYS.size());
+    short_names_.reserve(ids::ALL_WEAPON_COUNT);
+    long_names_.reserve(ids::ALL_WEAPON_COUNT);
     for (const S key : WEAPON_KEYS) {
         short_names_.push_back(word(key));
         long_names_.push_back(word(long_key(key)));
+    }
+
+    // Bait & Tackle's own weapons follow the game's, by kind: the language
+    // files have no names for them, so each has its one name in every
+    // language and at both lengths.
+    for (std::size_t index = ids::WEAPON_COUNT; index < ids::ALL_WEAPON_COUNT; ++index) {
+        const std::string name(bt_weapon_name(static_cast<ids::Weapon>(index)));
+        short_names_.push_back(name);
+        long_names_.push_back(name);
     }
 
     short_views_.assign(short_names_.begin(), short_names_.end());

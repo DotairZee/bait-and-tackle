@@ -68,8 +68,9 @@ TEST_CASE("a match's words come from the game's English file", "[game]") {
 
     MatchLanguage words(folder, BASE_LANGUAGE, LOGIC_VERSION);
     const std::span<const std::string_view> names = words.weapon_names();
-    REQUIRE(names.size() == wh::ids::WEAPON_COUNT);
+    REQUIRE(names.size() == wh::ids::ALL_WEAPON_COUNT);
     CHECK(names[BAZOOKA] == "Bazooka");
+    CHECK(names[wh::ids::weapon_index(wh::ids::Weapon::BOOMERANG)] == "Boomerang");
     CHECK(names[GRENADE] == "Grenade");
     CHECK(words.ready_label() == "sec");
     CHECK(words.util_label() == "Util");
@@ -80,6 +81,10 @@ TEST_CASE("a match's words come from the game's English file", "[game]") {
     CHECK(words.text({.kind = wh::sim::LineTextKind::STRING, .id = shots, .number = 3}) == "3 shots");
     CHECK(words.text({.kind = wh::sim::LineTextKind::WEAPON_STATUS, .id = static_cast<std::int32_t>(BAZOOKA)}) ==
           "Bazooka Long");
+    // Bait & Tackle's own weapons, which the file does not name, have their
+    // one name on the board too.
+    const auto sentry = static_cast<std::int32_t>(wh::ids::weapon_index(wh::ids::Weapon::SENTRY_GUN));
+    CHECK(words.text({.kind = wh::sim::LineTextKind::WEAPON_STATUS, .id = sentry}) == "Sentry Gun");
 }
 
 TEST_CASE("a word the file lacks, or every word without the file, is its key", "[game]") {
