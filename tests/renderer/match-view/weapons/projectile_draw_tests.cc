@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -416,6 +417,25 @@ TEST_CASE("Bait & Tackle's own shots loop through their own frames as time passe
         shot.sentry_mode = sim::SentryMode::SWITCHED_OFF;
         CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::SENTRY_BROKEN));
         CHECK(bt_drawn(shot).phase == 0);
+    }
+
+    SECTION("an open Black Hole and a set Sentry Gun show no fuse, where they keep their health") {
+        shot.fuse_labels = true;
+        shot.fuse_left_ms = 50;
+        const auto labels = [](const ProjectileScene& drawn) {
+            ProjectileLook look;
+            FakePictures pictures;
+            wh::renderer::DrawList list;
+            REQUIRE(wh::renderer::match_view::draw_projectile(drawn, look, pictures, list).has_value());
+            return std::ranges::count_if(list.records(),
+                                         [](const auto& record) { return std::holds_alternative<WorldImage>(record); });
+        };
+        shot.flight = sim::Flight::STICKY;
+        CHECK(labels(shot) == 1);
+        shot.flight = sim::Flight::BLACK_HOLE_OPEN;
+        CHECK(labels(shot) == 0);
+        shot.flight = sim::Flight::SENTRY_ARMED;
+        CHECK(labels(shot) == 0);
     }
 
     SECTION("the Buffalo of Lies charges its way; another walker walks as WA's") {

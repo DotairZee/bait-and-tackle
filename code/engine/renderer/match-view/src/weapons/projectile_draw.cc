@@ -60,6 +60,12 @@ struct LoopLook {
     std::int32_t phase = 0;
 };
 
+// An open Black Hole and a set Sentry Gun keep their health where a shot
+// keeps its fuse; it is no fuse, and no label shows it.
+bool keeps_health(sim::Flight flight) {
+    return flight == sim::Flight::BLACK_HOLE_OPEN || flight == sim::Flight::SENTRY_ARMED;
+}
+
 // Bait & Tackle's own looks, which no shot of a WA match takes: the Sticky
 // Grenade stuck, the Black Hole's open vortex, the Sentry Gun, and the
 // Buffalo of Lies charging, each running through its frames as time passes.
@@ -139,7 +145,8 @@ std::expected<void, ProjectileDrawError> draw_projectile(const ProjectileScene& 
     const auto frame = static_cast<std::int32_t>(shot.frame);
     std::int32_t y = shot.y.raw();
 
-    if (shot.fuse_left_ms != 0 && (shot.fuse_labels || shot.fuse_left_ms < shot.fuse_shown_ms) && !shot.drowned) {
+    if (shot.fuse_left_ms != 0 && (shot.fuse_labels || shot.fuse_left_ms < shot.fuse_shown_ms) && !shot.drowned &&
+        !keeps_health(shot.flight)) {
         TextRequest request{
             .text = {}, .slot = WARNING_SLOT, .background = shot.background, .border = shot.border, .alpha = OPAQUE};
 
