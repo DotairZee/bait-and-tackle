@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <resources/panel_picture.hh>
 
-#include <resources/bt_names.hh>
-
 #include <wh/assets/pictures/palette_registry.hh>
 #include <wh/assets/pictures/rgb.hh>
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
+#include <wh/game/schemes/bt_weapons.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/renderer/art/hud_art.hh>
 #include <wh/renderer/list/image_id.hh>

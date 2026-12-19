@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <resources/match_language.hh>
 
-#include <resources/bt_names.hh>
-
 #include <wh/assets/text/language.hh>
 #include <wh/assets/text/language_ids.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/schemes/bt_weapons.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/renderer/match_view/hud/board_text.hh>
 #include <wh/sim/messages/status_line.hh>

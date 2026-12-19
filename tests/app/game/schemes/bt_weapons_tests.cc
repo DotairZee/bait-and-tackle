@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// wh::game's names and Match setup icons of Bait & Tackle's own weapons.
+#include <wh/assets/dir_archive.hh>
+#include <wh/assets/pictures/rgb.hh>
+#include <wh/game/menu/menu_icon.hh>
+#include <wh/game/schemes/bt_weapons.hh>
+#include <wh/ids/weapon.hh>
+
+#include <support/image_record.hh>
+#include <support/test_archive.hh>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+using wh::assets::DirArchive;
+using wh::assets::Rgb;
+using wh::game::bt_weapon_icons;
+using wh::game::bt_weapon_name;
+using wh::ids::Weapon;
+using wh::renderer::testing::image_record;
+using wh::renderer::testing::StoredRecord;
+using wh::renderer::testing::test_archive_bytes;
+
+TEST_CASE("Bait & Tackle's weapons have their own names, and the game's none here", "[game][bt weapons]") {
+    CHECK(bt_weapon_name(Weapon::HOMING_CLUSTER_BOMB) == "Homing Cluster");
+    CHECK(bt_weapon_name(Weapon::BOOMERANG) == "Boomerang");
+    CHECK(bt_weapon_name(Weapon::BLACK_HOLE_GRENADE) == "Black Hole Grenade");
+    CHECK(bt_weapon_name(Weapon::BAZOOKA).empty());
+}
+
+TEST_CASE("a Bait & Tackle weapon's tile icon is its hi picture from bt.dir, see-through at pixel 0",
+          "[game][bt weapons]") {
+    constexpr Rgb RED{.red = 0xFF, .green = 0, .blue = 0};
+    constexpr Rgb TEAL{.red = 0x1F, .green = 0xB5, .blue = 0xA8};
+    const std::vector<StoredRecord> stored{
+        {.name = "hi\\boomerang.img", .record = image_record(2, 1, {RED, TEAL}, {2, 0})},
+        {.name = "lo\\sentrygun.img", .record = image_record(1, 1, {RED}, {1})},
+        {.name = "hi\\blackhole.img", .record = image_record(1, 1, {}, {0x80}, true)},
+    };
+    const auto bt = DirArchive::open(test_archive_bytes(stored));
+    REQUIRE(bt.has_value());
+
+    const wh::game::BtWeaponIcons icons = bt_weapon_icons(*bt);
+    const auto& boomerang = icons.at(wh::ids::bt_weapon_index(Weapon::BOOMERANG));
+    CHECK(boomerang ==
+          std::optional(wh::game::MenuIcon{.width = 2, .height = 1, .rgba = {0x1F, 0xB5, 0xA8, 0xFF, 0, 0, 0, 0}}));
+    // Only the hi picture counts; a 1-bit one is no icon; one bt.dir lacks
+    // is none.
+    CHECK_FALSE(icons.at(wh::ids::bt_weapon_index(Weapon::SENTRY_GUN)).has_value());
+    CHECK_FALSE(icons.at(wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)).has_value());
+    CHECK_FALSE(icons.at(wh::ids::bt_weapon_index(Weapon::CLONED_SHEEP)).has_value());
+}
