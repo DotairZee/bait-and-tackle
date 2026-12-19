@@ -5,7 +5,7 @@
 // a match that stays a plain recording of WA's.
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N]
-//                [--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty easy|medium|hard]
+//                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty easy|medium|hard]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
@@ -32,8 +32,13 @@
 // recording, as WA saves a network game's. The Invisibility is offered only
 // so.
 //
-// NAME is the item the bot drills each turn, any of the game's 70, named in
-// ITEMS below: bazooka (the default), grenade, aqua-sheep, crate-spy and so
+// With --bt 1 the match is a Bait & Tackle match, with its own weapons'
+// starting stock; a drill of one of them (boomerang, sentry-gun and so on)
+// is a Bait & Tackle match with nine of it and none of the others, and its
+// recording is a .BTgame.
+//
+// NAME is the item the bot drills each turn, any of the game's 70 or
+// Bait & Tackle's 8, named in ITEMS below: bazooka (the default), grenade, aqua-sheep, crate-spy and so
 // on. The match's scheme gives the item, and nothing else changes: team
 // weapons off, so the scheme's own values hold for the team weapons; the
 // utilities only crates give (Crate Spy, Double Time, Crate Shower) come in
@@ -99,6 +104,8 @@
 #include <wh/protocol/lobby/version_info.hh>
 #include <wh/protocol/session/session.hh>
 #include <wh/sim/checksum/match_checksum.hh>
+#include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/crate.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
@@ -241,7 +248,35 @@ constexpr std::array ITEMS{
     ItemName{.name = "crate-spy", .weapon = wh::sim::weapon_kind(68)},
     ItemName{.name = "double-time", .weapon = wh::sim::weapon_kind(69)},
     ItemName{.name = "crate-shower", .weapon = wh::sim::weapon_kind(70)},
+    // Bait & Tackle's own, drilled in a Bait & Tackle match.
+    ItemName{.name = "homing-cluster-bomb", .weapon = Weapon::HOMING_CLUSTER_BOMB},
+    ItemName{.name = "homing-air-strike", .weapon = Weapon::HOMING_AIR_STRIKE},
+    ItemName{.name = "cloned-sheep", .weapon = Weapon::CLONED_SHEEP},
+    ItemName{.name = "boomerang", .weapon = Weapon::BOOMERANG},
+    ItemName{.name = "sticky-grenade", .weapon = Weapon::STICKY_GRENADE},
+    ItemName{.name = "sentry-gun", .weapon = Weapon::SENTRY_GUN},
+    ItemName{.name = "buffalo-of-lies", .weapon = Weapon::BUFFALO_OF_LIES},
+    ItemName{.name = "black-hole-grenade", .weapon = Weapon::BLACK_HOLE_GRENADE},
 };
+
+// The Bait & Tackle choice of a match: none for a WA match; for a drill of
+// one of Bait & Tackle's kinds, nine of it from the first turn and none of
+// the others; else the kinds' starting stock.
+wh::sim::setup::BtChoice bt_choice(bool bt, Weapon drilled, bool drill) {
+    if (!bt && !wh::ids::bt_weapon(drilled)) {
+        return {};
+    }
+
+    wh::sim::setup::BtChoice choice{.on = true};
+    if (drill && wh::ids::bt_weapon(drilled)) {
+        constexpr std::int32_t DRILL_AMMO = 9;
+        std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> rows{};
+        rows.at(wh::ids::bt_weapon_index(drilled)) = {.ammo = DRILL_AMMO, .delay = 0};
+        choice.rows = rows;
+    }
+
+    return choice;
+}
 
 // The scheme a drill of `weapon` plays: Intermediate, with nine of the item
 // for every team from the first turn, and the super weapons allowed.
@@ -555,6 +590,8 @@ int main(int argc, char** argv) {
     std::uint32_t most_turns = 12;
     std::uint32_t trace = 0;
     std::uint32_t online = 0;
+    // With --bt 1, a Bait & Tackle match; a drill of one of its kinds is one.
+    bool bt = false;
     std::int64_t think_frames = wh::bot::DEFAULT_THINK_FRAMES;
     std::uint32_t display_hz = 0;
     // With --display-hz, the level the player plays its teams at.
@@ -594,6 +631,8 @@ int main(int argc, char** argv) {
             most_turns = *count;
         } else if (args[index] == "--online" && count) {
             online = *count;
+        } else if (args[index] == "--bt" && count) {
+            bt = *count != 0;
         } else if (args[index] == "--display-hz" && count && *count > 0) {
             display_hz = *count;
         } else if (args[index] == "--think" && count) {
@@ -627,11 +666,11 @@ int main(int argc, char** argv) {
     // The app's bot plays offline only.
     understood = understood && (display_hz == 0 || online == 0);
     if (!understood) {
-        std::println(
-            stderr,
-            "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
-            "[--trace N] [--online 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] "
-            "[--display-hz N] [--difficulty easy|medium|hard] [--training N | --mission N]");
+        std::println(stderr,
+                     "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
+                     "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope "
+                     "TEAMS] [--think N] "
+                     "[--display-hz N] [--difficulty easy|medium|hard] [--training N | --mission N]");
         return 2;
     }
 
@@ -704,8 +743,11 @@ int main(int argc, char** argv) {
 
         machines.push_back(std::make_unique<Machine>(std::move(made).value()));
     } else {
-        wh::game::LocalChoices choices{
-            .scheme = scheme, .teams = {}, .map = wh::game::seeded_map(seed), .rolling_seed = seed * SEED_SPREAD};
+        wh::game::LocalChoices choices{.scheme = scheme,
+                                       .teams = {},
+                                       .map = wh::game::seeded_map(seed),
+                                       .rolling_seed = seed * SEED_SPREAD,
+                                       .bt = bt_choice(bt, item.weapon, !any_arsenal)};
         for (std::uint32_t team = 0; team < teams; ++team) {
             wh::assets::Team saved;
             saved.name = wh::assets::make_team_name(bot_name(team));
