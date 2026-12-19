@@ -47,7 +47,7 @@ void apply_bt_choice(MatchSetup& setup, const BtChoice& choice) {
     }
 
     setup.bt.on = true;
-    setup.bt.rows = bt_starting_rows();
+    setup.bt.rows = choice.rows.value_or(bt_starting_rows());
     setup.bt.sentry_guns_on_land = choice.sentry_guns_on_land;
 }
 

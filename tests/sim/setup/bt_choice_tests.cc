@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <memory>
 
 using namespace wh::sim;
@@ -31,4 +32,11 @@ TEST_CASE("the choice makes a match a Bait & Tackle match, or leaves a WA match 
     CHECK(bt->bt.on);
     CHECK(bt->bt.rows == setup::bt_starting_rows());
     CHECK(bt->bt.sentry_guns_on_land == 4);
+
+    // Rows the choice names are the match's.
+    std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> rows{};
+    rows.fill({.ammo = 9, .delay = 0});
+    const auto named = std::make_unique<MatchSetup>();
+    setup::apply_bt_choice(*named, {.on = true, .rows = rows});
+    CHECK(named->bt.rows == rows);
 }

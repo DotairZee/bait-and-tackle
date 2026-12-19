@@ -29,18 +29,43 @@ constexpr std::uint16_t BUILTIN_BYTE_FORMAT = 3;
 
 // A Bait & Tackle match's choice, kept after the header's last field, where
 // WA.exe never reads: the mark, then a version byte, the choice's flag byte
-// and its Sentry Guns on land as 32 bits, least significant byte first.
+// and its Sentry Guns on land as 32 bits. From version 2 a byte follows,
+// 1 when the choice names its rows, and then each kind's ammunition and
+// delay as 32 bits each. Every number is least significant byte first.
 constexpr std::array<std::uint8_t, 4> BT_MARK{'B', '&', 'T', 0};
-constexpr std::uint8_t BT_VERSION = 1;
-constexpr std::size_t BT_SIZE = BT_MARK.size() + 1 + 1 + 4;
+constexpr std::uint8_t BT_FIRST_VERSION = 1;
+constexpr std::uint8_t BT_VERSION = 2;
+constexpr std::size_t BT_FIRST_SIZE = BT_MARK.size() + 1 + 1 + 4;
+constexpr std::size_t BT_WORD = 4;
+constexpr std::size_t BT_ROWS_SIZE = sim::BT_WEAPON_COUNT * 2 * BT_WORD;
+
+void push_word(std::vector<std::uint8_t>& bytes, std::int32_t value) {
+    const auto word = static_cast<std::uint32_t>(value);
+    for (std::size_t shift = 0; shift < 32; shift += 8) {
+        bytes.push_back(static_cast<std::uint8_t>(word >> shift));
+    }
+}
+
+std::int32_t word_at(std::span<const std::uint8_t> bytes, std::size_t at) {
+    std::uint32_t word = 0;
+    for (std::size_t index = 0; index < BT_WORD; ++index) {
+        word |= std::uint32_t{bytes[at + index]} << (8 * index);
+    }
+
+    return static_cast<std::int32_t>(word);
+}
 
 std::vector<std::uint8_t> bt_bytes(const setup::BtChoice& choice) {
     std::vector<std::uint8_t> bytes(BT_MARK.begin(), BT_MARK.end());
     bytes.push_back(BT_VERSION);
     bytes.push_back(static_cast<std::uint8_t>(choice.on));
-    const auto guns = static_cast<std::uint32_t>(choice.sentry_guns_on_land);
-    for (std::size_t shift = 0; shift < 32; shift += 8) {
-        bytes.push_back(static_cast<std::uint8_t>(guns >> shift));
+    push_word(bytes, choice.sentry_guns_on_land);
+    bytes.push_back(static_cast<std::uint8_t>(choice.rows.has_value()));
+    if (choice.rows) {
+        for (const sim::BtWeaponRow& row : *choice.rows) {
+            push_word(bytes, row.ammo);
+            push_word(bytes, row.delay);
+        }
     }
 
     return bytes;
@@ -49,17 +74,31 @@ std::vector<std::uint8_t> bt_bytes(const setup::BtChoice& choice) {
 // The choice the header's trailing bytes keep; a WA.exe recording keeps
 // none.
 setup::BtChoice bt_choice_of(std::span<const std::uint8_t> trailing) {
-    if (trailing.size() < BT_SIZE || !std::ranges::equal(trailing.first(BT_MARK.size()), BT_MARK) ||
-        trailing[BT_MARK.size()] != BT_VERSION) {
+    if (trailing.size() < BT_FIRST_SIZE || !std::ranges::equal(trailing.first(BT_MARK.size()), BT_MARK)) {
         return {};
     }
 
-    std::uint32_t guns = 0;
-    for (std::size_t at = 0; at < 4; ++at) {
-        guns |= std::uint32_t{trailing[BT_MARK.size() + 2 + at]} << (8 * at);
+    const std::uint8_t version = trailing[BT_MARK.size()];
+    if (version != BT_FIRST_VERSION && version != BT_VERSION) {
+        return {};
     }
 
-    return {.on = trailing[BT_MARK.size() + 1] != 0, .sentry_guns_on_land = static_cast<std::int32_t>(guns)};
+    setup::BtChoice choice{.on = trailing[BT_MARK.size() + 1] != 0,
+                           .sentry_guns_on_land = word_at(trailing, BT_MARK.size() + 2)};
+    // The rows, where the choice named them.
+    if (version == BT_VERSION && trailing.size() >= BT_FIRST_SIZE + 1 + BT_ROWS_SIZE && trailing[BT_FIRST_SIZE] != 0) {
+        std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> rows{};
+        std::size_t at = BT_FIRST_SIZE + 1;
+        for (sim::BtWeaponRow& row : rows) {
+            row.ammo = word_at(trailing, at);
+            row.delay = word_at(trailing, at + BT_WORD);
+            at += 2 * BT_WORD;
+        }
+
+        choice.rows = rows;
+    }
+
+    return choice;
 }
 
 setup::TeamChoice::Name name_of(const wagame::Name& name) {
