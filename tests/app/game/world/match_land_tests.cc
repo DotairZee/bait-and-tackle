@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <resources/bt_files.hh>
 #include <resources/match_resources.hh>
 #include <world/match_land.hh>
 
+#include <wh/assets/dir_archive.hh>
 #include <wh/assets/text/language.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/driver/display_driver.hh>
@@ -14,9 +16,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 using wh::assets::BASE_LANGUAGE;
@@ -33,12 +38,16 @@ constexpr std::int32_t WIDTH = 640;
 constexpr std::int32_t HEIGHT = 480;
 constexpr std::int32_t EMPTY = 0;
 
-// The synthetic match's land on a display driver.
+// The synthetic match's land on a display driver, with Bait & Tackle's art
+// when `bt` is given.
 struct Land {
+    explicit Land(const wh::assets::DirArchive* bt = nullptr)
+        : resources(MatchResources::load(match.folder(), BASE_LANGUAGE, std::vector(match.land_dat),
+                                         match.built->settings, WIDTH, {}, bt)
+                        .value()) {}
+
     wh::testing::SyntheticMatch match;
-    std::unique_ptr<MatchResources> resources =
-        MatchResources::load(match.folder(), BASE_LANGUAGE, std::vector(match.land_dat), match.built->settings, WIDTH)
-            .value();
+    std::unique_ptr<MatchResources> resources;
     wh::renderer::gpu::Recorder recorder{WIDTH, HEIGHT};
     wh::renderer::DisplayDriver driver{recorder, *resources->art().sprites, *resources};
     MatchLand land{resources->art(), match.built->state, driver};
@@ -95,6 +104,41 @@ TEST_CASE("a girder and an arrow land on the match's land as their pictures", "[
     CHECK(land.at(x, y) != EMPTY);
     land.land.on_event(LandImaged{.kind = LandImageKind::ARROW, .index = 5, .x = x + APART, .y = y});
     CHECK(land.at(x + APART, y) != EMPTY);
+}
+
+#ifndef WH_APP_FILES_DIR
+#error "WH_APP_FILES_DIR must name the app's own files"
+#endif
+
+TEST_CASE("a Boomerang stuck in land lands its picture where the match's land took it", "[game][bt weapons]") {
+    constexpr std::int32_t ROOM = 40;
+    // boomerang-landed.spr: a low arch 12 pixels wide, as the match's
+    // collision mask has it.
+    constexpr std::array<std::string_view, 3> ARCH{
+        "    ####    ",
+        "  ########  ",
+        "####    ####",
+    };
+
+    const auto bt = wh::game::open_bt_files(WH_APP_FILES_DIR);
+    REQUIRE(bt.has_value());
+    Land land(&bt.value());
+    const std::int32_t x = land.land.view().art().width / 2;
+    const std::int32_t y = land.run_top(false, ROOM) + (ROOM / 2);
+    land.land.on_event(LandImaged{.kind = LandImageKind::BOOMERANG, .x = x, .y = y});
+
+    for (std::int32_t row = 0; row < 3; ++row) {
+        for (std::int32_t column = 0; column < 12; ++column) {
+            CAPTURE(row, column);
+            const bool solid = ARCH.at(static_cast<std::size_t>(row)).at(static_cast<std::size_t>(column)) == '#';
+            CHECK((land.at(x - 6 + column, y - 1 + row) != EMPTY) == solid);
+        }
+    }
+
+    // Without bt.dir there is no picture, and nothing lands.
+    Land plain;
+    plain.land.on_event(LandImaged{.kind = LandImageKind::BOOMERANG, .x = x, .y = y});
+    CHECK(plain.at(x, y) == EMPTY);
 }
 
 TEST_CASE("a picture the art doesn't have lands nothing", "[game]") {

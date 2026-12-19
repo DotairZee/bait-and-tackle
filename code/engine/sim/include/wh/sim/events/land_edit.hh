@@ -22,12 +22,13 @@ struct LandCut {
 enum class LandImageKind : std::uint8_t {
     GIRDER,  // the cursor's target image of the handle
     ARROW,  // the aim arrow of the sector
+    BOOMERANG,  // Bait & Tackle's Boomerang stuck in land, its landed picture
 };
 
 // A picture landed as landscape, centred on pixel (x, y).
 struct LandImaged {
     LandImageKind kind = LandImageKind::GIRDER;
-    std::int32_t index = 0;  // the girder's handle, or the arrow's sector
+    std::int32_t index = 0;  // the girder's handle, the arrow's sector, 0 for the Boomerang
     std::int32_t x = 0;
     std::int32_t y = 0;
     friend bool operator==(const LandImaged&, const LandImaged&) = default;

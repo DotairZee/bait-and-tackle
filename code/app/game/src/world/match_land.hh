@@ -15,8 +15,9 @@
 
 namespace wh::game {
 
-// A match's land as the display shows it. The match's craters, cuts and
-// landed girders change the land's art here; the display driver draws the
+// A match's land as the display shows it. The match's craters, cuts, landed
+// girders and arrows, and a Bait & Tackle Boomerang stuck in land change the
+// land's art here; the display driver draws the
 // land from cells of its own, which take each change after the frame it
 // happened in, so it shows from the next frame, as in WA.
 class MatchLand {
@@ -25,7 +26,7 @@ public:
     // art and the driver outlive it.
     MatchLand(const renderer::MatchArt& art, const sim::MatchState& match, renderer::DisplayDriver& driver);
 
-    // A crater, a cut, or a girder or an arrow landed.
+    // A crater, a cut, or a girder, an arrow or the Boomerang landed.
     void on_event(const sim::MatchEvent& event);
     // The step's changes wait for the frame's end.
     void after_step(const sim::MatchState& match);

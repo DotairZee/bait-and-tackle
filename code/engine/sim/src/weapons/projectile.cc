@@ -31,6 +31,7 @@
 #include <wh/math/angle.hh>
 #include <wh/math/wrapping.hh>
 #include <wh/sim/events/effects_thrown.hh>
+#include <wh/sim/events/land_edit.hh>
 #include <wh/sim/events/shown_only.hh>
 #include <wh/sim/frame_rate.hh>
 #include <wh/sim/messages/push.hh>
@@ -346,11 +347,12 @@ ObjectId thrower_of(const MatchState& match, const ProjectileBlock& block) {
 }
 
 // The Boomerang stuck in land: its picture becomes landscape where it is,
-// and it is gone.
+// a frontend draws it there, and it is gone.
 void stick_boomerang(Projectile& projectile, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
     const EntityBlock& entity = projectile.entity.block;
     land_image(match, boomerang_picture(), entity.x.whole(), entity.y.whole());
+    delivery.emit(LandImaged{.kind = LandImageKind::BOOMERANG, .x = entity.x.whole(), .y = entity.y.whole()});
     hold_physics(match, 12);
     destroy_projectile(projectile, delivery);
 }

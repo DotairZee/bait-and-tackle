@@ -143,6 +143,27 @@ TEST_CASE("the follower hashes the art as the match edits it", "[land-follower]"
     CHECK(follower.checksum() != cratered);
 }
 
+TEST_CASE("the follower lands an arrow by its sector, and a Boomerang not at all", "[land-follower]") {
+    const auto match = std::make_unique<wh::sim::MatchState>();
+    match->settings.logic_version = 0;
+    match->landscape.clip_right = SIDE;
+    match->landscape.clip_bottom = SIDE;
+    match->data.frame.water_level = SIDE;
+    const wh::renderer::LandArt art = land();
+    const wh::renderer::PanelArt panel;
+    LandFollower::AimArrows arrows{};
+    arrows.at(0) = eight_bit(4, 2, 9);
+    LandFollower follower(art, panel, arrows, *match);
+    const std::uint32_t start = follower.checksum();
+
+    // Bait & Tackle's matches are of logic versions whose checksum leaves the
+    // art out, so the Boomerang's picture is not the follower's.
+    follower.on_event(wh::sim::LandImaged{.kind = wh::sim::LandImageKind::BOOMERANG, .x = 8, .y = 4});
+    CHECK(follower.checksum() == start);
+    follower.on_event(wh::sim::LandImaged{.kind = wh::sim::LandImageKind::ARROW, .index = 0, .x = 8, .y = 4});
+    CHECK(follower.checksum() != start);
+}
+
 TEST_CASE("the follower lands the stop sign and the long girders, and counts the pictures it cannot land",
           "[land-follower]") {
     const auto match = std::make_unique<wh::sim::MatchState>();

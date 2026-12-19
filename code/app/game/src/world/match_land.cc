@@ -3,8 +3,10 @@
 
 #include <resources/art_pictures.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/renderer/art/match_art.hh>
 #include <wh/renderer/driver/display_driver.hh>
+#include <wh/renderer/driver/sources.hh>
 #include <wh/renderer/match_view/world/land_art.hh>
 #include <wh/renderer/raster/image_view.hh>
 #include <wh/sim/events/land_edit.hh>
@@ -31,19 +33,58 @@ namespace match_view = renderer::match_view;
 // WA's restore queue holds this many changes; one more restores them all.
 constexpr std::size_t MOST_WAITING = 256;
 
-// The picture a girder (by its target picture's handle) or an arrow (by its
-// sector) lands as; none past the art's.
-std::optional<renderer::ImageView> landed_picture(const renderer::MatchArt& art, const sim::LandImaged& landed) {
+// A picture to land, and the point its middle lands on.
+struct Landing {
+    renderer::ImageView picture{};
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+};
+
+// The Boomerang stuck in land: the first frame of its landed sprite, placed
+// in the sprite as the sprite is centred on the point; none without the
+// sprite (bt.dir lacks it).
+std::optional<Landing> landed_boomerang(const renderer::MatchArt& art, const sim::LandImaged& landed) {
+    constexpr auto LANDED = std::to_underlying(ids::BtSprite::BOOMERANG_LANDED);
+    if (art.sprites->kind(LANDED) != renderer::SpriteKind::STATIC) {
+        return std::nullopt;
+    }
+
+    const auto frame = art.sprites->static_frame(LANDED, 0);
+    if (!frame) {
+        return std::nullopt;
+    }
+
+    const std::int32_t left = landed.x - (frame->full_width / 2) + frame->left;
+    const std::int32_t top = landed.y - (frame->full_height / 2) + frame->top;
+    return Landing{
+        .picture = frame->pixels, .x = left + (frame->pixels.width / 2), .y = top + (frame->pixels.height / 2)};
+}
+
+// The picture a girder (by its target picture's handle), an arrow (by its
+// sector) or the Boomerang lands as; none past the art's.
+std::optional<Landing> landed_picture(const renderer::MatchArt& art, const sim::LandImaged& landed) {
+    if (landed.kind == sim::LandImageKind::BOOMERANG) {
+        return landed_boomerang(art, landed);
+    }
+
+    const auto at_point = [&landed](std::optional<renderer::ImageView> picture) -> std::optional<Landing> {
+        if (!picture) {
+            return std::nullopt;
+        }
+
+        return Landing{.picture = *picture, .x = landed.x, .y = landed.y};
+    };
     const auto index = static_cast<std::size_t>(landed.index);
     if (landed.kind == sim::LandImageKind::GIRDER) {
         return index < TARGET_PICTURE_COUNT
-                   ? art_picture(art, art_picture_id(ArtPicture::FIRST_TARGET, static_cast<std::uint32_t>(index)))
+                   ? at_point(
+                         art_picture(art, art_picture_id(ArtPicture::FIRST_TARGET, static_cast<std::uint32_t>(index))))
                    : std::nullopt;
     }
 
     if (index < art.aim_arrows.size()) {
         if (const auto& arrow = art.aim_arrows.at(index)) {
-            return renderer::view_of(*arrow);
+            return at_point(renderer::view_of(*arrow));
         }
     }
 
@@ -73,8 +114,8 @@ void MatchLand::land_picture(const sim::LandImaged& landed) {
         return;
     }
 
-    const auto picture = landed_picture(art_, landed);
-    if (picture && !land_.land(*picture, landed.x, landed.y) && !std::exchange(warned_, true)) {
+    const auto landing = landed_picture(art_, landed);
+    if (landing && !land_.land(landing->picture, landing->x, landing->y) && !std::exchange(warned_, true)) {
         spdlog::warn("a picture landed at {}, {} doesn't fit its rows: the land is left as it was", landed.x, landed.y);
     }
 }

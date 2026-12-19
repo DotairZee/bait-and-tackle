@@ -67,8 +67,10 @@ void LandFollower::on_event(const sim::MatchEvent& event) noexcept {
     const auto* landed = std::get_if<sim::LandImaged>(&event);
 
     // A girder (its target picture) and an arrow (its aim-arrow picture); a
-    // handle or sector past the art lands nothing.
-    if (landed == nullptr || landed->index < 0) {
+    // handle or sector past the art lands nothing. Bait & Tackle's Boomerang
+    // lands nothing here: its matches are of logic versions whose checksum
+    // leaves the art out.
+    if (landed == nullptr || landed->index < 0 || landed->kind == sim::LandImageKind::BOOMERANG) {
         return;
     }
 

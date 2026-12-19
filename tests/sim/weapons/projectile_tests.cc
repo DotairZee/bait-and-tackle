@@ -23,6 +23,7 @@
 #include <wh/math/angle.hh>
 #include <wh/math/random.hh>
 #include <wh/sim/events/effects_thrown.hh>
+#include <wh/sim/events/land_edit.hh>
 #include <wh/sim/events/local_request.hh>
 #include <wh/sim/events/shown_only.hh>
 #include <wh/sim/messages/push.hh>
@@ -2749,6 +2750,9 @@ TEST_CASE("a boomerang pushes the worms it hits and sticks into land as landscap
     range.frame(id);
     CHECK(range.gone(id));
     CHECK(range.state.transient.weapon_load == 0);
+    // A frontend hears where to draw it.
+    CHECK(range.events.told<wh::sim::LandImaged>() ==
+          std::vector{wh::sim::LandImaged{.kind = wh::sim::LandImageKind::BOOMERANG, .x = 30, .y = 20}});
     for (std::int32_t x = 24; x < 36; ++x) {
         const bool top = x >= 28 && x < 32;
         const bool middle = x >= 26 && x < 34;
