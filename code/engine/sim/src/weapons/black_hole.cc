@@ -3,6 +3,7 @@
 // (weapons/black_hole.hh).
 #include <weapons/black_hole.hh>
 
+#include <match/countdowns.hh>
 #include <match/send.hh>
 #include <objects/crate.hh>
 #include <objects/fire.hh>
@@ -14,6 +15,7 @@
 #include <world/entities.hh>
 #include <world/explosions.hh>
 #include <worms/worm.hh>
+#include <worms/worm_actions.hh>
 
 #include <wh/math/distance.hh>
 #include <wh/math/fixed.hh>
@@ -66,6 +68,9 @@ std::int32_t turn_number(const MatchState& match) {
     return match.objects.get<Manager>(match.objects.root()).turn.turn_number;
 }
 
+// No team has its turn: one turn has ended and the next has not started.
+bool between_turns(const MatchState& match) { return match.objects.get<Manager>(match.objects.root()).turn.team == 0; }
+
 std::optional<Pulled> pulled_kind(const MatchState& match, ObjectId id) {
     switch (kind_tag_of(match, id).value_or(KindTag::PROJECTILE)) {
     case KindTag::WORM:
@@ -113,8 +118,10 @@ bool still_there(const MatchState& match, const Caught& caught) {
     }
 }
 
-// What reaches the middle is gone: a worm as one gone off the map's side, a
-// mine, a drum or a crate without a blast, a fire put out.
+// What reaches the middle is gone: a worm as one gone off the map's side,
+// its health spent at once as a drowning worm's is, so its team never
+// chooses it again; a mine, a drum or a crate without a blast; a fire put
+// out.
 void swallow(const Caught& caught, MatchDelivery& delivery) {
     if (caught.kind == Pulled::FIRE) {
         put_out_fire(delivery.context(), caught.id);
@@ -124,6 +131,9 @@ void swallow(const Caught& caught, MatchDelivery& delivery) {
     delivery.call(caught.id, [](auto& object, MatchDelivery& own) {
         using Object = std::remove_cvref_t<decltype(object)>;
         if constexpr (std::is_same_v<Object, Worm>) {
+            // A worm with no health left loses none.
+            spend_health(object, record_of(own.context(), object).health, true, 1, own);
+
             set_state(object, WormState::OFF_SIDE, own);
         } else if constexpr (std::is_same_v<Object, Mine>) {
             destroy_mine(own, own.self());
@@ -291,9 +301,15 @@ bool black_hole_frame(Projectile& projectile, MatchDelivery& delivery) {
         return false;
     }
 
-    // It hums while it pulls, for the first frames of each turn.
-    if (turn != block.heading) {
-        block.heading = turn;
+    // It pulls as it opens, and again once each turn ends, before the next
+    // team has its turn: heading keeps the turn it last pulled for, and the
+    // pull after a turn is for the turn that follows. It hums while it pulls,
+    // and the next turn waits for it, so a worm it takes is gone before the
+    // next team chooses its worm.
+    MatchState& match = delivery.context();
+    const std::int32_t next = between_turns(match) ? math::wrapping_add(turn, 1) : turn;
+    if (next != block.heading && math::wrapping_sub(next, block.dig_time) < BLACK_HOLE_TURNS) {
+        block.heading = next;
         block.dig_frames = BLACK_HOLE_PULL_FRAMES;
         start_flight_sound(delivery, projectile.entity.block, bt_looping_sound_id(ids::BtSound::BLACK_HOLE_HUM));
     }
@@ -303,7 +319,8 @@ bool black_hole_frame(Projectile& projectile, MatchDelivery& delivery) {
     }
 
     --block.dig_frames;
-    pull(projectile, age, delivery);
+    keep_physics_running(match);
+    pull(projectile, math::wrapping_sub(block.heading, block.dig_time), delivery);
     if (block.dig_frames == 0) {
         stop_flight_sound(delivery);
     }

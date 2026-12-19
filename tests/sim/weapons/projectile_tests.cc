@@ -2875,9 +2875,14 @@ ShotConfig black_hole_shot() {
 // The match's turn count.
 std::int32_t& turn_number(Range& range) { return range.state.objects.get<Manager>(range.root).turn.turn_number; }
 
+// The team whose turn it is, 0 between turns.
+std::uint32_t& turn_team(Range& range) { return range.state.objects.get<Manager>(range.root).turn.team; }
+
 // A Black Hole Grenade thrown by `team` that has come to rest at (x, y) and
-// opened there, with handles free for two more objects.
+// opened there, in the first team's turn, with handles free for two more
+// objects.
 ObjectId open_hole(Range& range, std::int32_t x, std::int32_t y, std::int32_t team = 1) {
+    turn_team(range) = 1;
     range.state.data.frame.water_level = 1000;
     range.state.data.handles.free_slots[1] = 10;
     range.state.data.handles.free_slots[2] = 11;
@@ -3028,15 +3033,45 @@ TEST_CASE("a black hole pulls in the worms, mines and drums in its reach, which 
     range.frame(id);
     CHECK(range.state.objects.get<OilDrum>(drum).entity.block.speed_y == resting);
 
-    // Each turn it pulls again, 30 pixels further: by its third turn the far
-    // worm is in reach.
-    turn_number(range) = 2;
+    // Once its turn ends it pulls again, 30 pixels further, before the next
+    // team's turn starts, which waits for it.
+    turn_team(range) = 0;
+    range.state.data.frame.physics_countdown = 0;
     range.frame(id);
     CHECK(range.block(id).dig_frames == BLACK_HOLE_PULL_FRAMES - 1);
+    CHECK(range.state.data.frame.physics_countdown > 0);
     CHECK(far.speed_x == Fixed());
-    turn_number(range) = 3;
+    for (std::int32_t frame = 1; frame < BLACK_HOLE_PULL_FRAMES; ++frame) {
+        range.frame(id);
+    }
+
+    // The next turn's start brings no pull of its own.
+    turn_number(range) = 2;
+    turn_team(range) = 2;
+    range.frame(id);
+    CHECK(range.block(id).dig_frames == 0);
+
+    // At the end of its second turn the far worm is in reach.
+    turn_team(range) = 0;
     range.frame(id);
     CHECK(far.speed_x < Fixed());
+    for (std::int32_t frame = 1; frame < BLACK_HOLE_PULL_FRAMES; ++frame) {
+        range.frame(id);
+    }
+
+    // After its third turn it pulls no more, and it closes as the next turn
+    // starts.
+    turn_number(range) = 3;
+    turn_team(range) = 1;
+    range.frame(id);
+    turn_team(range) = 0;
+    range.frame(id);
+    CHECK(range.block(id).dig_frames == 0);
+    CHECK_FALSE(range.gone(id));
+    turn_number(range) = 4;
+    turn_team(range) = 2;
+    range.frame(id);
+    CHECK(range.gone(id));
 }
 
 TEST_CASE("a black hole swallows what reaches its middle", "[projectile][bt weapons]") {
@@ -3049,12 +3084,23 @@ TEST_CASE("a black hole swallows what reaches its middle", "[projectile][bt weap
     const ObjectId mine =
         construct_mine(range.state, range.root, MineSettings{}, MineLaunch{.x = px(192), .y = px(100)}, false, false);
 
+    const WormRecord& swallowed = range.state.data.teams.teams[1].worms[0];
+    const WormRecord& left_be = range.state.data.teams.teams[0].worms[0];
+    const std::int32_t health = swallowed.health;
+    const std::int32_t drowning_health = left_be.health;
+    REQUIRE(health > 0);
+
     // Within ten pixels of its middle a worm goes as off the map's side, and
     // a drum and a mine are gone without a blast; a worm already on its way
     // out is left be.
     range.frame(id);
     CHECK(worm_state(range, 2) == WormState::OFF_SIDE);
     CHECK(worm_state(range, 1) == WormState::DROWNING);
+    // The swallowed worm's health is spent at once, as a drowning worm's is,
+    // so its team never chooses it for a turn again.
+    CHECK(swallowed.health == 0);
+    CHECK(swallowed.pending_damage == static_cast<std::uint32_t>(health));
+    CHECK(left_be.health == drowning_health);
     CHECK(range.gone(drum));
     CHECK(range.gone(mine));
     CHECK_FALSE(range.gone(id));

@@ -17,11 +17,12 @@ namespace wh::sim {
 
 // The vortex's three turns, counted from the turn it opens in.
 inline constexpr std::int32_t BLACK_HOLE_TURNS = 3;
-// Each turn it pulls for three seconds, from when it opens and from the start
-// of each turn after.
+// It pulls for three seconds as it opens, and again once each of its turns
+// ends, before the next team has its turn; the next turn waits for the pull.
 inline constexpr std::int32_t BLACK_HOLE_PULL_FRAMES = 150;
-// Its reach, in pixels from its middle: 60 in the turn it opens, 30 more each
-// turn after.
+// Its reach, in pixels from its middle: 60 as it opens, 30 more for each
+// turn after, so 90 at the end of its first turn and 120 at the end of its
+// second.
 inline constexpr std::int32_t BLACK_HOLE_REACH = 60;
 inline constexpr std::int32_t BLACK_HOLE_REACH_GROWTH = 30;
 // What comes this close to its middle is swallowed.
