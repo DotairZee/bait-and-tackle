@@ -106,6 +106,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/air_strike.hh
     include/wh/sim/state/alliance_row.hh
     include/wh/sim/state/arrow.hh
+    include/wh/sim/state/bt_hazards.hh
     include/wh/sim/state/bt_match.hh
     include/wh/sim/state/computer.hh
     include/wh/sim/state/computer_thinking.hh
@@ -323,6 +324,7 @@ add_library(wh-sim STATIC
     src/weapons/baseball_bat.hh
     src/weapons/black_hole.cc
     src/weapons/black_hole.hh
+    src/weapons/bt_hazards.cc
     src/weapons/dragon_ball.cc
     src/weapons/dragon_ball.hh
     src/weapons/gunfire.cc

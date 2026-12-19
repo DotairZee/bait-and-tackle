@@ -26,6 +26,7 @@
 #include <wh/sim/events/local_request.hh>
 #include <wh/sim/events/shown_only.hh>
 #include <wh/sim/messages/push.hh>
+#include <wh/sim/state/bt_hazards.hh>
 
 #include <support/match_checks.hh>
 #include <support/raw_payload.hh>
@@ -3549,6 +3550,58 @@ TEST_CASE("a team has one sentry gun at a time", "[projectile][bt weapons]") {
     const ObjectId other_lone = stand_gun(range, 0);
     CHECK(sentry_mode(range.block(lone)) == SentryMode::GUARDING);
     CHECK(sentry_mode(range.block(other_lone)) == SentryMode::GUARDING);
+}
+
+TEST_CASE("the open black holes and the guarding sentry guns are read off the match as hazards",
+          "[projectile][bt weapons]") {
+    using wh::sim::bt_hazards;
+    using wh::sim::BtHazard;
+    using wh::sim::BtHazardKind;
+
+    Range range;
+    CHECK(bt_hazards(range.state).empty());
+    turn_number(range) = 1;
+    const ObjectId hole = open_hole(range, 200, 100);
+    const EntityBlock& at = range.projectile(hole).entity.block;
+    // Its reach at its next turn's pull, which grows each turn up to its last.
+    const BtHazard opened{.kind = BtHazardKind::BLACK_HOLE,
+                          .x = at.x.whole(),
+                          .y = at.y.whole(),
+                          .reach = BLACK_HOLE_REACH + BLACK_HOLE_REACH_GROWTH};
+    CHECK(bt_hazards(range.state) == std::vector{opened});
+    turn_number(range) = 3;
+    REQUIRE(bt_hazards(range.state).size() == 1);
+    CHECK(bt_hazards(range.state).front().reach == BLACK_HOLE_REACH + (2 * BLACK_HOLE_REACH_GROWTH));
+    // Open its three turns, it closes.
+    turn_number(range) = 4;
+    CHECK(bt_hazards(range.state).empty());
+    // Worn down, it is closing.
+    turn_number(range) = 2;
+    range.block(hole).fuse_left_ms = 0;
+    CHECK(bt_hazards(range.state).empty());
+
+    Range guns;
+    turn_number(guns) = 1;
+    const ObjectId theirs = stand_gun(guns, 2);
+    const ObjectId lone = stand_gun(guns, 0);
+    const ObjectId first = stand_gun(guns, 1);
+    // Taken down by its team's next, gone at its next frame.
+    const ObjectId second = stand_gun(guns, 1);
+    guns.frame(first);
+    // A shot still on its way is no gun yet.
+    static_cast<void>(guns.fire(weapon_of(sentry_shot()), launch_at(10, 10)));
+    const auto guarding = [&guns](ObjectId id, std::uint32_t team) {
+        const EntityBlock& gun = guns.projectile(id).entity.block;
+        return BtHazard{.kind = BtHazardKind::SENTRY_GUN,
+                        .x = gun.x.whole(),
+                        .y = gun.y.whole(),
+                        .reach = SENTRY_RANGE,
+                        .team = team};
+    };
+    CHECK(bt_hazards(guns.state) == std::vector{guarding(theirs, 2), guarding(lone, 0), guarding(second, 1)});
+    // Switched off, a gun is none.
+    guns.with_delivery([&](MatchDelivery& delivery) { switch_off_sentry_gun(guns.projectile(lone), delivery); });
+    CHECK(bt_hazards(guns.state) == std::vector{guarding(theirs, 2), guarding(second, 1)});
 }
 
 TEST_CASE("a black hole switches off the sentry guns it reaches and swallows them", "[projectile][bt weapons]") {
