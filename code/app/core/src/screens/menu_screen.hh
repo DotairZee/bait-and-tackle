@@ -3,6 +3,7 @@
 
 #include <match/match_rounds.hh>
 #include <online/password_window.hh>
+#include <pages/lobby_window.hh>
 #include <pages/map_files_window.hh>
 #include <pages/scheme_weapons_page.hh>
 #include <pages/scheme_window.hh>
@@ -36,6 +37,7 @@
 #include <wh/sdl/gpu/frame.hh>
 #include <wh/sdl/gpu/gpu.hh>
 #include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
@@ -75,8 +77,11 @@ struct MatchChoices {
     BtWeaponRows bt_rows = sim::setup::bt_starting_rows();
     // And which of WA's weapons play as Worms 2's in it.
     sim::BtVersions bt_versions{};
+    // What starts sudden death: WA's rule leaves the match WA's, and any other
+    // makes it Bait & Tackle's.
+    sim::SuddenDeathRule sudden_death{};
 
-    // What the three were before the scheme stepped onto one of Worms 2's
+    // What the weapons' three were before the scheme stepped onto one of Worms 2's
     // modes, which brings its own: stepping off puts them back, unless the
     // player changed them since.
     struct BtBefore {
@@ -555,12 +560,12 @@ private:
     // Whether `action` went to it.
     [[nodiscard]] bool ask_leave(const menu::MenuAction& action, rmlui::UI& ui);
     void show_leave_window(bool shown, rmlui::UI& ui);
-    // The host's Map window on the lobby shows, lit on its first row, or
-    // goes, and the Map row is lit again. Back while it shows puts it away,
-    // and the menu's other keys do nothing then: whether `action` went to
-    // it.
-    void switch_map_window(bool shown, rmlui::UI& ui);
-    [[nodiscard]] bool close_map_window(const menu::MenuAction& action, rmlui::UI& ui);
+    // The host's window on the lobby shows, lit on its first row, or with
+    // none goes, and the row that opened it is lit again. Back while it shows
+    // puts it away, and the menu's other keys do nothing then: whether
+    // `action` went to it.
+    void switch_lobby_window(std::optional<LobbyWindow> window, rmlui::UI& ui);
+    [[nodiscard]] bool close_lobby_window(const menu::MenuAction& action, rmlui::UI& ui);
     // The window that asks before a player is sent away shows, for `nick`,
     // lit on its CANCEL, or with none goes, and the control lit before is lit
     // again. Back while it shows puts it away, and the menu's other keys do
@@ -651,10 +656,10 @@ private:
     std::vector<std::string_view> library_maps_;
     std::optional<game::LibraryMap> library_lit_;
     std::optional<std::string_view> library_pick_;
-    // The lobby's map, as follow_lobby_map() was told, whether the host's
-    // Map window shows, and the map the Map editor over it last used.
+    // The lobby's map, as follow_lobby_map() was told, the host's window that
+    // shows over the lobby, if any, and the map the Map editor over it last used.
     LobbyMap lobby_map_;
-    bool map_window_ = false;
+    std::optional<LobbyWindow> lobby_window_;
     // The players the host may send away, the player the window asks about
     // while it shows, the control lit before it, and the player REMOVE sent
     // away, until the app takes it.

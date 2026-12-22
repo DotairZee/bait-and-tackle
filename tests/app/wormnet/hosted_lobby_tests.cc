@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/network/endpoint.hh>
 #include <wh/network/tcp_listener.hh>
 #include <wh/network/tcp_stream.hh>
@@ -347,20 +348,20 @@ TEST_CASE("START names the players whose game can't play the map or the scheme",
 
 TEST_CASE("the host's B&T rules hold START back for a player of WA.exe, whom it names, until they go off",
           "[wormnet][bt weapons]") {
-    const std::vector<std::uint8_t> rules{1, 2, 3};
+    const std::vector<std::uint8_t> rules = wh::match_setup::bt_rules_bytes({.on = true});
     Hosting hosting;
     HostedLobbyOptions options = hosting.local_game();
     options.lobby.version.bt_rules = 1;
     HostedLobby hosted(std::move(options), hosting.schemes, hosting.now);
     // Before the game opens there is no lobby to have them.
     hosted.set_bt_rules(rules);
-    CHECK_FALSE(hosted.bt_rules());
+    CHECK_FALSE(hosted.bt_choice().on);
 
     Player& player = hosting.join("Ewa", wh::protocol::lan::GAME_ID, hosting.game_port);
     REQUIRE(hosting.settle(hosted, player));
     REQUIRE(player.client().step() == lobby::Step::LOBBY);
     hosted.set_bt_rules(rules);
-    CHECK(hosted.bt_rules());
+    CHECK(hosted.bt_choice().on);
     REQUIRE(open_lobby(hosted).bring_team(0, stored_team("Robaki")));
     const auto everyone_ready = [&] {
         REQUIRE(hosted.press_ready());
@@ -379,7 +380,7 @@ TEST_CASE("the host's B&T rules hold START back for a player of WA.exe, whom it 
     CHECK_FALSE(hosted.start(1));
 
     hosted.set_bt_rules({});
-    CHECK_FALSE(hosted.bt_rules());
+    CHECK_FALSE(hosted.bt_choice().on);
     CHECK(hosted.start_state().unplayable.empty());
 }
 

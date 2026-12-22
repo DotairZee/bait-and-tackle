@@ -14,6 +14,7 @@
 #include <pages/scheme_weapons_page.hh>
 #include <pages/sections_page.hh>
 #include <pages/settings_page.hh>
+#include <pages/sudden_death_rows.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/version_line.hh>
 #include <screens/menu_screen.hh>
@@ -1393,6 +1394,45 @@ TEST_CASE("the host's B&T weapons row turns the weapons on as Match setup has th
     CHECK(logged(hosting.logs, "the game Ola's game plays with Bait & Tackle's weapons") == 1);
     game.switch_bt_weapons(choice, hosting.ui);
     CHECK(logged(hosting.logs, "the game Ola's game plays without Bait & Tackle's weapons") == 1);
+    CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("the host's sudden death steps in the lobby, and stays as the B&T weapons go on and off",
+          "[app][sudden death]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    using wh::app::SuddenDeathRow;
+    using wh::match_setup::StepWay;
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    // With no game, there is nothing to step.
+    game.step_sudden_death({.row = SuddenDeathRow::START, .way = StepWay::UP}, hosting.ui);
+    CHECK(logged(hosting.logs, "the game  starts sudden death by: Time per worm") == 0);
+
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    hosting.run_on(game);
+    const auto step = [&](SuddenDeathRow row, StepWay way) {
+        game.step_sudden_death({.row = row, .way = way}, hosting.ui);
+    };
+    step(SuddenDeathRow::START, StepWay::UP);
+    CHECK(logged(hosting.logs, "the game Ola's game starts sudden death by: Time per worm") == 1);
+    step(SuddenDeathRow::START, StepWay::UP);
+    step(SuddenDeathRow::TURNS, StepWay::UP);
+    CHECK(logged(hosting.logs, "the game Ola's game starts sudden death by: 4 turns a worm") == 1);
+
+    // The weapons turn on and off without it.
+    const wh::sim::setup::BtChoice choice{.on = true, .rows = wh::sim::setup::bt_starting_rows()};
+    game.switch_bt_weapons(choice, hosting.ui);
+    CHECK(logged(hosting.logs, "the game Ola's game plays with Bait & Tackle's weapons") == 1);
+    game.switch_bt_weapons(choice, hosting.ui);
+    CHECK(logged(hosting.logs, "the game Ola's game plays without Bait & Tackle's weapons") == 1);
+    step(SuddenDeathRow::TURNS, StepWay::UP);
+    CHECK(logged(hosting.logs, "the game Ola's game starts sudden death by: 5 turns a worm") == 1);
     CHECK(hosting.logs.warnings().empty());
 }
 

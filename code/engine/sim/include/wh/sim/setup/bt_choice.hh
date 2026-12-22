@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the front end chose about Bait & Tackle's own weapons for a match:
-// whether it is a Bait & Tackle match at all, how many Sentry Guns stand on
-// the land at the start, each kind's ammunition, delay and crates, and which of
-// WA's weapons play as Worms 2's. A WA match chooses nothing here.
+// What the front end chose of Bait & Tackle's own for a match: whether it is a
+// Bait & Tackle match at all, whether it has B&T's weapons, how many Sentry
+// Guns stand on the land at the start, each kind's ammunition, delay and
+// crates, which of WA's weapons play as Worms 2's, and when sudden death
+// starts. A WA match chooses nothing here.
 #pragma once
 
 #include <wh/sim/state/match_setup.hh>
@@ -20,6 +21,11 @@ struct BtChoice {
     // none for bt_starting_rows().
     std::optional<std::array<BtWeaponRow, BT_WEAPON_COUNT>> rows{};
     BtVersions versions{};
+    // Whether B&T's own weapons are in: off, no kind has ammunition or comes in
+    // a crate, whatever the rows say, and WA's weapons are WA's, for a match
+    // that is B&T's by its rules alone.
+    bool weapons = true;
+    SuddenDeathRule sudden_death{};
 
     friend bool operator==(const BtChoice&, const BtChoice&) = default;
 };

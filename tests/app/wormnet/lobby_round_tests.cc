@@ -273,11 +273,12 @@ TEST_CASE("the round has the B&T rules the host chose on every machine, and WA's
     REQUIRE(game.run([&] { return game.joined.step() == lobby::Step::LOBBY; }));
     wh::sim::setup::BtChoice rules{.on = true, .rows = wh::sim::setup::bt_starting_rows()};
     rules.versions.at(0) = wh::sim::WeaponVersion::WORMS2;
-    CHECK_FALSE(game.joined.bt_rules());
+    rules.sudden_death = {.start = wh::sim::SuddenDeathStart::TEAM_TURNS, .turns = 10, .water_by_round = true};
+    CHECK_FALSE(game.joined.bt_choice().on);
     game.hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
-    CHECK(game.hosted.bt_rules());
+    CHECK(game.hosted.bt_choice().on);
     REQUIRE(game.start());
-    CHECK(game.joined.bt_rules());
+    CHECK(game.joined.bt_choice().on);
     CHECK(game.hosted.round()->choices.bt == rules);
     CHECK(game.joined.round()->choices.bt == rules);
 }
@@ -289,12 +290,19 @@ TEST_CASE("a host's B&T rules no match could play are bounded, alike on every ma
     auto rows = wh::sim::setup::bt_starting_rows();
     rows[0] = {.ammo = HUGE_COUNT, .delay = HUGE_COUNT, .crates = HUGE_COUNT};
     rows[1] = {.ammo = -HUGE_COUNT, .delay = -HUGE_COUNT, .crates = -HUGE_COUNT};
-    game.hosted.set_bt_rules(
-        wh::match_setup::bt_rules_bytes({.on = true, .sentry_guns_on_land = HUGE_COUNT, .rows = rows}));
+    game.hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(
+        {.on = true,
+         .sentry_guns_on_land = HUGE_COUNT,
+         .rows = rows,
+         .sudden_death = {.start = wh::sim::SuddenDeathStart::STALEMATE, .turns = HUGE_COUNT}}));
     REQUIRE(game.start());
     rows[0] = {.ammo = 127, .delay = 127, .crates = 5};
     rows[1] = {.ammo = -1, .delay = 0, .crates = 0};
-    const wh::sim::setup::BtChoice bounded{.on = true, .sentry_guns_on_land = 100, .rows = rows};
+    const wh::sim::setup::BtChoice bounded{
+        .on = true,
+        .sentry_guns_on_land = 100,
+        .rows = rows,
+        .sudden_death = {.start = wh::sim::SuddenDeathStart::STALEMATE, .turns = 99}};
     CHECK(game.joined.round()->choices.bt == bounded);
     CHECK(game.hosted.round()->choices.bt == bounded);
 }

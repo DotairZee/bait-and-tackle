@@ -14,7 +14,9 @@ stepper that Left and Right step, going round at the ends, as does a press
 of either arrow; a press of the stepper steps it up. A rule shows while
 `<rule>_shown` says its control shows for the scheme: the chance with its
 switch set, the count with a kind of objects, dud mines and the fuse with
-mines, and the water rise with sudden death. The card on the right tells
+mines, and the water rise with sudden death. What sudden death starts by,
+the turns that needs and the water's timing are Bait & Tackle's, not the
+scheme's (pages/sudden_death_rows.hh). The card on the right tells
 about the lit rule, which sets `about` as it takes the focus, from `cards`,
 and where the window is too narrow for the card, the footer does. From
 Match setup the page opens on the Game group's first rule; from the
@@ -230,12 +232,36 @@ weapons, on the group chosen.
 <div class="step-arrow" action="rule:sudden-death:up">›</div>
 </div>
 </div>
+<div class="setting" data-if="group == 'sudden-death'" focus-lights="">
+<div class="setting-text">Starts by</div>
+<div id="rule-sudden-death-start" class="face stepper" focus-shows="rules.about=sudden-death-start" action="sudden-death:start:up" step-left="sudden-death:start:down" step-right="sudden-death:start:up">
+<div class="step-arrow" action="sudden-death:start:down">‹</div>
+<div class="step-value">{{ sudden_death_start }}</div>
+<div class="step-arrow" action="sudden-death:start:up">›</div>
+</div>
+</div>
+<div class="setting" data-if="group == 'sudden-death' &amp;&amp; sudden_death_counts" focus-lights="">
+<div class="setting-text">Turns needed</div>
+<div id="rule-sudden-death-turns" class="face stepper" focus-shows="rules.about=sudden-death-turns" action="sudden-death:turns:up" step-left="sudden-death:turns:down" step-right="sudden-death:turns:up">
+<div class="step-arrow" action="sudden-death:turns:down">‹</div>
+<div class="step-value">{{ sudden_death_turns }}</div>
+<div class="step-arrow" action="sudden-death:turns:up">›</div>
+</div>
+</div>
 <div class="setting" data-if="group == 'sudden-death' &amp;&amp; water_rise_shown" focus-lights="">
 <div class="setting-text">Water rise</div>
 <div id="rule-water-rise" class="face stepper" focus-shows="rules.about=water-rise" action="rule:water-rise:up" step-left="rule:water-rise:down" step-right="rule:water-rise:up">
 <div class="step-arrow" action="rule:water-rise:down">‹</div>
 <div class="step-value">{{ water_rise }}</div>
 <div class="step-arrow" action="rule:water-rise:up">›</div>
+</div>
+</div>
+<div class="setting" data-if="group == 'sudden-death'" focus-lights="">
+<div class="setting-text">Water timing</div>
+<div id="rule-water-timing" class="face stepper" focus-shows="rules.about=water-timing" action="sudden-death:water:up" step-left="sudden-death:water:down" step-right="sudden-death:water:up">
+<div class="step-arrow" action="sudden-death:water:down">‹</div>
+<div class="step-value">{{ water_timing }}</div>
+<div class="step-arrow" action="sudden-death:water:up">›</div>
 </div>
 </div>
 <div class="setting" data-if="group == 'general' &amp;&amp; automatic_replays_shown" focus-lights="">

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <pages/scheme_rules_page.hh>
+#include <pages/sudden_death_rows.hh>
 
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/match_setup/quick_options.hh>
@@ -61,7 +62,8 @@ std::string field_text(const PageField& field) { return std::get<std::string>(fi
 TEST_CASE("the scheme's rules show a built-in as WA's game options window shows it", "[app]") {
     const PageValues values =
         scheme_rules_values(MatchScheme(wh::assets::test::made_builtin_schemes()), RuleGroup::GAME);
-    CHECK(values.size() == 3 + (2 * wh::match_setup::SCHEME_RULES.size()));
+    // With the match's own sudden death, whose rows are three more.
+    CHECK(values.size() == 3 + (2 * wh::match_setup::SCHEME_RULES.size()) + wh::app::sudden_death_values({}).size());
     CHECK(values.at("group") == text("game"));
     CHECK(values.at("scheme_name") == text("Intermediate"));
     CHECK(values.at("worm_energy") == text("100"));
@@ -89,12 +91,18 @@ TEST_CASE("each rule's card names it and its group, says what it does and shows 
     scheme.step_rule(SchemeRule::TURN_TIME, StepWay::UP, StepEnds::WRAP);
     const PageValues values = scheme_rules_values(scheme, RuleGroup::GAME);
     const auto& cards = std::get<PageRows>(values.at("cards"));
-    REQUIRE(cards.size() == wh::match_setup::SCHEME_RULES.size());
+    REQUIRE(cards.size() == wh::match_setup::SCHEME_RULES.size() + 3);
     for (const auto& card : cards) {
         CAPTURE(field_text(card.at("key")));
         CHECK(card.size() == 5);
         CHECK(field_text(card.at("group")).ends_with(" OPTIONS"));
         CHECK_FALSE(field_text(card.at("title")).empty());
+        // Those that aren't the scheme's are sudden_death_rows.hh's.
+        if (field_text(card.at("key")).starts_with("sudden-death-") || field_text(card.at("key")) == "water-timing") {
+            CHECK(field_text(card.at("group")) == "SUDDEN DEATH OPTIONS");
+            continue;
+        }
+
         CHECK(field_text(card.at("help")).ends_with('.'));
         // The key is the rule's name, as its stepper sets `about`.
         CHECK(rule_step(std::format("rule:{}:up", field_text(card.at("key")))).has_value());
@@ -109,7 +117,7 @@ TEST_CASE("each rule's card names it and its group, says what it does and shows 
     CHECK(field_text(turn_time.at("help")) == "How long each turn lasts.");
     CHECK(turn_time.at("value") == PageField{std::get<std::string>(values.at("turn_time"))});
     CHECK(field_text(turn_time.at("value")) != "45 s");
-    CHECK(field_text(cards.back().at("group")) == "GENERAL OPTIONS");
+    CHECK(field_text(cards.at(wh::match_setup::SCHEME_RULES.size() - 1).at("group")) == "GENERAL OPTIONS");
 }
 
 TEST_CASE("each rule's row on the page has the name of its card, and lights its card", "[app]") {
@@ -175,9 +183,9 @@ TEST_CASE("each rule's value reads as its control's", "[app]") {
     CHECK(rule_text(SchemeRule::OBJECT_COUNT, 250) == "250");
     // 5 * rate * rate pixels a turn, as the match takes it.
     CHECK(rule_text(SchemeRule::WATER_RISE, 0) == "None");
-    CHECK(rule_text(SchemeRule::WATER_RISE, 1) == "5 px a turn");
-    CHECK(rule_text(SchemeRule::WATER_RISE, 2) == "20 px a turn");
-    CHECK(rule_text(SchemeRule::WATER_RISE, 3) == "45 px a turn");
+    CHECK(rule_text(SchemeRule::WATER_RISE, 1) == "5 px");
+    CHECK(rule_text(SchemeRule::WATER_RISE, 2) == "20 px");
+    CHECK(rule_text(SchemeRule::WATER_RISE, 3) == "45 px");
 }
 
 TEST_CASE("the title line's sections are the scheme's tabs, the rules' groups and the weapons, the shown one lit",

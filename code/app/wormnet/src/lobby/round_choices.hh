@@ -4,11 +4,17 @@
 #include <wh/match_setup/online_request.hh>
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/lobby/host.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 namespace wh::wormnet {
+
+// B&T's rules, from the bytes the host's lobby sent, as every machine of the
+// round reads them, the host's own too.
+[[nodiscard]] sim::setup::BtChoice online_rules(std::span<const std::uint8_t> bytes);
 
 // The round's choices from the lobby a player joined by `nick`, in the wire's
 // code page, once the host started it: the player table and the teams as the

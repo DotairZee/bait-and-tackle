@@ -3,6 +3,7 @@
 
 #include <lobby/hosted_round.hh>
 #include <lobby/lobby_view.hh>
+#include <lobby/round_choices.hh>
 #include <wire_text.hh>
 
 #include <wh/network/endpoint.hh>
@@ -182,7 +183,9 @@ void HostedLobby::set_bt_rules(std::vector<std::uint8_t> rules) {
     }
 }
 
-bool HostedLobby::bt_rules() const { return lobby_ && !lobby_->bt_rules().empty(); }
+sim::setup::BtChoice HostedLobby::bt_choice() const {
+    return lobby_ ? online_rules(lobby_->bt_rules()) : sim::setup::BtChoice{};
+}
 
 void HostedLobby::say(std::string_view text) {
     if (!lobby_) {

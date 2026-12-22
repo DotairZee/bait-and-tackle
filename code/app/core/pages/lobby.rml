@@ -58,13 +58,16 @@ while Say is lit, the footer tells how to say a line and how to leave.
 Match shows the scheme the game plays by, its six quick options and the
 map, as values; the host's own map, which the map library doesn't name,
 says so. In a game being joined the values are empty until the host lets
-the player in, each row as tall as with one. Only the host's Map row takes a press, in the lobby
-(`map_action`): it opens the Map window over the panels (`map_window`,
-which the app sets), lit on its first row, with the arrows kept in it.
+the player in, each row as tall as with one. Only the host's rows take a
+press, in the lobby: B&T weapons (`bt_action`) goes on or off, Sudden death
+(`sudden_death_action`) opens a window of its own (`sudden_death_window`),
+whose steppers are the scheme page's (pages/sudden_death_rows.hh), and Map
+(`map_action`) opens the Map window over the panels (`map_window`,
+which the app sets, as it does the other), lit on its first row, with the arrows kept in it.
 New random map makes a map, the Map library (pages/map-library.rml) and
 the Map editor (pages/map-editor.rml) open over the lobby, and the map
-made or chosen is the game's, sent to every player. Back puts the window
-away, and the Map row is lit again; the X, Y and Menu hints go while it
+made or chosen is the game's, sent to every player. Back puts a window
+away, and the row that opened it is lit again; the X, Y and Menu hints go while it
 shows. A press on any other row is refused.
 In a game joined, while the host asks for the game's password
 (`asks_password`), the password window shows over the panels: the game's
@@ -280,6 +283,10 @@ a lock line under the map says when they open again (`lock_line`).
 <div id="match-round-time" class="face stepper" data-style-nav-left="match_left" sound="refused" focus-shows="lobby.about=round-time" blur-shows="lobby.about="><div class="step-value">{{ round_time }}</div></div>
 </div>
 <div class="setting" focus-lights="">
+<div class="setting-text">Sudden death</div>
+<div id="match-sudden-death" class="face stepper" data-style-nav-left="match_left" data-attr-action="sudden_death_action" data-attr-sound="sudden_death_action == '' ? 'refused' : 'click'" focus-shows="lobby.about=sudden-death" blur-shows="lobby.about="><div class="step-value">{{ sudden_death }}</div></div>
+</div>
+<div class="setting" focus-lights="">
 <div class="setting-text">Wins needed</div>
 <div id="match-wins" class="face stepper" data-style-nav-left="match_left" sound="refused" focus-shows="lobby.about=wins" blur-shows="lobby.about="><div class="step-value">{{ wins }}</div></div>
 </div>
@@ -357,6 +364,39 @@ a lock line under the map says when they open again (`lock_line`).
 </div>
 </div>
 </div>
+<div class="menu-window-veil" data-model="lobby" data-if="sudden_death_window">
+<div class="drop menu-window-drop">
+<div class="menu-window-face">
+<div id="lobby-sudden-death-title" class="menu-window-title">Sudden death</div>
+<div class="well">
+<div class="setting" focus-lights="">
+<div class="setting-text">Starts by</div>
+<div id="lobby-sudden-death-start" class="face stepper" data-style-nav-down="sudden_death_counts ? '#lobby-sudden-death-turns' : '#lobby-water-timing'" focus-shows="lobby.about=sudden-death-start" blur-shows="lobby.about=" action="sudden-death:start:up" step-left="sudden-death:start:down" step-right="sudden-death:start:up">
+<div class="step-arrow" action="sudden-death:start:down">‹</div>
+<div class="step-value">{{ sudden_death_start }}</div>
+<div class="step-arrow" action="sudden-death:start:up">›</div>
+</div>
+</div>
+<div class="setting" data-if="sudden_death_counts" focus-lights="">
+<div class="setting-text">Turns needed</div>
+<div id="lobby-sudden-death-turns" class="face stepper" focus-shows="lobby.about=sudden-death-turns" blur-shows="lobby.about=" action="sudden-death:turns:up" step-left="sudden-death:turns:down" step-right="sudden-death:turns:up">
+<div class="step-arrow" action="sudden-death:turns:down">‹</div>
+<div class="step-value">{{ sudden_death_turns }}</div>
+<div class="step-arrow" action="sudden-death:turns:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Water timing</div>
+<div id="lobby-water-timing" class="face stepper" data-style-nav-up="sudden_death_counts ? '#lobby-sudden-death-turns' : '#lobby-sudden-death-start'" focus-shows="lobby.about=water-timing" blur-shows="lobby.about=" action="sudden-death:water:up" step-left="sudden-death:water:down" step-right="sudden-death:water:up">
+<div class="step-arrow" action="sudden-death:water:down">‹</div>
+<div class="step-value">{{ water_timing }}</div>
+<div class="step-arrow" action="sudden-death:water:up">›</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
 <div class="page-foot" data-model="lobby">
 <div class="help" data-if="about == 'player'">Who is in the game, and whether each is ready.</div>
 <div id="lobby-guest-help" class="help" data-if="about == 'guest'">Who is in the game, and whether each is ready. A press asks whether to remove this player from the game.</div>
@@ -390,6 +430,11 @@ a lock line under the map says when they open again (`lock_line`).
 <!-- The quick options' lines, Turn time to Placing worms, are Match setup's (match-setup.rml) word for word: keep the two alike. -->
 <div class="help" data-if="about == 'turn-time'">How long each turn lasts.</div>
 <div class="help" data-if="about == 'round-time'">How long the match plays before sudden death starts.</div>
+<div class="help" data-if="about == 'sudden-death' &amp;&amp; sudden_death_action != ''">What starts sudden death, and how often the water rises in it. Every player needs this version of Bait &amp; Tackle for anything but the round time.</div>
+<div class="help" data-if="about == 'sudden-death' &amp;&amp; sudden_death_action == ''">{{ sudden_death_start_help }} Water rises: {{ water_timing }}.</div>
+<div id="lobby-sudden-death-start-help" class="help" data-if="about == 'sudden-death-start'">{{ sudden_death_start_help }}</div>
+<div id="lobby-sudden-death-turns-help" class="help" data-if="about == 'sudden-death-turns'">{{ sudden_death_turns_help }}</div>
+<div id="lobby-water-timing-help" class="help" data-if="about == 'water-timing'">{{ water_timing_help }}</div>
 <div class="help" data-if="about == 'wins'">How many rounds a team must win to take the match.</div>
 <div class="help" data-if="about == 'worm-select'">Off: the worms take turns in order. On: players choose the worm that moves each turn. Random: the game picks it.</div>
 <div class="help" data-if="about == 'worm-energy'">How much energy each worm starts with.</div>
@@ -416,14 +461,16 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="hint" data-if="about == 'team-colour' || about == 'team-worms' || about == 'team-handicap' || about == 'team-player' || about == 'team-difficulty' || about == 'team-personality'"><div class="glyph">‹ ›</div><div>Change</div></div>
 <div class="hint" data-if="about == 'bt-weapons' &amp;&amp; bt_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div id="lobby-map-hint" class="hint" data-if="about == 'map' &amp;&amp; map_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change the map</div></div>
+<div id="lobby-sudden-death-hint" class="hint" data-if="about == 'sudden-death' &amp;&amp; sudden_death_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change it</div></div>
+<div id="lobby-sudden-death-window-hint" class="hint" data-if="sudden_death_window"><div class="glyph">‹ ›</div><div>Change</div></div>
 <div id="lobby-map-window-hint" class="hint" data-if="map_window"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
 <div class="hint" data-if="about == 'team-remove'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Take out</div></div>
 <div id="lobby-remove-hint" class="hint" data-if="about == 'guest' &amp;&amp; !remove_asked"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Remove player</div></div>
-<div id="lobby-ready-hint" class="hint pressable" alternate="" action="lobby:ready" data-attr-sound="ready_takes ? 'click' : 'refused'" data-if="ready_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Ready on or off</div></div>
-<div id="lobby-chat-hint" class="hint pressable" extra="" action="lobby:chat" sound="click" data-if="say_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>Chat</div></div>
+<div id="lobby-ready-hint" class="hint pressable" alternate="" action="lobby:ready" data-attr-sound="ready_takes ? 'click' : 'refused'" data-if="ready_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Ready on or off</div></div>
+<div id="lobby-chat-hint" class="hint pressable" extra="" action="lobby:chat" sound="click" data-if="say_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>Chat</div></div>
 <div id="lobby-password-hint" class="hint" data-if="asks_password"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Join</div></div>
-<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div id="lobby-leave-say" data-if="about == 'say'">Leave the chat</div><div data-if="about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !remove_asked">{{ back_hint }}</div><div id="lobby-leave-cancel" data-if="leave_asked">Cancel</div><div id="lobby-map-cancel" data-if="map_window">Cancel</div><div id="lobby-remove-back" data-if="remove_asked">Cancel</div></div>
-<div id="lobby-start-hint" class="hint pressable" menu="" action="lobby:start" data-attr-sound="start_on ? 'click' : 'refused'" data-if="start_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !remove_asked"><div class="glyph pad-only">MENU</div><div class="glyph key-only">F7</div><div>{{ start_hint }}</div></div>
+<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div id="lobby-leave-say" data-if="about == 'say'">Leave the chat</div><div data-if="about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !remove_asked">{{ back_hint }}</div><div id="lobby-leave-cancel" data-if="leave_asked">Cancel</div><div id="lobby-map-cancel" data-if="map_window || sudden_death_window">Cancel</div><div id="lobby-remove-back" data-if="remove_asked">Cancel</div></div>
+<div id="lobby-start-hint" class="hint pressable" menu="" action="lobby:start" data-attr-sound="start_on ? 'click' : 'refused'" data-if="start_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !remove_asked"><div class="glyph pad-only">MENU</div><div class="glyph key-only">F7</div><div>{{ start_hint }}</div></div>
 </div>
 </body>
 </rml>

@@ -12,6 +12,7 @@
 #include <pages/scheme_weapons_page.hh>
 #include <pages/scheme_window_page.hh>
 #include <pages/sections_page.hh>
+#include <pages/sudden_death_rows.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/team_steps.hh>
 #include <pages/welcome_page.hh>
@@ -750,7 +751,17 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     if (const auto step = rule_step(action)) {
         // As the game options window's clicks, going round at the ends.
         choices_.scheme.step_rule(step->rule, step->way, match_setup::StepEnds::WRAP);
-        show_scheme_rules(ui, choices_.scheme, rules_group_);
+        show_scheme_rules(ui, choices_.scheme, rules_group_, choices_.sudden_death);
+        return ScreenRequest::NONE;
+    }
+
+    if (const auto step = sudden_death_step(action)) {
+        // The lobby's window has the same rows, for the game hosted.
+        if (menu_.page() == menu::MenuPage::SCHEME_RULES) {
+            choices_.sudden_death = stepped(choices_.sudden_death, *step);
+            show_scheme_rules(ui, choices_.scheme, rules_group_, choices_.sudden_death);
+        }
+
         return ScreenRequest::NONE;
     }
 
@@ -856,9 +867,9 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
         return remove ? ScreenRequest::REMOVE_PLAYER : ScreenRequest::NONE;
     }
 
-    if (action == MAP_WINDOW_ACTION) {
-        if (menu_.page() == menu::MenuPage::LOBBY && !map_window_) {
-            switch_map_window(true, ui);
+    if (action == MAP_WINDOW_ACTION || action == SUDDEN_DEATH_WINDOW_ACTION) {
+        if (menu_.page() == menu::MenuPage::LOBBY && !lobby_window_) {
+            switch_lobby_window(action == MAP_WINDOW_ACTION ? LobbyWindow::MAP : LobbyWindow::SUDDEN_DEATH, ui);
         }
 
         return ScreenRequest::NONE;
@@ -866,8 +877,8 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
 
     if (action == NEW_MAP_ACTION) {
         // Over the lobby, the window goes with the map made.
-        if (menu_.page() == menu::MenuPage::LOBBY && map_window_) {
-            switch_map_window(false, ui);
+        if (menu_.page() == menu::MenuPage::LOBBY && lobby_window_ == LobbyWindow::MAP) {
+            switch_lobby_window(std::nullopt, ui);
             return ScreenRequest::NEW_MAP;
         }
 
@@ -1091,10 +1102,10 @@ menu::MenuRequest MenuScreen::apply(const menu::MenuAction& action, rmlui::UI& u
         map_edit_.emplace(lobby_map_.own ? game::MatchMapSource(*lobby_map_.own) : game::seeded_map(0));
     }
 
-    // Off the lobby, its Map window goes, and the Map row is the lobby's
-    // lit control.
-    if (map_window_ && next.page() != menu::MenuPage::LOBBY) {
-        switch_map_window(false, ui);
+    // Off the lobby, its window goes, and the row that opened it is the
+    // lobby's lit control.
+    if (lobby_window_ && next.page() != menu::MenuPage::LOBBY) {
+        switch_lobby_window(std::nullopt, ui);
     }
 
     if (remove_asked_ && next.page() != menu::MenuPage::LOBBY) {
@@ -1977,7 +1988,7 @@ void MenuScreen::roll_map(std::uint32_t seed, std::uint32_t object_seed, rmlui::
 
 void MenuScreen::show_rule_group(match_setup::RuleGroup group, rmlui::UI& ui) {
     rules_group_ = group;
-    show_scheme_rules(ui, choices_.scheme, rules_group_);
+    show_scheme_rules(ui, choices_.scheme, rules_group_, choices_.sudden_death);
     show_scheme_tabs(ui, rules_group_);
     // The group's rows are there from the next update.
     ui.refresh();
@@ -2083,7 +2094,7 @@ bool MenuScreen::switch_window(const menu::MenuAction& action, rmlui::UI& ui) {
 }
 
 void MenuScreen::press(const menu::MenuAction& action, rmlui::UI& ui) {
-    if (switch_window(action, ui) || ask_leave(action, ui) || close_map_window(action, ui) ||
+    if (switch_window(action, ui) || ask_leave(action, ui) || close_lobby_window(action, ui) ||
         close_remove_window(action, ui) || back_between_rounds(action, ui)) {
         return;
     }
@@ -2183,28 +2194,30 @@ void MenuScreen::show_leave_window(bool shown, rmlui::UI& ui) {
     }
 }
 
-void MenuScreen::switch_map_window(bool shown, rmlui::UI& ui) {
-    map_window_ = shown;
-    show_map_window(ui, shown);
+void MenuScreen::switch_lobby_window(std::optional<LobbyWindow> window, rmlui::UI& ui) {
+    const std::optional<LobbyWindow> before = std::exchange(lobby_window_, window);
+    show_lobby_window(ui, window);
     if (menu_.page() != menu::MenuPage::LOBBY) {
         return;
     }
 
     // The page shows the window, or hides it, first.
     ui.refresh();
-    const std::string_view lit = shown ? MAP_WINDOW_FIRST_ID : LOBBY_MAP_ID;
+    const std::string_view lit = window   ? lobby_window_ids(*window).first
+                                 : before ? lobby_window_ids(*before).row
+                                          : std::string_view(LOBBY_MAP_ID);
     if (!focus(ui, lit)) {
         spdlog::warn("the lobby's {} takes no focus", lit);
     }
 }
 
-bool MenuScreen::close_map_window(const menu::MenuAction& action, rmlui::UI& ui) {
-    if (!map_window_ || menu_.page() != menu::MenuPage::LOBBY) {
+bool MenuScreen::close_lobby_window(const menu::MenuAction& action, rmlui::UI& ui) {
+    if (!lobby_window_ || menu_.page() != menu::MenuPage::LOBBY) {
         return false;
     }
 
     if (std::holds_alternative<menu::GoBack>(action)) {
-        switch_map_window(false, ui);
+        switch_lobby_window(std::nullopt, ui);
         sounds_.push_back(ui::Sound::CLICK);
     }
 
@@ -2279,7 +2292,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
     }
 
     if (page == menu::MenuPage::SCHEME_RULES) {
-        show_scheme_rules(ui, choices_.scheme, rules_group_);
+        show_scheme_rules(ui, choices_.scheme, rules_group_, choices_.sudden_death);
     }
 
     if (page == menu::MenuPage::MAP_EDITOR && map_edit_) {

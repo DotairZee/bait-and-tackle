@@ -4066,6 +4066,27 @@ body {
     nav-right: none;
 }
 
+/* And its Sudden death window's: the page says where Up and Down go past the
+   turns, which show only for a start that counts them. */
+#lobby-sudden-death-start {
+    nav-up: none;
+    nav-left: none;
+    nav-right: none;
+}
+
+#lobby-sudden-death-turns {
+    nav-up: #lobby-sudden-death-start;
+    nav-down: #lobby-water-timing;
+    nav-left: none;
+    nav-right: none;
+}
+
+#lobby-water-timing {
+    nav-down: none;
+    nav-left: none;
+    nav-right: none;
+}
+
 /* Match setup's scheme window: a box for the name as the password
    window's, a line under it that turns fuse when it says why the name
    can't be, and CANCEL and SAVE; or the question to delete, with CANCEL

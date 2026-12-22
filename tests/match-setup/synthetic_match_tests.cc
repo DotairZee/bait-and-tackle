@@ -390,4 +390,21 @@ TEST_CASE("a Bait & Tackle request sets up a Bait & Tackle match with its starti
     CHECK(bt.value().built->state.bt.inventories[0].counts ==
           std::array<std::int32_t, wh::sim::BT_WEAPON_COUNT>{1, 1, 1, 2, 3, 1, 1, 1});
     CHECK(bt.value().start_checksum != wa.value().start_checksum);
+
+    // Under a sudden death rule of its own the round starts with its worms and
+    // teams counted.
+    offline.request.bt.sudden_death = {.start = wh::sim::SuddenDeathStart::WORM_TURNS, .turns = 3};
+    const auto ruled =
+        wh::match_setup::set_up_match(offline.request, offline.land, game.folder(), wh::match_setup::GfxArchive::GFX);
+    REQUIRE(ruled.has_value());
+    const wh::sim::MatchState& state = ruled.value().built->state;
+    std::int32_t worms = 0;
+    for (std::uint32_t team = 0; team < state.data.teams.team_count; ++team) {
+        worms += state.data.teams.teams.at(team).worm_count;
+    }
+
+    CHECK(worms > 0);
+    CHECK(state.bt.sudden_death ==
+          wh::sim::SuddenDeathCount{
+              .worms = worms, .teams = static_cast<std::int32_t>(state.data.teams.team_count), .alive = worms});
 }

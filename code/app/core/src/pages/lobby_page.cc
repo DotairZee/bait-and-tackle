@@ -5,6 +5,7 @@
 #include <pages/field_text.hh>
 #include <pages/lobby_rounds.hh>
 #include <pages/scheme_texts.hh>
+#include <pages/sudden_death_rows.hh>
 #include <pages/team_steps.hh>
 #include <pages/team_texts.hh>
 #include <screens/menu_screen.hh>
@@ -41,6 +42,7 @@ namespace {
 constexpr std::string_view ABOUT = "about";
 constexpr std::string_view LEAVE_ASKED = "leave_asked";
 constexpr std::string_view MAP_WINDOW = "map_window";
+constexpr std::string_view SUDDEN_DEATH_WINDOW = "sudden_death_window";
 constexpr std::string_view REMOVE_ASKED = "remove_asked";
 constexpr std::string_view REMOVE_TITLE = "remove_title";
 // What a player's row asks for, on the host's side in the lobby, with its
@@ -603,7 +605,7 @@ std::string unplayable_text(const wormnet::UnplayablePlayer& player) {
     }
 
     if (player.bt_rules) {
-        what.emplace_back("Bait & Tackle's weapons");
+        what.emplace_back("Bait & Tackle's rules");
     }
 
     return std::format("{} can't play {}", player.nick, joined(what, " or "));
@@ -715,6 +717,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyHosting& hosti
         {"hosting", true},
         {"map_action", std::string(takes_changes(hosting) && !shown.rounds ? MAP_WINDOW_ACTION : "")},
         {"bt_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_BT_WEAPONS_ACTION : "")},
+        {"sudden_death_action", std::string(takes_changes(hosting) && !shown.rounds ? SUDDEN_DEATH_WINDOW_ACTION : "")},
         {"start_shows", start_shows(shown.rounds)},
         {"typed", std::string(hosting.typed)},
         {"ready_on", !players.empty() && players.front().host && players.front().ready},
@@ -773,6 +776,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyJoin& join,
         {"hosting", false},
         {"map_action", std::string()},
         {"bt_action", std::string()},
+        {"sudden_death_action", std::string()},
         {"start_shows", false},
         {"typed", std::string(join.typed)},
         {"ready_on", own != players.end() && own->ready},
@@ -865,6 +869,7 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
         {"say_length", std::to_string(protocol::lobby::CHAT_BOX_LENGTH)},
         {"map_name", map_name(shown)},
         {"bt_weapons", std::string(shown.scheme ? (shown.bt_weapons ? "On" : "Off") : "")},
+        {"sudden_death", shown.scheme ? sudden_death_text(shown.sudden_death) : std::string()},
         {"match_left", match_left(lobby_team_rows(shown), players.size())},
         {"ready_up", ready_up(players.size())},
         {"ready_shows", ready_shows(shown)},
@@ -873,6 +878,7 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
     };
     values.merge(
         std::visit([&shown, &players](const auto& side) { return side_values(shown, side, players); }, shown.side));
+    values.merge(sudden_death_values(shown.sudden_death));
     values.merge(open_team_values(shown));
     values.merge(own_teams_values(shown));
     values.merge(rounds_values(shown));
@@ -892,6 +898,7 @@ std::expected<void, std::string> add_lobby_model(rmlui::UI& ui) {
     values.emplace(ABOUT, std::string());
     values.emplace(LEAVE_ASKED, false);
     values.emplace(MAP_WINDOW, false);
+    values.emplace(SUDDEN_DEATH_WINDOW, false);
     values.emplace(REMOVE_ASKED, false);
     values.emplace(REMOVE_TITLE, std::string());
     return ui.add_model(LOBBY_MODEL, values);
@@ -925,9 +932,23 @@ void show_leave_question(rmlui::UI& ui, bool shown) {
     }
 }
 
-void show_map_window(rmlui::UI& ui, bool shown) {
-    if (const auto set = ui.set_value(LOBBY_MODEL, MAP_WINDOW, shown); !set) {
-        spdlog::error("the lobby page can't show {}: {}", MAP_WINDOW, set.error());
+LobbyWindowIds lobby_window_ids(LobbyWindow window) {
+    switch (window) {
+    case LobbyWindow::MAP:
+        return {.row = "match-map", .first = "lobby-new-map"};
+    case LobbyWindow::SUDDEN_DEATH:
+        return {.row = "match-sudden-death", .first = "lobby-sudden-death-start"};
+    }
+
+    std::unreachable();
+}
+
+void show_lobby_window(rmlui::UI& ui, std::optional<LobbyWindow> window) {
+    for (const auto& [name, shown] : {std::pair(MAP_WINDOW, window == LobbyWindow::MAP),
+                                      std::pair(SUDDEN_DEATH_WINDOW, window == LobbyWindow::SUDDEN_DEATH)}) {
+        if (const auto set = ui.set_value(LOBBY_MODEL, name, shown); !set) {
+            spdlog::error("the lobby page can't show {}: {}", name, set.error());
+        }
     }
 }
 

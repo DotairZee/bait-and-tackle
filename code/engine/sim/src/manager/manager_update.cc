@@ -9,6 +9,7 @@
 #include <manager/manager_sound.hh>
 #include <manager/mission_script.hh>
 #include <manager/standings.hh>
+#include <manager/sudden_death_pace.hh>
 #include <manager/turn.hh>
 #include <match/camera.hh>
 #include <match/draws.hh>
@@ -98,7 +99,7 @@ void run_turn_clocks(ManagerTurnBlock& turn, MatchDelivery& delivery) {
 
     turn.round_time_left_ms = 0;
 
-    if (!match.settings.no_team_draw_after_delay) {
+    if (!match.settings.no_team_draw_after_delay && !sudden_death_waits_for_turns(match)) {
         const auto draw = static_cast<std::uint8_t>(draw_match_random(match));
 
         if (match.data.teams.team_count == 0) {
@@ -566,6 +567,10 @@ bool before_next_turn(Manager& manager, MatchDelivery& delivery) {
         return true;
     }
 
+    if (sudden_death_due(match, turn)) {
+        turn.sudden_death_turns = 1;
+    }
+
     const auto sudden_death_turns = static_cast<std::int32_t>(turn.sudden_death_turns);
     if (sudden_death_turns != 0 && !worm_awaits_placement(match)) {
         turn.sudden_death_turns = static_cast<std::uint32_t>(sudden_death_turns - 1);
@@ -689,7 +694,7 @@ bool before_next_turn(Manager& manager, MatchDelivery& delivery) {
     const std::int32_t next = next_turn_team(manager, match);
     start_turn(manager, delivery, next);
 
-    if (turn.sudden_death != 0) {
+    if (const bool rises = count_sudden_death_turn(match, turn); rises && turn.sudden_death != 0) {
         turn.water_rise_pending = 1;
     }
 

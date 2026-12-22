@@ -2,6 +2,7 @@
 // Who plays next and a turn's start: the round-robin scheduler and
 // the turn's start with the turn's new wind.
 #include <manager/lines.hh>
+#include <manager/sudden_death_pace.hh>
 #include <manager/turn.hh>
 #include <match/draws.hh>
 #include <match/send.hh>
@@ -384,7 +385,7 @@ void start_turn(Manager& manager, MatchDelivery& delivery, std::int32_t team) {
         }
     }
 
-    if (turn.round_time_left_ms != 0 && turn.round_time_left_ms / 1000 < 180) {
+    if (sudden_death_near(match, turn)) {
         say_random_line(delivery, MATCH_LINE, ROUND_ENDING_LIST);
     }
 

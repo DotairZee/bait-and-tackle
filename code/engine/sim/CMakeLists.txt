@@ -224,6 +224,8 @@ add_library(wh-sim STATIC
     src/manager/scales.hh
     src/manager/standings.cc
     src/manager/standings.hh
+    src/manager/sudden_death_pace.cc
+    src/manager/sudden_death_pace.hh
     src/manager/turn.hh
     src/manager/turn_end.cc
     src/manager/turn_start.cc

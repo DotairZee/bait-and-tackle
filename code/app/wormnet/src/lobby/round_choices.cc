@@ -26,11 +26,14 @@ constexpr std::int32_t ENDLESS = -1;
 constexpr std::int32_t MOST_STOCK = 127;
 constexpr std::int32_t MOST_CRATES = 5;
 constexpr std::int32_t MOST_SENTRY_GUNS = 100;
+constexpr std::int32_t MOST_RULE_TURNS = 99;
 
-// B&T's rules as every machine of the round reads them, the host's own too.
+}  // namespace
+
 sim::setup::BtChoice online_rules(std::span<const std::uint8_t> bytes) {
     sim::setup::BtChoice choice = match_setup::bt_choice_of(bytes);
     choice.sentry_guns_on_land = std::clamp(choice.sentry_guns_on_land, 0, MOST_SENTRY_GUNS);
+    choice.sudden_death.turns = std::clamp(choice.sudden_death.turns, 0, MOST_RULE_TURNS);
     if (choice.rows) {
         for (sim::BtWeaponRow& row : *choice.rows) {
             row.ammo = std::clamp(row.ammo, ENDLESS, MOST_STOCK);
@@ -41,8 +44,6 @@ sim::setup::BtChoice online_rules(std::span<const std::uint8_t> bytes) {
 
     return choice;
 }
-
-}  // namespace
 
 match_setup::OnlineChoices joined_choices(const protocol::lobby::Client& client, std::string_view nick,
                                           bool from_wormnet) {

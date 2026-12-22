@@ -80,6 +80,7 @@ add_library(wh-app-core STATIC
     src/pages/join_game_page.hh
     src/pages/lobby_page.cc
     src/pages/lobby_page.hh
+    src/pages/lobby_window.hh
     src/pages/lobby_rounds.cc
     src/pages/lobby_rounds.hh
     src/pages/map_editor_page.cc
@@ -117,6 +118,8 @@ add_library(wh-app-core STATIC
     src/pages/team_editor_page.cc
     src/pages/team_editor_page.hh
     src/pages/team_steps.cc
+    src/pages/sudden_death_rows.cc
+    src/pages/sudden_death_rows.hh
     src/pages/team_steps.hh
     src/pages/deathmatch_page.cc
     src/pages/deathmatch_page.hh

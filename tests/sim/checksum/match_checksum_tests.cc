@@ -211,4 +211,13 @@ TEST_CASE("a Bait & Tackle match's checksum adds its own state's, which a WA mat
     CHECK(bt_checksum(match.state) == hash_bytes(bytes));
     match.state.bt.inventories[1].delays[0] = -1;
     CHECK(bt_checksum(match.state) != hash_bytes(bytes));
+
+    // A sudden death rule of B&T's adds what it counted, and WA's nothing.
+    match.state.bt.inventories[1].delays[0] = 0;
+    match.state.bt.sudden_death.turns = 7;
+    CHECK(bt_checksum(match.state) == hash_bytes(bytes));
+    match.state.setup.bt.sudden_death.start = SuddenDeathStart::STALEMATE;
+    bytes.resize(bytes.size() + (std::size_t{4} * 6), 0);
+    bytes[bytes.size() - (std::size_t{4} * 4)] = 7;
+    CHECK(bt_checksum(match.state) == hash_bytes(bytes));
 }

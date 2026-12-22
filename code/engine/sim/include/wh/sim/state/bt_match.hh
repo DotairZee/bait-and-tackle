@@ -47,7 +47,43 @@ inline constexpr std::array VERSIONED_WEAPONS{
 // Each one's version, in that order.
 using BtVersions = std::array<WeaponVersion, VERSIONED_WEAPONS.size()>;
 
-// The match's setup for Bait & Tackle's kinds, never changed once set up.
+// When a round's sudden death starts. WA counts the scheme's round time on the
+// clock, however many worms play; each other way gives a round of many worms
+// longer, and none starts sudden death before the scheme would.
+enum class SuddenDeathStart : std::uint8_t {
+    // As WA does: the scheme's round time.
+    ROUND_TIME,
+    // The round time for each PACED_WORMS worms that started, in proportion.
+    WORM_TIME,
+    // Once each worm that started could have played so many turns.
+    WORM_TURNS,
+    // Once each team that started could have played so many turns.
+    TEAM_TURNS,
+    // The round time by the square root of what WORM_TIME makes of it.
+    SOFT_TIME,
+    // Once no worm died for so many rounds of the teams still playing.
+    STALEMATE,
+};
+
+inline constexpr std::size_t SUDDEN_DEATH_STARTS = 6;
+
+// The worms WA's round times are made for: two teams of four.
+inline constexpr std::int32_t PACED_WORMS = 8;
+
+struct SuddenDeathRule {
+    SuddenDeathStart start = SuddenDeathStart::ROUND_TIME;
+    // The turns of WORM_TURNS and TEAM_TURNS, and STALEMATE's rounds.
+    std::int32_t turns = 0;
+    // The water rises once in a round of the teams still playing, not after
+    // every turn, so it rises as much between two turns of a team whether two
+    // teams play or ten.
+    bool water_by_round = false;
+
+    friend bool operator==(const SuddenDeathRule&, const SuddenDeathRule&) = default;
+};
+
+// The match's setup for Bait & Tackle's kinds and rules, never changed once
+// set up.
 struct BtSetup {
     // The match is a Bait & Tackle match.
     bool on = false;
@@ -59,6 +95,7 @@ struct BtSetup {
     std::int32_t sentry_guns_on_land = 0;
     // WA's weapons that play as another game's.
     BtVersions versions{};
+    SuddenDeathRule sudden_death{};
 
     friend bool operator==(const BtSetup&, const BtSetup&) = default;
 };
@@ -72,9 +109,26 @@ struct BtInventory {
     friend bool operator==(const BtInventory&, const BtInventory&) = default;
 };
 
+// What a SuddenDeathRule counts. All 0 under WA's.
+struct SuddenDeathCount {
+    // The worms and teams that started the round.
+    std::int32_t worms = 0;
+    std::int32_t teams = 0;
+    // The turns started, but for those that place a worm.
+    std::int32_t turns = 0;
+    // The worms alive as the last turn started, and the turns since one died.
+    std::int32_t alive = 0;
+    std::int32_t quiet_turns = 0;
+    // The turns started since the water rose last.
+    std::int32_t dry_turns = 0;
+
+    friend bool operator==(const SuddenDeathCount&, const SuddenDeathCount&) = default;
+};
+
 // What a Bait & Tackle match keeps that changes as it plays.
 struct BtState {
     std::array<BtInventory, BT_ALLIANCES> inventories{};
+    SuddenDeathCount sudden_death{};
 
     friend bool operator==(const BtState&, const BtState&) = default;
 };

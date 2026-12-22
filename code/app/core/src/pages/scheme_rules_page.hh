@@ -6,6 +6,7 @@
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <cstdint>
 #include <expected>
@@ -28,8 +29,10 @@ inline constexpr std::string_view SCHEME_RULES_MODEL = "rules";
 // `no_crate_chance`...), with `<name>_shown`, whether its control shows.
 // `cards` tells about each rule, for the card and the footer: its `key`
 // (as `about` names it), its `group`'s name, its `title`, `help`, what it
-// does, and its `value`, its text.
-[[nodiscard]] rmlui::PageValues scheme_rules_values(const game::MatchScheme& scheme, match_setup::RuleGroup group);
+// does, and its `value`, its text. With them the match's own sudden death
+// rule, `sudden_death`, and its cards (sudden_death_values).
+[[nodiscard]] rmlui::PageValues scheme_rules_values(const game::MatchScheme& scheme, match_setup::RuleGroup group,
+                                                    const sim::SuddenDeathRule& sudden_death = {});
 
 // The scheme's tab that shows: one of its rules' groups, or WEAPONS_TAB.
 using SchemeTab = std::optional<match_setup::RuleGroup>;
@@ -46,8 +49,9 @@ inline constexpr SchemeTab WEAPONS_TAB = std::nullopt;
 // before the page shows.
 [[nodiscard]] std::expected<void, std::string> add_scheme_rules_model(rmlui::UI& ui);
 
-// The page shows `scheme`'s rules of `group`.
-void show_scheme_rules(rmlui::UI& ui, const game::MatchScheme& scheme, match_setup::RuleGroup group);
+// The page shows `scheme`'s rules of `group`, and the match's sudden death.
+void show_scheme_rules(rmlui::UI& ui, const game::MatchScheme& scheme, match_setup::RuleGroup group,
+                       const sim::SuddenDeathRule& sudden_death);
 // The title line shows the scheme's tabs, `shown` lit.
 void show_scheme_tabs(rmlui::UI& ui, SchemeTab shown);
 

@@ -40,8 +40,8 @@ std::uint32_t match_checksum(const MatchState& state) {
     return state.setup.bt.on ? checksum + bt_checksum(state) : checksum;
 }
 
-// Each count and delay of each alliance in turn, four bytes each, lowest
-// first.
+// Each count and delay of each alliance in turn, and under a sudden death rule
+// of B&T's what it counted, four bytes each, lowest first.
 std::uint32_t bt_checksum(const MatchState& state) {
     std::vector<std::uint8_t> bytes;
     const auto add = [&bytes](std::int32_t value) {
@@ -54,6 +54,14 @@ std::uint32_t bt_checksum(const MatchState& state) {
     for (const BtInventory& inventory : state.bt.inventories) {
         std::ranges::for_each(inventory.counts, add);
         std::ranges::for_each(inventory.delays, add);
+    }
+
+    if (state.setup.bt.sudden_death != SuddenDeathRule{}) {
+        const SuddenDeathCount& count = state.bt.sudden_death;
+        for (const std::int32_t value :
+             {count.worms, count.teams, count.turns, count.alive, count.quiet_turns, count.dry_turns}) {
+            add(value);
+        }
     }
 
     return hash_bytes(bytes);

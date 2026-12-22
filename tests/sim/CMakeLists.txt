@@ -29,6 +29,7 @@ add_executable(wh-sim-tests
     manager/manager_update_tests.cc
     manager/mission_script_tests.cc
     manager/standings_tests.cc
+    manager/sudden_death_pace_tests.cc
     manager/scales_tests.cc
     manager/turn_end_tests.cc
     manager/turn_start_tests.cc

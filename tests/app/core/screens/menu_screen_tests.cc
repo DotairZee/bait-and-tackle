@@ -16,6 +16,7 @@
 #include <pages/scheme_window.hh>
 #include <pages/sections_page.hh>
 #include <pages/settings_page.hh>
+#include <pages/sudden_death_rows.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/version_line.hh>
 #include <pages/welcome_page.hh>
@@ -4798,6 +4799,42 @@ TEST_CASE("All rules opens the scheme's rules, whose steppers step the scheme an
     rules.check_no_warnings();
 }
 
+TEST_CASE("the Sudden death tab's own rows step the match's sudden death and leave the scheme alone",
+          "[app][sudden death]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    OnRules rules;
+    UI& ui = rules.ui;
+    MenuScreen& screen = rules.screen;
+    const auto key = [&rules](Key pressed) { return rules.key(pressed); };
+    // Away from the page, a step changes nothing.
+    CHECK(screen.apply_action("sudden-death:start:up", ui) == ScreenRequest::NONE);
+    CHECK(screen.choices().sudden_death == wh::sim::SuddenDeathRule{});
+    CHECK(key(Key::RETURN) == std::vector<std::string>{"match:rules"});
+    CHECK(screen.apply_action("rules:group:sudden-death", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(MenuScreen::focused(ui) == "rule-sudden-death");
+    CHECK_FALSE(ui.box("menu", "rule-sudden-death-turns").has_value());
+
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "rule-sudden-death-start");
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"sudden-death:start:up"});
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"sudden-death:start:up"});
+    CHECK(ui.box("menu", "rule-sudden-death-turns").has_value());
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "rule-sudden-death-turns");
+    CHECK(key(Key::LEFT) == std::vector<std::string>{"sudden-death:turns:down"});
+    CHECK(MenuScreen::focus(ui, "rule-water-timing"));
+    CHECK(key(Key::RETURN) == std::vector<std::string>{"sudden-death:water:up"});
+    CHECK(screen.choices().sudden_death ==
+          wh::sim::SuddenDeathRule{.start = wh::sim::SuddenDeathStart::WORM_TURNS, .turns = 2, .water_by_round = true});
+    CHECK(screen.choices().scheme.name() == "Intermediate");
+    CHECK_FALSE(screen.choices().bt_weapons);
+    rules.check_no_warnings();
+}
+
 TEST_CASE("the scheme's rules' tabs Q and E go through their groups and the weapons", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
@@ -8178,6 +8215,64 @@ TEST_CASE("the host's Map row opens the Map window, whose arrows stay in it, and
     REQUIRE(screen.page() == MenuPage::LOBBY);
     CHECK_FALSE(window_shows());
     CHECK(MenuScreen::focused(ui) == "match-map");
+    for (const wh::testing::Logged& warning : logs.warnings()) {
+        UNSCOPED_INFO(warning.text);
+    }
+
+    CHECK(logs.warnings().empty());
+}
+
+TEST_CASE("the host's Sudden death row opens a window of its rows, whose arrows stay in it, and back puts it away",
+          "[app][sudden death]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    const CapturedLogs logs;
+    MenuScreen screen = lobby_screen(ui);
+    REQUIRE(MenuScreen::focus(ui, "match-sudden-death"));
+    CHECK(screen.apply_action("lobby:sudden-death", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(shows(ui, "lobby-sudden-death-title"));
+    CHECK(shows(ui, "lobby-map-cancel"));
+    CHECK_FALSE(shows(ui, "lobby-map-title"));
+    CHECK_FALSE(shows(ui, "lobby-chat-hint"));
+    CHECK(MenuScreen::focused(ui) == "lobby-sudden-death-start");
+    CHECK(shows(ui, "lobby-sudden-death-start-help"));
+    // Neither it nor the Map window opens over it.
+    CHECK(screen.apply_action("lobby:map", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "lobby-map-title"));
+
+    // WA's start counts no turns, and the arrows pass their row.
+    CHECK_FALSE(shows(ui, "lobby-sudden-death-turns"));
+    CHECK(pressed(ui, Key::UP) == "lobby-sudden-death-start");
+    CHECK(pressed(ui, Key::DOWN) == "lobby-water-timing");
+    CHECK(shows(ui, "lobby-water-timing-help"));
+    CHECK(pressed(ui, Key::DOWN) == "lobby-water-timing");
+    CHECK(pressed(ui, Key::UP) == "lobby-sudden-death-start");
+    for (const auto& [name, value] :
+         wh::app::sudden_death_values({.start = wh::sim::SuddenDeathStart::WORM_TURNS, .turns = 3})) {
+        REQUIRE(ui.set_value("lobby", name, value).has_value());
+    }
+
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(pressed(ui, Key::DOWN) == "lobby-sudden-death-turns");
+    CHECK(shows(ui, "lobby-sudden-death-turns-help"));
+    CHECK(pressed(ui, Key::DOWN) == "lobby-water-timing");
+    CHECK(pressed(ui, Key::UP) == "lobby-sudden-death-turns");
+    CHECK(pressed(ui, Key::UP) == "lobby-sudden-death-start");
+
+    std::ignore = screen.take_sounds();
+    CHECK(screen.apply_input(ActionChanged{.action = UIAction::BACK, .down = true}, ui));
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "lobby-sudden-death-title"));
+    CHECK(MenuScreen::focused(ui) == "match-sudden-death");
+    CHECK(screen.take_sounds() == std::vector<Sound>{Sound::CLICK});
+    CHECK(screen.page() == MenuPage::LOBBY);
     for (const wh::testing::Logged& warning : logs.warnings()) {
         UNSCOPED_INFO(warning.text);
     }

@@ -195,4 +195,6 @@ std::optional<lobby::HostedScheme> JoinedLobby::scheme() const {
 
 std::string JoinedLobby::map_name() const { return utf8_from_wire(client_.map().name); }
 
+sim::setup::BtChoice JoinedLobby::bt_choice() const { return online_rules(client_.bt_rules()); }
+
 }  // namespace wh::wormnet

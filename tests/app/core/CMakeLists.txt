@@ -49,6 +49,7 @@ add_executable(wh-app-core-tests
     pages/scheme_window_page_tests.cc
     pages/sections_page_tests.cc
     pages/settings_page_tests.cc
+    pages/sudden_death_rows_tests.cc
     pages/team_editor_page_tests.cc
     pages/team_steps_tests.cc
     pages/team_texts_tests.cc

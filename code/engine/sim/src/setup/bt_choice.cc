@@ -48,6 +48,11 @@ void apply_bt_choice(MatchSetup& setup, const BtChoice& choice) {
     }
 
     setup.bt.on = true;
+    setup.bt.sudden_death = choice.sudden_death;
+    if (!choice.weapons) {
+        return;
+    }
+
     setup.bt.rows = choice.rows.value_or(bt_starting_rows());
     setup.bt.sentry_guns_on_land = choice.sentry_guns_on_land;
     setup.bt.versions = choice.versions;

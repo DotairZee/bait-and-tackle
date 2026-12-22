@@ -5,6 +5,7 @@
 #include <manager/lines.hh>
 #include <manager/manager_sound.hh>
 #include <manager/standings.hh>
+#include <manager/sudden_death_pace.hh>
 #include <manager/turn.hh>
 #include <match/camera.hh>
 #include <match/draws.hh>
@@ -128,7 +129,7 @@ bool round_over(const Manager& manager, const MatchState& match) {
     }
 
     const Settings& settings = match.settings;
-    if (settings.no_team_draw_after_delay && manager.turn.round_time_left_ms == 0 && manager.turn.team == 0) {
+    if (settings.no_team_draw_after_delay && round_time_over(match, manager.turn) && manager.turn.team == 0) {
         return true;
     }
 

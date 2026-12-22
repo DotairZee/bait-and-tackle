@@ -5,6 +5,7 @@
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/lobby/host.hh>
 #include <wh/protocol/lobby/messages.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/lobby/lobby_refusal.hh>
 #include <wh/wormnet/lobby/lobby_round.hh>
@@ -98,8 +99,8 @@ public:
     // START waits while another is in. Nothing before the game opens or
     // outside the lobby.
     void set_bt_rules(std::vector<std::uint8_t> rules);
-    // Whether the lobby plays B&T's rules.
-    [[nodiscard]] bool bt_rules() const;
+    // B&T's rules as the round plays them: off for WA's.
+    [[nodiscard]] sim::setup::BtChoice bt_choice() const;
 
     // The host says `text`, typed in UTF-8, to every player, as the host's
     // chat box sends a line: from the nick its row shows. Nothing before the

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <manager/manager_construct.hh>
 
+#include <manager/sudden_death_pace.hh>
+
 #include <wh/math/wrapping.hh>
 
 #include <algorithm>
@@ -136,11 +138,12 @@ void construct_manager(MatchState& match, ObjectId manager, const SettingsBlock&
     match.data.teams.worm_awaiting_spawn = awaiting ? 1 : 0;
     turn.match_start_pending = 1;
     turn.turn_end_phase = 1;
-    turn.round_time_left_ms = 1000u * settings.round_seconds;
+    turn.round_time_left_ms = start_sudden_death_pace(match, 1000u * settings.round_seconds);
 
     // Without a round time, unless SettingsBlock::no_team_draw_after_delay is
     // set, one turn is left before sudden death.
-    if (turn.round_time_left_ms == 0 && settings.no_team_draw_after_delay == 0) {
+    if (turn.round_time_left_ms == 0 && settings.no_team_draw_after_delay == 0 &&
+        !sudden_death_waits_for_turns(match)) {
         turn.sudden_death_turns = 1;
     }
 

@@ -7,6 +7,7 @@
 #include <online/lobby_bots.hh>
 #include <online/lobby_game.hh>
 #include <overlays/toast.hh>
+#include <pages/sudden_death_rows.hh>
 
 #include <wh/app/hosting_options.hh>
 #include <wh/assets/game_files/builtin_schemes.hh>
@@ -140,6 +141,10 @@ public:
     // that plays the same rules can then start with the host. Nothing outside
     // the lobby.
     void switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& ui);
+    // A step of the lobby's Sudden death window. Any rule but WA's keeps the
+    // game to the same players as Bait & Tackle's weapons do. Nothing outside
+    // the lobby.
+    void step_sudden_death(const SuddenDeathStep& step, rmlui::UI& ui);
     // The lobby's map: its name in the map library, empty for a map file or
     // with no game, and the seed picked for it as it was set, until the game
     // starts.
@@ -206,6 +211,9 @@ private:
     [[nodiscard]] std::string own_address() const;
     // The game shown on the lobby page, and the values it shows.
     void show(rmlui::UI& ui);
+    // The lobby plays by `rules`: WA's where they have none of Bait & Tackle's
+    // weapons and WA's sudden death.
+    void play_by(sim::setup::BtChoice rules, rmlui::UI& ui);
 
     // The open team's name, its slot and its place on the Teams panel, while
     // it is in the lobby.

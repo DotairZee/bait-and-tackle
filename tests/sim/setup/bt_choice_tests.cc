@@ -50,3 +50,25 @@ TEST_CASE("the choice makes a match a Bait & Tackle match, or leaves a WA match 
     CHECK(versioned->bt.versions == versions);
     CHECK(named->bt.versions == BtVersions{});
 }
+
+TEST_CASE("a match that is B&T's by its sudden death alone has none of its weapons", "[setup][bt weapons]") {
+    std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> rows{};
+    rows.fill({.ammo = 9, .delay = 0, .crates = 4});
+    BtVersions versions{};
+    versions.back() = WeaponVersion::WORMS2;
+    const SuddenDeathRule rule{.start = SuddenDeathStart::WORM_TURNS, .turns = 3, .water_by_round = true};
+    const auto match = std::make_unique<MatchSetup>();
+    setup::apply_bt_choice(*match, {.on = true,
+                                    .sentry_guns_on_land = 4,
+                                    .rows = rows,
+                                    .versions = versions,
+                                    .weapons = false,
+                                    .sudden_death = rule});
+    CHECK(match->bt.on);
+    CHECK(match->bt.sudden_death == rule);
+    CHECK(match->bt.sentry_guns_on_land == 0);
+    CHECK(match->bt.versions == BtVersions{});
+    for (const BtWeaponRow& row : match->bt.rows) {
+        CHECK(row == BtWeaponRow{});
+    }
+}

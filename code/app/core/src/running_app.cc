@@ -21,6 +21,7 @@
 #include <pages/scheme_weapons_page.hh>
 #include <pages/sections_page.hh>
 #include <pages/settings_page.hh>
+#include <pages/sudden_death_rows.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/team_steps.hh>
 #include <pages/version_line.hh>
@@ -1287,12 +1288,16 @@ void RunningApp::start_match() {
     const game::PlayedRound* last = menu->rounds() && offline_ ? offline_->last() : nullptr;
     const bool next_round = last != nullptr;
     if (!next_round) {
-        offline_.emplace(game::LocalChoices{
-            .scheme = choices.scheme,
-            .teams = choices.teams,
-            .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
-            .rolling_seed = sdl::random_bits(),
-            .bt = {.on = choices.bt_weapons, .rows = choices.bt_rows, .versions = choices.bt_versions}});
+        offline_.emplace(
+            game::LocalChoices{.scheme = choices.scheme,
+                               .teams = choices.teams,
+                               .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
+                               .rolling_seed = sdl::random_bits(),
+                               .bt = {.on = choices.bt_weapons || choices.sudden_death != sim::SuddenDeathRule{},
+                                      .rows = choices.bt_rows,
+                                      .versions = choices.bt_versions,
+                                      .weapons = choices.bt_weapons,
+                                      .sudden_death = choices.sudden_death}});
     }
 
     const OfflineMatch& offline = offline_.value();
@@ -2696,6 +2701,15 @@ void RunningApp::handle_ui_requests() {
             }
 
             continue;
+        }
+
+        // On the scheme's page the same rows are Match setup's.
+        if (const auto step = sudden_death_step(action)) {
+            if (const auto* menu = std::get_if<MenuScreen>(&screen_);
+                menu != nullptr && menu->page() == menu::MenuPage::LOBBY) {
+                host_game_.step_sudden_death(*step, ui_);
+                continue;
+            }
         }
 
         if (action == START_ACTION) {

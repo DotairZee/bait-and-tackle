@@ -7324,7 +7324,7 @@ namespace {
 // On the 1280 by 720 window, the lobby's Map row, and the Map window's New
 // random map and Map editor.
 constexpr float LOBBY_MAP_ROW_X = 1072.0F;
-constexpr float LOBBY_MAP_ROW_Y = 458.0F;
+constexpr float LOBBY_MAP_ROW_Y = 491.0F;
 constexpr float MAP_WINDOW_ROW_X = 640.0F;
 constexpr float NEW_RANDOM_MAP_Y = 311.0F;
 constexpr float MAP_EDITOR_Y = 395.0F;

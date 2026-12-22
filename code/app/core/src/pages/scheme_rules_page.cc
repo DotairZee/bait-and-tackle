@@ -2,6 +2,7 @@
 #include <pages/scheme_rules_page.hh>
 
 #include <pages/sections_page.hh>
+#include <pages/sudden_death_rows.hh>
 
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/match_setup/quick_options.hh>
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -178,7 +180,7 @@ constexpr std::array<RuleName, match_setup::SCHEME_RULES.size()> RULE_NAMES{{
      .action = "water-rise",
      .value = "water_rise",
      .title = "Water rise",
-     .help = "How far the water rises each turn in sudden death."},
+     .help = "How far the water rises each time in sudden death."},
     {.rule = SchemeRule::AUTOMATIC_REPLAYS,
      .action = "automatic-replays",
      .value = "automatic_replays",
@@ -277,7 +279,7 @@ std::string rule_text(SchemeRule rule, std::int32_t shown) {
     case SchemeRule::AUTOMATIC_REPLAYS:
         return std::string(OFF_ON.at(picture));
     case SchemeRule::WATER_RISE:
-        return shown == 0 ? std::string("None") : std::format("{} px a turn", WATER_RISE_STEP * shown * shown);
+        return shown == 0 ? std::string("None") : std::format("{} px", WATER_RISE_STEP * shown * shown);
     case SchemeRule::HEALTH_CRATE_ENERGY:
         return std::format("{} energy", shown);
     case SchemeRule::WORM_ENERGY:
@@ -288,7 +290,8 @@ std::string rule_text(SchemeRule rule, std::int32_t shown) {
     return std::to_string(shown);
 }
 
-rmlui::PageValues scheme_rules_values(const game::MatchScheme& scheme, RuleGroup group) {
+rmlui::PageValues scheme_rules_values(const game::MatchScheme& scheme, RuleGroup group,
+                                      const sim::SuddenDeathRule& sudden_death) {
     rmlui::PageValues values{
         {"group", std::string(group_of(group).key)},
         {"scheme_name", scheme.name()},
@@ -305,7 +308,11 @@ rmlui::PageValues scheme_rules_values(const game::MatchScheme& scheme, RuleGroup
         values.emplace(std::format("{}_shown", name.value), match_setup::scheme_rule_shown(scheme.bytes(), name.rule));
     }
 
+    std::ranges::move(
+        sudden_death_cards(sudden_death, std::format("{} OPTIONS", group_of(RuleGroup::SUDDEN_DEATH).title)),
+        std::back_inserter(cards));
     values.emplace("cards", std::move(cards));
+    values.merge(sudden_death_values(sudden_death));
     return values;
 }
 
@@ -329,8 +336,9 @@ std::expected<void, std::string> add_scheme_rules_model(rmlui::UI& ui) {
     return ui.add_model(SCHEME_RULES_MODEL, values);
 }
 
-void show_scheme_rules(rmlui::UI& ui, const game::MatchScheme& scheme, RuleGroup group) {
-    for (const auto& [name, value] : scheme_rules_values(scheme, group)) {
+void show_scheme_rules(rmlui::UI& ui, const game::MatchScheme& scheme, RuleGroup group,
+                       const sim::SuddenDeathRule& sudden_death) {
+    for (const auto& [name, value] : scheme_rules_values(scheme, group, sudden_death)) {
         if (const auto set = ui.set_value(SCHEME_RULES_MODEL, name, value); !set) {
             spdlog::error("the scheme's rules can't show {}: {}", name, set.error());
         }

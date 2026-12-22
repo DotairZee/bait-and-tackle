@@ -12,6 +12,7 @@
 #include <wh/protocol/lan/discovery.hh>
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/wormnet/irc.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -368,6 +369,7 @@ void JoinedGame::show(rmlui::UI& ui) {
         open_team_.reset();
     }
 
+    const sim::setup::BtChoice bt = lobby_->bt_choice();
     const LobbyShown shown{
         .name = game_.name,
         .room = game_.channel.empty() ? std::nullopt : std::optional<std::string_view>(game_.channel),
@@ -380,7 +382,8 @@ void JoinedGame::show(rmlui::UI& ui) {
         .chat = chat,
         .scheme = lobby_->scheme(),
         .map = map,
-        .bt_weapons = lobby_->bt_rules(),
+        .bt_weapons = bt.on && bt.weapons,
+        .sudden_death = bt.sudden_death,
         .side = LobbyJoin{.step = lobby_->step(),
                           .end = lobby_->end(),
                           .nick = nick_,

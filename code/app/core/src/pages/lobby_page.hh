@@ -2,6 +2,7 @@
 #pragma once
 
 #include <match/bot_teams.hh>
+#include <pages/lobby_window.hh>
 #include <pages/team_steps.hh>
 
 #include <wh/match_setup/quick_options.hh>
@@ -9,6 +10,7 @@
 #include <wh/protocol/lobby/host.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
 #include <wh/wormnet/lobby/lobby_start.hh>
@@ -60,7 +62,16 @@ inline constexpr std::string_view REMOVE_PLAYER_ACTION = "lobby:remove-player";
 // What the host's Map row asks for, in the lobby: the Map window, which
 // opens lit on its first row, New random map.
 inline constexpr std::string_view MAP_WINDOW_ACTION = "lobby:map";
-inline constexpr std::string_view MAP_WINDOW_FIRST_ID = "lobby-new-map";
+// And its Sudden death row, for the window of its rows (sudden_death_rows.hh).
+inline constexpr std::string_view SUDDEN_DEATH_WINDOW_ACTION = "lobby:sudden-death";
+
+struct LobbyWindowIds {
+    // The row that opens the window, and the control it opens lit on.
+    std::string_view row;
+    std::string_view first;
+};
+
+[[nodiscard]] LobbyWindowIds lobby_window_ids(LobbyWindow window);
 
 // The host's B&T weapons row turned on or off.
 inline constexpr std::string_view LOBBY_BT_WEAPONS_ACTION = "lobby:bt-weapons";
@@ -180,6 +191,8 @@ struct LobbyShown {
     std::string_view map;
     // Whether the match has Bait & Tackle's weapons.
     bool bt_weapons = false;
+    // What starts its sudden death.
+    sim::SuddenDeathRule sudden_death{};
     // The player's side of the game: the host's, or the join's.
     std::variant<LobbyHosting, LobbyJoin> side;
     // Between the rounds of a match, which the page shows in place of the
@@ -275,7 +288,8 @@ void light_place_left(rmlui::UI& ui, std::size_t place, std::size_t rows);
 // Say's `typed` line and `say_length`, the most it takes. The Match panel's:
 // the scheme's as Match setup's
 // (scheme_values), `bt_weapons`, "On" or "Off", `bt_action`, what a press of
-// that row asks for, the host's alone, `map_name`, and `match_left`, where
+// that row asks for, the host's alone, `sudden_death` with what its window's
+// rows show (sudden_death_values) and `sudden_death_action`, `map_name`, and `match_left`, where
 // Left goes from its rows.
 // Under the players: the player's ready switch, `ready_on` while its row is
 // ready, `ready_takes` while a press turns it over, `ready_flash` while the
@@ -312,9 +326,9 @@ void show_lobby(rmlui::UI& ui, const LobbyShown& shown, rmlui::PageValues& value
 // goes (`leave_asked`).
 void show_leave_question(rmlui::UI& ui, bool shown);
 
-// The host's Map window, over the lobby's panels, shows or goes
-// (`map_window`).
-void show_map_window(rmlui::UI& ui, bool shown);
+// The host's window over the lobby's panels shows (`map_window` or
+// `sudden_death_window`), or with none goes.
+void show_lobby_window(rmlui::UI& ui, std::optional<LobbyWindow> window);
 
 // The window that asks the host whether to send away the player `nick`
 // shows, or with none goes (`remove_asked`, `remove_title`).

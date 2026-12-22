@@ -4,6 +4,7 @@
 #include <wh/network/tcp_stream.hh>
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/lobby/host.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/wormnet/lobby/lobby_round.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
 
@@ -160,8 +161,8 @@ public:
     // none until the host named one.
     [[nodiscard]] std::string map_name() const;
 
-    // Whether the host's match plays B&T's rules.
-    [[nodiscard]] bool bt_rules() const { return !client_.bt_rules().empty(); }
+    // B&T's rules as the host's match plays them: off for WA's.
+    [[nodiscard]] sim::setup::BtChoice bt_choice() const;
 
 private:
     // The round once the host started it and the player is in, its link on

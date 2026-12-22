@@ -7,6 +7,7 @@
 #include <pages/host_game_page.hh>
 #include <pages/lobby_page.hh>
 #include <pages/match_setup_page.hh>
+#include <pages/sudden_death_rows.hh>
 #include <screens/menu_screen.hh>
 
 #include <wh/assets/game_files/team.hh>
@@ -22,6 +23,7 @@
 #include <wh/protocol/wormnet/host_address.hh>
 #include <wh/sdl/random.hh>
 #include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -384,12 +386,31 @@ void HostGame::switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& 
         return;
     }
 
-    // Off is WA's rules, which are no bytes.
-    const bool on = !lobby_->bt_rules();
-    sim::setup::BtChoice rules = choice;
-    rules.on = true;
-    lobby_->set_bt_rules(on ? match_setup::bt_rules_bytes(rules) : std::vector<std::uint8_t>{});
+    const sim::setup::BtChoice now = lobby_->bt_choice();
+    const bool on = !(now.on && now.weapons);
+    sim::setup::BtChoice rules = on ? choice : sim::setup::BtChoice{};
+    rules.weapons = on;
+    rules.sudden_death = now.sudden_death;
     spdlog::info("the game {} plays {} Bait & Tackle's weapons", name_, on ? "with" : "without");
+    play_by(rules, ui);
+}
+
+void HostGame::step_sudden_death(const SuddenDeathStep& step, rmlui::UI& ui) {
+    if (!teams_change(lobby_.get())) {
+        return;
+    }
+
+    sim::setup::BtChoice rules = lobby_->bt_choice();
+    rules.weapons = rules.on && rules.weapons;
+    rules.sudden_death = stepped(rules.sudden_death, step);
+    spdlog::info("the game {} starts sudden death by: {}", name_, sudden_death_text(rules.sudden_death));
+    play_by(rules, ui);
+}
+
+void HostGame::play_by(sim::setup::BtChoice rules, rmlui::UI& ui) {
+    // WA's rules are no bytes.
+    rules.on = rules.weapons || rules.sudden_death != sim::SuddenDeathRule{};
+    lobby_->set_bt_rules(rules.on ? match_setup::bt_rules_bytes(rules) : std::vector<std::uint8_t>{});
     show(ui);
 }
 
@@ -622,6 +643,7 @@ void HostGame::show(rmlui::UI& ui) {
                              .next_round_shows = lobby_->next_round_shows()};
     }
 
+    const sim::setup::BtChoice bt = lobby_->bt_choice();
     const LobbyShown shown{.name = name_,
                            .room = room_of(place_),
                            .host = game.nick(),
@@ -632,7 +654,8 @@ void HostGame::show(rmlui::UI& ui) {
                            .chat = chat,
                            .scheme = lobby_->scheme(),
                            .map = map,
-                           .bt_weapons = lobby_->bt_rules(),
+                           .bt_weapons = bt.on && bt.weapons,
+                           .sudden_death = bt.sudden_death,
                            .side = LobbyHosting{.status = game.status(),
                                                 .error = game.error(),
                                                 .server_message = game.server_message(),
