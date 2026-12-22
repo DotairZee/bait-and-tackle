@@ -145,7 +145,6 @@
 #include <format>
 #include <functional>
 #include <iterator>
-#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1396,20 +1395,19 @@ int main(int argc, char** argv) {
         const wh::sim::MatchState& state = machines.front()->match.state();
         const std::vector<std::int32_t> alive = wh::bot::alive_worms(state);
         const std::vector<std::int32_t> health = healths(state);
-        std::size_t winner = 0;
+        const auto standing = [&](std::size_t team) { return std::pair(alive[team], health[team]); };
+        std::size_t best = 0;
+        for (std::size_t team = 1; team < alive.size(); ++team) {
+            best = standing(team) > standing(best) ? team : best;
+        }
+
+        std::size_t level = 0;
         for (std::size_t team = 0; team < alive.size(); ++team) {
-            const bool ahead = winner == 0 || alive[team] > alive[winner - 1] ||
-                               (alive[team] == alive[winner - 1] && health[team] > health[winner - 1]);
-            const bool tied = winner != 0 && alive[team] == alive[winner - 1] && health[team] == health[winner - 1];
-            winner = tied ? std::numeric_limits<std::size_t>::max() : ahead ? team + 1 : winner;
-            if (tied) {
-                break;
-            }
+            level += standing(team) == standing(best) ? 1U : 0U;
         }
 
         std::println("result: worms {}, health {}; {}", joined(alive), joined(health),
-                     winner == std::numeric_limits<std::size_t>::max() ? std::string("a draw")
-                                                                       : std::format("team {} wins", winner));
+                     level > 1 ? std::string("a draw") : std::format("team {} wins", best + 1));
     }
 
     if (asked.any()) {
