@@ -6697,7 +6697,7 @@ TEST_CASE("with B&T weapons in every new game, a game hosted has them from the s
         hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
         REQUIRE(hosting.page() == MenuPage::LOBBY);
         REQUIRE(hosting.run([&] { return logged(hosting.logs, "the game Ola's game is open in #AnythingGoes") == 1; }));
-        CHECK(logged(hosting.logs, "the game Ola's game plays with Bait & Tackle's weapons") == (on ? 1 : 0));
+        CHECK(logged(hosting.logs, "the game Ola's game plays with Bait & Tackle's weapons") == (on ? 1U : 0U));
         CHECK(AppAccess::menu_choices(hosting.app).bt_weapons == on);
     }
 }
