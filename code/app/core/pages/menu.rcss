@@ -2083,6 +2083,31 @@ body {
     }
 }
 
+/* What the bot's rules are, under their stepper: a narrow window's footer
+   has no room for it. */
+.rules-note {
+    display: none;
+    padding: 0 10dp 6dp 10dp;
+}
+
+@media (max-width: 900dp) {
+    .rules-note {
+        display: block;
+    }
+
+    #bot-rules-help {
+        display: none;
+    }
+}
+
+/* On a short window the stepper takes the place of the note on recordings,
+   which the help on who plays a team tells too. */
+@media (max-height: 700dp) {
+    #setup-bot-note {
+        display: none;
+    }
+}
+
 /* A team open with its controls can run out of a window up to 800dp tall:
    there, while one is open, the rows keep what room is left above the
    footer, in a list that scrolls only when they don't fit. The room is the

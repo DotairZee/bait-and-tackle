@@ -5,6 +5,7 @@ add_executable(wh-app-game-tests
     maps/map_edit_tests.cc
     maps/match_map_tests.cc
     maps/saved_maps_tests.cc
+    match/bot_rules_tests.cc
     match/chat_host_tests.cc
     match/engine_timing_tests.cc
     match/frame_clock_tests.cc

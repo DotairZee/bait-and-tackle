@@ -332,3 +332,22 @@ TEST_CASE("on the bot's turn the match reads its keys with WA's bindings, and th
     REQUIRE(theirs);
     CHECK(bindings() == players);
 }
+
+TEST_CASE("every team the bot plays keeps to the rules Match setup chose, and to none by default", "[bot-opponent]") {
+    MatchTeams teams = two_teams();
+    teams.step_player(1, TO_BOT);
+    constexpr std::array RULES{
+        std::pair{wh::game::BotRules::NONE, wh::bot::SchemeRules::NONE},
+        std::pair{wh::game::BotRules::SHOPPER, wh::bot::SchemeRules::SHOPPER},
+        std::pair{wh::game::BotRules::ROPER, wh::bot::SchemeRules::ROPER},
+        std::pair{wh::game::BotRules::FORT, wh::bot::SchemeRules::FORT},
+        std::pair{wh::game::BotRules::BNG, wh::bot::SchemeRules::BNG},
+    };
+    for (const auto& [chosen, played] : RULES) {
+        CHECK(teams.bot_rules() == chosen);
+        const std::optional<wh::bot::PlayerOptions> options = wh::app::bot_options(wh::app::bot_teams(teams));
+        REQUIRE(options.has_value());
+        CHECK(options.value_or(wh::bot::PlayerOptions{}).rules == played);
+        teams.step_bot_rules(wh::match_setup::StepWay::UP);
+    }
+}

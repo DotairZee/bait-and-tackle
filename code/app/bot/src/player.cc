@@ -151,7 +151,8 @@ void Player::start_thinking(const Moment& now, const Turn& turn) {
                                        .grudge = grudges_.at(turn.team - 1)},
                              .rope = options_.rope,
                              .misses = options_.misses,
-                             .paced = options_.paced};
+                             .paced = options_.paced,
+                             .rules = rules_of(options_.rules)};
     const std::size_t workers =
         options_.workers != 0
             ? options_.workers

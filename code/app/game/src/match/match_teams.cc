@@ -165,6 +165,12 @@ void MatchTeams::step_bot_personality(std::size_t team, match_setup::StepWay way
     }
 }
 
+void MatchTeams::step_bot_rules(match_setup::StepWay way) {
+    bot_rules_ = static_cast<BotRules>(stepped(static_cast<std::int8_t>(bot_rules_), way,
+                                               static_cast<std::int8_t>(BotRules::NONE),
+                                               static_cast<std::int8_t>(BotRules::BNG), true));
+}
+
 std::int8_t MatchTeams::cpu_level(std::size_t team) const {
     if (saved_computer(team)) {
         return static_cast<std::int8_t>(teams_[team].team.cpu_level);

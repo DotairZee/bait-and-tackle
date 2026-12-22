@@ -2,6 +2,7 @@
 #pragma once
 
 #include <wh/assets/game_files/team.hh>
+#include <wh/game/match/bot_rules.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/quick_options.hh>
 
@@ -125,6 +126,13 @@ public:
     [[nodiscard]] BotPersonality bot_personality(std::size_t team) const;
     // Round at either end.
     void step_bot_personality(std::size_t team, match_setup::StepWay way);
+
+    // The community scheme's rules every team the bot plays keeps to: none
+    // until the player chooses some.
+    [[nodiscard]] BotRules bot_rules() const { return bot_rules_; }
+
+    // Round at either end.
+    void step_bot_rules(match_setup::StepWay way);
     // The level WA's computer plays the team on: a saved computer team's
     // own, or the one the player chose; 3 for a team the player plays.
     [[nodiscard]] std::int8_t cpu_level(std::size_t team) const;
@@ -153,6 +161,7 @@ private:
     // One for each of teams_, in its order: the computer the player gave the
     // team and its levels, if they gave it one.
     std::vector<std::optional<Computer>> computers_;
+    BotRules bot_rules_ = BotRules::NONE;
 };
 
 // The teams saved in a game folder, and whether one of them can be saved

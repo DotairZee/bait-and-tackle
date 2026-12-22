@@ -6,6 +6,7 @@ add_library(wh-app-game STATIC
     include/wh/game/maps/map_edit.hh
     include/wh/game/maps/match_map.hh
     include/wh/game/maps/saved_maps.hh
+    include/wh/game/match/bot_rules.hh
     include/wh/game/match/frame_clock.hh
     include/wh/game/match/game_input.hh
     include/wh/game/match/loading_scene.hh
@@ -61,6 +62,7 @@ add_library(wh-app-game STATIC
     src/maps/map_picture.hh
     src/maps/match_map.cc
     src/maps/saved_maps.cc
+    src/match/bot_rules.cc
     src/match/chat_host.cc
     src/match/chat_host.hh
     src/match/engine_timing.cc

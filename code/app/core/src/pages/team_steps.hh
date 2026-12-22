@@ -21,6 +21,7 @@ enum class TeamChange : std::uint8_t {
     DIFFICULTY,  // how lethal the bot plays the open team
     PERSONALITY,  // what the bot's worms of the open team care about most
     REMOVE,  // the open team taken out
+    RULES,  // the rules every team the bot plays keeps to, whichever is open
 };
 
 struct TeamStep {
@@ -38,7 +39,8 @@ struct TeamStep {
 
 // The step a Teams control's action asks for: "team:" and a team's number
 // and ":open"; "team:" and "colour", "worms", "handicap", "player",
-// "difficulty" or "personality", then ":up" or ":down"; or "team:remove".
+// "difficulty", "personality" or "rules", then ":up" or ":down"; or
+// "team:remove".
 // None for any other action.
 [[nodiscard]] std::optional<TeamStep> team_step(std::string_view action);
 

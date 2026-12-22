@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/assets/game_files/team.hh>
+#include <wh/game/match/bot_rules.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/quick_options.hh>
@@ -23,6 +24,7 @@
 using wh::assets::Team;
 using wh::game::BotLevel;
 using wh::game::BotPersonality;
+using wh::game::BotRules;
 using wh::game::ComputerPlayer;
 using wh::game::MatchTeams;
 using wh::game::read_saved_teams;
@@ -375,4 +377,17 @@ TEST_CASE("the bot plays a team Balanced, and its personality goes round either 
     CHECK(teams.bot_personality(0) == BotPersonality::KNOCK_OFF_ARTIST);
     teams.step_bot_personality(0, StepWay::UP);
     CHECK(teams.bot_personality(0) == BotPersonality::BALANCED);
+}
+
+TEST_CASE("the bot's teams keep to no scheme's rules until the player steps to some, which go round either way",
+          "[match-teams]") {
+    MatchTeams teams;
+    CHECK(teams.bot_rules() == BotRules::NONE);
+    for (const BotRules next : {BotRules::SHOPPER, BotRules::ROPER, BotRules::FORT, BotRules::BNG, BotRules::NONE}) {
+        teams.step_bot_rules(StepWay::UP);
+        CHECK(teams.bot_rules() == next);
+    }
+
+    teams.step_bot_rules(StepWay::DOWN);
+    CHECK(teams.bot_rules() == BotRules::BNG);
 }

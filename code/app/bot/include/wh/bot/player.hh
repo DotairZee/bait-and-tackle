@@ -96,6 +96,9 @@ struct PlayerOptions {
     // Whether the hands miss as each team's difficulty has them
     // (ThinkOptions::misses).
     bool misses = true;
+    // The community scheme whose rules every team keeps to
+    // (ThinkOptions::rules).
+    SchemeRules rules = SchemeRules::NONE;
 };
 
 class Player {

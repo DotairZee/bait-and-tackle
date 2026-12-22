@@ -6,8 +6,11 @@
 
 #include <wh/assets/game_files/team.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/game/schemes/match_scheme.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/rmlui/page_values.hh>
+
+#include <support/league_schemes.hh>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -27,6 +30,7 @@ using wh::app::SchemeStep;
 using wh::app::setup_window_chosen;
 using wh::app::setup_window_sections;
 using wh::app::SetupWindow;
+using wh::game::MatchScheme;
 using wh::match_setup::QuickOption;
 using wh::match_setup::StepWay;
 using wh::rmlui::PageField;
@@ -386,4 +390,21 @@ TEST_CASE("Match setup's title, banner and big button say how an offline match s
     CHECK(ended.at("start_long") == PageValue{true});
     CHECK(ended.at("start_hint") == PageValue{std::string()});
     CHECK(ended.at("lock_line") == PageValue{std::string("Teams, scheme and map open again for the next match.")});
+}
+
+TEST_CASE("the bot's rules show by name, and the footer says of each set that it is played partly", "[app]") {
+    wh::game::MatchTeams teams = two_teams();
+    for (const std::string_view name : {"None", "Shopper", "Roper", "Fort", "BnG"}) {
+        CAPTURE(name);
+        const PageValues values = wh::app::match_teams_values(teams, std::nullopt);
+        CHECK(values.at("bot_rules") == PageValue{std::string(name)});
+        CHECK(std::get<std::string>(values.at("rules_help")).contains("partly"));
+        teams.step_bot_rules(StepWay::UP);
+    }
+}
+
+TEST_CASE("the scheme's settings are said to be like a Roper's only when they are", "[app]") {
+    CHECK(wh::app::rules_guess_values(MatchScheme()).at("rules_guess") == PageValue{std::string()});
+    CHECK(wh::app::rules_guess_values(MatchScheme(MatchScheme::CUSTOM, false, wh::testing::roper_scheme().bytes))
+              .at("rules_guess") == PageValue{std::string("Looks like Roper")});
 }

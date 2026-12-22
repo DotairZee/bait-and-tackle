@@ -36,10 +36,14 @@ saved already). DELETE, while the scheme is one of the player's files
 (`scheme_window` "delete", `delete_name`), with CANCEL and DELETE. The
 window darkens the windows under it, and B or Esc close it.
 The Teams window has a row for each team in the match, then Add a team
-while there is room, or under the list a note that the match is full. A
+while there is room, or under the list a note that the match is full, unless the bot's note is there. A
 press on a team's row shows its colour, worms and handicap under the
 list, on steppers, with a button that takes it out; a press on it again
-puts them away. Q and E, or the triggers, go between the three windows,
+puts them away. With none open, while the app's bot plays a team, a stepper
+there chooses the community scheme's rules all its teams keep to
+(`bot_rules`), none until the player steps it, and says which scheme the
+match's settings are like, when they are plainly one's (`rules_guess`). What
+the rules are is in the footer, and on a narrow window under the stepper. Q and E, or the triggers, go between the three windows,
 going round, as does a click on a window's name on the title line, where the
 lit window's name is lit (pages/match_setup_page.cc). A wide window shows
 all three; a narrower one the Scheme and Teams windows, with the Map window
@@ -201,8 +205,19 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="team-arrow">›</div>
 </div>
 </div>
-<div class="note team-full" data-if="!can_add &amp;&amp; !between">The match is full.</div>
+<div class="note team-full" data-if="!can_add &amp;&amp; !between &amp;&amp; !bot_note">The match is full.</div>
 <div id="setup-bot-note" class="note team-full" data-if="bot_note &amp;&amp; !between">The B&amp;T bot's teams are recorded as players' teams, so WA plays the recording too. Its name marks the bot's teams.</div>
+<div class="well bot-rules-well" data-if="bot_note &amp;&amp; !between &amp;&amp; !team_open">
+<div class="setting" focus-lights="">
+<div class="setting-text"><div>Bot rules</div><div id="rules-guess" class="note" data-if="rules_guess != ''">{{ rules_guess }}</div></div>
+<div id="bot-rules" class="face stepper" focus-shows="match.about=bot-rules" action="team:rules:up" step-left="team:rules:down" step-right="team:rules:up">
+<div class="step-arrow" action="team:rules:down">‹</div>
+<div class="step-value">{{ bot_rules }}</div>
+<div class="step-arrow" action="team:rules:up">›</div>
+</div>
+</div>
+<div class="note rules-note">{{ rules_help }}</div>
+</div>
 <div class="well team-controls" data-if="team_open">
 <div class="setting" focus-lights="">
 <div class="setting-text">Colour</div>
@@ -309,6 +324,7 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="help" data-if="about == 'team-difficulty' &amp;&amp; !open_wa">How deadly the B&amp;T bot's worms are each turn. Easy: they go for damage, and miss often. Medium: they miss now and then. Hard: they go for the kill, and miss only hard shots. Expert: they never miss.</div>
 <div class="help" data-if="about == 'team-personality'">What the bot's worms care about most. Reckless: damage, whatever it costs them. Tactical: their own health, cover and crates. Vengeful: whoever hurt them last. Knock-off artist: worms in the water.</div>
 <div class="help" data-if="about == 'team-difficulty' &amp;&amp; open_wa">WA's computer's level, from 1 to 5, as Worms Armageddon's team editor sets it.</div>
+<div id="bot-rules-help" class="help" data-if="about == 'bot-rules'">{{ rules_help }}</div>
 <div class="help" data-if="about == 'team-remove'">The team leaves the match and stays in your saved teams.</div>
 <div id="start-match-help" class="help" data-if="about == 'start-match'">{{ start_help }}</div>
 <div id="end-match-help" class="help" data-if="about == 'end-match'">The match ends here, every team's wins cleared, and Match setup opens for the next match.</div>

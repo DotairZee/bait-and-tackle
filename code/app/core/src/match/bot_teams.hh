@@ -2,6 +2,7 @@
 #pragma once
 
 #include <wh/bot/player.hh>
+#include <wh/game/match/bot_rules.hh>
 #include <wh/game/match/match_teams.hh>
 
 #include <array>
@@ -13,6 +14,8 @@ namespace wh::app {
 struct BotTeam {
     game::BotLevel level = game::BotLevel::MEDIUM;
     game::BotPersonality personality = game::BotPersonality::BALANCED;
+    // The community scheme's rules it keeps to: the same for all of them.
+    game::BotRules rules = game::BotRules::NONE;
 
     bool operator==(const BotTeam&) const = default;
 };

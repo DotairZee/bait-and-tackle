@@ -9,6 +9,7 @@
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rules.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
@@ -146,6 +147,16 @@ TEST_CASE("the player plays each team at its difficulty, Medium unless told", "[
     const Thought easy = first_thought(options);
     // Easy thinks for a share of the frames.
     CHECK(easy.frames < medium.frames);
+}
+
+TEST_CASE("the player keeps to the scheme's rules it is given, and to none unless told", "[player]") {
+    const testing::BotMatch match;
+    PlayerOptions options = options_for(match.turn.team);
+    CHECK(options.rules == SchemeRules::NONE);
+    CHECK(is_attack(first_thought(options).weapon));
+    // No crate lies on the map: a Shopper's worm may not attack.
+    options.rules = SchemeRules::SHOPPER;
+    CHECK_FALSE(is_attack(first_thought(options).weapon));
 }
 
 TEST_CASE("the player plays only the teams it is given", "[player]") {

@@ -5,6 +5,7 @@
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rules.hh>
 #include <wh/controls/actions/action_reader.hh>
 #include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
@@ -13,6 +14,7 @@
 #include <wh/controls/events/input_event.hh>
 #include <wh/controls/events/key.hh>
 #include <wh/controls/profile/default_bindings.hh>
+#include <wh/game/match/bot_rules.hh>
 #include <wh/game/match/match.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/sim/state/match_state.hh>
@@ -184,13 +186,31 @@ bot::Personality personality_of(game::BotPersonality personality) {
     return bot::Personality::BALANCED;
 }
 
+bot::SchemeRules rules_of(game::BotRules rules) {
+    switch (rules) {
+    case game::BotRules::SHOPPER:
+        return bot::SchemeRules::SHOPPER;
+    case game::BotRules::ROPER:
+        return bot::SchemeRules::ROPER;
+    case game::BotRules::FORT:
+        return bot::SchemeRules::FORT;
+    case game::BotRules::BNG:
+        return bot::SchemeRules::BNG;
+    case game::BotRules::NONE:
+        break;
+    }
+
+    return bot::SchemeRules::NONE;
+}
+
 }  // namespace
 
 BotTeams bot_teams(const game::MatchTeams& teams) {
     BotTeams bots;
     for (std::size_t team = 0; team < teams.teams().size() && team < bots.size(); ++team) {
         if (teams.played_by_bot(team)) {
-            bots.at(team) = BotTeam{.level = teams.bot_level(team), .personality = teams.bot_personality(team)};
+            bots.at(team) = BotTeam{
+                .level = teams.bot_level(team), .personality = teams.bot_personality(team), .rules = teams.bot_rules()};
         }
     }
 
@@ -223,6 +243,7 @@ std::optional<bot::PlayerOptions> bot_options(const BotTeams& teams) {
             options.teams.at(team) = true;
             options.difficulties.at(team) = difficulty_of(bot->level);
             options.personalities.at(team) = personality_of(bot->personality);
+            options.rules = rules_of(bot->rules);
             any = true;
         }
     }

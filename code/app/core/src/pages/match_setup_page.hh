@@ -36,7 +36,9 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // ("3 worms · no handicap"), its `colour` class ("team-0" for red),
 // its `action` ("team:0:open"), whether it is `open`, and where Down from it
 // goes, `down`; `team_note` ("2 of 6"), `no_teams`, `bot_note` while the
-// app's bot plays a team, `can_add` while the
+// app's bot plays a team, `bot_rules` ("None", "Shopper", "Roper", "Fort" or
+// "BnG"), the community scheme's rules its teams keep to, with `rules_help`
+// what the footer says of them, `can_add` while the
 // match has room, and where Down from Add a team goes, `add_down`. Down
 // from the list's last control goes to the open team's Colour ("#team-colour"),
 // and from every other "auto". Then the open team's: `team_open`,
@@ -58,6 +60,12 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // and `team_note` the wins the match needs ("First to 2 wins").
 [[nodiscard]] rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optional<std::size_t> open,
                                                    const MatchRounds* rounds = nullptr);
+
+// What the page says of the bot's rules for `scheme`: `rules_guess`, the
+// community scheme its settings are like ("Looks like Roper"), empty for all
+// but those no other scheme shares (game::bot_rules_like). It only says so:
+// the player chooses the rules.
+[[nodiscard]] rmlui::PageValues rules_guess_values(const game::MatchScheme& scheme);
 
 // The page's values between the rounds of an offline match of `teams`, as
 // the lobby's between an online match's rounds: `between`, `match_over`,

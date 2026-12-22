@@ -329,6 +329,11 @@ std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<st
         return std::string(OPEN_TEAM_ID);
     }
 
+    if (step.change == TeamChange::RULES) {
+        teams.step_bot_rules(step.way);
+        return std::nullopt;
+    }
+
     if (!open || *open >= count) {
         return std::nullopt;
     }
@@ -358,6 +363,7 @@ std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<st
         teams.step_bot_personality(*open, step.way);
         return std::nullopt;
     case TeamChange::REMOVE:
+    case TeamChange::RULES:
     case TeamChange::OPEN:
         break;
     }

@@ -37,6 +37,7 @@ add_library(wh-test-support OBJECT
     include/support/installed_schemes.hh
     include/support/ltri_encoder.hh
     include/support/level_archive_builder.hh
+    include/support/league_schemes.hh
     include/support/lobby.hh
     include/support/match_checks.hh
     include/support/match_parting.hh

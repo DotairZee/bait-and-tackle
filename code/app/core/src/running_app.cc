@@ -312,6 +312,9 @@ std::optional<std::string> change_team(HostGame& game, const TeamStep& step, rml
     case TeamChange::PERSONALITY:
         game.step_personality(by, ui);
         break;
+    case TeamChange::RULES:
+        // The lobby has no such row.
+        break;
     case TeamChange::REMOVE:
         return game.take_out_team(ui);
     }
@@ -335,6 +338,7 @@ std::optional<std::string> change_team(JoinedGame& game, const TeamStep& step, r
     case TeamChange::PLAYER:
     case TeamChange::DIFFICULTY:
     case TeamChange::PERSONALITY:
+    case TeamChange::RULES:
         break;
     }
 

@@ -36,6 +36,7 @@
 #include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/map_edit.hh>
 #include <wh/game/maps/match_map.hh>
+#include <wh/game/match/bot_rules.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/replays/replay_facts.hh>
 #include <wh/game/replays/replay_list.hh>
@@ -3417,6 +3418,61 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(screen.choices().teams.teams().empty());
     CHECK(MenuScreen::focused(ui) == "add-team");
     CHECK(screen.apply_action("saved:9", ui) == ScreenRequest::NONE);
+}
+
+TEST_CASE("Match setup's Bot rules show while the bot plays a team and none is open, and step for them all", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    MenuScreen screen = must(menu_screen(ui, must(base_folder())));
+    CHECK(screen.apply_action("game:play", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("match:add-team", ui) == ScreenRequest::LIST_SAVED_TEAMS);
+    list_teams(screen, saved_teams(2), ui);
+    CHECK(screen.apply_action("saved:0", ui) == ScreenRequest::NONE);
+    const auto update = [&ui] { ui.update({.width = WIDE, .height = TALL}); };
+    const auto key = [&](Key pressed) {
+        CHECK(ui.apply(KeyChanged{.key = pressed, .down = true}));
+        std::vector<std::string> actions = ui.take_actions();
+        for (const std::string& action : actions) {
+            std::ignore = screen.apply_action(action, ui);
+        }
+
+        update();
+        return actions;
+    };
+    update();
+    // The player's own team has no rules to choose.
+    REQUIRE(MenuScreen::focus(ui, "add-team"));
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "start-match");
+
+    CHECK(screen.apply_action("team:0:open", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("team:player:up", ui) == ScreenRequest::NONE);
+    update();
+    // An open team's controls take the row's place.
+    REQUIRE(MenuScreen::focus(ui, "start-match"));
+    CHECK(key(Key::UP).empty());
+    CHECK(MenuScreen::focused(ui) == "team-remove");
+    CHECK(screen.apply_action("team:0:open", ui) == ScreenRequest::NONE);
+    update();
+    CHECK(screen.choices().teams.bot_rules() == wh::game::BotRules::NONE);
+
+    // Down from Add a team, and on to START THE GAME.
+    REQUIRE(MenuScreen::focus(ui, "add-team"));
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "bot-rules");
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:rules:up"});
+    CHECK(screen.choices().teams.bot_rules() == wh::game::BotRules::SHOPPER);
+    CHECK(key(Key::LEFT) == std::vector<std::string>{"team:rules:down"});
+    CHECK(key(Key::LEFT) == std::vector<std::string>{"team:rules:down"});
+    CHECK(screen.choices().teams.bot_rules() == wh::game::BotRules::BNG);
+    CHECK(MenuScreen::focused(ui) == "bot-rules");
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "start-match");
 }
 
 TEST_CASE("New random map asks the app for a map on Match setup only, and the seed it rolls is the match's", "[app]") {

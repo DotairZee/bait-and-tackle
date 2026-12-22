@@ -12,6 +12,7 @@
 
 #include <wh/assets/game_files/team.hh>
 #include <wh/game/maps/match_map.hh>
+#include <wh/game/match/bot_rules.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/match_setup/live_request.hh>
@@ -59,6 +60,21 @@ constexpr std::array<std::string_view, 4> BOT_LEVELS{"Easy", "Medium", "Hard", "
 // What its worms care about most, by game::BotPersonality.
 constexpr std::array<std::string_view, 5> BOT_PERSONALITIES{"Balanced", "Reckless", "Tactical", "Vengeful",
                                                             "Knock-off artist"};
+
+// The community schemes whose rules the bot's teams can keep to, by
+// game::BotRules, and what the footer says of each: what the bot does, and
+// which part of the rules it leaves out.
+constexpr std::array<std::string_view, 5> BOT_RULES{"None", "Shopper", "Roper", "Fort", "BnG"};
+constexpr std::array<std::string_view, 5> BOT_RULES_HELP{
+    "A community scheme's rules every B&T bot team keeps to. The game enforces none, and the bot plays each set only "
+    "partly: step to one to read how.",
+    "Weapon crate, then attack, from the rope where that can be; with three teams, hurt the healthiest. Played partly: "
+    "no walls to touch, no pile exception.",
+    "Health crate, then attack, from the rope where that can be. Played partly: with no crate in reach the bot moves "
+    "and doesn't touch both walls instead.",
+    "The bot's worms keep to their own half of the map. Played partly: they build no fort.",
+    "Own half, no straight bazooka, sitters or close teleports, grenades of 2 to 4 seconds. Played partly: the bot may "
+    "hide where no grenade gets."};
 
 constexpr std::string_view WINDOW_ACTION = "match:window:";
 
@@ -138,11 +154,24 @@ StartButton start_button(const MatchRounds* rounds) {
             .action = START_MATCH_ACTION};
 }
 
-}  // namespace
-
-std::expected<void, std::string> add_match_setup_model(rmlui::UI& ui, const game::MatchScheme& scheme) {
+// Every value of the page that follows the scheme.
+rmlui::PageValues every_scheme_value(const game::MatchScheme& scheme) {
     rmlui::PageValues values = scheme_values(scheme);
     values.merge(scheme_file_values(scheme));
+    values.merge(rules_guess_values(scheme));
+    return values;
+}
+
+}  // namespace
+
+rmlui::PageValues rules_guess_values(const game::MatchScheme& scheme) {
+    const std::optional<game::BotRules> like = game::bot_rules_like(scheme);
+    return {{"rules_guess",
+             like ? std::format("Looks like {}", BOT_RULES.at(static_cast<std::size_t>(*like))) : std::string()}};
+}
+
+std::expected<void, std::string> add_match_setup_model(rmlui::UI& ui, const game::MatchScheme& scheme) {
+    rmlui::PageValues values = every_scheme_value(scheme);
     values.merge(scheme_window_values(std::nullopt));
     values.merge(match_teams_values(game::MatchTeams(), std::nullopt));
     values.merge(setup_rounds_values(nullptr, game::MatchTeams()));
@@ -153,9 +182,7 @@ std::expected<void, std::string> add_match_setup_model(rmlui::UI& ui, const game
 }
 
 void show_match_setup(rmlui::UI& ui, const game::MatchScheme& scheme) {
-    rmlui::PageValues values = scheme_values(scheme);
-    values.merge(scheme_file_values(scheme));
-    for (const auto& [name, value] : values) {
+    for (const auto& [name, value] : every_scheme_value(scheme)) {
         if (const auto set = ui.set_value(MATCH_SETUP_MODEL, name, value); !set) {
             spdlog::error("Match setup can't show {}: {}", name, set.error());
         }
@@ -298,6 +325,8 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         {"no_teams", in.empty()},
         {"bot_note", std::ranges::any_of(std::views::iota(std::size_t{0}, in.size()),
                                          [&teams](std::size_t team) { return teams.played_by_bot(team); })},
+        {"bot_rules", std::string(BOT_RULES.at(static_cast<std::size_t>(teams.bot_rules())))},
+        {"rules_help", std::string(BOT_RULES_HELP.at(static_cast<std::size_t>(teams.bot_rules())))},
         {"can_add", !teams.full()},
         {"team_open", shown},
         {"add_down", past_rows},

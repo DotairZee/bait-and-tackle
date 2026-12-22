@@ -126,7 +126,7 @@ public:
     // Nothing outside the lobby.
     void choose_library_map(const game::LibraryMap& map, rmlui::UI& ui);
     // The host made a map of its own in the lobby: a new random map, or the Map
-    // editor's, with USE THIS MAP. Every player is sent `map`, data\current.thm
+    // editor's, with CONFIRM. Every player is sent `map`, data\current.thm
     // as WA.exe's host writes it (a generated map's header, or a colour map's
     // PNG; over 5120 bytes in pieces), and every ready flag clears, as WA.exe's
     // host does as its preview makes a map or its Map editor ends with OK; the
