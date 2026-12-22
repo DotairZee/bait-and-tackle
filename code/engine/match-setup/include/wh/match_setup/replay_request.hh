@@ -6,11 +6,13 @@
 #pragma once
 
 #include <wh/assets/game_files/builtin_schemes.hh>
+#include <wh/protocol/commands.hh>
 #include <wh/protocol/wagame_header.hh>
 #include <wh/sim/setup/host_switches.hh>
 #include <wh/sim/setup/match_request.hh>
 #include <wh/sim/setup/setup_stop.hh>
 
+#include <cstdint>
 #include <expected>
 
 namespace wh::match_setup {
@@ -23,6 +25,11 @@ namespace wh::match_setup {
 [[nodiscard]] std::expected<sim::setup::MatchRequest, sim::setup::SetupStop> request_from_header(
     const protocol::wagame::Header& header, const sim::setup::HostSwitches& host,
     const assets::BuiltinSchemes& builtins);
+
+// The stream a replay's commands are read in (wagame::replay_stream), with
+// Bait & Tackle's crafting where the match has it.
+[[nodiscard]] protocol::commands::Stream command_stream(std::uint16_t container_format,
+                                                        const protocol::wagame::Header& header);
 
 // The build stamp 3.8.1 writes: key 0xEF5B5835 and its own PE time stamp
 // rounded down to a multiple of 3, plus the edition byte (1), xor 0x2CA69815.

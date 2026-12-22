@@ -1142,3 +1142,44 @@ TEST_CASE("R with the turn's snapshot kept reloads it at the next frame, with no
     CHECK(reloaded == std::vector<bool>{true});
     CHECK(live.unported().empty());
 }
+
+TEST_CASE("a bench's order goes out with the next step and is recorded; the instant replay takes none",
+          "[live][crafting]") {
+    Start start = two_teams();
+    start.state.setup.bt.on = true;
+    start.state.setup.bt.crafting.on = true;
+    for (sim::CraftingBench& bench : start.state.bt.crafting.benches) {
+        bench.parts = {9, 9, 9, 9};
+    }
+
+    Run run;
+    NoInput input;
+    EngineOptions options = run.options();
+    options.records = true;
+    Engine live(std::move(start.state), start.checksum, std::move(options));
+    live.frame(input);
+    const sim::CraftOrder order{.team = 2, .action = sim::CraftAction::MAKE, .weapon = sim::Weapon::MEGA_PUNCH};
+    CHECK(live.request_craft({.team = 2, .weapon = sim::Weapon::SKIP_GO}) == sim::CraftRefusal::NO_RECIPE);
+    CHECK(live.request_craft(order) == sim::CraftRefusal::NONE);
+    static_cast<void>(live.take_recorded());
+    live.frame(input);
+    const sim::Command expected{.id = sim::MessageId::CRAFT_ORDER,
+                                .payload = {2, 0, std::to_underlying(sim::Weapon::MEGA_PUNCH), 0},
+                                .size = 16};
+    CHECK(std::ranges::count(run.steps.back(), expected) == 1);
+    CHECK(sim::bench_of(live.match(), 2)->making == sim::Weapon::MEGA_PUNCH);
+
+    // The recording carries it as five bytes.
+    const std::vector<sim::Command> kept = live.take_recorded();
+    CHECK(std::ranges::count(kept, expected) == 1);
+    const auto body = encode_recording(kept, recording_stream(live.match().settings.logic_version));
+    REQUIRE(body.has_value());
+    CHECK(body.value().size() >= 6);
+
+    // The step after has it no more.
+    live.frame(input);
+    CHECK_FALSE(has(run.steps.back(), sim::MessageId::CRAFT_ORDER));
+
+    live.match().transient.sync.replaying = 1;
+    CHECK(live.request_craft({.team = 1, .weapon = sim::Weapon::PROD}) == sim::CraftRefusal::OFF);
+}

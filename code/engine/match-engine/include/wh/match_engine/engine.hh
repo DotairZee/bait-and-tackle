@@ -58,6 +58,7 @@
 #include <wh/match_engine/round_end.hh>
 #include <wh/match_engine/timing_phase.hh>
 #include <wh/sim/command.hh>
+#include <wh/sim/crafting/craft_order.hh>
 #include <wh/sim/match/placement.hh>
 #include <wh/sim/match/round_results.hh>
 #include <wh/sim/match_observer.hh>
@@ -208,6 +209,14 @@ public:
     // wait for the next engine frame, which sends them.
     void chat(std::span<const sim::Command> lines);
 
+    // An order of one of this machine's teams to its bench, its turn or not
+    // (Bait & Tackle's crafting). It goes into a coming step: this machine's
+    // next, or over a network the next of the machine whose team is in play,
+    // which this one asks for it. A team has one order waiting at a time, the
+    // last it gave. Whether the bench takes it as the match stands; none
+    // waits otherwise, nor while the instant replay plays.
+    sim::CraftRefusal request_craft(sim::CraftOrder order);
+
     // The lines dispatched since the last take, which the front end shows:
     // this machine's as the engine takes them, or over a network as it sends
     // them, and the peers'.
@@ -321,6 +330,8 @@ private:
     [[nodiscard]] bool connecting_holds(protocol::session::Session& session);
     void wait_for_start_checksums(protocol::session::Session& session);
     void send_chat(protocol::session::Session& session);
+    void send_craft_requests(protocol::session::Session& session);
+    void take_craft_request(const sim::Command& command, std::size_t player);
     std::size_t quit_absent_team();
     std::size_t step_from_queue(protocol::session::Session& session, LiveInput& input);
     void check_sync(protocol::session::Session& session, std::optional<std::size_t>& ends_after);
@@ -347,6 +358,9 @@ private:
     std::size_t replay_steps(LiveInput& input);
     // The commands it took.
     std::size_t take_step(std::span<const sim::Command> commands, sim::LocalInput input, bool replay);
+    void add_craft_orders(std::vector<sim::Command>& commands);
+    void drop_taken_orders();
+    void keep_order(const sim::CraftOrder& order, bool unsent);
     void after_sync_point();
     void timing_report(std::vector<sim::Command>& commands);
     void start_replay();
@@ -405,6 +419,15 @@ private:
     std::vector<sim::Command> reports_;
     std::vector<sim::Command> pending_lines_;
     std::vector<sim::Command> heard_lines_;
+
+    // The benches' orders waiting for a step: this machine's teams', unsent
+    // until its peers have them, and those asked for by the peers'.
+    struct WaitingOrder {
+        sim::CraftOrder order;
+        bool unsent = false;
+    };
+
+    std::vector<WaitingOrder> waiting_orders_;
     std::vector<std::string_view> unported_;
 };
 

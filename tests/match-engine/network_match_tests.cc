@@ -150,11 +150,12 @@ sim::MatchState online_start(std::int8_t local) {
 }
 
 std::unique_ptr<session::Session> session_on(std::size_t local, std::vector<session::Link*> links, std::int32_t version,
-                                             std::size_t peers = 2) {
+                                             std::size_t peers = 2, bool crafting = false) {
     auto setup = session::Setup::make({.peers = peers,
                                        .local = local,
                                        .logic_version = version,
-                                       .peer_versions = std::vector<std::int32_t>(peers, version)},
+                                       .peer_versions = std::vector<std::int32_t>(peers, version),
+                                       .crafting = crafting},
                                       std::move(links));
     REQUIRE(setup.has_value());
     return std::make_unique<session::Session>(std::move(setup).value());
@@ -178,7 +179,8 @@ public:
             adjust(state);
         }
 
-        session = session_on(static_cast<std::size_t>(local), {&link}, state.settings.logic_version, peers);
+        session = session_on(static_cast<std::size_t>(local), {&link}, state.settings.logic_version, peers,
+                             state.setup.bt.crafting.on);
         options.clock = [this] { return now; };
         options.after_step = [this](const sim::MatchState& match, const TakenStep& taken) {
             constexpr std::uint32_t CHECKED_EVERY = 100;
@@ -239,7 +241,8 @@ struct Pair {
 struct Scripted {
     explicit Scripted(const Adjust& adjust = {}, EngineOptions options = recorded_options(), std::size_t peers = 2)
         : client(1, wire.client_end, adjust, std::move(options), peers)
-        , host(session_on(0, links(peers), client.engine->match().settings.logic_version, peers)) {}
+        , host(session_on(0, links(peers), client.engine->match().settings.logic_version, peers,
+                          client.engine->match().setup.bt.crafting.on)) {}
 
     // The host's links: the client's wire, and for any other client one
     // that goes nowhere.
@@ -360,6 +363,25 @@ sim::Command chat_line(std::int32_t sender, std::int32_t target) {
     payload[2] = target;
     payload[3] = 0x6968;  // "hi"
     return sim::Command{.id = sim::MessageId::CHAT, .payload = std::move(payload), .size = 296};
+}
+
+// Each machine's match with crafting on and parts on both benches.
+void with_crafting(sim::MatchState& match) {
+    match.setup.bt.on = true;
+    match.setup.bt.crafting = {.on = true, .part_crates = sim::PartSupply::NONE};
+    for (sim::CraftingBench& bench : match.bt.crafting.benches) {
+        bench.parts = {20, 20, 20, 20};
+    }
+}
+
+sim::CraftOrder make_order(std::int32_t team, sim::Weapon weapon) {
+    return {.team = team, .action = sim::CraftAction::MAKE, .weapon = weapon};
+}
+
+const sim::CraftingBench& bench_of(const Machine& machine, std::int32_t team) {
+    const sim::CraftingBench* const bench = sim::bench_of(machine.engine->match(), team);
+    REQUIRE(bench != nullptr);
+    return *bench;
 }
 
 sim::Command frame_end() { return sim::Command{.id = sim::MessageId::FRAME}; }
@@ -1138,4 +1160,115 @@ TEST_CASE("a network source with no session ends at once", "[network]") {
     NoInput keys;
     CHECK(engine.frame(keys) == 0);
     CHECK(engine.match().data.frame.frame == start_frame);
+}
+
+TEST_CASE("a player whose turn it isn't crafts through the player whose turn it is, and both machines agree",
+          "[network][crafting]") {
+    Pair pair(with_crafting);
+    for (int frame = 0; frame < 5000 && pair.client.engine->match().transient.active_teams.remote == 0; ++frame) {
+        pair.frame();
+    }
+
+    REQUIRE(pair.client.engine->match().transient.active_teams.remote > 0);
+
+    // The host's turn: the client's order, out of turn, and the host's own.
+    CHECK(pair.client.engine->request_craft(make_order(2, sim::Weapon::BAZOOKA_PIE)) == sim::CraftRefusal::NONE);
+    CHECK(pair.client.engine->request_craft(make_order(2, sim::Weapon::CLUSTER_BOMB_MK2)) == sim::CraftRefusal::NONE);
+    CHECK(pair.host.engine->request_craft(make_order(1, sim::Weapon::SAFE_TELEPORT)) == sim::CraftRefusal::NONE);
+
+    for (int frame = 0; frame < 500 && bench_of(pair.client, 2).making == sim::Weapon::NONE; ++frame) {
+        pair.frame();
+    }
+
+    // The host is ahead of the client by the steps on their way.
+    for (const Machine* const machine : {&pair.host, &pair.client}) {
+        CHECK(bench_of(*machine, 1).making == sim::Weapon::SAFE_TELEPORT);
+        // The last the team gave before one went out.
+        CHECK(bench_of(*machine, 2).making == sim::Weapon::CLUSTER_BOMB_MK2);
+        CHECK(bench_of(*machine, 2).next_order == 1);
+    }
+
+    CHECK(pair.host.engine->request_craft(make_order(1, sim::Weapon::PROD)) == sim::CraftRefusal::BENCH_USED);
+
+    // Its next turn brings it, and the matches stay the same.
+    for (int frame = 0; frame < 8000; ++frame) {
+        pair.frame();
+    }
+
+    std::size_t compared = 0;
+
+    for (const auto& [frame, checksum] : pair.host.checksums) {
+        if (const auto other = pair.client.checksums.find(frame); other != pair.client.checksums.end()) {
+            CHECK(other->second == checksum);
+            ++compared;
+        }
+    }
+
+    CHECK(compared > 30);
+    CHECK(pair.host.session->playing(1));
+    CHECK(pair.client.session->playing(0));
+
+    // Both recordings hold the orders where the steps took them, and no
+    // request.
+    for (Machine* const machine : {&pair.host, &pair.client}) {
+        const std::vector<sim::Command> kept = machine->engine->take_recorded();
+        CHECK(std::ranges::count(kept, sim::MessageId::CRAFT_ORDER, &sim::Command::id) == 2);
+        CHECK(std::ranges::count(kept, sim::MessageId::CRAFT_REQUEST, &sim::Command::id) == 0);
+    }
+}
+
+TEST_CASE("an order that comes while no team is in play waits on every machine for the next turn",
+          "[network][crafting]") {
+    Pair pair(with_crafting);
+    for (int frame = 0; frame < 5; ++frame) {
+        pair.frame();
+    }
+
+    REQUIRE(pair.client.engine->match().transient.active_teams.remote == 0);
+    REQUIRE(pair.host.engine->match().transient.active_teams.local == 0);
+    CHECK(pair.client.engine->request_craft(make_order(2, sim::Weapon::PROD)) == sim::CraftRefusal::NONE);
+
+    for (int frame = 0; frame < 5000 && bench_of(pair.client, 2).making == sim::Weapon::NONE; ++frame) {
+        pair.frame();
+    }
+
+    CHECK(bench_of(pair.client, 2).making == sim::Weapon::PROD);
+    CHECK(pair.client.engine->match().transient.active_teams.remote > 0);
+}
+
+TEST_CASE("a peer orders only for its own player's teams", "[network][crafting]") {
+    Scripted scripted(with_crafting);
+    const auto request = [](std::int32_t team, std::int32_t number) {
+        return sim::Command{.id = sim::MessageId::CRAFT_REQUEST,
+                            .payload = {team, 0, std::to_underlying(sim::Weapon::PROD), number},
+                            .size = sizeof(sim::CraftOrder)};
+    };
+    // Team 2 is the client's, there is no team 9, and team 1 is the host's:
+    // while the frames wait, then in the host's turn with its step.
+    scripted.send({request(2, 0), request(9, 0), request(1, 0)});
+    scripted.client.frame();
+    scripted.until_host_turn();
+    // Command by command the host's step takes its own order.
+    scripted.send({request(1, 0),
+                   {.id = sim::MessageId::CRAFT_ORDER,
+                    .payload = {1, 0, std::to_underlying(sim::Weapon::PROD), 0},
+                    .size = sizeof(sim::CraftOrder)},
+                   frame_end()});
+    scripted.client.frame();
+    CHECK(bench_of(scripted.client, 1).making == sim::Weapon::PROD);
+    CHECK(bench_of(scripted.client, 2).making == sim::Weapon::NONE);
+    CHECK(scripted.client.session->playing(0));
+
+    // Its next order comes behind the step's own commands, one further than
+    // the bench is: the client keeps it, and its own step leaves it out.
+    scripted.send({{.id = sim::MessageId::CRAFT_ORDER,
+                    .payload = {1, 0, std::to_underlying(sim::Weapon::PROD), 1},
+                    .size = sizeof(sim::CraftOrder)},
+                   request(1, 3),
+                   frame_end()});
+    scripted.client.frame();
+    CHECK(bench_of(scripted.client, 1).next_order == 2);
+    scripted.client.engine->match().transient.active_teams = {.local = 1, .last_team = 2, .last_player = 1};
+    scripted.client.frame();
+    CHECK(bench_of(scripted.client, 1).next_order == 2);
 }

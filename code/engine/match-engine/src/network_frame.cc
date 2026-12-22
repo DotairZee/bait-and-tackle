@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The engine's frames over a network (network.hh): the network frame's steps
 // and the round's end that waits for the peers.
+#include <craft_orders.hh>
+
 #include <wh/match_engine/engine.hh>
 #include <wh/match_engine/recording.hh>
 #include <wh/protocol/session/session.hh>
@@ -150,6 +152,7 @@ std::size_t Engine::team_turn_actions(Session& session, LiveInput& input) {
     }
 
     send_chat(session);
+    send_craft_requests(session);
 
     // The panel's queued weapon is cleared, wh-controls's.
     if (connecting_holds(session)) {
@@ -290,6 +293,10 @@ void Engine::take_control_commands(Session& session) {
                 heard_lines_.push_back(command);
                 hear_line(command);
                 break;
+            case sim::MessageId::CRAFT_REQUEST:
+                session.pop_inbound(peer);
+                take_craft_request(command, peer);
+                break;
             case sim::MessageId::PLAYER_LEFT:
                 session.pop_inbound(peer);
                 record(command);
@@ -336,6 +343,9 @@ void Engine::take_active_commands(Session& session, std::size_t peer) {
         case sim::MessageId::CHAT:
             heard_lines_.push_back(command);
             hear_line(command);
+            break;
+        case sim::MessageId::CRAFT_REQUEST:
+            take_craft_request(command, peer);
             break;
         case sim::MessageId::PLAYER_LEFT:
             record(command);
@@ -464,6 +474,44 @@ void Engine::send_chat(Session& session) {
     for (const sim::Command& line : lines) {
         heard_lines_.push_back(line);
         hear_line(line);
+    }
+}
+
+// This machine's benches' orders, while no team of its own is in play to take
+// them in its step: every peer has them, and the one whose team is in play, or
+// is next, puts them into its own.
+void Engine::send_craft_requests(Session& session) {
+    if (match_.transient.active_teams.local > 0 || round_end_.waiting()) {
+        return;
+    }
+
+    std::vector<sim::Command> requests;
+    for (WaitingOrder& waiting : waiting_orders_) {
+        if (std::exchange(waiting.unsent, false)) {
+            sim::Command request = order_command(waiting.order);
+            request.id = sim::MessageId::CRAFT_REQUEST;
+            requests.push_back(std::move(request));
+        }
+    }
+
+    if (!requests.empty()) {
+        send(session, requests);
+        session.drain_now();
+    }
+}
+
+// A peer's order for a team of its own player's; another's is none of its
+// business.
+void Engine::take_craft_request(const sim::Command& command, std::size_t player) {
+    const auto order =
+        sim::decode<sim::CraftOrder>({.id = command.id, .payload = command.payload, .size = command.size});
+    if (sim::bench_of(match_, order.team) == nullptr) {
+        return;
+    }
+
+    if (match_.data.teams.teams.at(static_cast<std::size_t>(order.team - 1)).player ==
+        static_cast<std::int32_t>(player)) {
+        keep_order(order, false);
     }
 }
 

@@ -423,6 +423,7 @@ std::vector<sim::Command> Engine::commit_step(LiveInput& input, const sim::Sessi
     }
 
     timing_report(commands);
+    add_craft_orders(commands);
     // Message PRODUCE_INPUT: the teams' input, then the manager's.
     std::ranges::move(input.produce(match_), std::back_inserter(commands));
 
@@ -487,6 +488,10 @@ std::size_t Engine::take_step(std::span<const sim::Command> commands, sim::Local
     }
 
     replay_requested_ = listener.replay_requested;
+
+    if (!replay) {
+        drop_taken_orders();
+    }
 
     // A step that ended with no frame has no sync point.
     if (match_.data.frame.frame != frame) {

@@ -370,4 +370,10 @@ std::expected<setup::MatchRequest, setup::SetupStop> request_from_header(const w
     return request;
 }
 
+protocol::commands::Stream command_stream(std::uint16_t container_format, const wagame::Header& header) {
+    protocol::commands::Stream stream = wagame::replay_stream(container_format, header.prefix);
+    stream.crafting = bt_choice_of(header.trailing).crafting.on;
+    return stream;
+}
+
 }  // namespace wh::match_setup

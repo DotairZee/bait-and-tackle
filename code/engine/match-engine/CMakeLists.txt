@@ -20,6 +20,8 @@ add_library(wh-match-engine STATIC
     include/wh/match_engine/step_feed.hh
     include/wh/match_engine/tell_loading.hh
     include/wh/match_engine/timing_phase.hh
+    src/craft_orders.cc
+    src/craft_orders.hh
     src/engine.cc
     src/instant_replay.cc
     src/load_progress.cc
