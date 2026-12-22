@@ -219,6 +219,15 @@ TEST_CASE("a network match as the player foresaw it is played by the plan it tho
     CHECK(ready.player.thought() != nullptr);
 }
 
+TEST_CASE("a plan that comes late to a network match still as the player foresaw it is played", "[player]") {
+    ReadyPlayer ready(true);
+    ready.idle_until(ready.player.start_step() + (2 * MOST_MISSED_STEPS));
+    ready.act(ready.live->state());
+    CHECK(ready.player.rethinks() == 0);
+    CHECK_FALSE(ready.player.thinking());
+    CHECK(ready.player.thought() != nullptr);
+}
+
 TEST_CASE("a network match that isn't as the player foresaw makes it think again, twice at most", "[player]") {
     ReadyPlayer ready(true);
     const std::uint32_t enemy = ready.match.turn.team == 1 ? 2 : 1;
@@ -250,6 +259,9 @@ TEST_CASE("a network match that isn't as the player foresaw makes it think again
 TEST_CASE("hands kept from a network match's turn think it again, and an offline match's play on", "[player]") {
     const bool online = GENERATE(true, false);
     ReadyPlayer ready(online);
+    ready.idle_until(ready.player.start_step());
+    ready.act(ready.live->state());
+    CHECK(ready.player.rethinks() == 0);
     ready.idle_until(ready.player.start_step() + MOST_MISSED_STEPS + 1);
     ready.act(ready.live->state());
     CHECK(ready.player.rethinks() == (online ? 1 : 0));

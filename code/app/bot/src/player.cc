@@ -180,18 +180,17 @@ void Player::start_thinking(const Moment& now, const Turn& turn) {
 }
 
 bool Player::thinks_again(const Moment& now) const {
-    const std::uint32_t step = now.state.data.frame.frame;
-    // The step the hands were to move at.
-    const std::uint32_t due = moved_at_ ? *moved_at_ + 1 : start_step_;
-    if (!now.online || rethinks_ >= MOST_RETHINKS || !playing_ || playing_->done() || step < due) {
+    if (!now.online || rethinks_ >= MOST_RETHINKS || !playing_ || playing_->done()) {
         return false;
     }
 
-    const bool missed = step - due > MOST_MISSED_STEPS;
-    const bool differs = !moved_at_ && worms_as_they_stand(now.state) != foreseen_;
+    // Hands that start late, as on a slow machine, still have a good plan
+    // while the worms stand where it was made for.
+    const bool holds = moved_at_ ? now.state.data.frame.frame - *moved_at_ <= MOST_MISSED_STEPS
+                                 : worms_as_they_stand(now.state) == foreseen_;
     const std::int64_t thinking_ms =
         static_cast<std::int64_t>(options_.think_steps) * static_cast<std::int64_t>(FRAME_MS);
-    return (missed || differs) && turn_left_ms(now.state) >= thinking_ms + RETHINK_PLAY_MS;
+    return !holds && turn_left_ms(now.state) >= thinking_ms + RETHINK_PLAY_MS;
 }
 
 void Player::sit_out(const sim::MatchState& state) {

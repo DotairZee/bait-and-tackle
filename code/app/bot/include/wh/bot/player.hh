@@ -57,7 +57,8 @@ inline constexpr std::uint32_t STOP_MARGIN_STEPS = 25;
 // in milliseconds: enough to play a plan in.
 inline constexpr std::int32_t MOST_RETHINKS = 2;
 inline constexpr std::int32_t RETHINK_PLAY_MS = 5'000;
-// The steps its hands may miss before their plan no longer holds.
+// The steps its hands may miss once they started before their plan no longer
+// holds.
 inline constexpr std::uint32_t MOST_MISSED_STEPS = 25;
 // The most threads a thought takes, however many the machine has.
 inline constexpr std::size_t MOST_WORKERS = 12;
