@@ -513,4 +513,6 @@ a game that plays WA's rules works for a WA.exe player too.
   elsewhere.
 - Steam carries the same link. The app does not link with Steam: a helper
   program beside it does, and the two talk in lines of text
-  (`wh/steam/friends.hh`). Without the helper, the link is copied.
+  (`wh/steam/friends.hh`). Without the helper, the link is copied. This is
+  switched off (`STEAM_INVITES` in `code/app/core/main.cc`), so the link is
+  always copied, until Bait & Tackle has an app number of its own on Steam.

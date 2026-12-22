@@ -426,7 +426,7 @@ a lock line under the map says when they open again (`lock_line`).
 </div>
 </div>
 <div class="page-foot" data-model="lobby">
-<div id="lobby-invite-help" class="help" data-if="about == 'invite'">Bring a friend in: a Steam invitation, or a link to paste to them in any chat.</div>
+<div id="lobby-invite-help" class="help" data-if="about == 'invite'">Copies a link to paste to a friend in any chat. They join with Join by invite on the WormNET page.</div>
 <div id="lobby-copy-invite-help" class="help" data-if="about == 'copy-invite'">Copies a link to your game. Whoever has it joins with Join by invite on the WormNET page.</div>
 <div id="lobby-friend-help" class="help" data-if="about == 'friend'">Sends this friend an invitation on Steam, which brings them straight into your game.</div>
 <div class="help" data-if="about == 'player'">Who is in the game, and whether each is ready.</div>
