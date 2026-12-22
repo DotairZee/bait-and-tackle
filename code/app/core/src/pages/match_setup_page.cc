@@ -55,7 +55,10 @@ constexpr std::string_view WA_PLAYER = "WA's computer";
 constexpr std::string_view BOT_LINE = " · the B&T bot plays on ";
 constexpr std::string_view WA_LINE = " · WA's computer plays on level ";
 // How lethal the bot plays a team, by game::BotLevel.
-constexpr std::array<std::string_view, 3> BOT_LEVELS{"Easy", "Medium", "Hard"};
+constexpr std::array<std::string_view, 4> BOT_LEVELS{"Easy", "Medium", "Hard", "Expert"};
+// What its worms care about most, by game::BotPersonality.
+constexpr std::array<std::string_view, 5> BOT_PERSONALITIES{"Balanced", "Reckless", "Tactical", "Vengeful",
+                                                            "Knock-off artist"};
 
 constexpr std::string_view WINDOW_ACTION = "match:window:";
 
@@ -232,7 +235,7 @@ std::string team_name(const assets::Team& team) { return name_text(team.name); }
 namespace {
 
 // The end of a row's line for who plays its team: " · the B&T bot plays on
-// Medium", " · WA's computer plays on level 3", or nothing for the player.
+// Medium", " · the B&T bot plays on Hard, Reckless", " · WA's computer plays on level 3", or nothing for the player.
 std::string computer_line(const game::MatchTeams& teams, std::size_t team) {
     const std::optional<game::ComputerPlayer> player = teams.played_by(team);
     if (player == game::ComputerPlayer::WA) {
@@ -240,7 +243,13 @@ std::string computer_line(const game::MatchTeams& teams, std::size_t team) {
     }
 
     if (player == game::ComputerPlayer::BAIT_AND_TACKLE) {
-        return std::format("{}{}", BOT_LINE, BOT_LEVELS.at(static_cast<std::size_t>(teams.bot_level(team))));
+        // Its personality goes after the level, unless it is Balanced.
+        const game::BotPersonality personality = teams.bot_personality(team);
+        const std::string line =
+            std::format("{}{}", BOT_LINE, BOT_LEVELS.at(static_cast<std::size_t>(teams.bot_level(team))));
+        return personality == game::BotPersonality::BALANCED
+                   ? line
+                   : std::format("{}, {}", line, BOT_PERSONALITIES.at(static_cast<std::size_t>(personality)));
     }
 
     return {};
@@ -303,6 +312,7 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
         {"open_bot", false},
         {"open_wa", false},
         {"open_difficulty", std::string()},
+        {"open_personality", std::string()},
         {"easiest_level", false},
         {"hardest_level", false},
     };
@@ -331,7 +341,9 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
             values["open_player"] = std::string(player ? BOT_PLAYER : OWN_PLAYER);
             values["open_difficulty"] = std::string(BOT_LEVELS.at(static_cast<std::size_t>(level)));
             values["easiest_level"] = level == game::BotLevel::EASY;
-            values["hardest_level"] = level == game::BotLevel::HARD;
+            values["hardest_level"] = level == game::BotLevel::EXPERT;
+            values["open_personality"] =
+                std::string(BOT_PERSONALITIES.at(static_cast<std::size_t>(teams.bot_personality(place))));
         }
     }
 

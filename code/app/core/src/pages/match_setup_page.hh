@@ -45,11 +45,14 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // `fewest_worms` and `most_worms` at either end of them, and
 // `open_handicap` ("None", "-25% energy" or "+25% energy"), and
 // `open_player`, who plays it ("You", "B&T bot" or "WA's computer"), and for
-// a team the computer plays `open_bot`, with `open_wa` for WA's, `open_difficulty` (the bot's "Easy",
-// "Medium" or "Hard", WA's level "1" to "5"), and `easiest_level` and
-// `hardest_level` at either end. A row's line ends with " · the B&T bot plays
-// on Medium" or " · WA's computer plays on level 3" when the computer plays
-// its team.
+// a team the computer plays `open_bot`, with `open_wa` for WA's,
+// `open_difficulty` (the bot's "Easy", "Medium", "Hard" or "Expert", WA's
+// level "1" to "5"), and `easiest_level` and `hardest_level` at either end,
+// and for the bot's `open_personality` ("Balanced", "Reckless", "Tactical",
+// "Vengeful" or "Knock-off artist"). A row's line ends with " · the B&T bot
+// plays on Medium", with ", Reckless" and the like after it for a bot that
+// is not Balanced, or " · WA's computer plays on level 3" when the computer
+// plays its team.
 // Between the rounds of an offline match (`rounds`), the rows are read only
 // and none opens: each shows its wins (pages/round_banner.hh, team_wins),
 // and `team_note` the wins the match needs ("First to 2 wins").

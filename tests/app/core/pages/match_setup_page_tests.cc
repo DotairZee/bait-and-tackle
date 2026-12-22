@@ -184,9 +184,19 @@ TEST_CASE("a team the bot plays says so on its row and in its controls", "[app]"
     teams.step_bot_level(1, StepWay::UP);
     const PageValues hard = wh::app::match_teams_values(teams, std::size_t{1});
     CHECK(hard.at("open_difficulty") == PageValue{std::string("Hard")});
-    CHECK(hard.at("hardest_level") == PageValue{true});
+    CHECK(hard.at("hardest_level") == PageValue{false});
     CHECK(std::get<wh::rmlui::PageRows>(hard.at("teams"))[1].at("line") ==
           wh::rmlui::PageField{std::string("3 worms · no handicap · the B&T bot plays on Hard")});
+    CHECK(hard.at("open_personality") == PageValue{std::string("Balanced")});
+    teams.step_bot_level(1, StepWay::UP);
+    teams.step_bot_personality(1, StepWay::DOWN);
+    const PageValues expert = wh::app::match_teams_values(teams, std::size_t{1});
+    CHECK(expert.at("open_difficulty") == PageValue{std::string("Expert")});
+    CHECK(expert.at("hardest_level") == PageValue{true});
+    CHECK(expert.at("open_personality") == PageValue{std::string("Knock-off artist")});
+    CHECK(std::get<wh::rmlui::PageRows>(expert.at("teams"))[1].at("line") ==
+          wh::rmlui::PageField{std::string("3 worms · no handicap · the B&T bot plays on Expert, Knock-off artist")});
+    teams.step_bot_level(1, StepWay::DOWN);
     teams.step_bot_level(1, StepWay::DOWN);
     teams.step_bot_level(1, StepWay::DOWN);
     const PageValues easy = wh::app::match_teams_values(teams, std::size_t{1});

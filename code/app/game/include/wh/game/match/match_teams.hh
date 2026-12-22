@@ -22,12 +22,25 @@ inline constexpr std::int8_t TEAM_COLOURS = 6;
 inline constexpr std::int8_t MOST_WORMS = 8;
 
 // How lethal the app's bot plays a team (wh::bot::Difficulty): its worms go
-// for damage clumsily, go for damage well, or go for the kill.
+// for damage and miss often, go for damage and miss now and then, go for the
+// kill and miss only hard shots, or go for the kill and never miss.
 enum class BotLevel : std::uint8_t {
     EASY,
     MEDIUM,
-    HARD
+    HARD,
+    EXPERT
 };
+
+// What the worms of a team the app's bot plays care about most
+// (wh::bot::Personality).
+enum class BotPersonality : std::uint8_t {
+    BALANCED,
+    RECKLESS,
+    TACTICAL,
+    VENGEFUL,
+    KNOCK_OFF_ARTIST
+};
+
 // A team's handicap takes a quarter of its worms' energy off, or adds it.
 inline constexpr std::int8_t LEAST_HANDICAP = -1;
 inline constexpr std::int8_t MOST_HANDICAP = 1;
@@ -99,14 +112,19 @@ public:
     // recording the team is a player's as any other.
     [[nodiscard]] bool played_by_bot(std::size_t team) const;
     // Who plays the team steps round the player, the bot and WA's computer,
-    // up in that order. A team given the computer starts at Medium for the
-    // bot and level 3 for WA's, and keeps the levels chosen while a
+    // up in that order. A team given the computer starts at Medium and
+    // Balanced for the bot and level 3 for WA's, and keeps the levels chosen while a
     // computer plays it. A saved computer team stays WA's.
     void step_player(std::size_t team, match_setup::StepWay way);
     // How lethal the bot plays the team: Medium for a team the player plays.
     [[nodiscard]] BotLevel bot_level(std::size_t team) const;
-    // Easy, Medium and Hard, without going round.
+    // Easy, Medium, Hard and Expert, without going round.
     void step_bot_level(std::size_t team, match_setup::StepWay way);
+    // What the bot's worms of the team care about most: Balanced for a team
+    // the player plays.
+    [[nodiscard]] BotPersonality bot_personality(std::size_t team) const;
+    // Round at either end.
+    void step_bot_personality(std::size_t team, match_setup::StepWay way);
     // The level WA's computer plays the team on: a saved computer team's
     // own, or the one the player chose; 3 for a team the player plays.
     [[nodiscard]] std::int8_t cpu_level(std::size_t team) const;
@@ -125,6 +143,7 @@ private:
     struct Computer {
         ComputerPlayer player = ComputerPlayer::BAIT_AND_TACKLE;
         BotLevel bot = BotLevel::MEDIUM;
+        BotPersonality personality = BotPersonality::BALANCED;
         std::int8_t cpu_level = FIRST_CPU_LEVEL;
 
         bool operator==(const Computer&) const = default;

@@ -303,6 +303,7 @@ std::optional<std::string> change_team(HostGame& game, const TeamStep& step, rml
         break;
     case TeamChange::PLAYER:
     case TeamChange::DIFFICULTY:
+    case TeamChange::PERSONALITY:
         // The bot plays only offline: the lobby has no such controls.
         break;
     case TeamChange::REMOVE:

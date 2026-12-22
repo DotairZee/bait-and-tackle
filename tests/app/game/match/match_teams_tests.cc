@@ -22,6 +22,7 @@
 
 using wh::assets::Team;
 using wh::game::BotLevel;
+using wh::game::BotPersonality;
 using wh::game::ComputerPlayer;
 using wh::game::MatchTeams;
 using wh::game::read_saved_teams;
@@ -328,7 +329,7 @@ TEST_CASE(
     CHECK(teams.teams()[0].team.cpu_level == 0);
 }
 
-TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Hard without going round",
+TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Expert without going round",
           "[match-teams]") {
     MatchTeams teams;
     REQUIRE(teams.add(named("Red"), 0));
@@ -342,7 +343,10 @@ TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Hard
     teams.step_bot_level(0, StepWay::UP);
     CHECK(teams.bot_level(0) == BotLevel::HARD);
     teams.step_bot_level(0, StepWay::UP);
-    CHECK(teams.bot_level(0) == BotLevel::HARD);
+    CHECK(teams.bot_level(0) == BotLevel::EXPERT);
+    teams.step_bot_level(0, StepWay::UP);
+    CHECK(teams.bot_level(0) == BotLevel::EXPERT);
+    teams.step_bot_level(0, StepWay::DOWN);
     teams.step_bot_level(0, StepWay::DOWN);
     teams.step_bot_level(0, StepWay::DOWN);
     teams.step_bot_level(0, StepWay::DOWN);
@@ -352,4 +356,23 @@ TEST_CASE("the bot plays a team at Medium, and its level steps from Easy to Hard
     teams.step_player(0, StepWay::DOWN);
     teams.step_player(0, StepWay::UP);
     CHECK(teams.bot_level(0) == BotLevel::MEDIUM);
+}
+
+TEST_CASE("the bot plays a team Balanced, and its personality goes round either way", "[match-teams]") {
+    MatchTeams teams;
+    REQUIRE(teams.add(named("Red"), 0));
+    // A team the player plays has none to step.
+    teams.step_bot_personality(0, StepWay::UP);
+    CHECK(teams.bot_personality(0) == BotPersonality::BALANCED);
+    CHECK(teams.bot_personality(5) == BotPersonality::BALANCED);
+
+    teams.step_player(0, StepWay::UP);
+    CHECK(teams.bot_personality(0) == BotPersonality::BALANCED);
+    teams.step_bot_personality(0, StepWay::UP);
+    CHECK(teams.bot_personality(0) == BotPersonality::RECKLESS);
+    teams.step_bot_personality(0, StepWay::DOWN);
+    teams.step_bot_personality(0, StepWay::DOWN);
+    CHECK(teams.bot_personality(0) == BotPersonality::KNOCK_OFF_ARTIST);
+    teams.step_bot_personality(0, StepWay::UP);
+    CHECK(teams.bot_personality(0) == BotPersonality::BALANCED);
 }

@@ -242,6 +242,14 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="step-arrow" data-class-end="hardest_level" data-attr-action="hardest_level ? '' : 'team:difficulty:up'" data-attr-sound="hardest_level ? 'refused' : 'click'">›</div>
 </div>
 </div>
+<div class="setting" focus-lights="" data-if="open_bot &amp;&amp; !open_wa">
+<div class="setting-text">Personality</div>
+<div id="team-personality" class="face stepper" focus-shows="match.about=team-personality" action="team:personality:up" step-left="team:personality:down" step-right="team:personality:up">
+<div class="step-arrow" action="team:personality:down">‹</div>
+<div class="step-value">{{ open_personality }}</div>
+<div class="step-arrow" action="team:personality:up">›</div>
+</div>
+</div>
 <div class="setting remove-line"><div id="team-remove" class="face small-face remove-face" action="team:remove" focus-shows="match.about=team-remove">Take {{ open_name }} out</div></div>
 </div>
 <div class="drop big-drop start-drop"><div id="start-match" class="face play-face save-face" data-class-long="start_long" data-attr-action="start_action" focus-shows="match.about=start-match"><div id="start-match-words">{{ start_text }}</div></div></div>
@@ -296,7 +304,8 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="help" data-if="about == 'team-worms'">How many of the team's worms play.</div>
 <div class="help" data-if="about == 'team-handicap'">The team's worms start with a quarter less energy, or a quarter more.</div>
 <div class="help" data-if="about == 'team-player'">Who plays the team: you, the B&amp;T bot, or WA's computer, which plays as Worms Armageddon's own computer teams do. The B&amp;T bot presses the team's keys, so Worms Armageddon shows its team as a player's in the recording.</div>
-<div class="help" data-if="about == 'team-difficulty' &amp;&amp; !open_wa">How deadly the B&amp;T bot's worms are each turn. Easy: they go for damage, but clumsily. Medium: they go for damage, and aim well. Hard: they go for the kill as fast as they can.</div>
+<div class="help" data-if="about == 'team-difficulty' &amp;&amp; !open_wa">How deadly the B&amp;T bot's worms are each turn. Easy: they go for damage, and miss often. Medium: they miss now and then. Hard: they go for the kill, and miss only hard shots. Expert: they never miss.</div>
+<div class="help" data-if="about == 'team-personality'">What the bot's worms care about most. Reckless: damage, whatever it costs them. Tactical: their own health, cover and crates. Vengeful: whoever hurt them last. Knock-off artist: worms in the water.</div>
 <div class="help" data-if="about == 'team-difficulty' &amp;&amp; open_wa">WA's computer's level, from 1 to 5, as Worms Armageddon's team editor sets it.</div>
 <div class="help" data-if="about == 'team-remove'">The team leaves the match and stays in your saved teams.</div>
 <div id="start-match-help" class="help" data-if="about == 'start-match'">{{ start_help }}</div>

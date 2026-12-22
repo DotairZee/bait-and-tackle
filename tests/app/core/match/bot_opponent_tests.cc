@@ -109,6 +109,23 @@ TEST_CASE("the bot plays the teams Match setup gave it, by their places", "[bot-
     const wh::bot::PlayerOptions levels = wh::app::bot_options(teams).value_or(wh::bot::PlayerOptions{});
     CHECK(levels.difficulties.at(0) == wh::bot::Difficulty::EASY);
     CHECK(levels.difficulties.at(1) == wh::bot::Difficulty::HARD);
+    teams.step_bot_level(1, wh::match_setup::StepWay::UP);
+    CHECK(wh::app::bot_options(teams).value_or(wh::bot::PlayerOptions{}).difficulties.at(1) ==
+          wh::bot::Difficulty::EXPERT);
+
+    // And with the personality it gave it, the same in both.
+    constexpr std::array PERSONALITIES{
+        std::pair{wh::game::BotPersonality::BALANCED, wh::bot::Personality::BALANCED},
+        std::pair{wh::game::BotPersonality::RECKLESS, wh::bot::Personality::RECKLESS},
+        std::pair{wh::game::BotPersonality::TACTICAL, wh::bot::Personality::TACTICAL},
+        std::pair{wh::game::BotPersonality::VENGEFUL, wh::bot::Personality::VENGEFUL},
+        std::pair{wh::game::BotPersonality::KNOCK_OFF_ARTIST, wh::bot::Personality::KNOCK_OFF_ARTIST},
+    };
+    for (const auto& [chosen, played] : PERSONALITIES) {
+        CHECK(teams.bot_personality(1) == chosen);
+        CHECK(wh::app::bot_options(teams).value_or(wh::bot::PlayerOptions{}).personalities.at(1) == played);
+        teams.step_bot_personality(1, wh::match_setup::StepWay::UP);
+    }
 }
 
 TEST_CASE("the bot leaves the teams WA's computer plays", "[bot-opponent]") {

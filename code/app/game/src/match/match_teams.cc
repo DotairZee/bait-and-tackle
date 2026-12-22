@@ -120,6 +120,7 @@ void MatchTeams::step_player(std::size_t team, match_setup::StepWay way) {
     if (!chosen) {
         chosen = Computer{.player = up ? ComputerPlayer::BAIT_AND_TACKLE : ComputerPlayer::WA,
                           .bot = BotLevel::MEDIUM,
+                          .personality = BotPersonality::BALANCED,
                           .cpu_level = FIRST_CPU_LEVEL};
     } else if ((chosen->player == ComputerPlayer::BAIT_AND_TACKLE) == up) {
         chosen->player = up ? ComputerPlayer::WA : ComputerPlayer::BAIT_AND_TACKLE;
@@ -142,7 +143,25 @@ void MatchTeams::step_bot_level(std::size_t team, match_setup::StepWay way) {
     if (chosen) {
         const auto level = static_cast<std::int8_t>(chosen->bot);
         chosen->bot = static_cast<BotLevel>(stepped(level, way, static_cast<std::int8_t>(BotLevel::EASY),
-                                                    static_cast<std::int8_t>(BotLevel::HARD), false));
+                                                    static_cast<std::int8_t>(BotLevel::EXPERT), false));
+    }
+}
+
+BotPersonality MatchTeams::bot_personality(std::size_t team) const {
+    if (team >= computers_.size()) {
+        return BotPersonality::BALANCED;
+    }
+
+    const std::optional<Computer>& chosen = computers_[team];
+    return chosen ? chosen->personality : BotPersonality::BALANCED;
+}
+
+void MatchTeams::step_bot_personality(std::size_t team, match_setup::StepWay way) {
+    std::optional<Computer>& chosen = computers_.at(team);
+    if (chosen) {
+        chosen->personality = static_cast<BotPersonality>(stepped(
+            static_cast<std::int8_t>(chosen->personality), way, static_cast<std::int8_t>(BotPersonality::BALANCED),
+            static_cast<std::int8_t>(BotPersonality::KNOCK_OFF_ARTIST), true));
     }
 }
 

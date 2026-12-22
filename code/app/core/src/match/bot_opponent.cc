@@ -126,11 +126,30 @@ bot::Difficulty difficulty_of(game::BotLevel level) {
         return bot::Difficulty::EASY;
     case game::BotLevel::HARD:
         return bot::Difficulty::HARD;
+    case game::BotLevel::EXPERT:
+        return bot::Difficulty::EXPERT;
     case game::BotLevel::MEDIUM:
         break;
     }
 
     return bot::Difficulty::MEDIUM;
+}
+
+bot::Personality personality_of(game::BotPersonality personality) {
+    switch (personality) {
+    case game::BotPersonality::RECKLESS:
+        return bot::Personality::RECKLESS;
+    case game::BotPersonality::TACTICAL:
+        return bot::Personality::TACTICAL;
+    case game::BotPersonality::VENGEFUL:
+        return bot::Personality::VENGEFUL;
+    case game::BotPersonality::KNOCK_OFF_ARTIST:
+        return bot::Personality::KNOCK_OFF_ARTIST;
+    case game::BotPersonality::BALANCED:
+        break;
+    }
+
+    return bot::Personality::BALANCED;
 }
 
 }  // namespace
@@ -141,6 +160,7 @@ std::optional<bot::PlayerOptions> bot_options(const game::MatchTeams& teams) {
     for (std::size_t team = 0; team < teams.teams().size() && team < options.teams.size(); ++team) {
         options.teams.at(team) = teams.played_by_bot(team);
         options.difficulties.at(team) = difficulty_of(teams.bot_level(team));
+        options.personalities.at(team) = personality_of(teams.bot_personality(team));
         any = any || options.teams.at(team);
     }
 

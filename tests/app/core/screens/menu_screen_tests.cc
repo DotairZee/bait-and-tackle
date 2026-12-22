@@ -3302,8 +3302,16 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(MenuScreen::focused(ui) == "team-difficulty");
     CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:difficulty:up"});
     CHECK(screen.choices().teams.bot_level(1) == wh::game::BotLevel::HARD);
-    // At Hard Right asks for nothing.
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"team:difficulty:up"});
+    // At Expert Right asks for nothing.
     CHECK(key(Key::RIGHT).empty());
+    CHECK(screen.choices().teams.bot_level(1) == wh::game::BotLevel::EXPERT);
+    // Its Personality below that, going round.
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "team-personality");
+    CHECK(key(Key::LEFT) == std::vector<std::string>{"team:personality:down"});
+    CHECK(screen.choices().teams.bot_personality(1) == wh::game::BotPersonality::KNOCK_OFF_ARTIST);
+    CHECK(key(Key::UP).empty());
     // Right again on who plays it gives the team WA's computer, and the same
     // stepper steps WA's level, from 3.
     CHECK(key(Key::UP).empty());
@@ -3314,10 +3322,10 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(MenuScreen::focused(ui) == "team-difficulty");
     CHECK(key(Key::LEFT) == std::vector<std::string>{"team:difficulty:down"});
     CHECK(screen.choices().teams.cpu_level(1) == 2);
-    // Left goes back to the bot, at Hard as it was.
+    // Left goes back to the bot, at Expert as it was.
     CHECK(key(Key::UP).empty());
     CHECK(key(Key::LEFT) == std::vector<std::string>{"team:player:down"});
-    CHECK(screen.choices().teams.bot_level(1) == wh::game::BotLevel::HARD);
+    CHECK(screen.choices().teams.bot_level(1) == wh::game::BotLevel::EXPERT);
     CHECK(key(Key::DOWN).empty());
     CHECK(key(Key::RIGHT).empty());
     CHECK(key(Key::UP).empty());
@@ -3334,9 +3342,10 @@ TEST_CASE("on Match setup a team's row shows its steppers, which change it, and 
     CHECK(key(Key::RETURN) == std::vector<std::string>{"team:1:open"});
     CHECK(MenuScreen::focused(ui) == "team-1");
     CHECK(key(Key::RETURN) == std::vector<std::string>{"team:1:open"});
-    // Colour, Worms, Handicap, Played by and the bot's Difficulty, then the
+    // Colour, Worms, Handicap, Played by, and the bot's Difficulty and
+    // Personality, then the
     // button that takes the team out.
-    for (int down = 0; down < 5; ++down) {
+    for (int down = 0; down < 6; ++down) {
         CHECK(key(Key::DOWN).empty());
     }
 

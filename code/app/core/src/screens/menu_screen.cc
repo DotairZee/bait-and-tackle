@@ -353,6 +353,9 @@ std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<st
         }
 
         return std::nullopt;
+    case TeamChange::PERSONALITY:
+        teams.step_bot_personality(*open, step.way);
+        return std::nullopt;
     case TeamChange::REMOVE:
     case TeamChange::OPEN:
         break;
