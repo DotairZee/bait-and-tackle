@@ -38,6 +38,12 @@ std::vector<std::uint8_t> name_bytes(const sim::setup::TeamChoice::Name& name) {
     return {raw.begin(), std::ranges::find(raw, std::uint8_t{0})};
 }
 
+void add_bot_mark(std::vector<std::uint8_t>& name) {
+    for (const char letter : BOT_MARK) {
+        name.push_back(static_cast<std::uint8_t>(letter));
+    }
+}
+
 }  // namespace
 
 std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
@@ -51,9 +57,7 @@ std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
 
             std::vector<std::uint8_t>& name = names.emplace_back(name_bytes(team->name));
             if (std::ranges::contains(round_.bot_teams, names.size() - 1)) {
-                for (const char letter : BOT_MARK) {
-                    name.push_back(static_cast<std::uint8_t>(letter));
-                }
+                add_bot_mark(name);
             }
         }
 
@@ -68,6 +72,9 @@ std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
             }
 
             name.insert(name.end(), player->name.begin(), std::ranges::find(player->name, std::uint8_t{0}));
+            if (slot == request.local_slot && !round_.bot_teams.empty()) {
+                add_bot_mark(name);
+            }
         }
     }
 

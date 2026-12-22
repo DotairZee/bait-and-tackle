@@ -32,7 +32,8 @@ public:
         // The match's rounds before this one.
         std::int32_t before = 0;
         // The teams the app's bot plays, by their places among the teams,
-        // from 0: their names take BOT_MARK in the recording's name.
+        // from 0: offline their names take BOT_MARK in the recording's name,
+        // and online the name of this machine's player, whose teams they are.
         std::vector<std::size_t> bot_teams;
     };
 
@@ -47,7 +48,8 @@ public:
 private:
     // Who the name lists: offline the teams, in the order they play, each
     // the bot plays with BOT_MARK after it; online the players, in the
-    // lobby's order, this machine's with "@" before it.
+    // lobby's order, this machine's with "@" before it, and BOT_MARK after
+    // it when the bot plays any of its teams.
     [[nodiscard]] std::vector<std::vector<std::uint8_t>> participants() const;
 
     Round round_;

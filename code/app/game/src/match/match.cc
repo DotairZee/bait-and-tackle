@@ -1221,7 +1221,7 @@ std::expected<Match, std::string> Match::start_online(const OnlineRound& round,
                   .started = sdl::utc_seconds().value_or(0),
                   .kind = RecordingKind::ONLINE,
                   .before = round.rounds_before,
-                  .bot_teams = {}});
+                  .bot_teams = round.bot_teams});
     auto playing = std::make_unique<Playing>(std::move(set_up->built->state), set_up->built->settings,
                                              set_up->start_checksum, game_folder, std::move(set_up->land_dat), nullptr,
                                              bindings, std::move(log), std::move(play));

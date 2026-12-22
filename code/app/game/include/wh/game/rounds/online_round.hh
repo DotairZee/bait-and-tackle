@@ -5,6 +5,7 @@
 #include <wh/match_setup/online_request.hh>
 #include <wh/protocol/lobby/round_over.hh>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -26,6 +27,10 @@ struct OnlineRound {
     // The match's rounds played before this one, which the round's
     // recording counts in its name.
     std::int32_t rounds_before = 0;
+    // The teams the app's bot plays on this machine, by their places among
+    // the round's teams, from 0: the recording's name marks its player for
+    // them (BOT_MARK). The round itself has them as the player's.
+    std::vector<std::size_t> bot_teams = {};
 };
 
 // How an online round ended, once its session let the links go.

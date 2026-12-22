@@ -31,9 +31,10 @@ enum class RecordingKind : std::uint8_t {
 inline constexpr std::string_view RECORDINGS_FOLDER = "User\\Games";
 
 // What follows a team's name in the name of a recording when the app's bot
-// played it: Bait & Tackle's own mark, which WA.exe never writes. The bot
-// presses a player's keys, so the file itself shows the team as a player's
-// and WA plays it back as any other.
+// played it, or in an online match's the name of this machine's player when
+// the bot played any of its teams: Bait & Tackle's own mark, which WA.exe
+// never writes. The bot presses a player's keys, so the file itself shows the
+// team as a player's and WA plays it back as any other.
 inline constexpr std::string_view BOT_MARK = " (B&T bot)";
 
 // A recording's extension: WA's, and a Bait & Tackle match's own, which
