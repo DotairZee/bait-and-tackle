@@ -2950,7 +2950,7 @@ TEST_CASE("a returning boomerang pushes other worms, not its own, and falls with
     CHECK(range.block(id).shot.flight == Flight::BOOMERANG);
 
     // Thrown by no worm, or by a worm no longer in the match, it falls too.
-    for (const auto [team, worm] : {std::pair{0, 1}, std::pair{1, 0}, std::pair{1, 5}}) {
+    for (const auto& [team, worm] : {std::pair{0, 1}, std::pair{1, 0}, std::pair{1, 5}}) {
         Range lone;
         lone.state.data.frame.water_level = 1000;
         LaunchParams launch = launch_at(60, 10);
@@ -3578,7 +3578,7 @@ TEST_CASE("a sentry gun's bullets hit the first worm in their way", "[projectile
     run_burst(walled, walled_gun);
     CHECK(hits_on(walled, 2) == SENTRY_BURST * SENTRY_BULLET_DAMAGE);
     CHECK(hits_on(walled, 1) == 0);
-    for (const auto [x, y] : {std::pair{50, 10}, std::pair{100, 34}}) {
+    for (const auto& [x, y] : {std::pair{50, 10}, std::pair{100, 34}}) {
         Range other;
         turn_number(other) = 1;
         const ObjectId other_gun = stand_gun(other);

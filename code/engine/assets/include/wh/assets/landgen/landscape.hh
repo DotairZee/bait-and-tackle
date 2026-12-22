@@ -69,9 +69,9 @@ struct LandscapeRequest {
     friend bool operator==(const LandscapeRequest&, const LandscapeRequest&) = default;
 };
 
-// The land's picture and its palette, on the theme whose DATA\Level\<theme>\
-// Level.dir `level` is, of 113 colours or fewer; its header is left for the
-// caller. PICTURE_INVALID for a size outside LandscapeRequest's.
+// The land's picture and its palette, on the theme whose Level.dir (in
+// DATA\Level\<theme>) `level` is, of 113 colours or fewer; its header is left
+// for the caller. PICTURE_INVALID for a size outside LandscapeRequest's.
 [[nodiscard]] std::expected<MapPicture, LandBuildFailure> draw_landscape(const LandscapeRequest& request,
                                                                          const DirArchive& level);
 

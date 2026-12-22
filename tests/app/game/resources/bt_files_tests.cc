@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// wh::game's bt.dir: Bait & Tackle's own art and sounds, opened from art\
-// beside the program, its records read by name for the match's sound.
+// wh::game's bt.dir: Bait & Tackle's own art and sounds, opened from the art
+// folder beside the program, its records read by name for the match's sound.
 #include <resources/bt_files.hh>
 
 #include <wh/assets/pictures/image.hh>

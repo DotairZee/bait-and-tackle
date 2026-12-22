@@ -78,8 +78,8 @@ struct Bank {
 // A sprite two pixels wide: the outline and `team`.
 StaticSprite two_pixels(PaletteRegistry& bank, std::uint8_t outline, std::uint8_t team, std::int16_t width = 2) {
     // The record's own two colours are the bank's, so a pixel keeps its colour.
-    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width), team);
-    pixels.front() = outline;
+    std::vector<std::uint8_t> pixels{outline};
+    pixels.resize(static_cast<std::size_t>(width), team);
     auto sprite = wh::assets::read_sprite(
         sprite_record(static_cast<std::uint16_t>(width), 1,
                       {{.left = 0, .top = 0, .right = width, .bottom = 1, .pixels = pixels}}, 1, 0, 0x100),

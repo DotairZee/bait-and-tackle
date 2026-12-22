@@ -31,4 +31,11 @@ target_include_directories(wh-app-bot-tests PRIVATE
 target_link_libraries(wh-app-bot-tests PRIVATE wh-app-bot wh-match-setup wh-test-support)
 wh_warnings(wh-app-bot-tests)
 wh_source_groups(wh-app-bot-tests)
+# GCC 16 at -O3 reports a "potential null pointer dereference" in what
+# Catch2's assertions inline of a turn's record, never null in a rehearsal
+# given one: a false positive, as in tests/sim, so these tests build without
+# that one warning under GCC.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(wh-app-bot-tests PRIVATE -Wno-null-dereference)
+endif()
 catch_discover_tests(wh-app-bot-tests TEST_PREFIX "app-bot: " DISCOVERY_MODE PRE_TEST)

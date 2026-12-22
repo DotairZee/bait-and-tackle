@@ -218,7 +218,7 @@ void take_down_others(const Projectile& projectile, std::int32_t team, MatchStat
     const SlotList& entities = match.world.entities;
     for (std::size_t index = 0; index < entities.size(); ++index) {
         auto* const node = match.objects.find(entities[index]);
-        auto* const other = std::get_if<Projectile>(&node->kind);
+        auto* const other = node == nullptr ? nullptr : std::get_if<Projectile>(&node->kind);
         if (other == nullptr || other == &projectile || other->block.shot.flight != Flight::SENTRY_ARMED ||
             other->block.dig_time != team) {
             continue;

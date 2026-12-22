@@ -798,10 +798,10 @@ std::string ruled_turn(Moment from, const Plan& plan, Turn turn, const wh::bot::
     const bool attacked =
         std::ranges::any_of(record.shots, [](const auto& shot) { return wh::bot::is_attack(shot.weapon); });
     ++counted.turns;
-    counted.attacks += attacked ? 1 : 0;
-    counted.hurt += attacked && hurt > 0 ? 1 : 0;
-    counted.took_crate += record.crates.empty() ? 0 : 1;
-    counted.broken += broken ? 1 : 0;
+    counted.attacks += attacked ? 1U : 0U;
+    counted.hurt += attacked && hurt > 0 ? 1U : 0U;
+    counted.took_crate += record.crates.empty() ? 0U : 1U;
+    counted.broken += broken ? 1U : 0U;
     return std::format(
         "{}, {} crates taken of {} asked for on the map, {} health off the enemy, {}",
         attacked ? "attacks" : "does not attack", record.crates.size(),

@@ -135,7 +135,7 @@ TEST_CASE("a worm still puts Bait & Tackle's weapon away once the match has take
     const std::uint32_t drawing = first_sprite(frame(view, fixture).list);
     CHECK(drawing == wh::ids::held_pose(std::to_underlying(wh::ids::Sprite::WFLMLNK), wh::ids::Weapon::GAS_PUMP));
     worm.block.weapon = 0;
-    worm.animation.glyph |= BACKWARDS;
+    worm.animation.glyph = static_cast<std::int32_t>(static_cast<std::uint32_t>(worm.animation.glyph) | BACKWARDS);
     CHECK(first_sprite(frame(view, fixture).list) == (drawing | BACKWARDS));
 }
 

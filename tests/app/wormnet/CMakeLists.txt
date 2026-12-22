@@ -16,5 +16,12 @@ target_include_directories(wh-app-wormnet-tests
 target_link_libraries(wh-app-wormnet-tests PRIVATE wh-app-wormnet wh-app-wormnet-test-support wh-test-support)
 wh_warnings(wh-app-wormnet-tests)
 wh_source_groups(wh-app-wormnet-tests)
+# GCC 16 at -O3 reports a "potential null pointer dereference" in what
+# Catch2's assertions inline of a round's choices, never null once a round
+# starts: a false positive, as in tests/sim, so these tests build without that
+# one warning under GCC.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(wh-app-wormnet-tests PRIVATE -Wno-null-dereference)
+endif()
 # The timeout keeps a connection that never ends from blocking the suite.
 catch_discover_tests(wh-app-wormnet-tests TEST_PREFIX "app-wormnet: " DISCOVERY_MODE PRE_TEST PROPERTIES TIMEOUT 60)
