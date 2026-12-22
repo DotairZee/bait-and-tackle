@@ -159,19 +159,19 @@ gate's `format` part checks it.
 | `wh-app-utils` | `wh::utils` | Small helpers: UTF-8 and Windows-1252 text, paths, background work | nothing |
 | `wh-app-windows` | `wh::windows` | Windows' own APIs: among them the crash watch's minidump and stack walk. Built on Windows only | Win32 (`shell32`, `user32`, `ws2_32`, `dbghelp`) |
 | `wh-app-network` | `wh::network` | Non-blocking IPv4 TCP and UDP sockets, moved on once a frame | `wh-app-windows` on Windows |
-| `wh-app-wormnet` | `wh::wormnet` | What the app does on WormNET and the local network: `wh-protocol`'s conversations over the app's sockets. WormNET's lists and the proxy in `server/`, a hosted or joined game's lobby in `lobby/`, the game list, a hosted game and the local network's games at the top | `wh-app-network`, `wh-app-utils`, `wh-protocol`, `wh-match-setup` |
+| `wh-app-wormnet` | `wh::wormnet` | What the app does on WormNET and the local network: `wh-protocol`'s conversations over the app's sockets. WormNET's lists and the proxy in `server/`, a hosted or joined game's lobby in `lobby/`, the game list, a hosted game and the local network's games at the top | `wh-app-network`, `wh-app-utils`, `wh-protocol`, `wh-match-setup`, `wh-sim` |
 | `wh-app-sdl` | `wh::sdl` | Everything SDL: the window and cursor (`window/`), the monitors (`screens/`), the GPU device (`gpu/`), events, gamepads, text and the clipboard (`input/`), folders and picture files (`files/`), the audio stream | SDL3, SDL3_image, `wh-app-utils`, spdlog; `wh-app-windows` on Windows |
 | `wh-app-steam` | `wh::steam` | Finds the installed game through Steam's files | `wh-app-utils`, spdlog; `wh-app-windows` on Windows, `wh-app-sdl` elsewhere |
 | `wh-app-crash` | `wh::crash` | What a crash leaves: the watch that writes a crash's or a hang's stack to the log and the crash file (a minidump on Windows), and the report, those files and the logs zipped for a new issue on GitHub | `wh-app-utils`, `wh-zlib`; `wh-app-windows` on Windows |
 | `wh-app-updates` | `wh::updates` | Bait & Tackle's updates: a release's manifest, the SHA-256 that checks a download, which kind of copy is running and how a new version takes its place, and the checks and downloads, fetched with the system's curl | `wh-app-sdl`, `wh-app-utils`, spdlog; `wh-app-windows` on Windows |
 | `wh-app-ui` | `wh::ui` | The interface's own input (`UIAction`, `UIInput`), made from SDL's events | `wh-app-sdl` |
 | `wh-app-menu` | `wh::menu` | The menu's state in plain C++. Neither RmlUi nor SDL | nothing |
-| `wh-app-bot` | `wh::bot` | A player of the bot's own that plays a match with the keys, the buttons and the pointer alone, choosing each turn by playing its tries on copies of the match: the hands and how they miss, the plans, the places its worm can get to, the rehearsals and their judging. Neither SDL nor the app's match | from `code/engine`: `wh-controls`, `wh-ids`, `wh-match-engine`, `wh-sim` |
+| `wh-app-bot` | `wh::bot` | A player of the bot's own that plays a match with the keys, the buttons and the pointer alone, choosing each turn by playing its tries on copies of the match: the hands and how they miss, the plans, the places its worm can get to, the rehearsals and their judging, and what its team crafts. Neither SDL nor the app's match | from `code/engine`: `wh-controls`, `wh-ids`, `wh-match-engine`, `wh-sim` |
 | `wh-app-sound` | `wh::sound` | What the app plays, mixed by `wh-audio`. Neither SDL nor RmlUi | `wh-audio`, `wh-assets`, `wh-ids`, `wh-sim`, `wh-math` |
 | `wh-app-rmlui` | `wh::rmlui` | RmlUi: pages, layers, data models, drawn through SDL_GPU | `wh-app-sdl`, `wh-app-ui`, RmlUi with its SDL_GPU renderer, spdlog |
 | `wh-app-game` | `wh::game` | A match in the app: setting it up, stepping it, its input (`match/`), its rounds (`rounds/`), the world it draws (`world/`), its resources (`resources/`); the teams (`teams/`), maps (`maps/`), recordings (`replays/`), schemes (`schemes/`) and files (`files/`) in the game folder; the menu's scene (`menu/`) | `wh-app-sdl`, `wh-app-sound`, `wh-app-utils`, spdlog, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-ids`, `wh-match-engine`, `wh-match-setup`, `wh-math`, `wh-protocol`, `wh-renderer`, `wh-renderer-cpu`, `wh-renderer-match-view`, `wh-renderer-gpu`, `wh-sim` |
 | `wh-app-gpu` | `wh::gpu` | The match drawn by the GPU from `wh-renderer-gpu`'s ops, and a picture of the screen shown again through a lens (the modern ways into a match and out of it) | `wh-renderer`, `wh-renderer-gpu`, `wh-app-sdl`, `wh-assets` |
-| `wh-app-core` | `wh::app` | `App` and its loop, the screens and the ways into and out of a match (`screens/`), the pages' logic (`pages/`), the toast and the pages over the others (`overlays/`), the Controls page's questions (`controls/`), an offline match between its rounds and the bot, which plays teams of it and of the games the player hosts (`match/`), the online flow of hosting and joining (`online/`), settings, the command line | `wh-app-bot`, `wh-app-crash`, `wh-app-game`, `wh-app-menu`, `wh-app-network`, `wh-app-gpu`, `wh-app-rmlui`, `wh-app-sdl`, `wh-app-sound`, `wh-app-steam`, `wh-app-ui`, `wh-app-updates`, `wh-app-utils`, `wh-app-wormnet`, cxxopts, spdlog, toml++, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-match-setup`, `wh-protocol`, `wh-renderer`, `wh-renderer-gpu`, `wh-sim` |
+| `wh-app-core` | `wh::app` | `App` and its loop, the screens and the ways into and out of a match (`screens/`), the pages' logic (`pages/`), the toast, the pages over the others and the crafting page over a match (`overlays/`), the Controls page's questions (`controls/`), an offline match between its rounds and the bot, which plays teams of it and of the games the player hosts (`match/`), the online flow of hosting and joining (`online/`), settings, the command line | `wh-app-bot`, `wh-app-crash`, `wh-app-game`, `wh-app-menu`, `wh-app-network`, `wh-app-gpu`, `wh-app-rmlui`, `wh-app-sdl`, `wh-app-sound`, `wh-app-steam`, `wh-app-ui`, `wh-app-updates`, `wh-app-utils`, `wh-app-wormnet`, cxxopts, spdlog, toml++, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-ids`, `wh-match-setup`, `wh-protocol`, `wh-renderer`, `wh-renderer-gpu`, `wh-renderer-match-view`, `wh-sim` |
 | `wormhead` | | The executable: `main.cc` only | `wh-app-core`, `wh-app-crash`, `wh-app-game`, `wh-app-network`, `wh-app-sdl`, `wh-app-steam`, `wh-app-updates`, `wh-app-utils`, `wh-app-wormnet`, `wh-controls`, `wh-protocol`, spdlog; `wh-app-windows` on Windows |
 
 What must stay true:
@@ -191,9 +191,12 @@ What must stay true:
   the game.
 - **`wh-app-bot` plays through the keys alone.** Its hands press keys and
   buttons and move the pointer, which the match reads as a player's, so a
-  match it plays is recorded as a player's match. It never gives the match a
-  command of its own. It stays plain C++ over the engine, so a tool and the
-  app both use it.
+  match it plays is recorded as a player's match. The one command it gives the
+  match itself is its team's order to the crafting bench, in a match with
+  crafting on: it chooses one (`crafting.hh`) as its turn starts, and
+  `wh-app-core` hands it to the match as it does the player's own from the
+  crafting page. It stays plain C++ over the engine, so a tool and the app both
+  use it.
 - **Online, the bot plays only for the player who hosts the game.** The host
   gives it teams of its own in the lobby, and the host's machine presses their
   keys, so its commands go out in the host's steps as a player's do. A guest's

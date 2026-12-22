@@ -424,9 +424,9 @@ one, or to one machine.
 
 ## 15. Bait & Tackle's rules
 
-B&T's weapons, Worms 2's weapon versions and B&T's ways to start sudden death
-are not in WA.exe, so a match that has any of them is for B&T players alone, and
-every one of them must play the same rules. Nothing of this reaches a WA.exe
+B&T's weapons, Worms 2's weapon versions, B&T's ways to start sudden death and
+crafting are not in WA.exe, so a match that has any of them is for B&T players
+alone, and every one of them must play the same rules. Nothing of this reaches a WA.exe
 player or host.
 
 - **Who can play them.** A B&T player's version blob ends with a record of
@@ -442,6 +442,14 @@ player or host.
 - **The start.** With rules chosen, a present player whose record is missing or
   names another version blocks it, and the host is shown who. With none, everyone
   plays WA's match, B&T players and WA.exe's together.
+
+- **Crafting** is one of the rules, with or without the weapons: whether the
+  match has it, the parts each alliance starts with and how often a crate of
+  parts falls. Its orders are match commands. A team may give one in another's
+  turn, so a machine whose player has no turn sends its order as a request, and
+  the machine that has the turn puts it in the turn's commands. Every machine,
+  and a recording, then takes the order at the same step; an order is numbered,
+  so the bench takes one that comes twice, or late, once.
 
 The rules stay for the match: they do not change between its rounds.
 
