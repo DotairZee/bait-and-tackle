@@ -236,15 +236,16 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
 
 std::int64_t way_value(const sim::MatchState& after, Turn turn, const Lull& lull) {
     const std::int64_t approach = approach_value(after, turn);
-    const std::int64_t turns = std::min(lull.turns, PATIENCE_TURNS);
+    // One turn that hurt nobody is no lull yet.
+    const std::int64_t turns = std::clamp(lull.turns - 1, 0, PATIENCE_TURNS);
     const sim::Worm* const worm = worm_of(after, turn.team, turn.worm);
-    if (turns == 0 || worm == nullptr || health_of(after, turn.team, turn.worm) <= 0) {
+    if (lull.turns == 0 || worm == nullptr || health_of(after, turn.team, turn.worm) <= 0) {
         return approach;
     }
 
     const bool stood = std::ranges::any_of(
         lull.stood, [at = place_of(*worm)](Place place) { return distance(at, place) < STOOD_NEAR; });
-    const std::int64_t place = setup_value(after, turn) > 0 ? (turns - 1) * PATIENCE_SHOT : stood ? -STOOD_VALUE : 0;
+    const std::int64_t place = setup_value(after, turn) > 0 ? turns * PATIENCE_SHOT : stood ? -STOOD_VALUE : 0;
     return approach + (approach * turns / 2) + place;
 }
 
