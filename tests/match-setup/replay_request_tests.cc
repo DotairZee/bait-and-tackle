@@ -340,7 +340,7 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
 
     request.bt = {.on = true, .sentry_guns_on_land = 0x01020304};
     const wagame::Header header = wh::match_setup::header_from_request(request, 1234);
-    CHECK(header.trailing == std::vector<std::uint8_t>{'B', '&', 'T', 0, 3, 1, 4, 3, 2, 1, 0});
+    CHECK(header.trailing == std::vector<std::uint8_t>{'B', '&', 'T', 0, 4, 1, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0});
     const auto written = wagame::write_header(header);
     REQUIRE(written.has_value());
     const auto again = wagame::parse_header(written.value(), 20);
@@ -349,6 +349,15 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
         wh::match_setup::request_from_header(again.value(), HostSwitches{}, wh::assets::test::made_builtin_schemes());
     REQUIRE(read.has_value());
     CHECK(read->bt == request.bt);
+
+    // Each of WA's weapons that plays as Worms 2's is a 1 at the end.
+    request.bt.versions = {wh::sim::WeaponVersion::WORMS2, wh::sim::WeaponVersion::ARMAGEDDON,
+                           wh::sim::WeaponVersion::WORMS2};
+    const wagame::Header versioned = wh::match_setup::header_from_request(request, 1234);
+    CHECK(versioned.trailing == std::vector<std::uint8_t>{'B', '&', 'T', 0, 4, 1, 4, 3, 2, 1, 0, 1, 0, 1, 0, 0, 0, 0});
+    CHECK(
+        wh::match_setup::request_from_header(versioned, HostSwitches{}, wh::assets::test::made_builtin_schemes())->bt ==
+        request.bt);
 
     // With its rows, each kind's ammunition, delay and crates follow.
     std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> rows{};
@@ -360,7 +369,7 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
 
     request.bt.rows = rows;
     const wagame::Header with_rows = wh::match_setup::header_from_request(request, 1234);
-    REQUIRE(with_rows.trailing.size() == 11 + (wh::sim::BT_WEAPON_COUNT * 12));
+    REQUIRE(with_rows.trailing.size() == 11 + (wh::sim::BT_WEAPON_COUNT * 12) + wh::sim::VERSIONED_WEAPONS.size());
     CHECK(with_rows.trailing[10] == 1);
     CHECK(std::vector(with_rows.trailing.begin() + 11, with_rows.trailing.begin() + 23) ==
           std::vector<std::uint8_t>{0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0});
@@ -380,11 +389,20 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
         return older_request->bt;
     };
 
-    // Version 3's rows cut short, or after a rows byte of 0, are none.
-    std::vector<std::uint8_t> rows_off = with_rows.trailing;
+    // Version 3 kept the same without the versions, so every weapon is WA's.
+    std::vector<std::uint8_t> third(
+        with_rows.trailing.begin(),
+        with_rows.trailing.end() - static_cast<std::ptrdiff_t>(wh::sim::VERSIONED_WEAPONS.size()));
+    third[4] = 3;
+    const wh::sim::setup::BtChoice third_choice = read_bt(third);
+    CHECK(third_choice.rows == request.bt.rows);
+    CHECK(third_choice.versions == wh::sim::BtVersions{});
+
+    // Its rows cut short, or after a rows byte of 0, are none.
+    std::vector<std::uint8_t> rows_off = third;
     rows_off[10] = 0;
     for (const std::vector<std::uint8_t>& trailing :
-         {std::vector<std::uint8_t>(with_rows.trailing.begin(), with_rows.trailing.end() - 1), rows_off}) {
+         {std::vector<std::uint8_t>(third.begin(), third.end() - 1), rows_off}) {
         const wh::sim::setup::BtChoice choice = read_bt(trailing);
         CHECK(choice.on);
         CHECK(choice.sentry_guns_on_land == 0x01020304);
@@ -407,19 +425,17 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     // Version 2 named its rows, ammunition and delay only; cut short, or after
     // a rows byte of 0, it named none.
     std::vector<std::uint8_t> second{'B', '&', 'T', 0, 2, 1, 4, 3, 2, 1, 1};
-    for (std::size_t kind = 0; kind < wh::sim::BT_WEAPON_COUNT; ++kind) {
+    std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> second_rows{};
+    for (std::size_t kind = 0; kind < second_rows.size(); ++kind) {
         second.insert(second.end(),
                       {static_cast<std::uint8_t>(kind + 5), 0, 0, 0, static_cast<std::uint8_t>(kind), 0, 0, 0});
+        second_rows.at(kind) = {
+            .ammo = static_cast<std::int32_t>(kind) + 5, .delay = static_cast<std::int32_t>(kind), .crates = 0};
     }
 
     const wh::sim::setup::BtChoice second_choice = read_bt(second);
     CHECK(second_choice.on);
-    REQUIRE(second_choice.rows.has_value());
-    for (std::size_t kind = 0; kind < wh::sim::BT_WEAPON_COUNT; ++kind) {
-        CHECK(second_choice.rows->at(kind) == wh::sim::BtWeaponRow{.ammo = static_cast<std::int32_t>(kind) + 5,
-                                                                   .delay = static_cast<std::int32_t>(kind),
-                                                                   .crates = 0});
-    }
+    CHECK(second_choice.rows == second_rows);
 
     std::vector<std::uint8_t> second_off = second;
     second_off[10] = 0;
@@ -430,7 +446,7 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     // match.
     for (const std::vector<std::uint8_t>& trailing : {std::vector<std::uint8_t>{'B', '&', 'T', 0, 1, 1, 4, 3, 2},
                                                       std::vector<std::uint8_t>{'B', '&', 'X', 0, 1, 1, 4, 3, 2, 1},
-                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 4, 1, 4, 3, 2, 1},
+                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 5, 1, 4, 3, 2, 1},
                                                       std::vector<std::uint8_t>{'B', '&', 'T', 0, 0, 1, 4, 3, 2, 1}}) {
         CHECK_FALSE(read_bt(trailing).on);
     }

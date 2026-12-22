@@ -271,7 +271,7 @@ SetupWindow window_of(std::string_view control) {
 // or its map, or opens a page that does.
 bool changes_match(std::string_view action) {
     if (scheme_step(action) || team_step(action) || scheme_window_action(action) || action == NEW_MAP_ACTION ||
-        action == BT_WEAPONS_ACTION) {
+        action == BT_WEAPONS_ACTION || bt_version_chosen(action)) {
         return true;
     }
 
@@ -754,7 +754,14 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     if (action == BT_WEAPONS_ACTION) {
         choices_.bt_weapons = !choices_.bt_weapons;
         choices_.bt_before_mode.reset();
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
+        return ScreenRequest::NONE;
+    }
+
+    if (const auto weapon = bt_version_chosen(action)) {
+        turn_bt_version(choices_.bt_versions, *weapon);
+        choices_.bt_before_mode.reset();
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
         return ScreenRequest::NONE;
     }
 
@@ -922,7 +929,7 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
             if (const auto* bt = std::get_if<BtWeaponStep>(&*change)) {
                 if (change_bt_weapons(choices_.bt_rows, *bt, weapon_value_)) {
                     choices_.bt_before_mode.reset();
-                    show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+                    show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
                 }
 
                 return ScreenRequest::NONE;
@@ -1827,20 +1834,24 @@ std::vector<std::string> MenuScreen::step_scheme(const assets::BuiltinSchemes& b
     std::vector<std::string> passed = choices_.scheme.step(builtins, scheme_way_, files);
     show_match_setup(ui, choices_.scheme);
     // One of Worms 2's modes turns Bait & Tackle's weapons on with its stock of
-    // the two Worms 2 had, and a scheme past the modes takes them back to what
-    // they were, so stepping through the modes to a scheme changes nothing.
+    // the two Worms 2 had and Worms 2's version of WA's, and a scheme past the
+    // modes takes them back to what they were, so stepping through the modes to
+    // a scheme changes nothing.
     if (const auto& mode = choices_.scheme.worms2_mode()) {
         if (!choices_.bt_before_mode) {
-            choices_.bt_before_mode = {.weapons = choices_.bt_weapons, .rows = choices_.bt_rows};
+            choices_.bt_before_mode = {
+                .weapons = choices_.bt_weapons, .rows = choices_.bt_rows, .versions = choices_.bt_versions};
         }
 
         choices_.bt_weapons = true;
         choices_.bt_rows = game::worms2_mode_bt_rows(*mode);
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+        choices_.bt_versions.fill(sim::WeaponVersion::WORMS2);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
     } else if (const auto kept = std::exchange(choices_.bt_before_mode, std::nullopt)) {
         choices_.bt_weapons = kept->weapons;
         choices_.bt_rows = kept->rows;
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+        choices_.bt_versions = kept->versions;
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
     }
 
     return passed;
@@ -2279,7 +2290,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
 
     if (page == menu::MenuPage::SCHEME_WEAPONS) {
         show_scheme_weapons(ui, choices_.scheme, weapon_value_, weapon_lit_);
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
     }
 
     // The page opens on the scheme.

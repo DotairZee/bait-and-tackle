@@ -529,11 +529,20 @@ std::vector<std::string> not_ready(std::span<const wormnet::LobbyPlayer> players
 }
 
 std::string unplayable_text(const wormnet::UnplayablePlayer& player) {
-    if (player.map && player.scheme) {
-        return std::format("{} can't play this map or this scheme", player.nick);
+    std::vector<std::string> what;
+    if (player.map) {
+        what.emplace_back("this map");
     }
 
-    return std::format("{} can't play this {}", player.nick, player.map ? "map" : "scheme");
+    if (player.scheme) {
+        what.emplace_back("this scheme");
+    }
+
+    if (player.bt_rules) {
+        what.emplace_back("Bait & Tackle's weapons");
+    }
+
+    return std::format("{} can't play {}", player.nick, joined(what, " or "));
 }
 
 // What START waits for, or that it can start: nothing until the game is
@@ -641,6 +650,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyHosting& hosti
         {"back_hint", std::string(failed(hosting) ? "Back to Host a game" : "Close the game")},
         {"hosting", true},
         {"map_action", std::string(takes_changes(hosting) && !shown.rounds ? MAP_WINDOW_ACTION : "")},
+        {"bt_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_BT_WEAPONS_ACTION : "")},
         {"start_shows", start_shows(shown.rounds)},
         {"typed", std::string(hosting.typed)},
         {"ready_on", !players.empty() && players.front().host && players.front().ready},
@@ -698,6 +708,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyJoin& join,
         {"back_hint", std::string(join_back_hint(join))},
         {"hosting", false},
         {"map_action", std::string()},
+        {"bt_action", std::string()},
         {"start_shows", false},
         {"typed", std::string(join.typed)},
         {"ready_on", own != players.end() && own->ready},
@@ -770,6 +781,7 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
         {"no_chat", shown.chat.empty()},
         {"say_length", std::to_string(protocol::lobby::CHAT_BOX_LENGTH)},
         {"map_name", map_name(shown)},
+        {"bt_weapons", std::string(shown.scheme ? (shown.bt_weapons ? "On" : "Off") : "")},
         {"match_left", match_left(lobby_team_rows(shown), players.size())},
         {"ready_up", ready_up(players.size())},
         {"ready_shows", ready_shows(shown)},

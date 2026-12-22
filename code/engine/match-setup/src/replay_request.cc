@@ -5,6 +5,7 @@
 
 #include <wh/assets/game_files/builtin_schemes.hh>
 #include <wh/assets/game_files/scheme.hh>
+#include <wh/match_setup/bt_rules.hh>
 
 #include <algorithm>
 #include <array>
@@ -26,99 +27,6 @@ namespace setup = sim::setup;
 
 // Header format 3 adds the built-in scheme byte.
 constexpr std::uint16_t BUILTIN_BYTE_FORMAT = 3;
-
-// A Bait & Tackle match's choice, kept after the header's last field, where
-// WA.exe never reads: the mark, then a version byte, the choice's flag byte
-// and its Sentry Guns on land as 32 bits. From version 2 a byte follows,
-// 1 when the choice names its rows, and then each kind's ammunition and
-// delay as 32 bits each, and from version 3 its crates as 32 bits after them.
-// A recording of version 1 or 2 has no crates: they read as 0, so no kind
-// comes in a crate there, as when it was made. Every number is least
-// significant byte first.
-constexpr std::array<std::uint8_t, 4> BT_MARK{'B', '&', 'T', 0};
-constexpr std::uint8_t BT_FIRST_VERSION = 1;
-constexpr std::uint8_t BT_ROWS_VERSION = 2;
-constexpr std::uint8_t BT_VERSION = 3;
-constexpr std::size_t BT_FIRST_SIZE = BT_MARK.size() + 1 + 1 + 4;
-constexpr std::size_t BT_WORD = 4;
-constexpr std::size_t BT_OLD_ROW_WORDS = 2;
-constexpr std::size_t BT_ROW_WORDS = 3;
-
-void push_word(std::vector<std::uint8_t>& bytes, std::int32_t value) {
-    const auto word = static_cast<std::uint32_t>(value);
-    for (std::size_t shift = 0; shift < 32; shift += 8) {
-        bytes.push_back(static_cast<std::uint8_t>(word >> shift));
-    }
-}
-
-std::int32_t word_at(std::span<const std::uint8_t> bytes, std::size_t at) {
-    std::uint32_t word = 0;
-    for (std::size_t index = 0; index < BT_WORD; ++index) {
-        word |= std::uint32_t{bytes[at + index]} << (8 * index);
-    }
-
-    return static_cast<std::int32_t>(word);
-}
-
-std::vector<std::uint8_t> bt_bytes(const setup::BtChoice& choice) {
-    std::vector<std::uint8_t> bytes(BT_MARK.begin(), BT_MARK.end());
-    bytes.push_back(BT_VERSION);
-    bytes.push_back(static_cast<std::uint8_t>(choice.on));
-    push_word(bytes, choice.sentry_guns_on_land);
-    bytes.push_back(static_cast<std::uint8_t>(choice.rows.has_value()));
-    if (choice.rows) {
-        for (const sim::BtWeaponRow& row : *choice.rows) {
-            push_word(bytes, row.ammo);
-            push_word(bytes, row.delay);
-            push_word(bytes, row.crates);
-        }
-    }
-
-    return bytes;
-}
-
-// The choice the header's trailing bytes keep; a WA.exe recording keeps
-// none.
-setup::BtChoice bt_choice_of(std::span<const std::uint8_t> trailing) {
-    if (trailing.size() < BT_FIRST_SIZE || !std::ranges::equal(trailing.first(BT_MARK.size()), BT_MARK)) {
-        return {};
-    }
-
-    const std::uint8_t version = trailing[BT_MARK.size()];
-    if (version < BT_FIRST_VERSION || version > BT_VERSION) {
-        return {};
-    }
-
-    setup::BtChoice choice{.on = trailing[BT_MARK.size() + 1] != 0,
-                           .sentry_guns_on_land = word_at(trailing, BT_MARK.size() + 2)};
-    // The rows, where the choice named them.
-    const std::size_t row_words = version == BT_VERSION ? BT_ROW_WORDS : BT_OLD_ROW_WORDS;
-    if (version >= BT_ROWS_VERSION &&
-        trailing.size() >= BT_FIRST_SIZE + 1 + sim::BT_WEAPON_COUNT * row_words * BT_WORD &&
-        trailing[BT_FIRST_SIZE] != 0) {
-        std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> rows{};
-        std::size_t at = BT_FIRST_SIZE + 1;
-        for (sim::BtWeaponRow& row : rows) {
-            row.ammo = word_at(trailing, at);
-            row.delay = word_at(trailing, at + BT_WORD);
-            row.crates = version == BT_VERSION ? word_at(trailing, at + 2 * BT_WORD) : 0;
-            at += row_words * BT_WORD;
-        }
-
-        choice.rows = rows;
-    } else if (version < BT_VERSION) {
-        // A recording from before crates names no rows, or names them without
-        // crates: the stock it started with, and no kind in a crate.
-        auto rows = setup::bt_starting_rows();
-        for (sim::BtWeaponRow& row : rows) {
-            row.crates = 0;
-        }
-
-        choice.rows = rows;
-    }
-
-    return choice;
-}
 
 setup::TeamChoice::Name name_of(const wagame::Name& name) {
     return std::visit(
@@ -379,7 +287,7 @@ wagame::Header header_from_request(const setup::MatchRequest& request, std::uint
     header.build_stamp = build_stamp;
     put_teams(header, request);
     if (request.bt.on) {
-        header.trailing = bt_bytes(request.bt);
+        header.trailing = bt_rules_bytes(request.bt);
     }
 
     return header;

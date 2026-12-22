@@ -1455,6 +1455,117 @@ TEST_CASE("the host chooses a scheme", "[lobby][host]") {
     CHECK_FALSE(any_ready(lobby.host));
 }
 
+TEST_CASE("the host chooses B&T's rules", "[lobby][host]") {
+    const Bytes rules{1, 2, 3};
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = 2;
+    Lobby lobby(options);
+
+    // A WA player, a player of the host's rules, and one of an older B&T's.
+    const std::size_t wa = lobby.joined("Wa");
+    const std::size_t same = lobby.joined("Same", 500, lobby::encode_version_info({.bt_rules = 2}));
+    const std::size_t older = lobby.joined("Older", 500, lobby::encode_version_info({.bt_rules = 1}));
+    lobby.team(same, "Pirates");
+    all_ready(lobby);
+    REQUIRE(lobby.host.start_plan().can_start());
+
+    lobby.host.set_bt_rules(rules);
+
+    // Only the player who can play them hears of them, and nobody starts.
+    CHECK(lobby.to(same) == std::vector<Bytes>{lobby::bt_rules_message(rules)});
+    CHECK(lobby.to(wa).empty());
+    CHECK(lobby.to(older).empty());
+    CHECK_FALSE(any_ready(lobby.host));
+    CHECK(lobby.host.bt_rules() == rules);
+    all_ready(lobby);
+    const lobby::StartPlan plan = lobby.host.start_plan();
+    CHECK_FALSE(plan.can_start());
+    REQUIRE(plan.blocked.size() == 2);
+    CHECK(plan.blocked.at(0).row == 1);
+    CHECK(plan.blocked.at(0).bt_rules);
+    CHECK_FALSE(plan.blocked.at(0).map);
+    CHECK_FALSE(plan.blocked.at(0).scheme);
+    CHECK(plan.blocked.at(1).row == 3);
+    CHECK_FALSE(lobby.host.start(1));
+
+    // The same rules again change nothing.
+    lobby.host.set_bt_rules(rules);
+    CHECK(any_ready(lobby.host));
+
+    // WA's rules again, and everyone can play.
+    static_cast<void>(lobby.to(same));
+    lobby.host.set_bt_rules({});
+    CHECK(lobby.to(same) == std::vector<Bytes>{lobby::bt_rules_message({})});
+    CHECK(lobby.to(wa).empty());
+    all_ready(lobby);
+    CHECK(lobby.host.start(1));
+
+    // Not during a round.
+    lobby.host.set_bt_rules(rules);
+    CHECK(lobby.host.bt_rules().empty());
+}
+
+TEST_CASE("B&T's rules reach a lobby::Client", "[lobby][host][client]") {
+    const Bytes rules{7, 0, 9};
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = 1;
+    options.bt_rules = rules;
+    Lobby lobby(options);
+    const std::uint8_t version = GENERATE(std::uint8_t{0}, std::uint8_t{1});
+    lobby::Client client({.nick = "Me",
+                          .game_id = "extern",
+                          .password = std::nullopt,
+                          .flag = 1,
+                          .version = {.bt_rules = version},
+                          .seed = 7},
+                         lobby.schemes, 0);
+    const std::size_t slot = lobby.host.accept(LOOPBACK).value();
+    const auto settle = [&] {
+        for (int round = 0; round < 8; ++round) {
+            lobby.host.received(slot, client.take_outgoing());
+            lobby.host.pass(ALL_SENT);
+            client.received(lobby.host.take_outgoing(slot), 1);
+        }
+    };
+    client.connected(0);
+    settle();
+
+    // The rules chosen before the player joined come with the scheme, to a
+    // player who can play them.
+    REQUIRE(client.step() == lobby::Step::LOBBY);
+    CHECK(client.bt_rules() == (version == 1 ? rules : Bytes{}));
+    CHECK(lobby.host.start_plan().blocked.empty() == (version == 1));
+
+    if (version == 1) {
+        REQUIRE(lobby.host.bring_team(0, stored_team("Robaki")));
+        settle();
+        REQUIRE(client.press_ready());
+        settle();
+        REQUIRE(client.own_ready());
+        lobby.host.set_bt_rules({});
+        settle();
+        CHECK(client.bt_rules().empty());
+        CHECK_FALSE(client.own_ready());
+    }
+}
+
+TEST_CASE("a host whose game plays no B&T rules has nobody to play them with", "[lobby][host]") {
+    Lobby lobby;
+    const std::size_t a = lobby.joined("A");
+    lobby.host.set_bt_rules({1});
+    CHECK(lobby.to(a).empty());
+    CHECK(lobby.host.start_plan().blocked.size() == 1);
+}
+
+TEST_CASE("B&T's rules stay as they are for a locked scheme", "[lobby][host]") {
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = 1;
+    options.scheme_locked = true;
+    Lobby lobby(options);
+    lobby.host.set_bt_rules({1});
+    CHECK(lobby.host.bt_rules().empty());
+}
+
 TEST_CASE("the host chooses a map", "[lobby][host]") {
     Lobby lobby;
     const std::size_t a = lobby.joined("A");

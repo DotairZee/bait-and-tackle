@@ -279,10 +279,10 @@ TEST_CASE("the tiles' icons are WA.exe's, named by their tiles, and none with on
 TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's own weapons, and their tiles",
           "[app][bt weapons]") {
     const BtWeaponRows rows = wh::sim::setup::bt_starting_rows();
-    const PageValues on = wh::app::bt_weapons_values(true, rows);
+    const PageValues on = wh::app::bt_weapons_values(true, rows, {});
     CHECK(on.at("bt_weapons") == text("On"));
     CHECK(on.at("bt_on") == PageValue(true));
-    const PageValues off = wh::app::bt_weapons_values(false, rows);
+    const PageValues off = wh::app::bt_weapons_values(false, rows, {});
     CHECK(off.at("bt_weapons") == text("Off"));
     CHECK(off.at("bt_on") == PageValue(false));
     // It changes the match, not the scheme.
@@ -313,16 +313,48 @@ TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's ow
     BtWeaponRows past = rows;
     past.at(0).crates = 9;
     past.at(1).crates = -2;
-    const PageValues past_shown = wh::app::bt_weapons_values(true, past);
+    const PageValues past_shown = wh::app::bt_weapons_values(true, past, {});
     CHECK(tile(past_shown, "bt_weapons_tiles", 0).at("crates") == field("5 of 5"));
     CHECK(tile(past_shown, "bt_weapons_tiles", 1).at("crates_tile") == field("0"));
 
     // Infinite ammunition, the sim's -1, reads as the others' does.
     BtWeaponRows endless = rows;
     endless.at(0).ammo = -1;
-    const PageValues shown = wh::app::bt_weapons_values(true, endless);
+    const PageValues shown = wh::app::bt_weapons_values(true, endless, {});
     CHECK(tile(shown, "bt_weapons_tiles", 0).at("ammo") == field("Infinite"));
     CHECK(tile(shown, "bt_weapons_tiles", 0).at("ammo_tile") == field(INFINITY_SIGN));
+}
+
+TEST_CASE("a switch for each weapon Worms 2 had in another version turns it to that version and back",
+          "[app][bt weapons]") {
+    wh::sim::BtVersions versions{};
+    const PageValues wa = wh::app::bt_weapons_values(true, wh::sim::setup::bt_starting_rows(), versions);
+    REQUIRE(std::get<PageRows>(wa.at("bt_versions")).size() == wh::sim::VERSIONED_WEAPONS.size());
+    const PageFields& mortar = tile(wa, "bt_versions", 0);
+    CHECK(mortar.at("id") == field("version-0"));
+    CHECK(mortar.at("name") == field("Mortar"));
+    CHECK(mortar.at("value") == field("WA"));
+    CHECK(mortar.at("action") == field("match:bt-version:0"));
+    CHECK(tile(wa, "bt_versions", 4).at("name") == field("Ming Vase"));
+
+    CHECK(wh::app::bt_version_chosen("match:bt-version:0") == 0);
+    CHECK(wh::app::bt_version_chosen("match:bt-version:6") == 6);
+    CHECK_FALSE(wh::app::bt_version_chosen("match:bt-version:7"));
+    CHECK_FALSE(wh::app::bt_version_chosen("match:bt-version:"));
+    CHECK_FALSE(wh::app::bt_version_chosen("match:bt-weapons"));
+
+    wh::app::turn_bt_version(versions, 0);
+    const PageValues turned = wh::app::bt_weapons_values(true, wh::sim::setup::bt_starting_rows(), versions);
+    CHECK(tile(turned, "bt_versions", 0).at("value") == field("Worms 2"));
+    CHECK(tile(turned, "bt_versions", 1).at("value") == field("WA"));
+    wh::app::turn_bt_version(versions, 0);
+    CHECK(versions == wh::sim::BtVersions{});
+
+    // The card and the footer tell about a switch lit.
+    CHECK(wh::app::lit_weapon("version-6", "weapon-3") == "version-6");
+    CHECK(wh::app::lit_weapon("version-7", "weapon-3").empty());
+    // It is no value to step.
+    CHECK_FALSE(weapon_change("weapons:more", "version-0").has_value());
 }
 
 TEST_CASE("a Bait & Tackle tile's press steps the match's Ammo, Delay or Crates, going round, and not Power",

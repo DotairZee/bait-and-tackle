@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <lobby/lobby_view.hh>
 
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/network/tcp_stream.hh>
 #include <wh/protocol/commands.hh>
 #include <wh/protocol/framing.hh>
@@ -11,6 +12,8 @@
 #include <wh/protocol/lobby/version_info.hh>
 #include <wh/protocol/session/session.hh>
 #include <wh/protocol/session/stream_link.hh>
+#include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/wormnet/lobby/hosted_lobby.hh>
 #include <wh/wormnet/lobby/joined_lobby.hh>
 #include <wh/wormnet/lobby/lobby_round.hh>
@@ -66,6 +69,8 @@ constexpr std::uint32_t SEED = 0x8000'0001;
 constexpr std::uint32_t ROLLED_SEED = 77;
 // WA.exe 3.8.1's logic version, which every machine here has.
 constexpr std::int32_t VERSION = 500;
+// The version of B&T's rules every machine here plays.
+constexpr std::uint8_t RULES_VERSION = 1;
 
 // A team of a player's store, by its name alone.
 lobby::StoredTeam stored_team(std::string_view name) {
@@ -95,7 +100,7 @@ struct Game {
                                                  .game_id = std::string(wh::protocol::lan::GAME_ID),
                                                  .password = std::nullopt,
                                                  .flag = 1,
-                                                 .version = {},
+                                                 .version = {.bt_rules = RULES_VERSION},
                                                  .seed = 1}},
         schemes, now);
     JoinedLobby& joined = *player;
@@ -107,6 +112,7 @@ struct Game {
         options.game.game_at = {.address = wh::network::LOOPBACK, .port = port};
         options.lobby.scheme = {.builtin = 5, .modified = false, .body = {}};
         options.lobby.map = std::move(map);
+        options.lobby.version.bt_rules = RULES_VERSION;
         return options;
     }
 
@@ -255,6 +261,42 @@ TEST_CASE("the host's round is handed over on its player's connection, from the 
         player_session->service();
         return !player_session->inbound(0).empty();
     }));
+}
+
+TEST_CASE("the round has the B&T rules the host chose on every machine, and WA's without", "[wormnet][bt weapons]") {
+    Game wa;
+    REQUIRE(wa.start());
+    CHECK_FALSE(wa.hosted.round()->choices.bt.on);
+    CHECK_FALSE(wa.joined.round()->choices.bt.on);
+
+    Game game;
+    REQUIRE(game.run([&] { return game.joined.step() == lobby::Step::LOBBY; }));
+    wh::sim::setup::BtChoice rules{.on = true, .rows = wh::sim::setup::bt_starting_rows()};
+    rules.versions.at(0) = wh::sim::WeaponVersion::WORMS2;
+    CHECK_FALSE(game.joined.bt_rules());
+    game.hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
+    CHECK(game.hosted.bt_rules());
+    REQUIRE(game.start());
+    CHECK(game.joined.bt_rules());
+    CHECK(game.hosted.round()->choices.bt == rules);
+    CHECK(game.joined.round()->choices.bt == rules);
+}
+
+TEST_CASE("a host's B&T rules no match could play are bounded, alike on every machine", "[wormnet][bt weapons]") {
+    constexpr std::int32_t HUGE_COUNT = 2'000'000'000;
+    Game game;
+    REQUIRE(game.run([&] { return game.joined.step() == lobby::Step::LOBBY; }));
+    auto rows = wh::sim::setup::bt_starting_rows();
+    rows[0] = {.ammo = HUGE_COUNT, .delay = HUGE_COUNT, .crates = HUGE_COUNT};
+    rows[1] = {.ammo = -HUGE_COUNT, .delay = -HUGE_COUNT, .crates = -HUGE_COUNT};
+    game.hosted.set_bt_rules(
+        wh::match_setup::bt_rules_bytes({.on = true, .sentry_guns_on_land = HUGE_COUNT, .rows = rows}));
+    REQUIRE(game.start());
+    rows[0] = {.ammo = 127, .delay = 127, .crates = 5};
+    rows[1] = {.ammo = -1, .delay = 0, .crates = 0};
+    const wh::sim::setup::BtChoice bounded{.on = true, .sentry_guns_on_land = 100, .rows = rows};
+    CHECK(game.joined.round()->choices.bt == bounded);
+    CHECK(game.hosted.round()->choices.bt == bounded);
 }
 
 TEST_CASE("what the player's round sends before the host's is handed over, and during it, reaches the host's",

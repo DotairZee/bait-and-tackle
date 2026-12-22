@@ -176,6 +176,14 @@ std::string HostedLobby::map_name() const {
     return map.named ? utf8_from_wire(lobby::map_text(*map.named)) : std::string();
 }
 
+void HostedLobby::set_bt_rules(std::vector<std::uint8_t> rules) {
+    if (lobby_) {
+        lobby_->set_bt_rules(std::move(rules));
+    }
+}
+
+bool HostedLobby::bt_rules() const { return lobby_ && !lobby_->bt_rules().empty(); }
+
 void HostedLobby::say(std::string_view text) {
     if (!lobby_) {
         return;
@@ -265,7 +273,8 @@ LobbyStart HostedLobby::start_state() const {
         start.unplayable.push_back(
             {.nick = utf8_from_wire(lobby::row_text(lobby_->rows().at(blocked.row), lobby::row::NICK)),
              .map = blocked.map,
-             .scheme = blocked.scheme});
+             .scheme = blocked.scheme,
+             .bt_rules = blocked.bt_rules});
     }
 
     return start;

@@ -497,6 +497,23 @@ TEST_CASE("the host's Map row opens the Map window while the lobby takes changes
     CHECK(text(lobby_values(joined), "map_action").empty());
 }
 
+TEST_CASE("the B&T weapons row says whether the game has them, and takes the host's press alone, in the lobby",
+          "[app][bt weapons]") {
+    LobbyShown lobby = shown(HostedStatus::OPEN);
+    CHECK(text(lobby_values(lobby), "bt_weapons") == "Off");
+    CHECK(text(lobby_values(lobby), "bt_action") == "lobby:bt-weapons");
+    lobby.bt_weapons = true;
+    CHECK(text(lobby_values(lobby), "bt_weapons") == "On");
+    CHECK(text(lobby_values(shown(HostedStatus::LISTING)), "bt_action").empty());
+
+    lobby.side = joined_at(Step::LOBBY);
+    CHECK(text(lobby_values(lobby), "bt_weapons") == "On");
+    CHECK(text(lobby_values(lobby), "bt_action").empty());
+    // Until the host lets the player in, the Match panel is empty.
+    lobby.scheme = {};
+    CHECK(text(lobby_values(lobby), "bt_weapons").empty());
+}
+
 TEST_CASE("the host's Map row names its own map file so, and a joined player's leaves it blank, as WA.exe's does",
           "[app]") {
     LobbyShown own = shown(HostedStatus::OPEN);
@@ -620,7 +637,8 @@ TEST_CASE("START says what it waits for: a team, the players not ready, or the p
     // WA.exe writes its reasons only then; so is the version conflict.
     hosting(lobby).start.unplayable = {{.nick = "Ewa", .map = true, .scheme = false},
                                        {.nick = "Zo\u00eb", .map = false, .scheme = true},
-                                       {.nick = "Kuba", .map = true, .scheme = true}};
+                                       {.nick = "Kuba", .map = true, .scheme = true},
+                                       {.nick = "Ewa", .bt_rules = true}};
     hosting(lobby).start.version_conflict = true;
     CHECK(line() == "Waiting for Zo\u00eb");
     hosting(lobby).start.version_conflict = false;
@@ -628,7 +646,7 @@ TEST_CASE("START says what it waits for: a team, the players not ready, or the p
     hosting(lobby).start.ready = true;
     CHECK(line() ==
           "Ewa can't play this map, Zo\u00eb can't play this scheme, Kuba can't play this map or this "
-          "scheme");
+          "scheme, Ewa can't play Bait & Tackle's weapons");
     CHECK_FALSE(on());
 
     hosting(lobby).start.unplayable.clear();

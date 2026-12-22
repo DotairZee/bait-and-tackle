@@ -65,6 +65,7 @@
 #include <wh/sdl/window/video.hh>
 #include <wh/sdl/window/window.hh>
 #include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/hosted_game.hh>
@@ -2803,11 +2804,16 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     // that mode's stock of the two Worms 2 had.
     CHECK(screen.choices().bt_weapons);
     CHECK(screen.choices().bt_rows == wh::game::worms2_mode_bt_rows(wh::game::Worms2Mode::TOURNAMENT));
+    // And its version of each of WA's weapons that it had in another.
+    CHECK(std::ranges::all_of(screen.choices().bt_versions, [](wh::sim::WeaponVersion version) {
+        return version == wh::sim::WeaponVersion::WORMS2;
+    }));
     const auto tournament = stepper();
     CHECK(step("scheme:pick:up") == std::vector<std::string>{"Broken"});
     // Stepping off it puts back what the player had.
     CHECK_FALSE(screen.choices().bt_weapons);
     CHECK(screen.choices().bt_rows == wh::sim::setup::bt_starting_rows());
+    CHECK(screen.choices().bt_versions == wh::sim::BtVersions{});
     CHECK((stepper() == mine));
     CHECK(step("scheme:pick:up").empty());
     CHECK(screen.choices().scheme.name() == "Beginner");
@@ -2824,10 +2830,14 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     CHECK(step("scheme:pick:down") == std::vector<std::string>{"Broken"});
     CHECK(screen.choices().scheme.worms2_mode() == wh::game::Worms2Mode::TOURNAMENT);
     CHECK(screen.choices().bt_weapons);
+    CHECK(screen.apply_action("match:bt-version:0", ui) == ScreenRequest::NONE);
+    CHECK(screen.choices().bt_versions.at(0) == wh::sim::WeaponVersion::ARMAGEDDON);
     CHECK(screen.apply_action("match:bt-weapons", ui) == ScreenRequest::NONE);
     CHECK(screen.apply_action("match:bt-weapons", ui) == ScreenRequest::NONE);
     CHECK(step("scheme:pick:up") == std::vector<std::string>{"Broken"});
     CHECK(screen.choices().bt_weapons);
+    CHECK(screen.choices().bt_versions.at(0) == wh::sim::WeaponVersion::ARMAGEDDON);
+    CHECK(screen.choices().bt_versions.at(1) == wh::sim::WeaponVersion::WORMS2);
     CHECK(screen.choices().bt_rows == wh::game::worms2_mode_bt_rows(wh::game::Worms2Mode::TOURNAMENT));
 }
 

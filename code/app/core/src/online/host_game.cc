@@ -11,6 +11,7 @@
 #include <wh/assets/maps/map.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/rounds/online_round.hh>
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/network/endpoint.hh>
 #include <wh/protocol/lobby/host.hh>
@@ -18,6 +19,7 @@
 #include <wh/protocol/lobby/round_over.hh>
 #include <wh/protocol/wormnet/host_address.hh>
 #include <wh/sdl/random.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -288,6 +290,20 @@ void HostGame::choose_library_map(const game::LibraryMap& map, rmlui::UI& ui) {
     show(ui);
 }
 
+void HostGame::switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& ui) {
+    if (!teams_change(lobby_.get())) {
+        return;
+    }
+
+    // Off is WA's rules, which are no bytes.
+    const bool on = !lobby_->bt_rules();
+    sim::setup::BtChoice rules = choice;
+    rules.on = true;
+    lobby_->set_bt_rules(on ? match_setup::bt_rules_bytes(rules) : std::vector<std::uint8_t>{});
+    spdlog::info("the game {} plays {} Bait & Tackle's weapons", name_, on ? "with" : "without");
+    show(ui);
+}
+
 void HostGame::choose_own_map(const game::MapFile& map, std::optional<std::uint32_t> rolling_seed, rmlui::UI& ui) {
     protocol::lobby::Host* const host = teams_change(lobby_.get()) ? lobby_->lobby() : nullptr;
     if (host == nullptr) {
@@ -517,6 +533,7 @@ void HostGame::show(rmlui::UI& ui) {
                            .chat = chat,
                            .scheme = lobby_->scheme(),
                            .map = map,
+                           .bt_weapons = lobby_->bt_rules(),
                            .side = LobbyHosting{.status = game.status(),
                                                 .error = game.error(),
                                                 .server_message = game.server_message(),

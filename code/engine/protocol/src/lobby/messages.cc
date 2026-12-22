@@ -936,6 +936,12 @@ std::vector<std::uint8_t> chat(std::string_view line) {
     return message;
 }
 
+std::vector<std::uint8_t> bt_rules_message(std::span<const std::uint8_t> rules) {
+    auto message = blank(Opcode::BT_RULES, OPCODE_SIZE + rules.size());
+    put_bytes(message, OPCODE_SIZE, rules);
+    return message;
+}
+
 std::vector<std::uint8_t> bare(Opcode opcode) { return blank(opcode, OPCODE_SIZE); }
 
 // The end screen's and the match-over screen's word messages, the client's and

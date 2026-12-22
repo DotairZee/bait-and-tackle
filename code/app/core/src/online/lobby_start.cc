@@ -3,6 +3,7 @@
 
 #include <wh/assets/landgen/land_builder.hh>
 #include <wh/assets/maps/map.hh>
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/protocol/lobby/messages.hh>
 
 #include <cstdint>
@@ -21,6 +22,7 @@ lobby::HostedMap hosted_library_map(std::string_view name) {
 
 lobby::HostOptions lobby_start(const lobby::SchemeSource& schemes, std::uint32_t pick) {
     lobby::HostOptions options;
+    options.version.bt_rules = match_setup::BT_RULES_VERSION;
     if (const auto body = schemes.builtin(INTERMEDIATE_SCHEME)) {
         options.scheme.builtin = INTERMEDIATE_SCHEME;
         options.scheme.body = *body;

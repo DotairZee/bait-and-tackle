@@ -411,6 +411,10 @@ TEST_CASE("WA.exe's offline matches set up from the team file give their recorde
         auto expected =
             wh::match_setup::request_from_header(header.value(), {}, wh::testing::installed_builtin_schemes());
         REQUIRE(expected.has_value());
+        // WA.exe recorded no Bait & Tackle match.
+        if (expected.value().bt.on) {
+            continue;
+        }
 
         LiveChoices choices;
         choices.scheme = expected.value().scheme;

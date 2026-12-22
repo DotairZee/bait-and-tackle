@@ -62,12 +62,19 @@ TEST_CASE("the Homing Cluster is the Cluster Bomb whose bomblets turn toward the
     const WeaponDef& cluster = tables.wa_weapon(Weapon::CLUSTER_BOMB);
     CHECK(homing.hotkey_group == cluster.hotkey_group);
     CHECK(homing.aim_style == AimStyle::AIMED);
-    CHECK(same_shot(shots_of(homing).first_shot, shots_of(cluster).first_shot));
-    CHECK(shots_of(homing).fragments == shots_of(cluster).fragments);
+    CHECK(shots_of(homing).first_shot.sprite == shots_of(cluster).first_shot.sprite);
+    // Worms 2's weapon file: a blast of 50, five bomblets of 25.
+    CHECK(shots_of(homing).first_shot.explosion_size == 50);
+    CHECK(shots_of(homing).first_shot.explosion_push_percent == 100);
+    CHECK(shots_of(homing).first_shot.explosion_drop_percent == 0);
+    CHECK(shots_of(homing).fragments[fragment::COUNT] == 5);
+    CHECK(shots_of(homing).fragments[fragment::SPEED_PERCENT] == 50);
+    CHECK(shots_of(homing).fragments[fragment::TURN_DEGREES] == 15);
 
     ShotConfig bomblet = shots_of(homing).second_shot;
     CHECK(bomblet.flight == Flight::HOMING);
-    CHECK(bomblet.explosion_size == 30);
+    CHECK(bomblet.explosion_size == 25);
+    CHECK(bomblet.explosion_push_percent == 100);
     CHECK(homing_of(bomblet) == Homing::STRAIGHT);
     CHECK(homing_delay_ms(bomblet) == 200);
     CHECK(homing_left_ms(bomblet) == 500);
@@ -94,6 +101,8 @@ TEST_CASE("the Homing Air-Strike is the Air Strike whose missiles turn toward th
     ShotConfig missile = drop_shots(strike).first_shot;
     CHECK(missile.flight == Flight::HOMING);
     CHECK(missile.explosion_size == 30);
+    CHECK(missile.explosion_push_percent == 100);
+    CHECK(missile.explosion_drop_percent == 15);
     CHECK(homing_delay_ms(missile) == 50);
     CHECK(homing_left_ms(missile) == 4750);
     CHECK(weapon_traits(homing).aims_at_point == 1);

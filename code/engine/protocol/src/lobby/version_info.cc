@@ -26,6 +26,7 @@ enum class Tag : std::uint8_t {
     VERSION = 3,
     ADDRESS = 4,
     BUILD = 5,
+    BT_RULES = 66,
 };
 
 constexpr std::uint16_t TAG0_VALUE = 1148;
@@ -189,6 +190,8 @@ void read_record(std::span<const std::uint8_t> text, std::size_t at, VersionReco
     } else if (tag == Tag::BUILD && length == 8) {
         record.build = word_at(text, value) ^ LONG_BUILD_KEY;
         record.build_high = word_at(text, value + 4) ^ LONG_BUILD_HIGH_KEY;
+    } else if (tag == Tag::BT_RULES && length == 1) {
+        record.bt_rules = text[value];
     }
 }
 
@@ -213,6 +216,12 @@ VersionBlob encode_version_info(const VersionInfo& info) {
     const std::uint32_t build =
         static_cast<std::uint32_t>(info.edition) + (BUILD_ROUNDING * (info.time_stamp / BUILD_ROUNDING));
     writer.u32(Tag::BUILD, build ^ BUILD_KEY);
+
+    if (info.bt_rules != 0) {
+        const std::array<std::uint8_t, 1> rules{info.bt_rules};
+        writer.record(Tag::BT_RULES, rules);
+    }
+
     return writer.chained();
 }
 

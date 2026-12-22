@@ -74,6 +74,9 @@ enum class Opcode : std::uint16_t {
     PING = 48,
     ROUND_WINNER = 49,  // the end screen's report of the round's winner
     TEAM_COLOUR_GROUP = 50,
+    // Bait & Tackle's own, which no WA.exe sends and the host sends to no
+    // WA.exe: the rules of B&T's the host chose, none when it plays WA's.
+    BT_RULES = 200,
 };
 
 // The most a client reads of one message, header included (the receive buffer
@@ -496,6 +499,10 @@ struct ChatLine {
 using ReturnedRows = std::array<std::uint8_t, PLAYER_ROWS>;
 [[nodiscard]] Parsed<ReturnedRows> read_returned_rows(std::span<const std::uint8_t> message);
 [[nodiscard]] std::vector<std::uint8_t> returned_rows(const ReturnedRows& rows);
+
+// B&T's rules (opcode 200): the bytes as the host's game wrote them, to the
+// message's end; none for WA's rules.
+[[nodiscard]] std::vector<std::uint8_t> bt_rules_message(std::span<const std::uint8_t> rules);
 
 // Messages that are an opcode alone: 2 bytes.
 [[nodiscard]] std::vector<std::uint8_t> bare(Opcode opcode);

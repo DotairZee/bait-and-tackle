@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/sim/setup/weapon_table.hh>
 
+#include <setup/bt_versions.hh>
 #include <setup/bt_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
 #include <weapons/traits.hh>
@@ -219,6 +220,10 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
 
     repair_divisors(settings, match);
     weapon_defaults::apply_parameters(setup.weapons, std::bit_cast<WeaponParameters>(settings.weapon_parameters));
+
+    if (setup.bt.on) {
+        weapon_defaults::apply_versions(setup.weapons, setup.bt.versions);
+    }
 
     // Kinds 1..70: each one's `kept`.
     if (settings.weapons_kept != 0) {

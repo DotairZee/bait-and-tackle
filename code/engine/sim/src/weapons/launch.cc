@@ -166,8 +166,12 @@ void detonate_nuclear_bomb(MatchDelivery& delivery, const WeaponDef& weapon, std
                     WaterRise{.pixels = nuclear.water_rise, .seconds = NUCLEAR_SECONDS});
     send_registered(delivery, 0, RegistryKind::MANAGER, Flash{.seconds = NUCLEAR_SECONDS});
     queue_screen_sound(delivery, ids::EffectSample::INDIAN_ANTHEM);  // Priority 8
-    send_registered(delivery, 0, RegistryKind::MANAGER,
-                    Poisoned{.amount = nuclear.poison, .bit = NUCLEAR_POISON_BIT, .source_team = team});
+    // Worms 2's, in a Bait & Tackle match, poisons nobody.
+    if (nuclear.poison != 0 || !delivery.context().setup.bt.on) {
+        send_registered(delivery, 0, RegistryKind::MANAGER,
+                        Poisoned{.amount = nuclear.poison, .bit = NUCLEAR_POISON_BIT, .source_team = team});
+    }
+
     queue_screen_sound(delivery, ids::EffectSample::NUKE_FLASH, NUKE_FLASH_PRIORITY);
 }
 

@@ -327,6 +327,9 @@ Then over rows 1-12 that are in, by each slot's logic version v:
 The text it builds goes to the players as a "SYS:host:ALL:" line once and shows
 on the host's screen.
 
+A player who cannot play the host's B&T rules (section 15) blocks the start as
+one who cannot play the map does.
+
 ## 12. The start
 
 The listener closes and the lobby's timers stop. On WormNET the game is taken
@@ -418,3 +421,25 @@ and the statistics.
 
 The host sends to every slot that is up and in the lobby, to all of those but
 one, or to one machine.
+
+## 15. Bait & Tackle's rules
+
+B&T's weapons and Worms 2's weapon versions are not in WA.exe, so a match that
+has them is for B&T players alone, and every one of them must play the same
+rules. Nothing of this reaches a WA.exe player or host.
+
+- **Who can play them.** A B&T player's version blob ends with a record of
+  B&T's own, {1, 66, the version of the rules}. WA.exe reads past a tag it does
+  not know, and a host copies the record into the player's row with the others.
+  The version goes up with every change that plays an older recording's match
+  differently, so two builds that would part ways do not start together.
+- **BT_RULES (200)**, {200, 0, the rules}: the host's choice as a B&T recording
+  keeps it, nothing after the opcode for WA's rules. It goes when the host's
+  choice changes, and to a joining player after the scheme when there is one,
+  and only to a player whose record names the host's version. Like a map, it
+  clears every ready flag, on both sides.
+- **The start.** With rules chosen, a present player whose record is missing or
+  names another version blocks it, and the host is shown who. With none, everyone
+  plays WA's match, B&T players and WA.exe's together.
+
+The rules stay for the match: they do not change between its rounds.

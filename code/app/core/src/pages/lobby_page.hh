@@ -60,6 +60,9 @@ inline constexpr std::string_view REMOVE_PLAYER_ACTION = "lobby:remove-player";
 inline constexpr std::string_view MAP_WINDOW_ACTION = "lobby:map";
 inline constexpr std::string_view MAP_WINDOW_FIRST_ID = "lobby-new-map";
 
+// The host's B&T weapons row turned on or off.
+inline constexpr std::string_view LOBBY_BT_WEAPONS_ACTION = "lobby:bt-weapons";
+
 // What only the host of a game has on the lobby page: how the game stands
 // on WormNET, the open team's controls, Say and START.
 struct LobbyHosting {
@@ -159,6 +162,8 @@ struct LobbyShown {
     // then. The name of its map.
     std::optional<protocol::lobby::HostedScheme> scheme;
     std::string_view map;
+    // Whether the match has Bait & Tackle's weapons.
+    bool bt_weapons = false;
     // The player's side of the game: the host's, or the join's.
     std::variant<LobbyHosting, LobbyJoin> side;
     // Between the rounds of a match, which the page shows in place of the
@@ -233,8 +238,9 @@ struct LobbyShown {
 // while there are none; and
 // Say's `typed` line and `say_length`, the most it takes. The Match panel's:
 // the scheme's as Match setup's
-// (scheme_values), `map_name`, and `match_left`, where Left goes from
-// its rows.
+// (scheme_values), `bt_weapons`, "On" or "Off", `bt_action`, what a press of
+// that row asks for, the host's alone, `map_name`, and `match_left`, where
+// Left goes from its rows.
 // Under the players: the player's ready switch, `ready_on` while its row is
 // ready, `ready_takes` while a press turns it over, `ready_flash` while the
 // host started and waits for it, in a game joined, and `ready_up`, where Up

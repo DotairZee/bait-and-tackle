@@ -41,4 +41,12 @@ TEST_CASE("the choice makes a match a Bait & Tackle match, or leaves a WA match 
     const auto named = std::make_unique<MatchSetup>();
     setup::apply_bt_choice(*named, {.on = true, .rows = rows});
     CHECK(named->bt.rows == rows);
+
+    // And the versions of WA's weapons it names.
+    BtVersions versions{};
+    versions.back() = WeaponVersion::WORMS2;
+    const auto versioned = std::make_unique<MatchSetup>();
+    setup::apply_bt_choice(*versioned, {.on = true, .versions = versions});
+    CHECK(versioned->bt.versions == versions);
+    CHECK(named->bt.versions == BtVersions{});
 }

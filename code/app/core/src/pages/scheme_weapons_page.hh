@@ -33,6 +33,9 @@ inline constexpr std::string_view SCHEME_WEAPONS_MODEL = "weapons";
 // on or off for the match (game::LocalChoices::bt), which is no byte of the
 // scheme.
 inline constexpr std::string_view BT_WEAPONS_ACTION = "match:bt-weapons";
+// What a version switch asks for, before its number: one of WA's weapons
+// (sim::VERSIONED_WEAPONS) turned from WA's version to Worms 2's, or back.
+inline constexpr std::string_view BT_VERSION_ACTION = "match:bt-version:";
 
 // What the page shows of `scheme` with the value `shown` chosen and the
 // control `lit`: `shown` ("ammo", "power", "delay" or "crates"), `about`,
@@ -64,12 +67,22 @@ using BtWeaponRows = std::array<sim::BtWeaponRow, ids::BT_WEAPON_COUNT>;
 // The B&T weapons switch's `bt_weapons`, "On" or "Off", and `bt_on`, which
 // shows the tiles of Bait & Tackle's own weapons, `bt_weapons_tiles`, rows
 // as the others' with ids "bt-0" to "bt-7": their Ammo, Delay and Crates are
-// `rows`', and Power, which they have none of, reads as not applying.
-[[nodiscard]] rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows);
-void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows);
+// `rows`', and Power, which they have none of, reads as not applying. And
+// `bt_versions`, a row for each of WA's weapons that Worms 2 had in another
+// version, which show with those tiles: its `id` ("version-0" on), `name`,
+// `value`, "WA" or "Worms 2", the `action` a press asks for, and `about`,
+// how the two differ.
+[[nodiscard]] rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows, const sim::BtVersions& versions);
+void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows, const sim::BtVersions& versions);
 
-// The page's card and footer tell about `lit`, as `about`, `lit_off` and
-// `lit_bt`, whether it is a Bait & Tackle weapon's tile.
+// The weapon whose version switch an action presses, by its place in
+// sim::VERSIONED_WEAPONS, and the versions with it turned.
+[[nodiscard]] std::optional<std::size_t> bt_version_chosen(std::string_view action);
+void turn_bt_version(sim::BtVersions& versions, std::size_t weapon);
+
+// The page's card and footer tell about `lit`, as `about`, `lit_off`,
+// `lit_bt`, whether it is a Bait & Tackle weapon's tile, and `lit_version`,
+// whether it is a version switch.
 void show_lit_weapon(rmlui::UI& ui, const game::MatchScheme& scheme, std::string_view lit);
 
 // The tiles' icons read from `program`, WA.exe's bytes (game/weapon_icons.hh):

@@ -215,6 +215,7 @@ std::expected<OnlineRequest, setup::SetupStop> online_request(const OnlineChoice
         request.builtin_resource.assign(file.begin(), file.end());
     }
 
+    request.bt = choices.bt;
     request.blood_default = choices.blood_default;
     request.rope_knock_default = choices.rope_knock_default;
     request.local_name = counted(choices.local_name, LOCAL_NAME_CAP);

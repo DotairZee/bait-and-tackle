@@ -345,6 +345,44 @@ TEST_CASE("START names the players whose game can't play the map or the scheme",
     CHECK_FALSE(hosted.start(1));
 }
 
+TEST_CASE("the host's B&T rules hold START back for a player of WA.exe, whom it names, until they go off",
+          "[wormnet][bt weapons]") {
+    const std::vector<std::uint8_t> rules{1, 2, 3};
+    Hosting hosting;
+    HostedLobbyOptions options = hosting.local_game();
+    options.lobby.version.bt_rules = 1;
+    HostedLobby hosted(std::move(options), hosting.schemes, hosting.now);
+    // Before the game opens there is no lobby to have them.
+    hosted.set_bt_rules(rules);
+    CHECK_FALSE(hosted.bt_rules());
+
+    Player& player = hosting.join("Ewa", wh::protocol::lan::GAME_ID, hosting.game_port);
+    REQUIRE(hosting.settle(hosted, player));
+    REQUIRE(player.client().step() == lobby::Step::LOBBY);
+    hosted.set_bt_rules(rules);
+    CHECK(hosted.bt_rules());
+    REQUIRE(open_lobby(hosted).bring_team(0, stored_team("Robaki")));
+    const auto everyone_ready = [&] {
+        REQUIRE(hosted.press_ready());
+        REQUIRE(hosting.run(hosted, [&] { return player.client().can_press_ready(); }));
+        if (!player.client().own_ready()) {
+            REQUIRE(player.client().press_ready());
+        }
+
+        REQUIRE(hosting.run(hosted, [&] { return hosted.start_state().ready; }));
+    };
+    everyone_ready();
+    const LobbyStart start = hosted.start_state();
+    CHECK(start.unplayable ==
+          std::vector<UnplayablePlayer>{{.nick = "Ewa", .map = false, .scheme = false, .bt_rules = true}});
+    CHECK_FALSE(start.startable);
+    CHECK_FALSE(hosted.start(1));
+
+    hosted.set_bt_rules({});
+    CHECK_FALSE(hosted.bt_rules());
+    CHECK(hosted.start_state().unplayable.empty());
+}
+
 TEST_CASE("START is off for a player of 3.6.28.22 with an older one, as WA.exe's lobby won't start them", "[wormnet]") {
     Hosting hosting;
     HostedLobby hosted(hosting.local_game(), hosting.schemes, hosting.now);

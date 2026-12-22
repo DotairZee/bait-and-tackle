@@ -152,6 +152,9 @@ public:
     // none until the host named one.
     [[nodiscard]] std::string map_name() const;
 
+    // Whether the host's match plays B&T's rules.
+    [[nodiscard]] bool bt_rules() const { return !client_.bt_rules().empty(); }
+
 private:
     // The round once the host started it and the player is in, its link on
     // the connection.

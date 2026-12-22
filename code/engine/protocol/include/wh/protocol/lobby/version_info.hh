@@ -14,6 +14,11 @@
 //   tag 3  4 bytes  the highest logic version, 500
 //   tag 4  4 bytes  an address, ^ 0xD25899A7 (the host writes the peer's)
 //   tag 5  4 bytes  the build: (edition + 3 * (TimeDateStamp / 3)) ^ 0x15E3986B
+//
+// Bait & Tackle adds one of its own, which WA.exe reads past and its host
+// copies on with the rest:
+//
+//   tag 66  1 byte  the version of B&T's rules the player's game plays
 #pragma once
 
 #include <array>
@@ -56,6 +61,9 @@ struct VersionInfo {
     std::uint32_t address = 0;
     Edition edition = Edition::STEAM;
     std::uint32_t time_stamp = BUILD_TIME_STAMP;
+    // The version of B&T's rules the player's game plays; 0 means none, as
+    // WA.exe plays none, and writes no record.
+    std::uint8_t bt_rules = 0;
 };
 
 // The blob of `info`.
@@ -73,6 +81,7 @@ struct VersionRecord {
     bool normalised = false;
     std::uint32_t build = 0;
     std::uint32_t build_high = 0;  // the 8-byte build record's second word
+    std::uint8_t bt_rules = 0;     // 0 for a player whose game is not B&T
 
     friend bool operator==(const VersionRecord&, const VersionRecord&) = default;
 };

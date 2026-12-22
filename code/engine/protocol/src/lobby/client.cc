@@ -658,6 +658,11 @@ void Client::lobby_message(std::span<const std::uint8_t> message) {
             team_pending_ = -1;
             team_refused_ = true;
         }
+    } else if (*opcode == Opcode::BT_RULES) {
+        // B&T's own. It takes back every ready flag, as a new map does.
+        const auto rules = message.subspan(sizeof(std::uint16_t));
+        bt_rules_.assign(rules.begin(), rules.end());
+        clear_ready();
     } else {
         base_message(message, *opcode);
     }

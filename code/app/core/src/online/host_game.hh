@@ -18,6 +18,7 @@
 #include <wh/protocol/wormnet/http.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/wormnet/lobby/hosted_lobby.hh>
 #include <wh/wormnet/lobby/lobby_round.hh>
 
@@ -121,6 +122,11 @@ public:
     // rolling seed alone: START gives that one, or the random bits START is
     // given when there is none. Nothing outside the lobby.
     void choose_own_map(const game::MapFile& map, std::optional<std::uint32_t> rolling_seed, rmlui::UI& ui);
+    // The lobby's B&T weapons row: Bait & Tackle's weapons on, as `choice` has
+    // them for an offline match, or off again. Only players of a Bait & Tackle
+    // that plays the same rules can then start with the host. Nothing outside
+    // the lobby.
+    void switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& ui);
     // The lobby's map: its name in the map library, empty for a map file or
     // with no game, and the seed picked for it as it was set, until the game
     // starts.

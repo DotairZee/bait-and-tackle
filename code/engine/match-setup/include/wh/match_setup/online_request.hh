@@ -64,6 +64,8 @@ struct OnlineChoices {
     // the land's loading leaves it.
     std::uint32_t seed = 0;
     std::int32_t logic_version = 0;
+    // B&T's rules the host chose; a WA match for none.
+    sim::setup::BtChoice bt;
     // The game was joined from WormNET's list, not from the local network's.
     bool from_wormnet = false;
     // The blood and rope defaults, as for an offline match.

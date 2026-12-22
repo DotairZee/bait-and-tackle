@@ -1260,11 +1260,12 @@ void RunningApp::start_match() {
     const game::PlayedRound* last = menu->rounds() && offline_ ? offline_->last() : nullptr;
     const bool next_round = last != nullptr;
     if (!next_round) {
-        offline_.emplace(game::LocalChoices{.scheme = choices.scheme,
-                                            .teams = choices.teams,
-                                            .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
-                                            .rolling_seed = sdl::random_bits(),
-                                            .bt = {.on = choices.bt_weapons, .rows = choices.bt_rows}});
+        offline_.emplace(game::LocalChoices{
+            .scheme = choices.scheme,
+            .teams = choices.teams,
+            .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
+            .rolling_seed = sdl::random_bits(),
+            .bt = {.on = choices.bt_weapons, .rows = choices.bt_rows, .versions = choices.bt_versions}});
     }
 
     const OfflineMatch& offline = offline_.value();
@@ -2633,6 +2634,18 @@ void RunningApp::handle_ui_requests() {
 
         if (action == READY_ACTION) {
             lobby_game().press_ready(ui_);
+            continue;
+        }
+
+        // As Match setup has them for an offline match: the same stock, delays,
+        // crates and versions.
+        if (action == LOBBY_BT_WEAPONS_ACTION) {
+            if (const auto* menu = std::get_if<MenuScreen>(&screen_)) {
+                const MatchChoices& choices = menu->choices();
+                host_game_.switch_bt_weapons({.on = true, .rows = choices.bt_rows, .versions = choices.bt_versions},
+                                             ui_);
+            }
+
             continue;
         }
 

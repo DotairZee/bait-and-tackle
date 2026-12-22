@@ -35,6 +35,18 @@ namespace {
 constexpr HomingSettings BOMBLET_HOMING{.homing = Homing::STRAIGHT, .delay_ms = 200, .left_ms = 500};
 constexpr HomingSettings STRIKE_HOMING{.homing = Homing::STRAIGHT, .delay_ms = 50, .left_ms = 4750};
 
+// The rest of the Homing Cluster's numbers there: a stronger blast than the
+// Cluster Bomb's, and weaker bomblets thrown closer together.
+constexpr std::int32_t HOMING_CLUSTER_BLAST = 50;
+constexpr std::int32_t BOMBLET_BLAST = 25;
+constexpr std::int32_t BOMBLET_COUNT = 5;
+constexpr std::int32_t BOMBLET_SPEED_PERCENT = 50;
+constexpr std::int32_t BOMBLET_TURN_DEGREES = 15;
+// And the Homing Air-Strike's.
+constexpr std::int32_t STRIKE_BLAST = 30;
+constexpr std::int32_t STRIKE_DROP_PERCENT = 15;
+constexpr std::int32_t FULL_PUSH_PERCENT = 100;
+
 // A homing shot keeps its look, and leaves this smoke once it turns.
 constexpr std::int32_t HOMING_TRAIL_RATE = 20;
 constexpr std::int32_t HOMING_TRAIL_SCALE = 100;
@@ -87,13 +99,27 @@ void make_homing(ShotConfig& shot, const HomingSettings& homing) {
     set_homing(shot, homing);
 }
 
+// A blast of up to `size` damage, set off `drop_percent` of it lower.
+void set_blast(ShotConfig& shot, std::int32_t size, std::int32_t drop_percent) {
+    shot.explosion_size = size;
+    shot.explosion_push_percent = FULL_PUSH_PERCENT;
+    shot.explosion_drop_percent = drop_percent;
+}
+
 // The Homing Cluster: the Cluster Bomb, thrown after its worm marks a target,
-// whose five bomblets turn toward the target as they fly, each doing up to
-// 30 damage as the Cluster Bomb's do.
+// whose blast does up to 50 damage and whose five bomblets turn toward the
+// target as they fly, each doing up to 25.
 WeaponDef homing_cluster_bomb(const WeaponDef& cluster_bomb) {
     WeaponDef weapon = cluster_bomb;
-    change_weapon_settings<LaunchSettings>(
-        weapon, [](LaunchSettings& launch) { make_homing(launch.shots.second_shot, BOMBLET_HOMING); });
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotSet& shots = launch.shots;
+        set_blast(shots.first_shot, HOMING_CLUSTER_BLAST, 0);
+        set_blast(shots.second_shot, BOMBLET_BLAST, 0);
+        make_homing(shots.second_shot, BOMBLET_HOMING);
+        shots.fragments[fragment::COUNT] = BOMBLET_COUNT;
+        shots.fragments[fragment::SPEED_PERCENT] = BOMBLET_SPEED_PERCENT;
+        shots.fragments[fragment::TURN_DEGREES] = BOMBLET_TURN_DEGREES;
+    });
     return weapon;
 }
 
@@ -103,6 +129,7 @@ WeaponDef homing_air_strike(const WeaponDef& air_strike) {
     WeaponDef weapon = air_strike;
     change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
         ShotSet shots = drop_shots(strike);
+        set_blast(shots.first_shot, STRIKE_BLAST, STRIKE_DROP_PERCENT);
         make_homing(shots.first_shot, STRIKE_HOMING);
         set_drop_shots(strike, shots);
     });

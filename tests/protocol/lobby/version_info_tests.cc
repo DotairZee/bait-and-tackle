@@ -57,6 +57,32 @@ TEST_CASE("the encoder's blob reads back", "[lobby][version]") {
     CHECK(record.build == 0x5FA8504B);
 }
 
+TEST_CASE("the version of B&T's rules a player plays", "[lobby][version]") {
+    // Every record there is, the longest blob a B&T player sends.
+    const lobby::VersionInfo info{.language = std::uint8_t{8}, .country = 0x4C50, .bt_rules = 3};
+    const lobby::VersionBlob blob = lobby::encode_version_info(info);
+
+    CHECK(lobby::decode_version_info(blob).bt_rules == 3);
+    CHECK(lobby::decode_version_info(lobby::encode_version_info({})).bt_rules == 0);
+
+    // The host keeps it with the other records, for the other players to read.
+    const lobby::VersionRecord kept = lobby::decode_version_info(lobby::host_version_blob(blob, 500, 0x0100007F));
+    CHECK(kept.bt_rules == 3);
+    CHECK(kept.version == 500);
+    CHECK(kept.country == 0x4C50);
+    CHECK(kept.language == 8);
+
+    // The rest reads as it does without the record.
+    lobby::VersionInfo without = info;
+    without.bt_rules = 0;
+    lobby::VersionRecord same = lobby::decode_version_info(blob);
+    same.bt_rules = 0;
+    CHECK(same == lobby::decode_version_info(lobby::encode_version_info(without)));
+
+    // A record of another length is not B&T's.
+    CHECK(lobby::decode_version_info(chained_blob(hex("02 42 03 01"))).bt_rules == 0);
+}
+
 TEST_CASE("a blob whose first records are the version and the address is normalised", "[lobby][version]") {
     const auto blob = chained_blob(hex("04 03 F4 01 00 00 04 04 A7 99 58 D2"));
 

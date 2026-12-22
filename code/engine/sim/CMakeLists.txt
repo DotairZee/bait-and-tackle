@@ -293,6 +293,8 @@ add_library(wh-sim STATIC
     src/setup/team_selection.cc
     src/setup/version_compat_flags.cc
     src/setup/bt_choice.cc
+    src/setup/bt_versions.cc
+    src/setup/bt_versions.hh
     src/setup/bt_weapon_defaults.cc
     src/setup/bt_weapon_defaults.hh
     src/setup/weapon_defaults.cc

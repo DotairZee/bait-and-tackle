@@ -105,16 +105,23 @@ struct HostOptions {
     std::int32_t team_worms = 3;
     HostedScheme scheme;
     HostedMap map;
+    // B&T's rules as BT_RULES carries them, which this library does not read;
+    // none to play WA's.
+    std::vector<std::uint8_t> bt_rules;
     // A scheme fixed for the game (a ranked game's): the options and the
     // scheme do not change.
     bool scheme_locked = false;
 };
 
-// A player who cannot play what the host chose: the map, the scheme, or both.
+// A player who cannot play what the host chose: the map, the scheme, B&T's
+// rules, or more than one of them.
 struct BlockedRow {
     std::size_t row = 0;
     bool map = false;
     bool scheme = false;
+    // The host plays B&T's rules, and the player's game is WA.exe or a B&T
+    // whose rules are of another version.
+    bool bt_rules = false;
 };
 
 // What the lobby's start check says of the lobby's players.
@@ -248,6 +255,10 @@ public:
     // The map chosen: sent to every player as a player who joins gets it (a
     // file in pieces starts again), every ready flag cleared.
     void set_map(HostedMap map);
+    // B&T's rules chosen, none for WA's: sent to every player whose game plays
+    // the host's version of them, every ready flag cleared. Nothing between
+    // rounds, for a locked scheme or when they are the rules already chosen.
+    void set_bt_rules(std::vector<std::uint8_t> rules);
     // A chat line of the host's, "TYPE:FROM:TO:TEXT" as the chat box writes
     // it: to every player and shown, in the lobby and between rounds, where
     // the chat box is; or to one row's player and not shown.
@@ -357,6 +368,8 @@ public:
 
     [[nodiscard]] const HostedMap& map() const { return options_.map; }
 
+    [[nodiscard]] const std::vector<std::uint8_t>& bt_rules() const { return options_.bt_rules; }
+
     // The players turned away since the last call, the first first (the
     // last 100, as the chat keeps). WA.exe keeps no such list: its host
     // screen shows nothing of them.
@@ -430,6 +443,8 @@ private:
 
     void send_scheme(std::size_t slot);
     void send_map(std::size_t slot);
+    // Whether the player's game plays the host's version of B&T's rules.
+    [[nodiscard]] bool plays_bt_rules(std::size_t row) const;
     [[nodiscard]] std::int8_t colour_for(std::uint8_t owner) const;
     [[nodiscard]] std::uint8_t new_team_worms() const;
     [[nodiscard]] Readiness readiness() const;

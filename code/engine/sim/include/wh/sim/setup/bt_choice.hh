@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the front end chose about Bait & Tackle's own weapons for a match:
 // whether it is a Bait & Tackle match at all, how many Sentry Guns stand on
-// the land at the start, and each kind's ammunition, delay and crates. A WA match
-// chooses nothing here.
+// the land at the start, each kind's ammunition, delay and crates, and which of
+// WA's weapons play as Worms 2's. A WA match chooses nothing here.
 #pragma once
 
 #include <wh/sim/state/match_setup.hh>
@@ -19,6 +19,7 @@ struct BtChoice {
     // Each kind's ammunition, delay and crates, the same for every alliance;
     // none for bt_starting_rows().
     std::optional<std::array<BtWeaponRow, BT_WEAPON_COUNT>> rows{};
+    BtVersions versions{};
 
     friend bool operator==(const BtChoice&, const BtChoice&) = default;
 };

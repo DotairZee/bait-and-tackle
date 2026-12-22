@@ -566,6 +566,10 @@ void Host::welcome(std::size_t slot, const JoiningPlayer& player, std::size_t ro
         unready_host();
     }
 
+    if (!options_.bt_rules.empty() && plays_bt_rules(row)) {
+        send(slot, bt_rules_message(options_.bt_rules));
+    }
+
     send_map(slot);
     send_all(player_joined({.nick = player.nick.value(),
                             .blob = player.blob,
@@ -1084,6 +1088,30 @@ bool Host::set_scheme(const HostedScheme& scheme) {
     return true;
 }
 
+bool Host::plays_bt_rules(std::size_t row) const {
+    const auto rules_of = [this](std::size_t index) {
+        return decode_version_info(std::span(rows_.at(index)).subspan(row::BLOB, VERSION_BLOB_SIZE)).bt_rules;
+    };
+
+    return rules_of(0) != 0 && rules_of(row) == rules_of(0);
+}
+
+void Host::set_bt_rules(std::vector<std::uint8_t> rules) {
+    if (stage_ != HostStage::LOBBY || options_.scheme_locked || rules == options_.bt_rules) {
+        return;
+    }
+
+    options_.bt_rules = std::move(rules);
+
+    for (std::size_t slot = 0; slot < HOST_SLOTS; ++slot) {
+        if (in_lobby(slot) && plays_bt_rules(static_cast<std::size_t>(slots_.at(slot).row))) {
+            send(slot, bt_rules_message(options_.bt_rules));
+        }
+    }
+
+    clear_ready();
+}
+
 // The map, to every player, and the map library's choice for a map of the
 // library.
 void Host::set_map(HostedMap map) {
@@ -1162,8 +1190,9 @@ StartPlan Host::start_plan() const {
         under_conflict = under_conflict || version < CONFLICT_VERSION;
         const bool map = !takes(version, options_.map.oldest_version);
         const bool scheme = !takes(version, options_.scheme.oldest_version);
-        if (map || scheme) {
-            plan.blocked.push_back({.row = row, .map = map, .scheme = scheme});
+        const bool bt_rules = !options_.bt_rules.empty() && !plays_bt_rules(row);
+        if (map || scheme || bt_rules) {
+            plan.blocked.push_back({.row = row, .map = map, .scheme = scheme, .bt_rules = bt_rules});
         }
     }
 

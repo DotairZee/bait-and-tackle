@@ -2882,6 +2882,11 @@ body {
     margin-bottom: 8dp;
 }
 
+/* As many rows of them as the window's width asks for. */
+.version-switches {
+    flex-wrap: wrap;
+}
+
 /* In the well, a switch has the window's colour. */
 .switch-face {
     display: flex;
@@ -4680,10 +4685,33 @@ body {
     }
 }
 
-/* On a window this short, Say names the Chat panel: the lines keep its
+/* On a window this short, the match's rows stand line on line and give up
+   their head to the lock line, so it has room under them, and Say names the Chat panel: the lines keep its
    head's room. While a team is open, the places are lines of the teams'
    names and colours, under no head, and Chat is Say alone. */
 @media (max-height: 520dp) {
+    .lobby-match-drop .window-face {
+        gap: 3dp;
+    }
+
+    .lobby-match-drop .setting {
+        line-height: 16dp;
+        border-width: 1dp;
+    }
+
+    .lobby-match-drop .lock-line {
+        margin-top: 0dp;
+    }
+
+    .lobby-match-drop.locked .window-head {
+        display: none;
+    }
+
+    .lobby-match-drop .lock-words {
+        font-size: 12dp;
+        line-height: 14dp;
+    }
+
     .chat-drop .window-head {
         display: none;
     }

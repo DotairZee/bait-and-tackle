@@ -278,6 +278,10 @@ public:
     // False after a scheme WA.exe refuses: the host cannot start for us.
     [[nodiscard]] bool scheme_valid() const { return scheme_valid_; }
 
+    // B&T's rules the host chose, as BT_RULES carries them; none when the
+    // match plays WA's, as every WA.exe host's does.
+    [[nodiscard]] const std::vector<std::uint8_t>& bt_rules() const { return bt_rules_; }
+
     [[nodiscard]] bool map_ready() const { return map_ready_; }
 
     [[nodiscard]] const HostMap& map() const { return map_; }
@@ -395,6 +399,7 @@ private:
     bool scheme_modified_ = false;
     bool admitted_ = false;
     bool scheme_valid_ = true;
+    std::vector<std::uint8_t> bt_rules_;
 
     bool map_ready_ = true;
     HostMap map_;

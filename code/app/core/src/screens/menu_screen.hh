@@ -73,13 +73,16 @@ struct MatchChoices {
     // besides WA's, and their ammunition and delays.
     bool bt_weapons = false;
     BtWeaponRows bt_rows = sim::setup::bt_starting_rows();
+    // And which of WA's weapons play as Worms 2's in it.
+    sim::BtVersions bt_versions{};
 
-    // What the two were before the scheme stepped onto one of Worms 2's
+    // What the three were before the scheme stepped onto one of Worms 2's
     // modes, which brings its own: stepping off puts them back, unless the
     // player changed them since.
     struct BtBefore {
         bool weapons = false;
         BtWeaponRows rows{};
+        sim::BtVersions versions{};
 
         bool operator==(const BtBefore&) const = default;
     };

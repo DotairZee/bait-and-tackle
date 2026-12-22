@@ -93,6 +93,13 @@ public:
     // the map library's, in UTF-8: none for a map file.
     [[nodiscard]] const protocol::lobby::HostedScheme& scheme() const;
     [[nodiscard]] std::string map_name() const;
+    // B&T's rules chosen in the lobby (match_setup::bt_rules_bytes), none for
+    // WA's: the players whose game plays this version of them get them, and
+    // START waits while another is in. Nothing before the game opens or
+    // outside the lobby.
+    void set_bt_rules(std::vector<std::uint8_t> rules);
+    // Whether the lobby plays B&T's rules.
+    [[nodiscard]] bool bt_rules() const;
 
     // The host says `text`, typed in UTF-8, to every player, as the host's
     // chat box sends a line: from the nick its row shows. Nothing before the

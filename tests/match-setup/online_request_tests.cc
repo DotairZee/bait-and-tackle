@@ -16,8 +16,10 @@
 #include <wh/protocol/wagame.hh>
 #include <wh/protocol/wagame_header.hh>
 #include <wh/sim/match/round_results.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/match_request.hh>
 #include <wh/sim/setup/pre_match.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/dataset_files.hh>
@@ -199,6 +201,22 @@ TEST_CASE("an online round's request is the lobby's rows and selectors, unrecord
     CHECK(request.host.network);
     CHECK(online.value().menu ==
           wh::match_setup::OnlineMenu{.without_draw = true, .without_sudden_death = true, .without_wins = false});
+}
+
+TEST_CASE("an online round plays by the B&T rules its lobby chose, and so do the rounds after it",
+          "[online request][bt weapons]") {
+    OnlineChoices choices = two_players();
+    CHECK_FALSE(wh::match_setup::online_request(choices, wh::assets::test::made_builtin_schemes())->live.request.bt.on);
+    choices.bt = {.on = true, .sentry_guns_on_land = 3, .rows = wh::sim::setup::bt_starting_rows()};
+    choices.bt.versions.at(0) = wh::sim::WeaponVersion::WORMS2;
+    const auto first = wh::match_setup::online_request(choices, wh::assets::test::made_builtin_schemes());
+    REQUIRE(first.has_value());
+    CHECK(first->live.request.bt == choices.bt);
+    const auto next =
+        wh::match_setup::next_online_request(choices, wh::assets::test::made_builtin_schemes(), first->live.request,
+                                             wh::sim::setup::PreMatch{}, wh::sim::RoundResults{});
+    REQUIRE(next.has_value());
+    CHECK(next->live.request.bt == choices.bt);
 }
 
 TEST_CASE("each field of a row and a selector goes where WA.exe writes it", "[online request]") {

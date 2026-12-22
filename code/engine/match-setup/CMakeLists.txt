@@ -3,6 +3,7 @@
 # and a replay's header and map block (wh-protocol), into the inputs wh-sim's
 # setup takes (docs/design/setup.md, section 4.9).
 add_library(wh-match-setup STATIC
+    include/wh/match_setup/bt_rules.hh
     include/wh/match_setup/game_data_loader.hh
     include/wh/match_setup/game_schemes.hh
     include/wh/match_setup/live_request.hh
@@ -17,6 +18,7 @@ add_library(wh-match-setup STATIC
     include/wh/match_setup/scheme_rules.hh
     include/wh/match_setup/scheme_weapons.hh
     include/wh/match_setup/team_speech.hh
+    src/bt_rules.cc
     src/control_steps.cc
     src/control_steps.hh
     src/game_data_loader.cc

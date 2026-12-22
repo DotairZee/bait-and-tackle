@@ -7,6 +7,7 @@
 
 #include <wh/assets/game_files/team.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/protocol/lan/discovery.hh>
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/wormnet/irc.hh>
@@ -72,15 +73,16 @@ std::optional<Toast::Words> JoinedGame::join(const wormnet::ListedGame& game, st
     password_.clear();
     shown_.clear();
     spdlog::info("joining the game {} of {} at {}:{} as {}", game_.name, game_.host, game_.address, game_.port, nick_);
-    lobby_ = std::make_unique<wormnet::JoinedLobby>(wormnet::JoinedLobbyOptions{.address = game_.address,
-                                                                                .port = game_.port,
-                                                                                .join = {.nick = nick_,
-                                                                                         .game_id = game_id(game_),
-                                                                                         .password = std::nullopt,
-                                                                                         .flag = 1,
-                                                                                         .version = {},
-                                                                                         .seed = seed}},
-                                                    *schemes_, static_cast<std::int64_t>(now_ms_));
+    lobby_ = std::make_unique<wormnet::JoinedLobby>(
+        wormnet::JoinedLobbyOptions{.address = game_.address,
+                                    .port = game_.port,
+                                    .join = {.nick = nick_,
+                                             .game_id = game_id(game_),
+                                             .password = std::nullopt,
+                                             .flag = 1,
+                                             .version = {.bt_rules = match_setup::BT_RULES_VERSION},
+                                             .seed = seed}},
+        *schemes_, static_cast<std::int64_t>(now_ms_));
     show(ui);
     return std::nullopt;
 }
@@ -264,6 +266,7 @@ void JoinedGame::show(rmlui::UI& ui) {
                 .chat = chat,
                 .scheme = lobby_->scheme(),
                 .map = map,
+                .bt_weapons = lobby_->bt_rules(),
                 .side = LobbyJoin{.step = lobby_->step(),
                                   .end = lobby_->end(),
                                   .nick = nick_,

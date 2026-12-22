@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <lobby/round_choices.hh>
 
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/protocol/lobby/messages.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <algorithm>
 #include <bit>
 #include <cstdint>
+#include <span>
 #include <string>
 
 namespace wh::wormnet {
@@ -13,6 +16,33 @@ namespace wh::wormnet {
 // The lobby's tables are copied whole, row by row and slot by slot.
 static_assert(protocol::lobby::PLAYER_ROWS == match_setup::ONLINE_PLAYER_ROWS);
 static_assert(protocol::lobby::TEAM_SLOTS == match_setup::ONLINE_TEAM_SLOTS);
+
+namespace {
+
+// The most a host's rules may ask for, so that no host can ask for a match no
+// machine could play: the counts a scheme's own byte holds, its Crates bar's
+// five steps, and as many Sentry Guns as a scheme's mines.
+constexpr std::int32_t ENDLESS = -1;
+constexpr std::int32_t MOST_STOCK = 127;
+constexpr std::int32_t MOST_CRATES = 5;
+constexpr std::int32_t MOST_SENTRY_GUNS = 100;
+
+// B&T's rules as every machine of the round reads them, the host's own too.
+sim::setup::BtChoice online_rules(std::span<const std::uint8_t> bytes) {
+    sim::setup::BtChoice choice = match_setup::bt_choice_of(bytes);
+    choice.sentry_guns_on_land = std::clamp(choice.sentry_guns_on_land, 0, MOST_SENTRY_GUNS);
+    if (choice.rows) {
+        for (sim::BtWeaponRow& row : *choice.rows) {
+            row.ammo = std::clamp(row.ammo, ENDLESS, MOST_STOCK);
+            row.delay = std::clamp(row.delay, 0, MOST_STOCK);
+            row.crates = std::clamp(row.crates, 0, MOST_CRATES);
+        }
+    }
+
+    return choice;
+}
+
+}  // namespace
 
 match_setup::OnlineChoices joined_choices(const protocol::lobby::Client& client, std::string_view nick,
                                           bool from_wormnet) {
@@ -35,6 +65,7 @@ match_setup::OnlineChoices joined_choices(const protocol::lobby::Client& client,
         choices.logic_version = start->logic_version.value_or(client.version());
     }
 
+    choices.bt = online_rules(client.bt_rules());
     choices.from_wormnet = from_wormnet;
     // The blood and rope-knock defaults stay OnlineChoices' own, not the
     // player's settings: the lobby doesn't carry them, and every machine
@@ -66,6 +97,7 @@ match_setup::OnlineChoices hosted_choices(const protocol::lobby::Host& host, std
 
     choices.seed = seed;
     choices.logic_version = host.logic_version();
+    choices.bt = online_rules(host.bt_rules());
     choices.from_wormnet = from_wormnet;
     return choices;
 }

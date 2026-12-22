@@ -54,6 +54,7 @@ constexpr std::string_view BT_ID = "bt-";
 constexpr std::string_view TEAM_WEAPONS_ID = "team-weapons";
 constexpr std::string_view SUPER_WEAPONS_ID = "super-weapons";
 constexpr std::string_view BT_WEAPONS_ID = "bt-weapons";
+constexpr std::string_view VERSION_ID = "version-";
 // The control over the tiles that chooses their value.
 constexpr std::string_view SHOW_ID = "weapon-show";
 
@@ -202,6 +203,70 @@ rmlui::PageFields bt_tile_row(std::size_t index, const sim::BtWeaponRow& row) {
     return fields;
 }
 
+// The version switch an id names: "version-" and its number.
+std::optional<std::size_t> version_named(std::string_view id) {
+    const auto index = number_after(id, VERSION_ID);
+    return index && *index < sim::VERSIONED_WEAPONS.size() ? index : std::nullopt;
+}
+
+// A weapon Worms 2 had in another version: its bar in the scheme, which names
+// it, and how the two differ.
+struct VersionedWeapon {
+    ids::Weapon weapon;
+    SchemeWeaponTile named;
+    std::string_view about;
+};
+
+constexpr std::array<VersionedWeapon, sim::VERSIONED_WEAPONS.size()> VERSIONS{{
+    {.weapon = ids::Weapon::MORTAR,
+     .named = assets::SchemeWeapon::MORTAR,
+     .about = "Worms 2's Mortar hits harder, 20 a blast to WA's 15, and pushes what it hits."},
+    {.weapon = ids::Weapon::BLOW_TORCH,
+     .named = assets::SchemeWeapon::BLOW_TORCH,
+     .about = "Worms 2's Blow Torch throws a worm it hits up twice as steeply."},
+    {.weapon = ids::Weapon::POSTAL_STRIKE,
+     .named = assets::SchemeSuperWeapon::MAIL_STRIKE,
+     .about = "Worms 2's letters go off a little lower, and throw worms higher."},
+    {.weapon = ids::Weapon::SUPER_BANANA,
+     .named = assets::SchemeSuperWeapon::SUPER_BANANA,
+     .about = "Worms 2's Super Banana pushes half as hard again, and more upwards."},
+    {.weapon = ids::Weapon::MING_VASE,
+     .named = assets::SchemeSuperWeapon::MING_VASE,
+     .about = "The pieces of Worms 2's Ming Vase do up to 50 damage each, not 75."},
+    {.weapon = ids::Weapon::SHEEP_STRIKE,
+     .named = assets::SchemeSuperWeapon::SHEEP_STRIKE,
+     .about = "Worms 2's sheep fall without being on fire. They hurt as much."},
+    {.weapon = ids::Weapon::NUCLEAR_BOMB,
+     .named = assets::SchemeSuperWeapon::INDIAN_NUCLEAR_TEST,
+     .about = "Worms 2's nuclear test raises the water and poisons nobody."},
+}};
+
+consteval bool in_versioned_order() {
+    for (std::size_t index = 0; index < VERSIONS.size(); ++index) {
+        if (VERSIONS.at(index).weapon != sim::VERSIONED_WEAPONS.at(index)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static_assert(in_versioned_order());
+
+rmlui::PageFields version_row(std::size_t index, sim::WeaponVersion version) {
+    const VersionedWeapon& weapon = VERSIONS.at(index);
+    const auto* super = std::get_if<assets::SchemeSuperWeapon>(&weapon.named);
+    const std::string_view name =
+        super != nullptr ? super_weapon_name(*super) : scheme_weapon_name(std::get<assets::SchemeWeapon>(weapon.named));
+    return {
+        {"id", std::format("{}{}", VERSION_ID, index)},
+        {"name", std::string(name)},
+        {"value", std::string(version == sim::WeaponVersion::WORMS2 ? "Worms 2" : "WA")},
+        {"action", std::format("{}{}", BT_VERSION_ACTION, index)},
+        {"about", std::string(weapon.about)},
+    };
+}
+
 // Whether the tile `id` names is a team weapon's that is off.
 bool tile_off(const game::MatchScheme& scheme, std::string_view id) {
     const auto tile = tile_named(id);
@@ -247,21 +312,30 @@ std::expected<void, std::string> add_scheme_weapons_model(rmlui::UI& ui) {
     values.emplace(std::string(ICONS), false);
     values.emplace(std::string(BT_ICONS), false);
     values.emplace("lit_bt", false);
-    values.merge(bt_weapons_values(false, BtWeaponRows{}));
+    values.emplace("lit_version", false);
+    values.merge(bt_weapons_values(false, BtWeaponRows{}, {}));
     return ui.add_model(SCHEME_WEAPONS_MODEL, values);
 }
 
-rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows) {
+rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows, const sim::BtVersions& versions) {
     rmlui::PageRows tiles;
     for (std::size_t index = 0; index < rows.size(); ++index) {
         tiles.push_back(bt_tile_row(index, rows.at(index)));
     }
 
-    return {{"bt_weapons", on_off(on)}, {"bt_on", on}, {"bt_weapons_tiles", std::move(tiles)}};
+    rmlui::PageRows switches;
+    for (std::size_t index = 0; index < versions.size(); ++index) {
+        switches.push_back(version_row(index, versions.at(index)));
+    }
+
+    return {{"bt_weapons", on_off(on)},
+            {"bt_on", on},
+            {"bt_weapons_tiles", std::move(tiles)},
+            {"bt_versions", std::move(switches)}};
 }
 
-void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows) {
-    for (const auto& [name, value] : bt_weapons_values(on, rows)) {
+void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows, const sim::BtVersions& versions) {
+    for (const auto& [name, value] : bt_weapons_values(on, rows, versions)) {
         if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, name, value); !set) {
             spdlog::error("the scheme's weapons can't show {}: {}", name, set.error());
         }
@@ -277,8 +351,10 @@ void show_scheme_weapons(rmlui::UI& ui, const game::MatchScheme& scheme, WeaponV
 }
 
 void show_lit_weapon(rmlui::UI& ui, const game::MatchScheme& scheme, std::string_view lit) {
-    const rmlui::PageValues values{
-        {"about", std::string(lit)}, {"lit_off", tile_off(scheme, lit)}, {"lit_bt", bt_tile_named(lit).has_value()}};
+    const rmlui::PageValues values{{"about", std::string(lit)},
+                                   {"lit_off", tile_off(scheme, lit)},
+                                   {"lit_bt", bt_tile_named(lit).has_value()},
+                                   {"lit_version", version_named(lit).has_value()}};
     for (const auto& [name, value] : values) {
         if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, name, value); !set) {
             spdlog::error("the scheme's weapons can't light {}: {}", name, set.error());
@@ -363,8 +439,9 @@ std::string lit_weapon(std::string_view focused, std::string_view before) {
         return std::string(before);
     }
 
-    const bool own = tile_named(focused) || bt_tile_named(focused) || focused == TEAM_WEAPONS_ID ||
-                     focused == SUPER_WEAPONS_ID || focused == BT_WEAPONS_ID || focused == SHOW_ID;
+    const bool own = tile_named(focused) || bt_tile_named(focused) || version_named(focused) ||
+                     focused == TEAM_WEAPONS_ID || focused == SUPER_WEAPONS_ID || focused == BT_WEAPONS_ID ||
+                     focused == SHOW_ID;
     return own ? std::string(focused) : std::string();
 }
 
@@ -460,6 +537,16 @@ bool change_bt_weapons(BtWeaponRows& rows, const BtWeaponStep& step, WeaponValue
     }
 
     return true;
+}
+
+std::optional<std::size_t> bt_version_chosen(std::string_view action) {
+    const auto weapon = number_after(action, BT_VERSION_ACTION);
+    return weapon && *weapon < sim::VERSIONED_WEAPONS.size() ? weapon : std::nullopt;
+}
+
+void turn_bt_version(sim::BtVersions& versions, std::size_t weapon) {
+    sim::WeaponVersion& version = versions.at(weapon);
+    version = version == sim::WeaponVersion::WORMS2 ? sim::WeaponVersion::ARMAGEDDON : sim::WeaponVersion::WORMS2;
 }
 
 std::optional<WeaponValue> weapon_value_chosen(std::string_view action, WeaponValue shown) {

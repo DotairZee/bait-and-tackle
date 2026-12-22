@@ -246,6 +246,24 @@ TEST_CASE("the Nuclear Bomb settles its worm, which lets the camera go and sets 
     CHECK(match.state.unported.parts.empty());
 }
 
+TEST_CASE("a Nuclear Bomb with no poison, Worms 2's, poisons nobody in a Bait & Tackle match", "[launch][bt weapons]") {
+    for (const bool bt : {false, true}) {
+        CAPTURE(bt);
+        TestMatch match({1});
+        match.state.setup.bt.on = bt;
+        WeaponDef weapon = nuclear_bomb(match);
+        auto settings = weapon_settings<NuclearTestSettings>(weapon);
+        settings.poison = 0;
+        set_weapon_settings(weapon, settings);
+        match.state.setup.weapons.at(match.worm(1, 1).block.weapon) = weapon;
+        launch(match, weapon);
+        CHECK(match.events.told<WaterRise>().size() == 1);
+        CHECK(match.worm(1, 1).block.poison == 0);
+        // WA's marks its worms as poisoned by it all the same.
+        CHECK((match.worm(1, 1).block.poisoned_by == 0) == bt);
+    }
+}
+
 TEST_CASE("the Nuclear Bomb goes off at once from a worm that keeps control", "[launch]") {
     TestMatch match({1});
     const WeaponDef weapon = nuclear_bomb(match);

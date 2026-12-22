@@ -7,12 +7,13 @@
 namespace wh::wormnet {
 
 // A player of a hosted lobby whose game can't play what the host chose: the
-// map, the scheme, or both.
+// map, the scheme, B&T's rules, or more than one of them.
 struct UnplayablePlayer {
     // In UTF-8.
     std::string nick;
     bool map = false;
     bool scheme = false;
+    bool bt_rules = false;
 
     friend bool operator==(const UnplayablePlayer&, const UnplayablePlayer&) = default;
 };
@@ -24,8 +25,8 @@ struct LobbyStart {
     bool teams = false;
     // A team is in, and every player is ready, or the host is in alone.
     bool ready = false;
-    // The players whose game can't play the map or the scheme, in the
-    // lobby's order.
+    // The players whose game can't play the map, the scheme or B&T's
+    // rules, in the lobby's order.
     std::vector<UnplayablePlayer> unplayable;
     // A player of version 3.6.28 is in with one of an older version, and
     // the two can't play together.

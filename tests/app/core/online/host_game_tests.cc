@@ -40,6 +40,7 @@
 #include <wh/sdl/gpu/gpu.hh>
 #include <wh/sdl/window/video.hh>
 #include <wh/sdl/window/window.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/game_list.hh>
@@ -1238,6 +1239,33 @@ TEST_CASE(
     CHECK(game.map_name() == "Tech");
     CHECK_FALSE(game.map_seed().has_value());
     CHECK(logged(hosting.logs, "the game Ola's game plays on the library's Bridge") == 0);
+    CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("the host's B&T weapons row turns the weapons on as Match setup has them, and off again",
+          "[app][bt weapons]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    const wh::sim::setup::BtChoice choice{.on = true, .rows = wh::sim::setup::bt_starting_rows()};
+    // With no game, there is nothing to turn.
+    game.switch_bt_weapons(choice, hosting.ui);
+    CHECK(std::ranges::none_of(hosting.logs.logged(), [](const wh::testing::Logged& entry) {
+        return entry.text.contains("Bait & Tackle's weapons");
+    }));
+
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    hosting.run_on(game);
+    game.switch_bt_weapons(choice, hosting.ui);
+    CHECK(logged(hosting.logs, "the game Ola's game plays with Bait & Tackle's weapons") == 1);
+    game.switch_bt_weapons(choice, hosting.ui);
+    CHECK(logged(hosting.logs, "the game Ola's game plays without Bait & Tackle's weapons") == 1);
     CHECK(hosting.logs.warnings().empty());
 }
 
