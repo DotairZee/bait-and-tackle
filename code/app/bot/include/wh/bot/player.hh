@@ -28,6 +28,7 @@
 #include <wh/bot/rehearsal.hh>
 #include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <array>
@@ -40,7 +41,15 @@
 namespace wh::bot {
 
 // The most teams a match has, numbered from 1.
-inline constexpr std::size_t MOST_TEAMS = 6;
+inline constexpr std::size_t MOST_TEAMS = ids::MOST_TEAMS;
+
+// `difficulty` for each team.
+[[nodiscard]] constexpr std::array<Difficulty, MOST_TEAMS> every_team(Difficulty difficulty) {
+    std::array<Difficulty, MOST_TEAMS> all{};
+    all.fill(difficulty);
+    return all;
+}
+
 // The most rehearsed frames the player thinks a turn through in: about
 // every plan a turn offers. Its clock (STOP_MARGIN_STEPS) stops it sooner
 // on a machine that cannot rehearse them all in the hot seat's wait before
@@ -89,8 +98,7 @@ struct PlayerOptions {
     // MOST_WORKERS.
     std::size_t workers = 0;
     // How lethal each team's worms are, by the team's number less one.
-    std::array<Difficulty, MOST_TEAMS> difficulties{Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM,
-                                                    Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM};
+    std::array<Difficulty, MOST_TEAMS> difficulties = every_team(Difficulty::MEDIUM);
     // What each team's worms care about most, in the same order.
     std::array<Personality, MOST_TEAMS> personalities{};
     // Whether the hands miss as each team's difficulty has them

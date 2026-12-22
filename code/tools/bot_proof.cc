@@ -100,6 +100,7 @@
 #include <wh/game/match/match.hh>
 #include <wh/game/rounds/online_round.hh>
 #include <wh/game/schemes/match_scheme.hh>
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/match_engine/engine.hh>
 #include <wh/match_engine/engine_options.hh>
@@ -180,7 +181,7 @@ static_assert(FRAME_MS == wh::bot::FRAME_MS);
 constexpr std::uint64_t MOST_FRAMES = 400'000;
 constexpr std::uint64_t MS_A_SECOND = 1000;
 // The most teams a match has.
-constexpr std::size_t MOST_TEAMS = 6;
+constexpr std::size_t MOST_TEAMS = wh::ids::MOST_TEAMS;
 // --think counts rehearsed frames in thousands.
 constexpr std::int64_t THINK_UNIT = 1000;
 
