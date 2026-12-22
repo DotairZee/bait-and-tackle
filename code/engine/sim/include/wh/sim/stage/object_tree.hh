@@ -18,9 +18,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace wh::sim {
 
@@ -67,13 +69,28 @@ public:
     // Drops the removed nodes. Only between deliveries: a handler running
     // holds a reference to its own node.
     void sweep() {
-        std::erase_if(nodes_, [](const Node& node) { return node.removed; });
+        if (std::erase_if(nodes_, [](const Node& node) { return node.removed; }) > 0) {
+            ids_.clear();
+            std::ranges::transform(nodes_, std::back_inserter(ids_), &Node::id);
+        }
     }
 
     template <typename Self>
     [[nodiscard]] auto* find(this Self& self, ObjectId id) {
-        const auto found = std::ranges::lower_bound(self.nodes_, id, {}, &Node::id);
-        return found != self.nodes_.end() && found->id == id ? &*found : nullptr;
+        const std::vector<ObjectId>& ids = self.ids_;
+        if (ids.empty() || id < ids.front() || id > ids.back()) {
+            return static_cast<decltype(&self.nodes_.front())>(nullptr);
+        }
+
+        // Ids only grow, so a node lies no further from either end than its
+        // id does: where few objects have left, that is where it is.
+        const std::size_t last = ids.size() - 1;
+        const std::size_t from_front = id.value - ids.front().value;
+        const std::size_t from_back = ids.back().value - id.value;
+        const auto first = ids.begin() + static_cast<std::ptrdiff_t>(from_back < last ? last - from_back : 0);
+        const auto end = ids.begin() + static_cast<std::ptrdiff_t>(std::min(from_front, last) + 1);
+        const auto found = std::lower_bound(first, end, id);
+        return found != end && *found == id ? &self.nodes_[static_cast<std::size_t>(found - ids.begin())] : nullptr;
     }
 
     // The object `id`, which must be in the tree: std::out_of_range if it is
@@ -116,6 +133,7 @@ private:
         // Built in place: moving a whole Node through a temporary makes
         // GCC 16 -O3 warn of variant members it thinks are uninitialized.
         nodes_.emplace_back(id, owner, SlotList{}, std::move(kind));
+        ids_.push_back(id);
         return id;
     }
 
@@ -130,6 +148,10 @@ private:
     }
 
     std::deque<Node> nodes_;
+    // The nodes' ids, in their order: find() looks through these, which lie
+    // together, rather than through the nodes, each far bigger than a line of
+    // the processor's cache.
+    std::vector<ObjectId> ids_;
     std::uint32_t next_id_ = 1;
 };
 
