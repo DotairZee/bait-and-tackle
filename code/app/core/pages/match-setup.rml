@@ -206,7 +206,8 @@ between rounds, End the match ends it, as B or Esc lights it.
 </div>
 </div>
 <div class="note team-full" data-if="!can_add &amp;&amp; !between &amp;&amp; !bot_note">The match is full.</div>
-<div id="setup-bot-note" class="note team-full" data-if="bot_note &amp;&amp; !between">The B&amp;T bot's teams are recorded as players' teams, so WA plays the recording too. Its name marks the bot's teams.</div>
+<div id="setup-bot-note" class="note team-full" data-if="bot_note &amp;&amp; !past_wa &amp;&amp; !between">The B&amp;T bot's teams are recorded as players' teams, so WA plays the recording too. Its name marks the bot's teams.</div>
+<div id="setup-past-wa-note" class="note team-full" data-if="past_wa &amp;&amp; !between">Worms Armageddon plays six teams at most, in six colours. This match is a Bait &amp; Tackle match: its recordings are .BTgame files, which only Bait &amp; Tackle plays.</div>
 <div class="well bot-rules-well" data-if="bot_note &amp;&amp; !between &amp;&amp; !team_open">
 <div class="setting" focus-lights="">
 <div class="setting-text"><div>Bot rules</div><div id="rules-guess" class="note" data-if="rules_guess != ''">{{ rules_guess }}</div></div>
@@ -317,7 +318,7 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="help" data-if="about == 'weapons'">Each weapon's ammo, power, delay and crates.</div>
 <div class="help" data-if="about == 'team'">A press shows the team's colour, worms and handicap, or puts them away.</div>
 <div class="help" data-if="about == 'add-team'">Pick one of your saved teams for the match.</div>
-<div class="help" data-if="about == 'team-colour'">Teams of one colour play as allies.</div>
+<div class="help" data-if="about == 'team-colour'">Teams of one colour play as allies. Orange, teal, brown and violet are there with B&amp;T weapons on or with more than six teams.</div>
 <div class="help" data-if="about == 'team-worms'">How many of the team's worms play.</div>
 <div class="help" data-if="about == 'team-handicap'">The team's worms start with a quarter less energy, or a quarter more.</div>
 <div class="help" data-if="about == 'team-player'">Who plays the team: you, the B&amp;T bot, or WA's computer, which plays as Worms Armageddon's own computer teams do. The B&amp;T bot presses the team's keys, so Worms Armageddon shows its team as a player's in the recording.</div>

@@ -327,6 +327,7 @@ rmlui::PageValues match_teams_values(const game::MatchTeams& teams, std::optiona
                                          [&teams](std::size_t team) { return teams.played_by_bot(team); })},
         {"bot_rules", std::string(BOT_RULES.at(static_cast<std::size_t>(teams.bot_rules())))},
         {"rules_help", std::string(BOT_RULES_HELP.at(static_cast<std::size_t>(teams.bot_rules())))},
+        {"past_wa", teams.past_wa()},
         {"can_add", !teams.full()},
         {"team_open", shown},
         {"add_down", past_rows},

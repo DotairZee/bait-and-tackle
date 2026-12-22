@@ -313,8 +313,8 @@ bool light_window(rmlui::UI& ui, SetupWindow window, const game::MatchTeams& tea
 
 // The step done to `teams`, with `open` the team whose controls show: the
 // control the focus goes to after it, or none to stay.
-std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<std::size_t>& open,
-                                       const TeamStep& step) {
+std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<std::size_t>& open, const TeamStep& step,
+                                       bool bt) {
     const std::size_t count = teams.teams().size();
     if (step.change == TeamChange::OPEN) {
         if (step.team >= count) {
@@ -342,7 +342,7 @@ std::optional<std::string> change_team(game::MatchTeams& teams, std::optional<st
 
     switch (step.change) {
     case TeamChange::COLOUR:
-        teams.step_colour(*open, step.way);
+        teams.step_colour(*open, step.way, bt);
         return std::nullopt;
     case TeamChange::WORMS:
         teams.step_worms(*open, step.way);
@@ -1012,7 +1012,7 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     }
 
     if (const auto step = team_step(action)) {
-        const std::optional<std::string> next = change_team(choices_.teams, open_team_, *step);
+        const std::optional<std::string> next = change_team(choices_.teams, open_team_, *step, choices_.bt_weapons);
         show_match_teams(ui, choices_.teams, open_team_, nullptr);
         // The controls the step showed are there from the next update.
         ui.refresh();

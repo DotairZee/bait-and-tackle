@@ -218,8 +218,8 @@ TEST_CASE("after a round the page says which round is over, who won it, and the 
     teams[2].owner.clear();
     shown.teams = teams;
     CHECK(text(lobby_values(shown), "banner_line") == "Robaki and Krety");
-    // A colour past the six has no swatch.
-    rounds(shown).played.last.winner_alliance = 6;
+    // A colour past the last has no swatch.
+    rounds(shown).played.last.winner_alliance = 10;
     CHECK(text(lobby_values(shown), "banner_colour").empty());
 }
 

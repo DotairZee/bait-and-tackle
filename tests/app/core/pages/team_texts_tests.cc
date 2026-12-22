@@ -8,11 +8,13 @@ using wh::app::handicap_mark;
 using wh::app::handicap_text;
 using wh::app::worms_text;
 
-TEST_CASE("a team's colour is named, and one past the six is none", "[app]") {
+TEST_CASE("a team's colour is named, and one past the ten is none", "[app]") {
     CHECK(wh::app::colour_name(0) == "Red");
     CHECK(wh::app::colour_name(1) == "Blue");
     CHECK(wh::app::colour_name(5) == "Cyan");
-    CHECK(wh::app::colour_name(6).empty());
+    CHECK(wh::app::colour_name(6) == "Orange");
+    CHECK(wh::app::colour_name(9) == "Violet");
+    CHECK(wh::app::colour_name(10).empty());
     CHECK(wh::app::colour_name(-1).empty());
 }
 

@@ -1248,6 +1248,23 @@ body {
     background-color: #3FD0D8;
 }
 
+/* Bait & Tackle's four, as the match draws them (renderer/art/team_colours.hh). */
+.team-6 {
+    background-color: #E87000;
+}
+
+.team-7 {
+    background-color: #18887C;
+}
+
+.team-8 {
+    background-color: #A86646;
+}
+
+.team-9 {
+    background-color: #8C64B4;
+}
+
 /* The map over the card's words, its land above the water, as wide as the
    card and a third as tall. */
 .card-map {
@@ -4429,7 +4446,7 @@ body {
     border: 2dp #1E1420;
 }
 
-/* A draw's swatch, grey: a winner's takes its colour (team-0 to team-5). */
+/* A draw's swatch, grey: a winner's takes its colour (team-0 to team-9). */
 .banner-swatch.no-winner {
     background-color: #4A3A75;
 }

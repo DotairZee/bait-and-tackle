@@ -14,8 +14,8 @@ namespace wh::app {
 
 namespace {
 
-constexpr std::array<std::string_view, game::TEAM_COLOURS> COLOUR_NAMES{"Red",    "Blue",    "Green",
-                                                                        "Yellow", "Magenta", "Cyan"};
+constexpr std::array<std::string_view, game::TEAM_COLOURS> COLOUR_NAMES{"Red",  "Blue",   "Green", "Yellow", "Magenta",
+                                                                        "Cyan", "Orange", "Teal",  "Brown",  "Violet"};
 
 }  // namespace
 

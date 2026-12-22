@@ -87,7 +87,7 @@ TEST_CASE("Add a team lists the player's saved teams with their worms and their 
     CHECK(row(values, 1).at("id") == PageField{std::string("saved-3")});
     CHECK(row(values, 1).at("action") == PageField{std::string("saved:3")});
     CHECK(row(values, 1).at("weapon") == PageField{std::string("Super Sheep")});
-    CHECK(values.at("count_note") == PageValue{std::string("2 saved teams · 6 places left in the match")});
+    CHECK(values.at("count_note") == PageValue{std::string("2 saved teams · 10 places left in the match")});
     CHECK(values.at("none") == PageValue{false});
     CHECK(values.at("problem") == PageValue{std::string()});
 
@@ -134,8 +134,8 @@ TEST_CASE("a saved team's row shows its points and the figures WA's team info sh
 
 TEST_CASE("a team in the match already, or any once the match is full, asks for nothing", "[app]") {
     std::vector<Team> saved;
-    saved.reserve(7);
-    for (int place = 0; place < 7; ++place) {
+    saved.reserve(11);
+    for (int place = 0; place < 11; ++place) {
         saved.push_back(saved_team(std::format("{}-UP", place + 1), 0, wh::assets::TeamWeapon::MOLE_BOMB));
     }
 
@@ -149,7 +149,7 @@ TEST_CASE("a team in the match already, or any once the match is full, asks for 
     CHECK(row(one_in, 2).at("action") == PageField{std::string()});
     CHECK(row(one_in, 3).at("action") == PageField{std::string("saved:3")});
 
-    for (std::int8_t place = 3; place < 8; ++place) {
+    for (std::int8_t place = 3; place < 12; ++place) {
         CHECK(teams.add(saved.at(static_cast<std::size_t>(place - 1)), place));
     }
 
@@ -157,7 +157,7 @@ TEST_CASE("a team in the match already, or any once the match is full, asks for 
     const PageValues full = saved_teams_values(saved, teams, {}, true, TeamSlots());
     CHECK(row(full, 0).at("action") == PageField{std::string()});
     CHECK(row(full, 0).at("taken") == PageField{false});
-    CHECK(full.at("count_note") == PageValue{std::string("7 saved teams · 0 places left in the match")});
+    CHECK(full.at("count_note") == PageValue{std::string("11 saved teams · 0 places left in the match")});
 }
 
 TEST_CASE("a team is in the match by its store slot, and the file is full at 32 teams", "[app]") {
@@ -186,7 +186,7 @@ TEST_CASE("a team is in the match by its store slot, and the file is full at 32 
 
 TEST_CASE("one saved team, one place, no weapon and no teams read as such", "[app]") {
     MatchTeams teams;
-    for (std::int8_t place = 0; place < 5; ++place) {
+    for (std::int8_t place = 0; place < 9; ++place) {
         CHECK(teams.add(Team{}, place));
     }
 

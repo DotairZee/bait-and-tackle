@@ -118,7 +118,7 @@ TEST_CASE("the Teams window shows each team's colour, name and line, and the ope
     teams.step_worms(1, StepWay::DOWN);
     teams.step_worms(1, StepWay::DOWN);
     teams.step_handicap(1, StepWay::UP);
-    teams.step_colour(1, StepWay::UP);
+    teams.step_colour(1, StepWay::UP, false);
 
     const PageValues closed = wh::app::match_teams_values(teams, std::nullopt);
     CHECK(closed.at("teams") == PageValue{wh::rmlui::PageRows{
@@ -135,7 +135,7 @@ TEST_CASE("the Teams window shows each team's colour, name and line, and the ope
                                                   {"open", false},
                                                   {"down", std::string("auto")}}),
                                 }});
-    CHECK(closed.at("team_note") == PageValue{std::string("2 of 6")});
+    CHECK(closed.at("team_note") == PageValue{std::string("2 of 10")});
     CHECK(closed.at("no_teams") == PageValue{false});
     CHECK(closed.at("can_add") == PageValue{true});
     CHECK(closed.at("team_open") == PageValue{false});
@@ -251,12 +251,13 @@ TEST_CASE("each colour, handicap and worm count reads as such", "[app]") {
     wh::game::MatchTeams teams;
     CHECK(teams.add(saved_team("1-UP"), 0));
     std::vector<std::string> colours;
-    for (int step = 0; step < 6; ++step) {
+    for (int step = 0; step < 10; ++step) {
         colours.push_back(std::get<std::string>(wh::app::match_teams_values(teams, std::size_t{0}).at("open_colour")));
-        teams.step_colour(0, StepWay::UP);
+        teams.step_colour(0, StepWay::UP, true);
     }
 
-    CHECK(colours == std::vector<std::string>{"Red", "Blue", "Green", "Yellow", "Magenta", "Cyan"});
+    CHECK(colours == std::vector<std::string>{"Red", "Blue", "Green", "Yellow", "Magenta", "Cyan", "Orange", "Teal",
+                                              "Brown", "Violet"});
     teams.step_handicap(0, StepWay::DOWN);
     CHECK(wh::app::match_teams_values(teams, std::size_t{0}).at("open_handicap") ==
           PageValue{std::string("-25% energy")});
@@ -272,11 +273,14 @@ TEST_CASE("each colour, handicap and worm count reads as such", "[app]") {
 TEST_CASE("a full match has no room to add a team, and an empty one says so", "[app]") {
     wh::game::MatchTeams teams;
     CHECK(wh::app::match_teams_values(teams, std::nullopt).at("no_teams") == PageValue{true});
-    for (std::int8_t place = 0; place < 6; ++place) {
+    CHECK(wh::app::match_teams_values(teams, std::nullopt).at("past_wa") == PageValue{false});
+    for (std::int8_t place = 0; place < 10; ++place) {
         CHECK(teams.add(saved_team("Team"), place));
     }
 
     CHECK(wh::app::match_teams_values(teams, std::nullopt).at("can_add") == PageValue{false});
+    // Ten teams are more than WA plays, which the window says.
+    CHECK(wh::app::match_teams_values(teams, std::nullopt).at("past_wa") == PageValue{true});
     // Full, the last row is the list's last control: Down from it goes to the
     // open team's steppers, and from the others by RmlUi's own search.
     const PageValues open = wh::app::match_teams_values(teams, std::size_t{2});

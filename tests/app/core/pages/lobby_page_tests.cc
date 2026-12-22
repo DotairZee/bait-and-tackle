@@ -244,10 +244,13 @@ TEST_CASE("in the host's lobby another player's row asks to send the player away
 
 TEST_CASE("the lobby's teams fill its six places down the left column, then the right, each with its owner", "[app]") {
     LobbyShown four = shown(HostedStatus::OPEN);
-    // A colour past the six has no swatch, and a team with no owner named
+    // A colour past the last has no swatch, and a team with no owner named
     // has its worms alone on its line.
     const std::vector<LobbyTeamRow> teams{
-        TEAMS[0], TEAMS[1], TEAMS[2], {.name = "Kret", .owner = "", .colour = 6, .worms = 3, .handicap = 0, .slot = 3}};
+        TEAMS[0],
+        TEAMS[1],
+        TEAMS[2],
+        {.name = "Kret", .owner = "", .colour = 10, .worms = 3, .handicap = 0, .slot = 3}};
     four.teams = teams;
     const PageValues values = lobby_values(four);
     CHECK(text(values, "team_note") == "4 of 6");

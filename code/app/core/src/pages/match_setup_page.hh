@@ -35,7 +35,7 @@ inline constexpr std::string_view END_MATCH_ACTION = "match:end";
 // colour, worms and handicap: `teams`, a row each, with its `name`, a `line`
 // ("3 worms · no handicap"), its `colour` class ("team-0" for red),
 // its `action` ("team:0:open"), whether it is `open`, and where Down from it
-// goes, `down`; `team_note` ("2 of 6"), `no_teams`, `bot_note` while the
+// goes, `down`; `team_note` ("2 of 10"), `no_teams`, `bot_note` while the
 // app's bot plays a team, `bot_rules` ("None", "Shopper", "Roper", "Fort" or
 // "BnG"), the community scheme's rules its teams keep to, with `rules_help`
 // what the footer says of them, `can_add` while the
