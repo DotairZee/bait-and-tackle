@@ -135,6 +135,10 @@ constexpr std::int32_t LONGEST_RETREAT = 500;
 constexpr std::int32_t STUCK_PIXELS = 100;
 constexpr std::int64_t STUCK_VALUE = 300;
 constexpr std::int64_t OPENED_VALUE = 25;
+// The turns of a lull after which each way of moving has a share of the search
+// of its own within reach of the fight too: one turn that hurt nobody is no
+// sign that the weapons need less.
+constexpr std::int32_t MOVES_SHARE_TURNS = 2;
 
 // Where the rules ask for a crate first (search_crate_first), the stages
 // again: the places the worm can get to, until CRATE_REACH_UNTIL; the rope's
@@ -511,7 +515,7 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
     // has its own, and so it has once the team's turns get nowhere.
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     const std::vector<Place> others = enemies(state, turn.team);
-    if (taste.lull.turns == 0 && worm != nullptr && !others.empty() &&
+    if (taste.lull.turns < MOVES_SHARE_TURNS && worm != nullptr && !others.empty() &&
         nearest(place_of(*worm), others) <= FAR_FROM_FIGHT && kinds.size() > 1) {
         std::vector<Candidate> all;
         for (std::vector<Candidate>& moves : kinds) {
@@ -1161,6 +1165,13 @@ bool attacks_with(Weapon weapon) {
 
 namespace {
 
+// The least a turn may be worth and be played with no look at skipping it:
+// a worm of the team's own less than the way to the enemy costs as the turn
+// starts, which a turn that stands still pays too.
+std::int64_t least_worth(const sim::MatchState& from, Turn turn, const Taste& taste) {
+    return std::min<std::int64_t>(way_value(from, turn, taste.lull), 0) - OWN_KILLED;
+}
+
 // The finalists of `search`, each weighed against the enemy's reply within
 // the frames the search left; the best. The skipped turn is weighed with
 // them only when none is worth more than a worm of the team's own.
@@ -1168,7 +1179,8 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, std::vector
                 const ThinkOptions& options) {
     std::size_t tried = search.tried();
     std::int64_t frames = search.frames();
-    if (finalists.front().value < -OWN_KILLED && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
+    if (finalists.front().value < least_worth(from.state, turn, options.taste) &&
+        can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         // Judged however late: a skip chosen beats a turn stood idle.
         Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .taste = options.taste, .rules = options.rules});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
@@ -1966,11 +1978,12 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     // Nothing to do, or nothing that does not cost the team more than a worm
     // of its own: the turn is skipped.
     const Judged* const best = finalists.empty() ? nullptr : &finalists.front();
-    if ((best == nullptr || best->value < -OWN_KILLED) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
+    if ((best == nullptr || best->value < least_worth(from.state, turn, options.taste)) &&
+        can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         // Judged however late: a skip chosen beats a turn stood idle.
         Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .taste = options.taste, .rules = options.rules});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
-        if (!skip.kept().empty() && (best == nullptr || skip.kept().front().value > best->value)) {
+        if (!skip.kept().empty() && (best == nullptr || skip.kept().front().value - STUCK_VALUE > best->value)) {
             const Judged& skipped = skip.kept().front();
             return {.plan = skipped.candidate.plan,
                     .weapon = Weapon::SKIP_GO,
