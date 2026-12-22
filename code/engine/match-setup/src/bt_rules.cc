@@ -21,12 +21,14 @@ namespace setup = sim::setup;
 // are left out), and its turns as 32 bits. From version 6 the rows are always
 // there and their byte is how many: the kinds come one after another in their
 // order, so a later build with more kinds reads the first ones and knows the
-// rest were not in the match. It ends with a byte for each of WA's weapons
+// rest were not in the match. Its last are a byte for each of WA's weapons
 // whose shots a match can count, 0 for WA's count. The versions before it had
 // the first eight kinds, which a choice naming no rows stocked as
-// bt_starting_rows() does. Bytes of version 1 or 2 have no crates: they read
-// as 0, so no kind comes in a crate, as when they were made. Every number is
-// least significant byte first.
+// bt_starting_rows() does. Version 7 ends with crafting: a byte for the parts
+// each alliance starts with and one for the crates of parts, each a
+// PartSupply. Only a match with crafting is written as version 7. Bytes of
+// version 1 or 2 have no crates: they read as 0, so no kind comes in a crate,
+// as when they were made. Every number is least significant byte first.
 constexpr std::array<std::uint8_t, 4> MARK{'B', '&', 'T', 0};
 constexpr std::uint8_t FIRST_VERSION = 1;
 constexpr std::uint8_t ROWS_VERSION = 2;
@@ -34,11 +36,13 @@ constexpr std::uint8_t CRATES_VERSION = 3;
 constexpr std::uint8_t VERSIONS_VERSION = 4;
 constexpr std::uint8_t RULE_VERSION = 5;
 constexpr std::uint8_t COUNTED_VERSION = 6;
-constexpr std::uint8_t VERSION = COUNTED_VERSION;
+constexpr std::uint8_t CRAFTING_VERSION = 7;
+constexpr std::uint8_t LAST_VERSION = CRAFTING_VERSION;
 constexpr std::size_t FIRST_KINDS = 8;
 constexpr std::size_t FIRST_SIZE = MARK.size() + 1 + 1 + 4;
 constexpr std::size_t WORD = 4;
 constexpr std::size_t RULE_SIZE = 1 + 1 + WORD;
+constexpr std::size_t CRAFTING_SIZE = 1 + 1;
 constexpr std::uint8_t WATER_BY_ROUND = 1;
 constexpr std::uint8_t NO_WEAPONS = 2;
 constexpr std::size_t OLD_ROW_WORDS = 2;
@@ -146,11 +150,26 @@ sim::BtCounts counts_of(std::span<const std::uint8_t> bytes, std::size_t rows) {
     return counts;
 }
 
+// A supply as its byte; one no version writes is the setup's own.
+sim::PartSupply supply_of(std::uint8_t byte) {
+    return byte < sim::PART_SUPPLIES ? static_cast<sim::PartSupply>(byte) : sim::PartSupply::SOME;
+}
+
+// Crafting, the bytes' last; off where the bytes end first.
+sim::CraftingSetup crafting_of(std::span<const std::uint8_t> bytes, std::size_t rows) {
+    const std::size_t at = versions_at(rows) + sim::VERSIONED_WEAPONS.size() + RULE_SIZE + sim::COUNTED_WEAPONS.size();
+    if (bytes.size() < at + CRAFTING_SIZE) {
+        return {};
+    }
+
+    return {.on = true, .starting_parts = supply_of(bytes[at]), .part_crates = supply_of(bytes[at + 1])};
+}
+
 }  // namespace
 
 std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
     std::vector<std::uint8_t> bytes(MARK.begin(), MARK.end());
-    bytes.push_back(VERSION);
+    bytes.push_back(choice.crafting.on ? CRAFTING_VERSION : COUNTED_VERSION);
     bytes.push_back(static_cast<std::uint8_t>(choice.on));
     push_word(bytes, choice.sentry_guns_on_land);
     const Rows rows = choice.rows.value_or(setup::bt_starting_rows());
@@ -170,6 +189,11 @@ std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
                                               (choice.weapons ? 0 : NO_WEAPONS)));
     push_word(bytes, choice.sudden_death.turns);
     bytes.insert(bytes.end(), choice.counts.begin(), choice.counts.end());
+    if (choice.crafting.on) {
+        bytes.push_back(static_cast<std::uint8_t>(choice.crafting.starting_parts));
+        bytes.push_back(static_cast<std::uint8_t>(choice.crafting.part_crates));
+    }
+
     return bytes;
 }
 
@@ -179,7 +203,7 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
     }
 
     const std::uint8_t version = bytes[MARK.size()];
-    if (version < FIRST_VERSION || version > VERSION) {
+    if (version < FIRST_VERSION || version > LAST_VERSION) {
         return {};
     }
 
@@ -207,6 +231,10 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
 
     if (version >= COUNTED_VERSION) {
         choice.counts = counts_of(bytes, rows);
+    }
+
+    if (version >= CRAFTING_VERSION) {
+        choice.crafting = crafting_of(bytes, rows);
     }
 
     return choice;

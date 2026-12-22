@@ -391,9 +391,10 @@ TEST_CASE("a Bait & Tackle request sets up a Bait & Tackle match with its starti
     const wh::sim::MatchSetup& setup = bt.value().built->state.setup;
     CHECK(setup.bt.on);
     CHECK(setup.bt.rows == wh::sim::setup::bt_starting_rows());
-    CHECK(bt.value().built->state.bt.inventories[0].counts ==
-          std::array<std::int32_t, wh::sim::BT_WEAPON_COUNT>{1, 1, 1, 2, 3, 1, 1, 1, 1, 1, 1, 1,
-                                                             1, 2, 1, 0, 1, 2, 1, 1, 1, 1, 1, 1});
+    CHECK(
+        std::ranges::equal(std::span(bt.value().built->state.bt.inventories[0].counts).first(wh::sim::BT_WEAPON_COUNT),
+                           std::array<std::int32_t, wh::sim::BT_WEAPON_COUNT>{1, 1, 1, 2, 3, 1, 1, 1, 1, 1, 1, 1,
+                                                                              1, 2, 1, 0, 1, 2, 1, 1, 1, 1, 1, 1}));
     CHECK(bt.value().start_checksum != wa.value().start_checksum);
 
     // Under a sudden death rule of its own the round starts with its worms and
