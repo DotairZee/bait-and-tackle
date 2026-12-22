@@ -244,11 +244,14 @@ TEST_CASE("once a team's turns get nowhere, a shot or a way opened is worth more
     };
     const std::int64_t approach = approach_value(*open, match.turn);
     const std::int64_t stood = judged(Weapon::SKIP_GO, *open, {});
-    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 1, .stood = {}}) == stood + PATIENCE_SHOT + (approach / 2));
-    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 4, .stood = {}}) == stood + (4 * PATIENCE_SHOT) + (approach * 2));
+    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 1, .stood = {}}) == stood + (approach / 2));
+    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 4, .stood = {}}) == stood + (3 * PATIENCE_SHOT) + (approach * 2));
     CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 100, .stood = {}}) ==
           judged(Weapon::SKIP_GO, *open, {.turns = PATIENCE_TURNS, .stood = {}}));
-    // An attack that hurt nobody counts the shot it leaves too.
+    // An attack that hurt nobody counts the shot it leaves too, but not after
+    // one such turn alone.
+    CHECK(judged(Weapon::BAZOOKA, *open, {.turns = 1, .stood = {}}) <
+          judged(Weapon::SKIP_GO, *open, {.turns = 1, .stood = {}}) - WASTED_VALUE);
     CHECK(judged(Weapon::BAZOOKA, *open, {.turns = 4, .stood = {}}) ==
           judged(Weapon::SKIP_GO, *open, {.turns = 4, .stood = {}}) - WASTED_VALUE);
 

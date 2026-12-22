@@ -76,8 +76,9 @@ inline constexpr std::int32_t JUMP_LANDING = 60;
 
 // The places a worm that travels may end at: standing room on land, out of
 // the water's reach, from SPOT_NEAREST to SPOT_FARTHEST pixels from the
-// nearest enemy worm, those with an enemy worm in clear sight first and then
-// the nearest SPOT_IDEAL, at most MOST_SPOTS of them and SPOT_SPACING apart.
+// nearest enemy worm, at most MOST_SPOTS of them and SPOT_SPACING apart. One
+// with an enemy worm in clear sight and one with none by turns, each kind's
+// nearest SPOT_IDEAL first: a shot next turn, or cover until then.
 inline constexpr std::int32_t SPOT_NEAREST = 150;
 inline constexpr std::int32_t SPOT_FARTHEST = 500;
 inline constexpr std::int32_t SPOT_IDEAL = 320;

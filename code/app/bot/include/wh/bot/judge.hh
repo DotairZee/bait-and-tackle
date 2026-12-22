@@ -117,11 +117,12 @@ inline constexpr std::int64_t HARD_KILLED = 800;
 inline constexpr std::int64_t FINISH_VALUE = 600;
 
 // With each turn of a lull, up to PATIENCE_TURNS of them, a turn that hurts
-// nobody again earns PATIENCE_SHOT more where its worm ends with an enemy worm
-// in clear sight, and its approach_value() counts half as much again: a tunnel
-// toward the enemy, a hole blown in the land between or a Teleport to a place
-// with a shot soon beats a walk to and fro. An attack of its own then counts
-// the shot it opened, as a turn that moves does. A worm that ends with no shot
+// nobody again counts its approach_value() half as much again: a tunnel toward
+// the enemy or a hole blown in the land between soon beats a walk to and fro.
+// From the second on it earns PATIENCE_SHOT more with each where its worm ends
+// with an enemy worm in clear sight, and an attack counts the shot it opened,
+// as a turn that moves does. After one alone it does not: a clear line is the
+// enemy's too, and the enemy shoots first. A worm that ends with no shot
 // within STOOD_NEAR pixels of a place where one of the team's ended the lull's
 // turns costs STOOD_VALUE.
 inline constexpr std::int32_t PATIENCE_TURNS = 6;

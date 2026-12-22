@@ -709,13 +709,13 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
 
     struct Spot {
         Place place;
-        bool blind;        // no enemy worm in clear sight
         std::int32_t off;  // from SPOT_IDEAL
     };
 
     const sim::CollisionMask& mask = state.landscape.mask;
     const std::int32_t lowest = std::min(mask.height, state.data.frame.water_level - WATER_MARGIN);
-    std::vector<Spot> found;
+    // With an enemy worm in clear sight, and with none.
+    std::array<std::vector<Spot>, 2> found;
     for (std::int32_t x = COLUMN_STEP / 2; x < mask.width; x += COLUMN_STEP) {
         std::int32_t air = 0;
         for (std::int32_t y = 0; y < lowest; ++y) {
@@ -731,7 +731,7 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
                     const bool blind = std::ranges::none_of(others, [&state, stand](Place enemy) {
                         return distance(stand, enemy) < EXPOSED_RANGE && clear_between(state, stand, enemy);
                     });
-                    found.push_back({.place = stand, .blind = blind, .off = std::abs(away - SPOT_IDEAL)});
+                    found.at(blind ? 1 : 0).push_back({.place = stand, .off = std::abs(away - SPOT_IDEAL)});
                 }
             }
 
@@ -739,15 +739,30 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
         }
     }
 
-    std::ranges::stable_sort(found, {}, [](const Spot& spot) { return std::pair(spot.blind, spot.off); });
+    for (std::vector<Spot>& kind : found) {
+        std::ranges::stable_sort(kind, {}, &Spot::off);
+    }
+
+    // The next of each kind in turn, as long as there is one.
     std::vector<Place> spots;
-    for (const Spot& spot : found) {
-        if (spots.size() == MOST_SPOTS) {
-            break;
+    std::array<std::size_t, 2> next{};
+    for (std::size_t kind = 0; spots.size() < MOST_SPOTS; kind = 1 - kind) {
+        const auto apart = [&spots](const Spot& spot) {
+            return std::ranges::none_of(spots,
+                                        [&spot](Place taken) { return distance(taken, spot.place) < SPOT_SPACING; });
+        };
+        for (const std::size_t from : {kind, 1 - kind}) {
+            const std::vector<Spot>& all = found.at(from);
+            const auto one = std::find_if(all.begin() + static_cast<std::ptrdiff_t>(next.at(from)), all.end(), apart);
+            next.at(from) = static_cast<std::size_t>(one - all.begin());
+            if (one != all.end()) {
+                spots.push_back(one->place);
+                break;
+            }
         }
 
-        if (std::ranges::none_of(spots, [&spot](Place taken) { return distance(taken, spot.place) < SPOT_SPACING; })) {
-            spots.push_back(spot.place);
+        if (next.at(0) == found.at(0).size() && next.at(1) == found.at(1).size()) {
+            break;
         }
     }
 

@@ -144,7 +144,7 @@ TEST_CASE("a worm travels to standing room within reach of an enemy worm, the Te
     CHECK(travel_spots(*state, match.turn.team).empty());
 }
 
-TEST_CASE("a place with an enemy worm in clear sight comes before one behind the land", "[plans]") {
+TEST_CASE("a worm travels to a place with an enemy worm in clear sight and one behind the land by turns", "[plans]") {
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();
     const std::vector<Place> others = enemies(state, match.turn.team);
@@ -153,7 +153,10 @@ TEST_CASE("a place with an enemy worm in clear sight comes before one behind the
     };
     const std::vector<Place> spots = travel_spots(state, match.turn.team);
     REQUIRE_FALSE(spots.empty());
-    CHECK(std::ranges::is_sorted(spots, {}, blind));
+    REQUIRE(spots.size() >= 4);
+    for (std::size_t index = 0; index < 4; ++index) {
+        CHECK(blind(spots[index]) == (index % 2 == 1));
+    }
 }
 
 TEST_CASE("a plan varied is off by less than the next coarse one, the same for the same draw", "[plans]") {
