@@ -81,6 +81,7 @@ static_assert(sizeof(WaTurnCursors) == 0x20);
 
 // Written after class tag 6.
 template <std::size_t TEAMS>
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): plain bytes of the stream, zeroed by who makes one
 struct ManagerTurnBlockOf {
     // The weapon drops after a turn: how many have fallen, how
     // many from the rich list, and the frame of the last of those.
