@@ -13,8 +13,9 @@
 //
 // OUT-DIR/NAME.jsonl gets a line for each turn: the turn's number (counted
 // as wh-sim-replay --facts counts them), its team and worm, the teams'
-// health as it starts, as the player left it by the next turn's start, and
-// the bot's choice: its item (the game's weapon id), its plan in words, what
+// health as it starts, as the player left it by the next turn's start, what
+// the player's turn changed for its worm (wh::tools::turn_use()), and the
+// bot's choice: its item (the game's weapon id), its plan in words, what
 // it was worth, and the teams' health its rehearsal left. --think is the
 // rehearsed frames a turn's thought takes, in thousands: 250 (the app's
 // budget) by default. With --rope the bot tries rope turns built a move at
@@ -79,6 +80,7 @@
 #include <vector>
 
 #include "bot_tastes.hh"
+#include "bot_turn_use.hh"
 
 namespace {
 
@@ -297,6 +299,7 @@ private:
             number_, turn_.team, turn_.worm, step_, list(wh::bot::healths(state)), std::to_underlying(thought.weapon),
             json_text(thought.plan.words), thought.value, list(thought.after), thought.plans_tried, thought.frames,
             took.count(), stop.load());
+        stood_ = wh::tools::standing(state, turn_);
         ++thought_turns_;
     }
 
@@ -305,7 +308,8 @@ private:
             return;
         }
 
-        std::println(out_, R"({},"player_after":{}}})", pending_, list(wh::bot::healths(state)));
+        std::println(out_, R"({},"player_after":{},"player":{}}})", pending_, list(wh::bot::healths(state)),
+                     json_text(wh::tools::turn_use(stood_, wh::tools::standing(state, turn_))));
         out_.flush();
         pending_.clear();
     }
@@ -325,6 +329,7 @@ private:
     wh::bot::Turn turn_;
     wh::bot::Lulls lulls_;
     std::string pending_;
+    wh::tools::Standing stood_;  // the turn's worm as the turn starts
 };
 
 // Plays `path` with the bot thinking each turn; the line said of it.

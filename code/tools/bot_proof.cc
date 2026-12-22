@@ -159,6 +159,7 @@
 #include <vector>
 
 #include "bot_tastes.hh"
+#include "bot_turn_use.hh"
 
 namespace {
 
@@ -580,6 +581,8 @@ struct Machine {
     // water or past the map's sides was knocked off.
     std::array<std::array<wh::bot::Place, wh::bot::MOST_WORMS>, wh::bot::MOST_TEAMS> seen_at{};
     std::array<std::array<bool, wh::bot::MOST_WORMS>, wh::bot::MOST_TEAMS> lived{};
+    // How the reported turn's worm stood as the turn started.
+    wh::tools::Standing stood;
 };
 
 // Each living worm's place, kept in `machine` as each frame starts.
@@ -1096,9 +1099,10 @@ int main(int argc, char** argv) {
                                  wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
                                 healths(match.state()) == machine.expected->after;
             ++(agrees ? same : differ);
-            std::println("  health after: meant {}, was {}; the match {}; {}; {}", joined(machine.expected->after),
+            std::println("  health after: meant {}, was {}; the match {}; {}; {}; {}", joined(machine.expected->after),
                          joined(healths(match.state())), agrees ? "as rehearsed" : "differs <--",
-                         fight_distance(match.state(), machine.reported), kills_of(machine, machine.reported.team));
+                         fight_distance(match.state(), machine.reported), kills_of(machine, machine.reported.team),
+                         wh::tools::turn_use(machine.stood, wh::tools::standing(match.state(), machine.reported)));
             machine.expected.reset();
         }
 
@@ -1127,6 +1131,7 @@ int main(int argc, char** argv) {
 
         machine.reported = turn;
         note_living(machine);
+        machine.stood = wh::tools::standing(match.state(), turn);
         if (app_bot(machine, turn.team)) {
             std::println("turn {} (team {}, the app's bot): health {}; {}", turns, turn.team,
                          joined(healths(match.state())), fight_distance(match.state(), turn));
