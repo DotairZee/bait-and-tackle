@@ -211,7 +211,9 @@ void Player::sit_out(const sim::MatchState& state) {
 void Player::note_grudges(const sim::MatchState& state, Turn turn) {
     std::vector<std::int32_t> health = healths(state);
     for (std::size_t team = 0; team < health.size() && team < health_before_.size() && team < grudges_.size(); ++team) {
-        if (health[team] < health_before_[team] && before_.team != team + 1) {
+        // An ally's miss is no grudge.
+        if (health[team] < health_before_[team] &&
+            !same_side(state, before_.team, static_cast<std::uint32_t>(team + 1))) {
             grudges_.at(team) = before_;
         }
     }

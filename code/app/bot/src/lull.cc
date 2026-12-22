@@ -20,9 +20,10 @@ void Lulls::note(const sim::MatchState& state, Turn next) {
     lulls_.resize(std::max(lulls_.size(), health.size()));
     const std::size_t played = std::size_t{before_.team} - 1;
     if (before_.team != 0 && played < lulls_.size() && health_.size() == health.size()) {
+        const std::vector<std::size_t> sides = sides_of(state);
         std::int32_t lost = 0;
         for (std::size_t team = 0; team < health.size(); ++team) {
-            lost += team == played ? 0 : std::max(health_[team] - health[team], 0);
+            lost += sides[team] == sides[played] ? 0 : std::max(health_[team] - health[team], 0);
         }
 
         Lull& lull = lulls_[played];

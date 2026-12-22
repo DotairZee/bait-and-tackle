@@ -17,7 +17,7 @@ namespace wh::bot {
 inline constexpr std::size_t MOST_STOOD = 6;
 
 struct Lull {
-    // The team's own turns in a row, up to now, that cost the other teams
+    // The team's own turns in a row, up to now, that cost the enemy teams
     // less health than a reasonable attack does (judge.hh).
     std::int32_t turns = 0;
     // Where its worms ended those turns with no enemy worm in clear sight.

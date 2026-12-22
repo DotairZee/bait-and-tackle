@@ -616,11 +616,6 @@ void note_living(Machine& machine) {
     }
 }
 
-// Whether `one` and `other` are allied, or the same team.
-bool same_side(const wh::sim::MatchState& state, std::uint32_t one, std::uint32_t other) {
-    return wh::bot::side_of(state, one) == wh::bot::side_of(state, other);
-}
-
 // The health and the worms the turn of `team` cost its allies, its own team
 // left out.
 std::string allies_lost(const Machine& machine, std::uint32_t team) {
@@ -630,7 +625,7 @@ std::string allies_lost(const Machine& machine, std::uint32_t team) {
     std::int32_t health = 0;
     std::int32_t worms = 0;
     for (std::uint32_t ally = 1; ally <= now.size() && ally <= before.size(); ++ally) {
-        if (ally == team || !same_side(state, team, ally)) {
+        if (ally == team || !wh::bot::same_side(state, team, ally)) {
             continue;
         }
 
@@ -654,7 +649,7 @@ std::string kills_of(const Machine& machine, std::uint32_t team) {
     std::int32_t other = 0;
     for (std::uint32_t enemy = 1; enemy <= state.data.teams.team_count && enemy <= wh::bot::MOST_TEAMS; ++enemy) {
         for (std::uint32_t slot = 1; slot <= wh::bot::MOST_WORMS; ++slot) {
-            if (same_side(state, enemy, team) || !machine.lived.at(enemy - 1).at(slot - 1) ||
+            if (wh::bot::same_side(state, enemy, team) || !machine.lived.at(enemy - 1).at(slot - 1) ||
                 wh::bot::health_of(state, enemy, slot) > 0) {
                 continue;
             }
@@ -795,7 +790,9 @@ std::string ruled_turn(Moment from, const Plan& plan, Turn turn, const wh::bot::
     const std::vector<std::int32_t> lost = wh::bot::lost_since(record, done.rehearsal->state());
     std::int32_t hurt = 0;
     for (std::size_t team = 0; team < lost.size(); ++team) {
-        hurt += same_side(from.state, static_cast<std::uint32_t>(team + 1), turn.team) ? 0 : std::max(lost[team], 0);
+        hurt += wh::bot::same_side(from.state, static_cast<std::uint32_t>(team + 1), turn.team)
+                    ? 0
+                    : std::max(lost[team], 0);
     }
 
     const bool attacked =

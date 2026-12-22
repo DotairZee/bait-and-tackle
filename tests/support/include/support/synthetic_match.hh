@@ -145,23 +145,28 @@ inline constexpr std::uint32_t ROLLING_SEED = 0xDEADBEEF;
 // A team's worms in the match the tests set up, unless a test asks for more.
 inline constexpr std::int8_t WORMS_PER_TEAM = 2;
 
-// Two teams of `worms` worms each on a generated map.
+// The side of each team, two against each other unless a test asks for more.
+inline const std::vector<std::int8_t> TWO_SIDES{0, 1};
+
+// Teams of `worms` worms each on a generated map, one for each of `sides`.
 inline match_setup::LiveRequest offline_request(std::uint32_t rolling_seed = ROLLING_SEED,
-                                                std::int8_t worms = WORMS_PER_TEAM) {
+                                                std::int8_t worms = WORMS_PER_TEAM,
+                                                std::span<const std::int8_t> sides = TWO_SIDES) {
     match_setup::LiveChoices choices;
     const assets::SchemeBody intermediate = wh::assets::test::made_builtin_schemes().load(2);
     std::ranges::copy(intermediate.bytes, choices.scheme.begin());
     choices.builtin_scheme = 2;
 
-    for (std::int8_t alliance = 0; alliance < 2; ++alliance) {
+    for (const std::int8_t alliance : sides) {
+        const auto index = static_cast<std::int8_t>(choices.teams.size());
         assets::Team team;
-        team.name = assets::make_team_name(std::format("Team {}", alliance));
+        team.name = assets::make_team_name(std::format("Team {}", index));
         for (std::size_t worm = 0; worm < team.worm_names.size(); ++worm) {
             team.worm_names.at(worm) = assets::make_team_name(std::format("Worm {}", worm));
         }
 
         choices.teams.push_back({.team = team,
-                                 .store_index = alliance,
+                                 .store_index = index,
                                  .alliance = alliance,
                                  .worm_count = worms,
                                  .handicap = 0,
@@ -183,6 +188,8 @@ struct SyntheticMatchOptions {
     Sky sky = Sky::PAINTED;
     std::uint32_t rolling_seed = ROLLING_SEED;
     std::int8_t worms_per_team = WORMS_PER_TEAM;
+    // The side of each team; teams with the same one are allied.
+    std::vector<std::int8_t> sides = TWO_SIDES;
     // Keep the setup's checkpoints (SyntheticMatch::trace).
     bool traced = false;
     // A Bait & Tackle match, with its own weapons besides WA's.
@@ -195,7 +202,7 @@ struct SyntheticMatchOptions {
 struct SyntheticMatch {
     explicit SyntheticMatch(const SyntheticMatchOptions& options = {}) {
         install_match_files(game, options.sky, WindArrows::DRAWN, options.sprite_rate);
-        match_setup::LiveRequest offline = offline_request(options.rolling_seed, options.worms_per_team);
+        match_setup::LiveRequest offline = offline_request(options.rolling_seed, options.worms_per_team, options.sides);
         offline.request.bt = options.bt;
         auto set_up = match_setup::set_up_match(offline.request, offline.land, folder(), match_setup::GfxArchive::GFX,
                                                 options.traced ? &trace : nullptr);

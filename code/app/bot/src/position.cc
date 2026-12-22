@@ -63,7 +63,7 @@ std::vector<std::int32_t> seen_by(const sim::MatchState& state, Turn turn) {
 
     const Place at = place_of(*worm);
     for (std::uint32_t team = 1; team <= state.data.teams.team_count; ++team) {
-        for (std::uint32_t slot = 1; team != turn.team && slot <= MOST_WORMS; ++slot) {
+        for (std::uint32_t slot = 1; !same_side(state, team, turn.team) && slot <= MOST_WORMS; ++slot) {
             const sim::Worm* const enemy = worm_of(state, team, slot);
             if (enemy != nullptr && health_of(state, team, slot) > 0 &&
                 distance(at, place_of(*enemy)) < EXPOSED_RANGE && clear_between(state, at, place_of(*enemy))) {
@@ -145,7 +145,7 @@ std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team) {
 std::int64_t hazard_value(const sim::MatchState& state, std::span<const sim::BtHazard> hazards, std::uint32_t team) {
     std::int64_t value = 0;
     for (std::uint32_t other = 1; other <= state.data.teams.team_count; ++other) {
-        const bool own = other == team;
+        const bool own = same_side(state, other, team);
         for (std::uint32_t slot = 1; slot <= MOST_WORMS; ++slot) {
             const sim::Worm* const worm = worm_of(state, other, slot);
             if (worm == nullptr || health_of(state, other, slot) <= 0) {
@@ -161,10 +161,10 @@ std::int64_t hazard_value(const sim::MatchState& state, std::span<const sim::BtH
 
                 if (hazard.kind == sim::BtHazardKind::BLACK_HOLE) {
                     value += own ? -HOLE_OWN_VALUE : HOLE_ENEMY_VALUE;
-                } else if (hazard.team != other && clear_between(state, middle, at)) {
-                    // A gun of a third team, or one the land started with,
+                } else if (!same_side(state, hazard.team, other) && clear_between(state, middle, at)) {
+                    // A gun of a third side, or one the land started with,
                     // is no help against the enemy.
-                    value += own ? -SENTRY_OWN_VALUE : hazard.team == team ? SENTRY_ENEMY_VALUE : 0;
+                    value += own ? -SENTRY_OWN_VALUE : same_side(state, hazard.team, team) ? SENTRY_ENEMY_VALUE : 0;
                 }
             }
         }

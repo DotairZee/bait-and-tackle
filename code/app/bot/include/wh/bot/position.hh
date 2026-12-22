@@ -59,12 +59,12 @@ inline constexpr std::int64_t DANGER_POINT = 2;
 
 // Bait & Tackle's weapons left on the land (sim::bt_hazards). A worm within
 // an open black hole's reach at its next pull is as good as gone: one of the
-// team's own costs HOLE_OWN_VALUE, as much as a worm of its own killed, and
+// team's side costs HOLE_OWN_VALUE, as much as a worm of its own killed, and
 // an enemy worm earns HOLE_ENEMY_VALUE, a little less than one killed. A
-// worm that a gun of another team sees within its range takes a burst the
-// next time it moves, up to 24 damage: one of the team's own costs
-// SENTRY_OWN_VALUE, and an enemy worm that the team's own gun sees earns
-// SENTRY_ENEMY_VALUE, as judge_turn counts that much health.
+// worm that a gun of another side sees within its range takes a burst the
+// next time it moves, up to 24 damage: one of the team's side costs
+// SENTRY_OWN_VALUE, and an enemy worm that a gun of the team's side sees
+// earns SENTRY_ENEMY_VALUE, as judge_turn counts that much health.
 inline constexpr std::int64_t HOLE_OWN_VALUE = 600;
 inline constexpr std::int64_t HOLE_ENEMY_VALUE = 350;
 // A burst: three bullets of 8.
@@ -79,7 +79,7 @@ inline constexpr std::int64_t SENTRY_ENEMY_VALUE = 10 * SENTRY_BURST_DAMAGE;
 // around each end left out: a worm stands on land and touches it.
 [[nodiscard]] bool clear_between(const sim::MatchState& state, Place from, Place to);
 
-// How many living worms of each other team have a clear line to the worm of
+// How many living worms of each enemy team have a clear line to the worm of
 // `turn` within EXPOSED_RANGE, the first team's first: none to a worm dead or
 // gone.
 [[nodiscard]] std::vector<std::int32_t> seen_by(const sim::MatchState& state, Turn turn);

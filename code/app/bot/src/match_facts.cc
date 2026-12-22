@@ -56,6 +56,19 @@ std::size_t side_of(const sim::MatchState& state, std::uint32_t team) {
     return static_cast<std::size_t>(state.settings.roster.at(team - 1).alliance);
 }
 
+bool same_side(const sim::MatchState& state, std::uint32_t one, std::uint32_t other) {
+    return one != 0 && other != 0 && side_of(state, one) == side_of(state, other);
+}
+
+std::vector<std::size_t> sides_of(const sim::MatchState& state) {
+    std::vector<std::size_t> sides;
+    for (std::uint32_t team = 1; team <= state.data.teams.team_count; ++team) {
+        sides.push_back(side_of(state, team));
+    }
+
+    return sides;
+}
+
 [[nodiscard]] std::int32_t health_of(const wh::sim::MatchState& state, std::uint32_t team, std::uint32_t slot) {
     return state.data.teams.teams[team - 1].worms[slot - 1].health;
 }
@@ -78,12 +91,12 @@ std::size_t side_of(const sim::MatchState& state, std::uint32_t team) {
 
 Place place_of(const sim::Worm& worm) { return {.x = worm.entity.block.x.whole(), .y = worm.entity.block.y.whole()}; }
 
-// The living worms of the teams other than `team`.
+// The living worms of the teams on another side than `team`.
 [[nodiscard]] std::vector<Place> enemies(const wh::sim::MatchState& state, std::uint32_t team) {
     std::vector<Place> places;
     for (const auto& node : state.objects) {
         if (const auto* worm = std::get_if<wh::sim::Worm>(&node.kind);
-            worm != nullptr && !node.removed && worm->block.team != team &&
+            worm != nullptr && !node.removed && !same_side(state, worm->block.team, team) &&
             health_of(state, worm->block.team, worm->block.slot) > 0) {
             places.push_back({.x = worm->entity.block.x.whole(), .y = worm->entity.block.y.whole()});
         }

@@ -323,10 +323,13 @@ private:
         return to_crate_ && owes_crate(options_.rules, *copy.record()) ? &*to_crate_ : nullptr;
     }
 
-    // Whether a turn may be fought against `team`: any other, or those the
+    // Whether `team` is on another side than the turn's.
+    [[nodiscard]] bool enemy(std::uint32_t team) const { return !same_side(from_.state, team, turn_.team); }
+
+    // Whether a turn may be fought against `team`: any enemy, or those the
     // rules name.
     [[nodiscard]] bool fights(std::uint32_t team) const {
-        return team != turn_.team && (from_.record == nullptr || std::ranges::contains(fair_, team));
+        return enemy(team) && (from_.record == nullptr || std::ranges::contains(fair_, team));
     }
 
     // `steps` played on in `part`'s copy until the hands rest; whether the
@@ -596,7 +599,7 @@ private:
         std::int32_t farthest = 0;
         for (const WormAt& other : worms_) {
             const sim::Worm* const now = worm_of(state, other.team, other.slot);
-            if (other.team != turn_.team && now != nullptr) {
+            if (enemy(other.team) && now != nullptr) {
                 farthest = std::max(farthest, distance(other.at, place_of(*now)));
             }
         }
@@ -610,7 +613,7 @@ private:
         return std::ranges::any_of(worms_, [this, &state](const WormAt& other) {
             const sim::Worm* const now = worm_of(state, other.team, other.slot);
             const WormState flung = state_of(state, other.team, other.slot);
-            return other.team != turn_.team && now != nullptr &&
+            return enemy(other.team) && now != nullptr &&
                    (distance(other.at, place_of(*now)) > KNOCKED_PIXELS || flung == WormState::FLYING ||
                     flung == WormState::SLIDING || flung == WormState::TUMBLING);
         });
@@ -625,8 +628,8 @@ private:
         for (std::size_t index = 0; index < health.size() && index < health_.size(); ++index) {
             const std::int64_t lost = health_[index] - health[index];
             const std::int64_t killed = alive_.at(index) - alive.at(index);
-            value += index + 1 == turn_.team ? -(OWN_POINT * lost) - (OWN_KILLED * killed)
-                                             : (HIT_POINT * lost) + (HIT_KILLED * killed);
+            value += enemy(static_cast<std::uint32_t>(index + 1)) ? (HIT_POINT * lost) + (HIT_KILLED * killed)
+                                                                  : -(OWN_POINT * lost) - (OWN_KILLED * killed);
         }
 
         const sim::Worm* const worm = worm_of(state, turn_.team, turn_.worm);
@@ -654,7 +657,7 @@ private:
         std::int32_t nearest_away = 0;
         Place nearest_at = at;
         for (const WormAt& other : worms_) {
-            if (other.team == turn_.team) {
+            if (!enemy(other.team)) {
                 continue;
             }
 

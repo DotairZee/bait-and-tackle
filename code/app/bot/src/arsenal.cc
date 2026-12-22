@@ -1087,7 +1087,7 @@ std::int64_t replied(const Moment& from, Turn turn, const Judged& finalist, std:
     const sim::MatchState& after = done.rehearsal->state();
     const std::int64_t value = finalist.value - exposure_value(after, turn);
     const Turn enemy = turn_of(after);
-    if (done.ended || !done.rehearsal->playing() || enemy.team == 0 || enemy.team == turn.team) {
+    if (done.ended || !done.rehearsal->playing() || enemy.team == 0 || same_side(after, enemy.team, turn.team)) {
         return value;
     }
 
@@ -1102,7 +1102,7 @@ std::int64_t replied(const Moment& from, Turn turn, const Judged& finalist, std:
 std::int64_t reply_cost(const Moment& at, std::uint32_t team, std::int64_t most_frames, std::int64_t* frames) {
     const Turn enemy = turn_of(at.state);
     const sim::Worm* const shooter = worm_of(at.state, enemy.team, enemy.worm);
-    if (enemy.team == 0 || enemy.team == team || shooter == nullptr) {
+    if (enemy.team == 0 || same_side(at.state, enemy.team, team) || shooter == nullptr) {
         return 0;
     }
 
@@ -1122,7 +1122,7 @@ std::int64_t reply_cost(const Moment& at, std::uint32_t team, std::int64_t most_
 
     const std::vector<std::int32_t> health = healths(at.state);
     const std::vector<std::int32_t> alive = alive_worms(at.state);
-    const auto index = static_cast<std::size_t>(team - 1);
+    const std::vector<std::size_t> sides = sides_of(at.state);
     std::int64_t worst = 0;
     std::int64_t left = most_frames;
     for (const Plan& plan : reply_plans(at.state, enemy, from, target)) {
@@ -1140,9 +1140,17 @@ std::int64_t reply_cost(const Moment& at, std::uint32_t team, std::int64_t most_
             continue;
         }
 
-        const std::int64_t lost = health.at(index) - healths(done.rehearsal->state()).at(index);
-        const std::int64_t killed = alive.at(index) - alive_worms(done.rehearsal->state()).at(index);
-        worst = std::max(worst, (OWN_POINT * lost) + (OWN_KILLED * killed));
+        const std::vector<std::int32_t> health_after = healths(done.rehearsal->state());
+        const std::vector<std::int32_t> alive_after = alive_worms(done.rehearsal->state());
+        std::int64_t cost = 0;
+        for (std::size_t index = 0; index < sides.size(); ++index) {
+            if (sides[index] == sides.at(team - 1)) {
+                cost += OWN_POINT * std::int64_t{health[index] - health_after[index]};
+                cost += OWN_KILLED * std::int64_t{alive[index] - alive_after[index]};
+            }
+        }
+
+        worst = std::max(worst, cost);
     }
 
     return worst;

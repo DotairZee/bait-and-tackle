@@ -2,6 +2,7 @@
 # wh-app-bot's tests: one file per module, on the test game folder's offline
 # match (support/synthetic_match.hh), played on rehearsals alone.
 add_executable(wh-app-bot-tests
+    alliance_tests.cc
     arsenal_tests.cc
     bot_match.hh
     choice_tests.cc

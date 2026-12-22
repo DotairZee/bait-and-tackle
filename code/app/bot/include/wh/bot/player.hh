@@ -151,7 +151,7 @@ public:
     [[nodiscard]] const Thought* thought() const { return playing_ ? &thought_ : nullptr; }
 
     // The worm `team` (from 1) is after when it is VENGEFUL: the last to hurt
-    // it in another team's turn; team 0 for none.
+    // it in an enemy team's turn; team 0 for none.
     [[nodiscard]] Turn grudge(std::uint32_t team) const { return grudges_.at(team - 1); }
 
     // The turns of `team` (from 1) that got nowhere up to now.

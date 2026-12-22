@@ -45,10 +45,17 @@ inline constexpr std::uint32_t MOST_WORMS = 8;
 // The side `team` plays on: teams allied are one side.
 [[nodiscard]] std::size_t side_of(const sim::MatchState& state, std::uint32_t team);
 
+// Whether `one` and `other` play on one side: allied, or the same team. Team 0
+// is on no side.
+[[nodiscard]] bool same_side(const sim::MatchState& state, std::uint32_t one, std::uint32_t other);
+
+// Each team's side, by its number less one.
+[[nodiscard]] std::vector<std::size_t> sides_of(const sim::MatchState& state);
+
 // Where a worm is.
 [[nodiscard]] Place place_of(const sim::Worm& worm);
 
-// The living worms of the teams other than `team`.
+// The living worms of the teams on another side than `team`.
 [[nodiscard]] std::vector<Place> enemies(const sim::MatchState& state, std::uint32_t team);
 
 [[nodiscard]] std::int32_t distance(Place one, Place other);

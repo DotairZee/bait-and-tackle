@@ -139,8 +139,8 @@ struct Thought {
 [[nodiscard]] bool attacks_with(Weapon weapon);
 
 // The enemy's worst reply, from `at` as the enemy's turn starts, to the team
-// `team`: what its health and worms lost cost it (OWN_POINT a point,
-// OWN_KILLED a worm), the most of a few shots at its worm nearest the
+// `team`: what the health and worms its side lost cost it (OWN_POINT a point,
+// OWN_KILLED a worm), the most of a few shots at the side's worm nearest the
 // enemy's: the Bazooka and the Grenade over a spread of aims and powers, the
 // Shotgun straight at it; those the enemy has, within `most_frames`.
 [[nodiscard]] std::int64_t reply_cost(const Moment& at, std::uint32_t team, std::int64_t most_frames,
