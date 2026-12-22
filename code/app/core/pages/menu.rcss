@@ -385,6 +385,11 @@ body {
     gap: 12dp;
 }
 
+/* Three rows, each as tall as one of four. */
+#kinds.three {
+    max-height: 303dp;
+}
+
 .kind-drop {
     flex: 1;
     min-height: 0;
@@ -415,8 +420,7 @@ body {
 
 #kind-local { nav-up: #tab-game; nav-down: #kind-single; }
 #kind-single { nav-up: #kind-local; nav-down: #kind-wormnet; }
-#kind-wormnet { nav-up: #kind-single; nav-down: #kind-steam; }
-#kind-steam { nav-up: #kind-wormnet; nav-down: #play-face; }
+#kind-wormnet { nav-up: #kind-single; nav-down: #play-face; }
 
 /* The Single player page's rows, the Game page's kind, with nothing under
    the last. */
@@ -495,6 +499,10 @@ body {
         top: 112dp;
         max-height: 396dp;
         gap: 8dp;
+    }
+
+    #kinds.three {
+        max-height: 295dp;
     }
 
     .kind {

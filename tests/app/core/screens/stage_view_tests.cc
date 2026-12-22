@@ -647,7 +647,6 @@ TEST_CASE("the stage's worm makes something of the control the focus lights on t
     const std::vector<Lit> controls{{.id = "play-face", .ink = wh::testing::STAGE_JOY_INK},
                                     {.id = "kind-local", .ink = wh::testing::STAGE_DRAW_INK},
                                     {.id = "kind-wormnet", .ink = wh::testing::STAGE_RADIO_INK},
-                                    {.id = "kind-steam", .ink = wh::testing::STAGE_LOOK_INK},
                                     {.id = "edit-teams", .ink = wh::testing::STAGE_SALUTE_INK}};
     const StageGame game;
     const HiddenWindow window = hidden_window();

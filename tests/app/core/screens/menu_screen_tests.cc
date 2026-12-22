@@ -1395,11 +1395,9 @@ TEST_CASE("the Game page opens on Local Game, and down goes through the kinds of
     CHECK(MenuScreen::focused(ui) == "kind-wormnet");
     press(Key::RETURN);
     CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::CLICK});
-    // A Steam game comes later: its row refuses a press.
+    // It is the last: there is no row for a Steam game, and PLAY is next.
     press(Key::DOWN);
-    CHECK(MenuScreen::focused(ui) == "kind-steam");
-    press(Key::RETURN);
-    CHECK(ui.take_sounds() == Sounds{Sound::HOVER, Sound::REFUSED});
+    CHECK(MenuScreen::focused(ui) == "play-face");
 
     CHECK(ui.take_actions() == std::vector<std::string>{"game:play", "game:single-player", "game:join"});
 }
@@ -1773,7 +1771,6 @@ TEST_CASE("the Game page's footer and PLAY stay the same wherever the focus is",
 
     const wh::testing::Picture on_wormnet = lit("kind-wormnet");
     const wh::testing::Picture on_local = lit("kind-local");
-    const wh::testing::Picture on_steam = lit("kind-steam");
     const wh::testing::Picture on_play = lit("play-face");
     const wh::testing::Picture on_teams = lit("edit-teams");
     const wh::testing::Picture on_tab = lit("tab-game");
@@ -1782,7 +1779,6 @@ TEST_CASE("the Game page's footer and PLAY stay the same wherever the focus is",
     // changed with the focus only flickered as it moved. Whole frames' lines
     // aren't for the report of a failure.
     CHECK((foot(on_wormnet) == foot(on_local)));
-    CHECK((foot(on_wormnet) == foot(on_steam)));
     CHECK((foot(on_wormnet) == foot(on_play)));
     CHECK((foot(on_wormnet) == foot(on_teams)));
     CHECK((foot(on_wormnet) == foot(on_tab)));
@@ -1791,7 +1787,6 @@ TEST_CASE("the Game page's footer and PLAY stay the same wherever the focus is",
     // else is lit.
     CHECK((play(on_wormnet) == play(on_teams)));
     CHECK((play(on_local) == play(on_teams)));
-    CHECK((play(on_steam) == play(on_teams)));
     CHECK((play(on_tab) == play(on_teams)));
     CHECK((play(on_play) != play(on_teams)));
 }
@@ -1818,7 +1813,7 @@ TEST_CASE("on the Game page the arrows go down the rows to PLAY and back up them
     };
 
     // Left and right of a row is nothing to go to.
-    for (const char* row : {"kind-local", "kind-single", "kind-wormnet", "kind-steam"}) {
+    for (const char* row : {"kind-local", "kind-single", "kind-wormnet"}) {
         CHECK(MenuScreen::focused(ui) == row);
         press_in_vain(Key::LEFT);
         CHECK(MenuScreen::focused(ui) == row);
@@ -1834,8 +1829,6 @@ TEST_CASE("on the Game page the arrows go down the rows to PLAY and back up them
     CHECK(MenuScreen::focused(ui) == "kind-local");
     press(Key::DOWN);
     press(Key::DOWN);
-    press(Key::DOWN);
-    press(Key::UP);
     CHECK(MenuScreen::focused(ui) == "kind-wormnet");
     press(Key::UP);
     CHECK(MenuScreen::focused(ui) == "kind-single");
@@ -1995,7 +1988,7 @@ TEST_CASE("on a short window the Game page's rows close up around their words, a
     }
 
     // Each row's label, title and note, its title and note, or its title.
-    constexpr std::size_t ROWS = 4;
+    constexpr std::size_t ROWS = 3;
     CHECK(shown == ROWS * lines);
     CHECK(crowded == 0);
 }

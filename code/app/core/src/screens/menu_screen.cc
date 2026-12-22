@@ -188,7 +188,6 @@ constexpr std::string_view EDIT_TEAMS_ID = "edit-teams";
 constexpr std::string_view WORMNET_KIND_ID = "kind-wormnet";
 // Its other kinds of game and PLAY, and the room it keeps for its stage.
 constexpr std::string_view KIND_LOCAL_ID = "kind-local";
-constexpr std::string_view KIND_STEAM_ID = "kind-steam";
 constexpr std::string_view PLAY_ID = "play-face";
 constexpr std::string_view STAGE_ID = "stage";
 // The tab bar's tabs, and the Game tab, the lobby's.
@@ -214,10 +213,6 @@ game::StageMood stage_mood(std::string_view lit) {
 
     if (lit == WORMNET_KIND_ID) {
         return game::StageMood::WORMNET;
-    }
-
-    if (lit == KIND_STEAM_ID) {
-        return game::StageMood::STEAM;
     }
 
     if (lit == EDIT_TEAMS_ID) {
