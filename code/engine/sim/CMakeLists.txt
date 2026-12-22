@@ -9,6 +9,8 @@ add_library(wh-sim STATIC
     include/wh/sim/checksum/sync_stream.hh
     include/wh/sim/checksum/sync_stream_reader.hh
     include/wh/sim/command.hh
+    include/wh/sim/crafting/craft_order.hh
+    include/wh/sim/crafting/recipes.hh
     include/wh/sim/effects/decor_scatter.hh
     include/wh/sim/effects/decor_step.hh
     include/wh/sim/events/camera.hh
@@ -108,6 +110,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/arrow.hh
     include/wh/sim/state/bt_hazards.hh
     include/wh/sim/state/bt_match.hh
+    include/wh/sim/state/crafting.hh
     include/wh/sim/state/computer.hh
     include/wh/sim/state/computer_thinking.hh
     include/wh/sim/state/camera_focus.hh
@@ -194,6 +197,9 @@ add_library(wh-sim STATIC
     src/computer/thinking.hh
     src/computer/walk.cc
     src/computer/walk_away.cc
+    src/crafting/bench.cc
+    src/crafting/bench.hh
+    src/crafting/recipes.cc
     src/effects/decor.cc
     src/effects/decor_construct.cc
     src/effects/decor_construct.hh
@@ -272,6 +278,8 @@ add_library(wh-sim STATIC
     src/setup/block_bytes.hh
     src/setup/collision_shapes.cc
     src/setup/compat_overrides.cc
+    src/setup/crafted_weapon_defaults.cc
+    src/setup/crafted_weapon_defaults.hh
     src/setup/finalize.cc
     src/setup/land_limits.cc
     src/setup/landscape_setup.cc

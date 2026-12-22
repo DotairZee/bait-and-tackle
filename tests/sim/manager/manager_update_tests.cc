@@ -1680,6 +1680,42 @@ TEST_CASE("after a shot the scheme may drop several crates, or leave them to its
     }
 }
 
+TEST_CASE("with crafting on a crate of parts may fall after a turn, and holds the next one back",
+          "[manager update][crafting]") {
+    int fell = 0;
+    for (std::uint32_t seed = 0; seed < 64; ++seed) {
+        CAPTURE(seed);
+        TestMatch match = between_turns();
+        give_map(match);
+        match.state.settings.crate_limit = 5;
+        match.state.settings.drops_after_shot = 1;
+        match.state.settings.periodic_weapon_drops = true;
+        match.state.setup.bt.crafting = {.on = true, .part_crates = PartSupply::LOTS};
+        match.state.data.random.match_random = seed * 7919;
+        match.manager().turn.drop_pending = 1;
+        update(match);
+        const bool falls = match.state.transient.crate_count == 1;
+        fell += falls ? 1 : 0;
+        CHECK(match.manager().turn.team == (falls ? 0u : 1u));
+        CHECK(match.manager().turn.drop_falling == (falls ? 1u : 0u));
+    }
+
+    // One in four, over seeds enough to see both.
+    CHECK(fell > 0);
+    CHECK(fell < 64);
+
+    // The scheme's own crate holds the next turn back without one.
+    TestMatch match = between_turns();
+    give_map(match);
+    match.state.settings.crate_limit = 5;
+    match.state.setup.bt.crafting = {.on = true, .part_crates = PartSupply::NONE};
+    match.manager().turn.drop_pending = 1;
+    fill_crate_bag(match, 7);
+    update(match);
+    CHECK(match.state.transient.crate_count == 1);
+    CHECK(match.manager().turn.drop_falling == 1u);
+}
+
 TEST_CASE("one crate falling of several drops after a shot holds the next turn back", "[manager update]") {
     TestMatch match = between_turns();
     give_map(match);

@@ -2486,7 +2486,7 @@ TEST_CASE("the Homing Cluster's bomblets take its target with them and fly homin
     Range range;
     const auto wa = std::make_unique<std::array<WeaponDef, WEAPON_COUNT>>();
     setup::weapon_defaults::fill_defaults(*wa, {});
-    const auto bt = std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
+    const auto bt = std::make_unique<std::array<WeaponDef, BT_KIND_COUNT>>();
     setup::weapon_defaults::fill_bt_defaults(*bt, *wa, {});
     WeaponDef weapon = (*bt)[wh::ids::bt_weapon_index(Weapon::HOMING_CLUSTER_BOMB)];
     weapon.parameter = static_cast<std::int32_t>(PIXEL_SHAPE);
@@ -2516,6 +2516,107 @@ TEST_CASE("the Homing Cluster's bomblets take its target with them and fly homin
         CHECK(block.shot.flight == Flight::HOMING);
         CHECK(block.launch.target_x == px(600));
         CHECK(block.launch.target_y == px(40));
+    }
+}
+
+TEST_CASE("a crafted shot bursts into gas, fire or mines where it explodes", "[projectile][crafting]") {
+    struct Case {
+        Fragments kind;
+        std::size_t clouds;
+        std::size_t mines;
+        std::size_t fires;
+    };
+
+    for (const Case& test :
+         {Case{Fragments::GAS, 3, 0, 0}, Case{Fragments::FIRE_AND_GAS, 2, 0, 1}, Case{Fragments::MINES, 0, 3, 0}}) {
+        CAPTURE(static_cast<int>(test.kind));
+        Range range;
+        range.state.data.handles.free_slots[1] = 10;
+        range.state.data.handles.free_slots[2] = 11;
+        range.state.data.handles.free_slots[3] = 12;
+        range.state.data.handles.free_slot_count = 4;
+        EventListener listener{};
+        listener.keys = {.first = 0, .second = static_cast<std::uint8_t>(RegistryKind::FIRES)};
+        range.state.objects.add(range.root, listener);
+        range.state.settings.max_fires = 4;
+        change_weapon_settings<PlacedMineSettings>(weapon_def(range.state.setup, Weapon::MINE),
+                                                   [](PlacedMineSettings& settings) {
+                                                       settings.mine.trigger_radius = 48;
+                                                       settings.mine.fuse_ms = 3000;
+                                                       settings.mine.strength = 50;
+                                                   });
+        WeaponDef weapon = weapon_of(fused_shot());
+        change_weapon_settings<LaunchSettings>(weapon, [&test](LaunchSettings& launch) {
+            launch.shots.fragments = {std::to_underlying(test.kind),         0,  3,
+                                      test.kind == Fragments::GAS ? 5 : 35,  20, 0,
+                                      test.kind == Fragments::MINES ? 24 : 2};
+        });
+        const ObjectId shot = range.fire(weapon, launch_at(20, 10));
+        REQUIRE(shot != NO_OBJECT);
+        set_shot_state(range.projectile(shot).entity.block, ProjectileState::EXPLODING);
+        range.frame(shot);
+        REQUIRE(range.gone(shot));
+
+        std::size_t clouds = 0;
+        std::size_t mines = 0;
+        std::size_t fires = 0;
+        for (const auto& node : range.state.objects) {
+            if (const auto* const cloud = std::get_if<GasCloud>(&node.kind)) {
+                ++clouds;
+                CHECK(cloud->block.team == 1);
+                CHECK(cloud->block.strength == 5);
+                CHECK((cloud->block.speed_x.raw() != 0 || cloud->block.speed_y.raw() != 0));
+            } else if (const auto* const mine = std::get_if<Mine>(&node.kind)) {
+                ++mines;
+                // Thrown up and out of the blast.
+                CHECK(mine->entity.block.speed_y.raw() < 0);
+                CHECK(mine->block.trigger_radius == 48);
+            } else if (std::holds_alternative<Fire>(node.kind)) {
+                ++fires;
+            }
+        }
+
+        CHECK(clouds == test.clouds);
+        CHECK(mines == test.mines);
+        CHECK(fires == test.fires);
+    }
+}
+
+TEST_CASE("a shot of gas that blows up as it bounces leaves gas there too, and flies on", "[projectile][crafting]") {
+    for (const bool gas : {false, true}) {
+        CAPTURE(gas);
+        Range range;
+        ShotConfig shot = fused_shot();
+        shot.bounce_directions = 1U << 3;
+        shot.bounce_explosion_size = 20;
+        WeaponDef weapon = weapon_of(shot);
+        change_weapon_settings<LaunchSettings>(weapon, [gas](LaunchSettings& launch) {
+            launch.shots.fragments = {std::to_underlying(gas ? Fragments::GAS : Fragments::NONE), 0, 2, 5};
+        });
+        const ObjectId id = range.fire(weapon, launch_at(20, 10));
+        REQUIRE(id != NO_OBJECT);
+        CHECK(range.hit(id, range.landscape, HitSide::DOWN));
+        CHECK_FALSE(range.gone(id));
+        CHECK(std::ranges::count_if(range.state.objects, [](const auto& node) {
+                  return std::holds_alternative<GasCloud>(node.kind);
+              }) == (gas ? 2 : 0));
+    }
+}
+
+TEST_CASE("a crafted shot's gas and mines without their launcher are noted", "[projectile][crafting]") {
+    for (const auto& [kind, part] : {std::pair{Fragments::GAS, "a cloud of gas without its launcher"},
+                                     std::pair{Fragments::MINES, "a shot's mines without their launcher"}}) {
+        Range range;
+        WeaponDef weapon = weapon_of(fused_shot());
+        change_weapon_settings<LaunchSettings>(weapon, [kind](LaunchSettings& launch) {
+            launch.shots.fragments = {std::to_underlying(kind), 0, 3, 35, 20, 0, 24};
+        });
+        const ObjectId shot = range.fire(weapon, launch_at(20, 10));
+        REQUIRE(shot != NO_OBJECT);
+        range.state.objects.get<EventListener>(range.launcher).keys = {};
+        set_shot_state(range.projectile(shot).entity.block, ProjectileState::EXPLODING);
+        range.frame(shot);
+        CHECK(range.noted(part));
     }
 }
 

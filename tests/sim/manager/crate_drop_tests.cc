@@ -71,6 +71,18 @@ struct Drops : TestMatch {
         return dropped;
     }
 
+    // A crate of parts, tried until one is due.
+    bool drop_parts() {
+        state.setup.bt.on = true;
+        state.setup.bt.crafting = {.on = true, .part_crates = PartSupply::LOTS};
+        bool dropped = false;
+        for (int turn = 0; turn < 100 && !dropped; ++turn) {
+            call(root, [&](auto&, MatchDelivery& delivery) { dropped = drop_part_crate(delivery); });
+        }
+
+        return dropped;
+    }
+
     // The new crate's contents.
     const CrateContents& contents() {
         for (auto node = state.objects.begin(); node != state.objects.end(); ++node) {
@@ -450,6 +462,29 @@ TEST_CASE("no weapon to draw, no drop point, a full map or an empty bag drop not
     CHECK_FALSE(bagless.drop());
     Drops nothing(0);
     CHECK_FALSE(nothing.drop());
+}
+
+TEST_CASE("a crate of parts falls as the others do, and not on a full map or one with no place for it",
+          "[crate drop][crafting]") {
+    Drops parts;
+    CHECK(parts.drop_parts());
+    CHECK(parts.state.transient.crate_count == 1);
+    CHECK(parts.contents().kind == CrateKind::PARTS);
+    CHECK(parts.manager().turn.drop_announced == 1);
+
+    // Under a roof it starts below it, its parachute closed.
+    Drops roofed;
+    roofed.state.setup.has_border = true;
+    CHECK(roofed.drop_parts());
+    CHECK(roofed.contents().drop_y == Fixed::from_int(19));
+
+    Drops full;
+    full.state.transient.crate_count = 5;
+    CHECK_FALSE(full.drop_parts());
+
+    Drops solid;
+    std::ranges::fill(solid.state.landscape.mask.rows, std::uint8_t{0xFF});
+    CHECK_FALSE(solid.drop_parts());
 }
 
 TEST_CASE("another token drops an empty crate", "[crate drop]") {

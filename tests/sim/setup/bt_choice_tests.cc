@@ -112,3 +112,16 @@ TEST_CASE("teams WA has no room for make a WA match a Bait & Tackle match withou
     const setup::BtChoice chosen{.on = true, .sentry_guns_on_land = 4};
     CHECK(setup::bt_for_teams(chosen, teams) == chosen);
 }
+
+TEST_CASE("a match can be Bait & Tackle's by its rules alone, with none of its weapons", "[setup][bt weapons]") {
+    std::array<BtWeaponRow, BT_WEAPON_COUNT> rows{};
+    rows.fill({.ammo = 9, .delay = 0, .crates = 4});
+    const auto without = std::make_unique<MatchSetup>();
+    setup::apply_bt_choice(*without, {.on = true, .rows = rows, .weapons = false, .crafting = {.on = true}});
+    CHECK(without->bt.on);
+    CHECK(without->bt.crafting.on);
+    for (const BtWeaponRow& row : without->bt.rows) {
+        CHECK(row.ammo == 0);
+        CHECK(row.crates == 0);
+    }
+}

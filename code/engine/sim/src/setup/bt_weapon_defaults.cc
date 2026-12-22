@@ -513,7 +513,7 @@ WeaponDef emergency_teleport(const WeaponDef& teleport) {
 
 }  // namespace
 
-void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa,
+void fill_bt_defaults(std::array<WeaponDef, BT_KIND_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa,
                       const std::array<BtWeaponRow, BT_WEAPON_COUNT>& rows) {
     weapons = {};
     weapons[ids::bt_weapon_index(Weapon::HOMING_CLUSTER_BOMB)] =

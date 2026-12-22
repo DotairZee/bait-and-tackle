@@ -3,6 +3,7 @@
 // Shower's; and the scheme's every 250 frames.
 #include <manager/crate_drop.hh>
 
+#include <crafting/bench.hh>
 #include <manager/lines.hh>
 #include <manager/manager_sound.hh>
 #include <manager/turn.hh>
@@ -276,6 +277,29 @@ bool drop_crate(MatchDelivery& delivery, std::int32_t team, bool announce) {
 
     spawn_crate(delivery, contents, contents.drop_y <= PARACHUTE_HEIGHT ? CrateEntry::PARACHUTE : CrateEntry::DROPPED);
     turn.drop_announced = 1;
+    hold_physics(match, 12);
+    return true;
+}
+
+bool drop_part_crate(MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    if (match.transient.crate_count >= match.settings.crate_limit || !part_crate_due(match)) {
+        return false;
+    }
+
+    const std::optional<DropPoint> point = find_drop_point(match, true, true);
+    if (!point) {
+        return false;
+    }
+
+    CrateContents contents{};
+    contents.kind = CrateKind::PARTS;
+    contents.drop_x = point->x;
+    contents.drop_y = point->y;
+    say(delivery, MATCH_LINE, 0, LineText{.kind = LineTextKind::PARTS_CRATE});
+    queue_screen_sound(delivery, ids::EffectSample::SHOTGUN_RELOAD);
+    spawn_crate(delivery, contents, contents.drop_y <= PARACHUTE_HEIGHT ? CrateEntry::PARACHUTE : CrateEntry::DROPPED);
+    match.objects.get<Manager>(match.objects.root()).turn.drop_announced = 1;
     hold_physics(match, 12);
     return true;
 }

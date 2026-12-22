@@ -3,6 +3,7 @@
 
 #include <setup/bt_versions.hh>
 #include <setup/bt_weapon_defaults.hh>
+#include <setup/crafted_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
 #include <state/wa_teams.hh>
 #include <weapons/traits.hh>
@@ -221,6 +222,10 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
     weapon_defaults::fill_defaults(setup.weapons, choices(settings, setup));
     if (setup.bt.on) {
         weapon_defaults::fill_bt_defaults(setup.bt.weapons, setup.weapons, setup.bt.rows);
+
+        if (setup.bt.crafting.on) {
+            weapon_defaults::fill_crafted_defaults(setup.bt.weapons, setup.weapons);
+        }
     }
 
     if (!rules.sheep_copied_late()) {
@@ -256,6 +261,10 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
     if (settings.shots_keep_turn != 0 && settings.round_ends_with_turn != 0) {
         weapon_def(setup, Weapon::SHOTGUN).shot_limit = 1;
         weapon_def(setup, Weapon::LONGBOW).shot_limit = 1;
+
+        for (WeaponDef& kind : setup.bt.weapons) {
+            kind.shot_limit = std::min(kind.shot_limit, 1);
+        }
     }
 
     if (rules.sheep_copied_late()) {

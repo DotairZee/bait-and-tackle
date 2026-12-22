@@ -1816,6 +1816,32 @@ TEST_CASE(
     }
 }
 
+TEST_CASE("a team's turn brings what its bench was making, and the board says so", "[team][crafting]") {
+    TestMatch match({1, 1});
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.crafting.on = true;
+    CraftingBench& bench = match.state.bt.crafting.benches[0];
+    const std::size_t index = wh::ids::bt_weapon_index(Weapon::MEGA_PUNCH);
+
+    // While the worms are still being placed, no turn has gone by.
+    bench = {.making = Weapon::MEGA_PUNCH, .used = 1};
+    match.state.data.teams.worm_awaiting_spawn = 1;
+    send(match, 1, MessageId::TURN_STARTS, {1});
+    CHECK(bench.making == Weapon::MEGA_PUNCH);
+    match.state.data.teams.worm_awaiting_spawn = 0;
+    CHECK(board_lines(match.state) == 1u);
+
+    send(match, 1, MessageId::TURN_STARTS, {1});
+    CHECK(bench == CraftingBench{});
+    CHECK(match.state.bt.inventories[0].counts[index] == 1);
+    // The worm's reaction to its turn, which clears the board, and what the
+    // bench made.
+    CHECK(board_lines(match.state) == 2u);
+    send(match, 1, MessageId::TURN_STARTS, {1});
+    CHECK(match.state.bt.inventories[0].counts[index] == 1);
+    CHECK(board_lines(match.state) == 1u);
+}
+
 TEST_CASE("in a Bait & Tackle match its own kinds' delays count down with WA's, and one freed is announced", "[team]") {
     // Off, the block's delays wait.
     TestMatch off({1});

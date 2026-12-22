@@ -121,6 +121,27 @@ TEST_CASE("a worm takes a Bait & Tackle kind's crate into its alliance's count, 
     }
 }
 
+TEST_CASE("a worm takes a crate of parts onto its alliance's bench, and the board says which",
+          "[worm pickup][crafting]") {
+    Pickup pickup;
+    pickup.state.setup.bt.crafting = {.on = true};
+    CrateContents contents{};
+    contents.kind = CrateKind::PARTS;
+    const ObjectId id = pickup.drop(contents);
+    CHECK(pickup.take() == CrateKind::PARTS);
+    CHECK(pickup.gone(id));
+    const PartCounts parts = pickup.state.bt.crafting.benches[0].parts;
+    CHECK(parts[0] >= 2);
+    CHECK(pickup.state.bt.crafting.benches[1].parts == PartCounts{});
+    const std::vector<LineQueued> lines = pickup.events.told<LineQueued>();
+    REQUIRE(lines.size() == 1);
+    CHECK(lines[0].text.kind == LineTextKind::PARTS_TAKEN);
+    CHECK(lines[0].text.parts == parts);
+    // It counts as none of WA's crates.
+    CHECK(pickup.record(1, 1).pickups_kind_1 == 0);
+    CHECK(pickup.record(1, 1).pickups_kind_5 == 0);
+}
+
 TEST_CASE("the Double Time taken is told to the caller", "[worm pickup]") {
     Pickup pickup;
     pickup.drop(weapon_crate(Weapon::DOUBLE_TIME, 1));

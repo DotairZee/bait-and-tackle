@@ -4,6 +4,7 @@
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
 
+#include <wh/sim/crafting/craft_order.hh>
 #include <wh/sim/match.hh>
 #include <wh/sim/state/match_setup.hh>
 #include <wh/sim/state/state_stream.hh>
@@ -495,6 +496,13 @@ TEST_CASE("the scheme's forced weapon values give the sheep endless fuses every 
     CHECK(shots(Weapon::AQUA_SHEEP).first_shot.fuse_ms == 100000000);
     CHECK(shots(Weapon::SHEEP_LAUNCHER).second_shot.fuse_ms == 100000000);
     CHECK(shots(Weapon::SHEEP_LAUNCHER).first_shot.fuse_ms == 0);
+
+    // The Super Sheep's crafted kind, which a match without crafting has none
+    // of, flies as long.
+    CHECK(shots(Weapon::SUPER_FLATULENCE_SHEEP).first_shot.fuse_ms == 0);
+    match.state.setup.bt.crafting.on = true;
+    step(match.state, {});
+    CHECK(shots(Weapon::SUPER_FLATULENCE_SHEEP).first_shot.fuse_ms == 100000000);
 }
 
 TEST_CASE("input before the frame is scanned for weapon choices first", "[step]") {
@@ -801,6 +809,30 @@ TEST_CASE("while the turn's snapshot is kept, the manager's commands and the fra
     fixture.state.transient.sync.snapshot_taken = 0;
     step(fixture.state, std::vector<Command>{wind_command(0x20000), frame()});
     CHECK(fixture.state.transient.replay_log.write == 52);
+}
+
+TEST_CASE("a bench's order is taken in or out of turn without the manager hearing of it, and is logged",
+          "[step][crafting]") {
+    TestMatch match({1, 1});
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.crafting.on = true;
+    match.state.bt.crafting.benches[1].parts = {2, 2, 0, 0};
+    match.state.transient.sync.snapshot_taken = 1;
+    match.team(1).transient.aim_weapon = Weapon::GIRDER;
+    const Command order{.id = MessageId::CRAFT_ORDER,
+                        .payload = {2, std::to_underlying(CraftAction::MAKE), std::to_underlying(Weapon::GRENADE)},
+                        .size = sizeof(CraftOrder)};
+    const std::vector<Command> commands{order, frame()};
+    CHECK(step(match.state, commands) == 2);
+    CHECK(match.state.bt.crafting.benches[1].making == Weapon::GRENADE);
+    CHECK(match.state.data.frame.frame == 1u);
+    // A step with a key among its commands scans for input first, which has
+    // each team take up its weapon; an order is no key.
+    CHECK(match.team(1).transient.aim_weapon == Weapon::GIRDER);
+    const auto& logged = match.state.transient.replay_log.entries;
+    REQUIRE(logged.size() == 2);
+    CHECK(logged[0].command.id == MessageId::CRAFT_ORDER);
+    CHECK(logged[1].command.id == MessageId::FRAME);
 }
 
 TEST_CASE("the announcement a step starts with is logged; a new snapshot empties the log", "[step]") {

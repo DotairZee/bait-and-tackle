@@ -17,6 +17,8 @@ add_executable(wh-sim-tests
     computer/throws_tests.cc
     computer/states_tests.cc
     computer/walk_tests.cc
+    crafting/bench_tests.cc
+    crafting/recipes_tests.cc
     match/fuzz_seeds_tests.cc
     effects/effects_tests.cc
     manager/lines_tests.cc
@@ -70,6 +72,7 @@ add_executable(wh-sim-tests
     setup/bt_weapon_defaults_tests.cc
     setup/collision_shapes_tests.cc
     setup/compat_overrides_tests.cc
+    setup/crafted_weapon_defaults_tests.cc
     setup/scheme_expansion_tests.cc
     setup/target_images_tests.cc
     setup/team_selection_tests.cc

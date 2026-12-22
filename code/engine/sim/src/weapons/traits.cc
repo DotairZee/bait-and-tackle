@@ -137,7 +137,7 @@ bool super_weapon(Weapon weapon, bool select_worm_super) {
 }
 
 bool weapon_stat_group_a(Weapon weapon) {
-    switch (weapon) {
+    switch (ids::crafted_from(weapon)) {
     case Weapon::HOMING_PIGEON:
     case Weapon::SHEEP_LAUNCHER:
     case Weapon::SHEEP:

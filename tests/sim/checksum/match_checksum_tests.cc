@@ -239,3 +239,35 @@ TEST_CASE("a Bait & Tackle match's checksum adds its own state's, which a WA mat
     bytes[bytes.size() - (std::size_t{4} * 4)] = 7;
     CHECK(bt_checksum(match.state) == hash_bytes(bytes));
 }
+
+TEST_CASE("the benches count in the checksum only with crafting on", "[match checksum]") {
+    TestMatch match({2, 1});
+    match.state.setup.bt.on = true;
+    const std::uint32_t off = bt_checksum(match.state);
+    match.state.bt.crafting.benches[2].parts[3] = 1;
+    CHECK(bt_checksum(match.state) == off);
+
+    match.state.setup.bt.crafting.on = true;
+    const std::uint32_t on = bt_checksum(match.state);
+    CHECK(on != off);
+
+    BtState changed = match.state.bt;
+    ++changed.inventories[5].delays[BT_KIND_COUNT - 1];
+    std::swap(match.state.bt, changed);
+    CHECK(bt_checksum(match.state) != on);
+    std::swap(match.state.bt, changed);
+    match.state.bt.crafting.benches[2].making = Weapon::BAZOOKA;
+    const std::uint32_t making = bt_checksum(match.state);
+    CHECK(making != on);
+    match.state.bt.crafting.benches[2].used = 1;
+    CHECK(bt_checksum(match.state) != making);
+
+    // A wide match has ten alliances' benches, and another those of WA's six.
+    const std::uint32_t used = bt_checksum(match.state);
+    ++match.state.bt.crafting.benches[9].parts[0];
+    CHECK(bt_checksum(match.state) == used);
+    match.state.settings.team_count = 7;
+    const std::uint32_t wide = bt_checksum(match.state);
+    ++match.state.bt.crafting.benches[9].parts[0];
+    CHECK(bt_checksum(match.state) != wide);
+}

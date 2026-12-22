@@ -44,10 +44,13 @@ enum class BtSprite : std::uint16_t {
     PRESENT = 721,              // tumbling down
     PRESENT_TICKING = 722,      // at rest
     DEATH_MARK = 723,           // over a marked worm
+    // A crate of parts, which only a match with crafting on drops.
+    PARTS_CRATE = 724,            // standing or falling
+    PARTS_CRATE_PARACHUTE = 725,  // swinging under its parachute
 };
 
 inline constexpr std::uint16_t FIRST_BT_SPRITE = 697;
-inline constexpr std::uint16_t LAST_BT_SPRITE = 723;
+inline constexpr std::uint16_t LAST_BT_SPRITE = 725;
 
 // A worm drawing one of the kinds with its own art, and taking aim with it if
 // it is thrown: the game's own pose, the kind in its hand in place of the

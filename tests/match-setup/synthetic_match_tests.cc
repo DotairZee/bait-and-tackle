@@ -441,7 +441,7 @@ TEST_CASE("ten teams of eight set up as a Bait & Tackle match, which its recordi
     }
 
     // None of its alliances has any of Bait & Tackle's own weapons.
-    CHECK(state.bt.inventories[9].counts == std::array<std::int32_t, wh::sim::BT_WEAPON_COUNT>{});
+    CHECK(state.bt.inventories[9].counts == std::array<std::int32_t, wh::sim::BT_KIND_COUNT>{});
 
     const auto written = wh::protocol::wagame::write_header(wh::match_setup::header_from_request(request, 1234));
     REQUIRE(written.has_value());

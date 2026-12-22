@@ -15,6 +15,9 @@ enum class CrateKind : std::int32_t {
     TIMED = 3,      // a mission's, counting down to its explosion
     UTILITY = 4,    // a weapon crate whose weapon is 62..70
     WEAPONS = 5,    // what a team's last worm leaves: every weapon it had
+    // Bait & Tackle's own, only in a match with crafting on: parts, drawn as
+    // it is taken.
+    PARTS = 6,
 };
 
 // A crate's state.

@@ -8,6 +8,7 @@
 #include <wh/sim/messages/message.hh>
 #include <wh/sim/messages/payload.hh>
 #include <wh/sim/messages/weapon_setting.hh>
+#include <wh/sim/state/crafting.hh>
 
 #include <array>
 #include <cstddef>
@@ -55,6 +56,12 @@ enum class LineTextKind : std::int32_t {
     // A mission's own text: the SHOW_TEXT entry `id` of the event queue
     // (`number` 0) or of the setup queue (1). LineQueued carries its words.
     SCRIPT_TEXT = 6,
+    // Bait & Tackle's own, only in a match with crafting on: the `parts` a
+    // crate gave, a crate of parts falling, and weapon `id`, made on its
+    // team's bench.
+    PARTS_TAKEN = 7,
+    PARTS_CRATE = 8,
+    WEAPON_MADE = 9,
 };
 
 // How the status line writes a line's number: as digits, or as the
@@ -82,6 +89,7 @@ struct LineText {
     Bounce bounce = Bounce::LOW;  // WEAPON_STATUS
     std::int32_t parameter = 0;  // WEAPON_STATUS
     std::array<std::uint8_t, 20> name{};  // the name argument: a worm's or a team's
+    PartCounts parts{};  // PARTS_TAKEN
     friend bool operator==(const LineText&, const LineText&) = default;
 };
 

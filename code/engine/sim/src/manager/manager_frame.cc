@@ -281,8 +281,7 @@ void rain(Manager& manager, MatchDelivery& delivery) {
         return;
     }
 
-    if (std::to_underlying(frame.rain_weapon) < 0 ||
-        std::cmp_greater_equal(std::to_underlying(frame.rain_weapon), match.setup.weapons.size())) {
+    if (!holds_kind(match.setup, std::to_underlying(frame.rain_weapon))) {
         match.unported.note("a rain of a weapon past the table");
         return;
     }

@@ -653,6 +653,11 @@ bool before_next_turn(Manager& manager, MatchDelivery& delivery) {
             attempted = true;
         }
 
+        if (match.setup.bt.crafting.on) {
+            dropped = drop_part_crate(delivery) || dropped;
+            attempted = true;
+        }
+
         if (attempted && dropped) {
             turn.drop_pending = 0;
             turn.drop_falling = 1;

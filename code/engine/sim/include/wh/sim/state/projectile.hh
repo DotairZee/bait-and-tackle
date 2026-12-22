@@ -178,8 +178,12 @@ enum class Fragments : std::int32_t {
     POISON = 4,
     // ...the Gas Grenade lets out clouds of gas...
     GAS = 5,
-    // ...and the Ferrets and Termites come in packs: each lets go the next.
+    // ...the Ferrets and Termites come in packs: each lets go the next...
     PACK = 6,
+    // ...and of the crafted kinds, some leave the Petrol Bomb's fire and
+    // clouds of gas with it, and one the match's own mines.
+    FIRE_AND_GAS = 7,
+    MINES = 8,
 };
 
 // One of a weapon's two shots (0xA8 bytes each, in its definition): how its

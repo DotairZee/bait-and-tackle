@@ -10,6 +10,7 @@
 #include <match/send.hh>
 #include <objects/fire.hh>
 #include <objects/gas_cloud.hh>
+#include <objects/mine.hh>
 #include <teams/team_records.hh>
 #include <weapons/black_hole.hh>
 #include <weapons/bunker_buster.hh>
@@ -48,6 +49,7 @@
 #include <wh/sim/messages/team_header.hh>
 #include <wh/sim/messages/team_message.hh>
 #include <wh/sim/messages/turn_time_extended.hh>
+#include <wh/sim/state/mine.hh>
 #include <wh/sim/state/shot_looks.hh>
 
 #include <algorithm>
@@ -119,8 +121,9 @@ constexpr std::uint32_t WORM_LAYERS = layer_bit(Layer::STANDING_WORMS) | layer_b
 constexpr std::int32_t BOOMERANG_PUSH_SHARE = 2;
 constexpr std::int32_t CATCH_PIXELS = 12;
 // Bait & Tackle's Gas Grenade throws each cloud up to 3 pixels a frame across
-// and up.
+// and up; a cloud that comes with fire is as strong as the grenade's.
 constexpr std::int32_t GAS_CLOUD_SPEED = 3;
+constexpr std::int32_t FIRE_GAS_STRENGTH = 5;
 // Stuck in land, the Boomerang becomes landscape: a low arch 12 pixels wide
 // that worms can walk across.
 constexpr std::array<std::string_view, 3> BOOMERANG_PICTURE{
@@ -158,6 +161,58 @@ std::int32_t drawn_size(MatchState& match, std::int32_t size, std::int32_t varia
     return wrapping_add(wrapping_sub(static_cast<std::int32_t>(offset), spread), size);
 }
 
+// Which way a shot's fragments go, in degrees from straight up: the way
+// fragments[5] gives, or, when negative, away from what the shot hit, by its
+// speed then.
+std::int32_t fragment_degrees(const ProjectileBlock& block) {
+    const std::int32_t degrees = block.fragments[fragment::DEGREES];
+    if (degrees >= 0) {
+        return degrees;
+    }
+
+    const std::int32_t across = block.hit_speed_x.raw();
+    const std::int32_t down = block.hit_speed_y.raw();
+    if (wrapping_abs(down) <= wrapping_abs(across)) {
+        return across >= 0 ? 270 : 90;
+    }
+
+    return down >= 0 ? 0 : 180;
+}
+
+// How fast one fragment is thrown, as a part of a full launch, and which way.
+struct FragmentThrow {
+    std::int32_t speed = 0;
+    math::Angle direction;
+};
+
+// One fragment's throw: turned by up to fragments[6] degrees from `degrees`
+// and as fast as fragments[3] percent of a full launch, less up to
+// fragments[4] percent of that, two match draws.
+FragmentThrow draw_fragment(MatchState& match, const std::array<std::int32_t, 7>& fragments, std::int32_t degrees) {
+    const std::int32_t speed = percent(fragments[fragment::SPEED_PERCENT]).raw();
+    const std::int32_t spread = wrapping_mul(speed, fragments[fragment::SPEED_SPREAD_PERCENT]) / 100;
+    const auto first = static_cast<std::uint16_t>(draw_match_random(match));
+    const auto slowed = static_cast<std::int32_t>((std::int64_t{first} * spread) >> 16);
+    const auto second = static_cast<std::uint16_t>(draw_match_random(match));
+    const std::int32_t turn = wrapping_mul(fragments[fragment::TURN_DEGREES], std::int32_t{second} - 0x8000) / 360;
+    const std::int32_t units = Fixed::from_int(degrees).raw() / 360;
+    return {.speed = wrapping_add(wrapping_sub(slowed, spread), speed),
+            .direction = math::Angle{static_cast<std::uint16_t>(wrapping_add(units, turn))}};
+}
+
+// Throws a fragment that leaves (x, y): its speed, and its place just off it.
+void throw_fragment(LaunchParams& launch, const FragmentThrow& thrown, Fixed x, Fixed y) {
+    const std::int32_t sine = math::sine(thrown.direction).raw();
+    const std::int32_t cosine = math::cosine(thrown.direction).raw();
+    const auto along = [&thrown](std::int32_t part) {
+        return static_cast<std::int32_t>((std::int64_t{thrown.speed} * part) >> 16);
+    };
+    launch.speed_x = Fixed::from_raw(wrapping_mul(24, along(sine)));
+    launch.speed_y = Fixed::from_raw(wrapping_mul(-24, along(cosine)));
+    launch.x = x + Fixed::from_raw(wrapping_mul(8, sine));
+    launch.y = y - Fixed::from_raw(wrapping_mul(20, cosine));
+}
+
 // The shot scatters fragments[2] of its weapon's second shots from where it
 // exploded, in the direction fragments[5] gives in degrees (or, when
 // negative, away from what it hit, by its speed then), each turned by up to
@@ -178,17 +233,7 @@ void scatter_fragments(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& 
         return;
     }
 
-    std::int32_t degrees = block.fragments[5];
-    if (degrees < 0) {
-        const std::int32_t across = block.hit_speed_x.raw();
-        const std::int32_t down = block.hit_speed_y.raw();
-        if (wrapping_abs(down) <= wrapping_abs(across)) {
-            degrees = across >= 0 ? 270 : 90;
-        } else {
-            degrees = down >= 0 ? 0 : 180;
-        }
-    }
-
+    const std::int32_t degrees = fragment_degrees(block);
     const bool waited = shot_state(entity) == ProjectileState::WAITED;
     const ShotSet shots = shot_set_of(block);
 
@@ -203,16 +248,8 @@ void scatter_fragments(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& 
             break;
         }
 
-        const std::int32_t speed = percent(block.fragments[3]).raw();
-        const std::int32_t spread = wrapping_mul(speed, block.fragments[4]) / 100;
         block.launch.cycle = ++made;
-        const auto first = static_cast<std::uint16_t>(draw_match_random(match));
-        const auto slowed = static_cast<std::int32_t>((std::int64_t{first} * spread) >> 16);
-        const std::int32_t drawn = wrapping_add(wrapping_sub(slowed, spread), speed);
-        const auto second = static_cast<std::uint16_t>(draw_match_random(match));
-        const std::int32_t turn = wrapping_mul(block.fragments[6], std::int32_t{second} - 0x8000) / 360;
-        const std::int32_t units = Fixed::from_int(degrees).raw() / 360;
-        const math::Angle direction{static_cast<std::uint16_t>(wrapping_add(units, turn))};
+        const FragmentThrow thrown = draw_fragment(match, block.fragments, degrees);
 
         if (block.second_shot.flight == Flight::WALKING || block.second_shot.flight == Flight::BURROWING) {
             block.launch.speed_x =
@@ -221,15 +258,7 @@ void scatter_fragments(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& 
             block.launch.x = x;
             block.launch.y = y;
         } else {
-            const std::int32_t sine = math::sine(direction).raw();
-            const std::int32_t cosine = math::cosine(direction).raw();
-            const auto along = [drawn](std::int32_t part) {
-                return static_cast<std::int32_t>((std::int64_t{drawn} * part) >> 16);
-            };
-            block.launch.speed_x = Fixed::from_raw(wrapping_mul(24, along(sine)));
-            block.launch.speed_y = Fixed::from_raw(wrapping_mul(-24, along(cosine)));
-            block.launch.x = x + Fixed::from_raw(wrapping_mul(8, sine));
-            block.launch.y = y - Fixed::from_raw(wrapping_mul(20, cosine));
+            throw_fragment(block.launch, thrown, x, y);
         }
 
         spawn_projectile(delivery, owner, shots, block.launch, waited);
@@ -245,17 +274,49 @@ void scatter_fragments(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& 
     }
 }
 
-// The Gas Grenade's clouds, thrown out from (x, y) across and up, two match
-// draws each.
-void throw_gas(const ProjectileBlock& block, Fixed x, Fixed y, MatchDelivery& delivery) {
+// Clouds of gas of this strength thrown out from (x, y) across and up, two
+// match draws each: the Gas Grenade's, and the crafted kinds'.
+void throw_gas(const Projectile& projectile, std::int32_t clouds, std::int32_t strength, Fixed x, Fixed y,
+               MatchDelivery& delivery) {
     MatchState& match = delivery.context();
-    for (std::int32_t cloud = 0; cloud < block.fragments[gas_fragment::CLOUDS]; ++cloud) {
+    for (std::int32_t cloud = 0; cloud < clouds; ++cloud) {
         const auto across = static_cast<std::int32_t>(draw_match_random(match) & 0xFFFFU) - (Fixed::ONE_RAW / 2);
         const auto up = static_cast<std::int32_t>(draw_match_random(match) & 0xFFFFU);
         release_gas_cloud(delivery, x, y, Fixed::from_raw(2 * GAS_CLOUD_SPEED * across),
-                          Fixed::from_raw(-GAS_CLOUD_SPEED * up), block.fragments[gas_fragment::AMOUNT],
-                          block.launch.team);
+                          Fixed::from_raw(-GAS_CLOUD_SPEED * up), strength, projectile.block.launch.team);
     }
+
+    queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::GAS_BURST);
+}
+
+// Mines: the match's own, thrown up out of the blast by the team whose shot
+// it was. None is a dud, as a worm's own aren't.
+void scatter_mines(const ProjectileBlock& block, Fixed x, Fixed y, MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    const ObjectId owner = find_registered(match.objects, 0, RegistryKind::LAUNCHER);
+    if (owner == NO_OBJECT) {
+        match.unported.note("a shot's mines without their launcher");
+        return;
+    }
+
+    const MineSettings mine = weapon_settings<PlacedMineSettings>(weapon_def(match.setup, Weapon::MINE)).mine;
+    for (std::int32_t made = 0; made < block.fragments[fragment::COUNT]; ++made) {
+        LaunchParams launch = block.launch;
+        throw_fragment(launch, draw_fragment(match, block.fragments, fragment_degrees(block)), x, y);
+        construct_mine(delivery, owner, mine,
+                       MineLaunch{.team = launch.team,
+                                  .worm = launch.worm,
+                                  .x = launch.x,
+                                  .y = launch.y,
+                                  .speed_x = launch.speed_x,
+                                  .speed_y = launch.speed_y},
+                       false, true);
+    }
+}
+
+void burn_fragments(const ProjectileBlock& block, Fixed x, Fixed y, MatchDelivery& delivery) {
+    throw_fire_fragments(delivery.context(), x, y, block.fragments, block.launch.team);
+    queue_sound_at_point(delivery, x, y, ids::EffectSample::PETROL, SHOT_SOUND_PRIORITY);
 }
 
 // The shot's explosion at (x, y), lowered by
@@ -284,8 +345,14 @@ void explode_shot(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& deliv
 
         return;
     case Fragments::FIRE:
-        throw_fire_fragments(match, x, y, block.fragments, block.launch.team);
-        queue_sound_at_point(delivery, x, y, ids::EffectSample::PETROL, SHOT_SOUND_PRIORITY);
+        burn_fragments(block, x, y, delivery);
+        return;
+    case Fragments::FIRE_AND_GAS:
+        burn_fragments(block, x, y, delivery);
+        throw_gas(projectile, block.fragments[fire_fragment::CLOUDS], FIRE_GAS_STRENGTH, x, y, delivery);
+        return;
+    case Fragments::MINES:
+        scatter_mines(block, x, y, delivery);
         return;
     case Fragments::POISON:
         poison_near(delivery, x, y, block.fragments[poison_fragment::REACH], block.fragments[poison_fragment::AMOUNT],
@@ -293,8 +360,8 @@ void explode_shot(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& deliv
         queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::GAS_BURST);
         return;
     case Fragments::GAS:
-        throw_gas(block, x, y, delivery);
-        queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::GAS_BURST);
+        throw_gas(projectile, block.fragments[gas_fragment::CLOUDS], block.fragments[gas_fragment::AMOUNT], x, y,
+                  delivery);
         return;
     default:
         return;
@@ -1603,6 +1670,11 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
 
         const std::int32_t strength = drawn_size(match, shot.bounce_explosion_size, shot.bounce_explosion_variance);
         explode(delivery, x, y, shot.bounce_explosion_push, strength, 0, block.launch.team);
+        // The Stinking Carpet Bomb's, at every blast.
+        if (fragments_of(block) == Fragments::GAS) {
+            throw_gas(projectile, block.fragments[gas_fragment::CLOUDS], block.fragments[gas_fragment::AMOUNT], x, y,
+                      delivery);
+        }
     }
 
     if ((shot.flight == Flight::WALKING) &&

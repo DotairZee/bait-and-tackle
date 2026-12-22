@@ -2,6 +2,7 @@
 // A worm taking crates.
 #include <worms/worm_pickup.hh>
 
+#include <crafting/bench.hh>
 #include <manager/lines.hh>
 #include <manager/turn.hh>
 #include <match/send.hh>
@@ -188,6 +189,11 @@ CrateKind take_crate(MatchDelivery& delivery, const Found& found, const EntityBl
         }
 
         taken = CrateKind::WEAPONS;
+        break;
+    case CrateKind::PARTS:
+        say(delivery, team_line_kind(match.settings.roster.at(team - 1).speech_bank), 0,
+            LineText{.kind = LineTextKind::PARTS_TAKEN, .parts = open_part_crate(match, team)});
+        taken = CrateKind::PARTS;
         break;
     default:
         break;

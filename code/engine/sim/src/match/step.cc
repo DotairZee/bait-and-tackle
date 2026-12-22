@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <crafting/bench.hh>
 #include <manager/crate_drop.hh>
 #include <match/camera.hh>
 #include <match/handlers.hh>
@@ -209,6 +210,13 @@ void force_sheep_fuses(MatchSetup& setup) {
             ShotConfig& sheep = kind == Weapon::SHEEP_LAUNCHER ? launch.shots.second_shot : launch.shots.first_shot;
             sheep.fuse_ms = ENDLESS_FUSE_MS;
         });
+    }
+
+    // The Super Sheep's crafted kind flies as long as it does.
+    if (setup.bt.crafting.on) {
+        change_weapon_settings<LaunchSettings>(
+            weapon_def(setup, Weapon::SUPER_FLATULENCE_SHEEP),
+            [](LaunchSettings& launch) { launch.shots.first_shot.fuse_ms = ENDLESS_FUSE_MS; });
     }
 }
 
@@ -515,6 +523,15 @@ std::size_t step(MatchState& state, std::span<const Command> commands, const Loc
 
         if (from_log) {
             pop_replay_log(state.transient.replay_log, command);
+        }
+
+        // A bench's order may come from a team that isn't in play, so the
+        // manager and the teams, which take it for the turn player's input,
+        // never hear it.
+        if (command.id == MessageId::CRAFT_ORDER) {
+            log_command(stage, state, command);
+            take_craft_order(state, decode<CraftOrder>(message_of(command, root)));
+            continue;
         }
 
         // A team's quit skips the queue and the assumption's checks.

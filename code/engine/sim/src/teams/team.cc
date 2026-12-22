@@ -3,6 +3,7 @@
 // messages name a team in their first word; the team keeps those for its
 // own and passes them, or some of them, to its worm whose turn it is.
 #include <computer/computer.hh>
+#include <crafting/bench.hh>
 #include <manager/lines.hh>
 #include <manager/turn.hh>
 #include <match/camera.hh>
@@ -42,6 +43,7 @@
 #include <cassert>
 #include <cstddef>
 #include <span>
+#include <utility>
 
 namespace wh::sim {
 
@@ -431,10 +433,12 @@ void turn_starts(Team& team, const Message& message, MatchDelivery& delivery) {
     delivery.emit(CursorReleased{.team = team.block.team});
     team.unhashed.marked = 0;
 
+    Weapon made = Weapon::NONE;
     if (match.data.teams.worm_awaiting_spawn == 0) {
         ++team.block.turns_taken;
         ++match.data.alliance_turns[static_cast<std::size_t>(
             alliance_of(match, static_cast<std::uint32_t>(team.block.team)))];
+        made = open_bench(match, static_cast<std::uint32_t>(team.block.team));
     }
 
     // Message FOCUS_WORMS to itself, which it passes on.
@@ -448,6 +452,11 @@ void turn_starts(Team& team, const Message& message, MatchDelivery& delivery) {
 
     send_turn_worm(team, delivery, message);
     const bool announced = count_down_delays(team, delivery);
+    if (made != Weapon::NONE) {
+        // After the worm's reaction to its turn, which clears the board.
+        say(delivery, team_line_kind(team.block.speech_bank), 0,
+            LineText{.kind = LineTextKind::WEAPON_MADE, .id = std::to_underlying(made)});
+    }
 
     if (team.block.player == match.settings.local_player) {
         clear_weapon_traits(team);
@@ -892,7 +901,7 @@ void target_chosen(Team& team, const Message& message, MatchDelivery& delivery) 
     bool placed = true;
     bool sparkles = false;
 
-    switch (weapon) {
+    switch (ids::crafted_from(weapon)) {
     case Weapon::NONE:
     case Weapon::GIRDER:
     case Weapon::BRIDGEKIT:
@@ -915,7 +924,7 @@ void target_chosen(Team& team, const Message& message, MatchDelivery& delivery) 
             break;
         }
 
-        if (weapon == Weapon::TELEPORT) {
+        if (ids::crafted_from(weapon) == Weapon::TELEPORT) {
             // A target without a direction also marks the team's cursor:
             // the local input's.
             const auto clearance = find_clearance(match, worm, math::Fixed::from_int(target.target_x),
@@ -1298,8 +1307,8 @@ void receive(Team& team, const Message& message, MatchDelivery& delivery) {
         return;
     case MessageId::TARGET_SCAN:
         if (for_this_team(team, message) && decode<TargetScan>(message).worm == block.worm && block.worm_done == 0 &&
-            block.has_turn != 0 && team.transient.aim_weapon == Weapon::TELEPORT && block.player >= 0 &&
-            old_participant(match, block.player)) {
+            block.has_turn != 0 && ids::crafted_from(team.transient.aim_weapon) == Weapon::TELEPORT &&
+            block.player >= 0 && old_participant(match, block.player)) {
             delivery.forward(message);
         }
 

@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <utility>
 
 using wh::ids::Weapon;
@@ -23,4 +24,18 @@ TEST_CASE("Bait & Tackle's kinds come after WA.exe's, each with its place in the
     CHECK_FALSE(wh::ids::bt_weapon(static_cast<wh::ids::Weapon>(wh::ids::ALL_WEAPON_COUNT)));
     CHECK(wh::ids::bt_weapon_index(wh::ids::Weapon::HOMING_CLUSTER_BOMB) == 0);
     CHECK(wh::ids::bt_weapon_index(wh::ids::Weapon::EMERGENCY_TELEPORT) == wh::ids::BT_WEAPON_COUNT - 1);
+}
+
+TEST_CASE("the crafted kinds are the last, each made after a weapon WA.exe has", "[weapon]") {
+    CHECK_FALSE(wh::ids::crafted_weapon(Weapon::BAZOOKA));
+    CHECK_FALSE(wh::ids::crafted_weapon(Weapon::BLACK_HOLE_GRENADE));
+    CHECK(wh::ids::crafted_weapon(Weapon::TRIPLE_BARREL_SHOTGUN));
+    CHECK(wh::ids::bt_weapon_index(Weapon::WORMAGEDDON) == wh::ids::BT_KIND_COUNT - 1);
+    CHECK(wh::ids::crafted_from(Weapon::BOOMERANG) == Weapon::BOOMERANG);
+
+    for (std::size_t kind = 0; kind < wh::ids::ALL_WEAPON_COUNT; ++kind) {
+        const auto weapon = static_cast<Weapon>(kind);
+        CHECK((wh::ids::crafted_from(weapon) != weapon) == wh::ids::crafted_weapon(weapon));
+        CHECK_FALSE((wh::ids::crafted_weapon(weapon) && wh::ids::bt_weapon(wh::ids::crafted_from(weapon))));
+    }
 }

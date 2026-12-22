@@ -6,6 +6,7 @@
 #pragma once
 
 #include <wh/ids/teams.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/sim/state/weapon_def.hh>
 
 #include <array>
@@ -15,6 +16,7 @@
 namespace wh::sim {
 
 using ids::ALL_WEAPON_COUNT;
+using ids::BT_KIND_COUNT;
 using ids::BT_WEAPON_COUNT;
 
 // The alliances a match keeps inventories for, as its TeamRegion does.
@@ -103,7 +105,7 @@ struct BtSetup {
     // The match is a Bait & Tackle match.
     bool on = false;
     // The definitions of kinds 71 on, by bt_weapon_index().
-    std::array<WeaponDef, BT_WEAPON_COUNT> weapons{};
+    std::array<WeaponDef, BT_KIND_COUNT> weapons{};
     std::array<BtWeaponRow, BT_WEAPON_COUNT> rows{};
     // Sentry Guns set down on the land at the start, by no team (Worms 3's
     // "sentry guns on land"), each at a spawn point as the scheme's mines are.
@@ -113,6 +115,8 @@ struct BtSetup {
     // And how often some of them fire.
     BtCounts counts{};
     SuddenDeathRule sudden_death{};
+    // Weapons and utilities are made from parts.
+    CraftingSetup crafting{};
 
     friend bool operator==(const BtSetup&, const BtSetup&) = default;
 };
@@ -120,8 +124,8 @@ struct BtSetup {
 // One alliance's counts and delays of Bait & Tackle's kinds, kept as WA's
 // AllianceInventory keeps its own.
 struct BtInventory {
-    std::array<std::int32_t, BT_WEAPON_COUNT> counts{};
-    std::array<std::int32_t, BT_WEAPON_COUNT> delays{};
+    std::array<std::int32_t, BT_KIND_COUNT> counts{};
+    std::array<std::int32_t, BT_KIND_COUNT> delays{};
 
     friend bool operator==(const BtInventory&, const BtInventory&) = default;
 };
@@ -152,6 +156,7 @@ struct BtState {
     // lies under, 0 for none.
     std::array<std::array<std::uint32_t, BT_WORMS>, BT_TEAMS> graves{};
     SuddenDeathCount sudden_death{};
+    CraftingState<BT_ALLIANCES> crafting{};
 
     friend bool operator==(const BtState&, const BtState&) = default;
 };

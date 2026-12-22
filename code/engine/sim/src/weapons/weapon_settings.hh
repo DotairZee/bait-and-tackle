@@ -55,6 +55,8 @@ inline constexpr std::size_t SPREAD_MS = 3;
 inline constexpr std::size_t LIFETIME_MS = 4;
 inline constexpr std::size_t LASTING = 5;
 inline constexpr std::size_t UNKNOWN_6 = 6;
+// Fragments::FIRE_AND_GAS: how many clouds of gas come with the fire.
+inline constexpr std::size_t CLOUDS = 6;
 }  // namespace fire_fragment
 
 // ...or as Bait & Tackle's own shots read them: a canister's poison

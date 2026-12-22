@@ -31,7 +31,7 @@ TEST_CASE("a file registered under a second number names it with the number", "[
 TEST_CASE("Bait & Tackle's sprites follow the game's, each held as its weapon's forerunner", "[sprite_ids]") {
     using wh::ids::BtSprite;
     CHECK(wh::ids::FIRST_BT_SPRITE == std::to_underlying(wh::ids::Sprite::WBZ5LNKD) + 1);
-    CHECK(wh::ids::LAST_BT_SPRITE == std::to_underlying(BtSprite::DEATH_MARK));
+    CHECK(wh::ids::LAST_BT_SPRITE == std::to_underlying(BtSprite::PARTS_CRATE_PARACHUTE));
     constexpr auto GRENADE = std::to_underlying(wh::ids::Sprite::GRENADE);
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::BOOMERANG)) == GRENADE);
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::STICKY)) == GRENADE);

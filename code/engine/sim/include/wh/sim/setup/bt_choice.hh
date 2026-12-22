@@ -29,6 +29,8 @@ struct BtChoice {
     // that is B&T's by its rules alone.
     bool weapons = true;
     SuddenDeathRule sudden_death{};
+    // Crafting, off unless chosen.
+    CraftingSetup crafting{};
 
     friend bool operator==(const BtChoice&, const BtChoice&) = default;
 };

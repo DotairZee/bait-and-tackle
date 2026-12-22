@@ -20,6 +20,10 @@ namespace wh::sim {
 // fell. Team 0, no next team, drops nothing.
 bool drop_crate(MatchDelivery& delivery, std::int32_t team, bool announce);
 
+// With crafting on, a crate of parts after a turn, as often as the match's
+// setup has them. Whether one falls.
+bool drop_part_crate(MatchDelivery& delivery);
+
 // While a Crate Shower lasts in its team's turn: every 4000 ms a crate falls
 // on the bottom of a free place clear of the worms, holding a weapon from the
 // crate bag (pair 2), or under the scheme's hidden contents a crate of that

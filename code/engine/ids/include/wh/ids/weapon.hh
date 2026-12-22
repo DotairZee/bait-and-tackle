@@ -15,7 +15,11 @@ namespace wh::ids {
 inline constexpr std::size_t WEAPON_COUNT = 71;
 // Bait & Tackle's own kinds, after WA.exe's.
 inline constexpr std::size_t BT_WEAPON_COUNT = 24;
-inline constexpr std::size_t ALL_WEAPON_COUNT = WEAPON_COUNT + BT_WEAPON_COUNT;
+// The kinds only crafting makes (wh::sim::CraftingSetup), after those.
+inline constexpr std::size_t CRAFTED_WEAPON_COUNT = 20;
+// Every kind WA.exe never had.
+inline constexpr std::size_t BT_KIND_COUNT = BT_WEAPON_COUNT + CRAFTED_WEAPON_COUNT;
+inline constexpr std::size_t ALL_WEAPON_COUNT = WEAPON_COUNT + BT_KIND_COUNT;
 
 // The weapon kinds, each definition's place in the table. Named as WA.exe
 // names them: kind 1 has the string key GAME_BAZOOKA, kind 37
@@ -120,6 +124,30 @@ enum class Weapon : std::int32_t {
     STEAL = 92,
     LIGHTNING_STRIKE = 93,
     EMERGENCY_TELEPORT = 94,
+
+    // The crafted kinds: Worms W.M.D's, each another weapon with something
+    // changed (crafted_from). None is ever in a scheme or a crate; a match
+    // with crafting on makes them from parts.
+    TRIPLE_BARREL_SHOTGUN = WEAPON_COUNT + BT_WEAPON_COUNT,
+    LASER_SHOTGUN,
+    MEGA_PUNCH,
+    ALLOY_BAT,
+    DOUBLE_PROD,
+    FURIOUS_PROD,
+    BAZOOKA_PIE,
+    HOMING_CLUSTILE,
+    CLUSTER_BOMB_MK2,
+    DELAYED_CLUSTERS,
+    HOLY_MINE_GRENADE,
+    POISONED_DYNAMITE,
+    BARBECUED_SHEEP,
+    SUPER_FLATULENCE_SHEEP,
+    AGILE_OLD_LADY,
+    DEMON_STRIKE,
+    STINKING_CARPET_BOMB,
+    FULL_BLOW_TORCH,
+    SAFE_TELEPORT,
+    WORMAGEDDON,
 };
 
 // A kind's place in a table of weapon_count entries.
@@ -131,7 +159,57 @@ constexpr bool bt_weapon(Weapon kind) {
     return index >= WEAPON_COUNT && index < ALL_WEAPON_COUNT;
 }
 
-// A Bait & Tackle kind's place in a table of BT_WEAPON_COUNT entries.
+// A Bait & Tackle kind's place in a table of BT_KIND_COUNT entries; the first
+// BT_WEAPON_COUNT are the kinds a scheme stocks, the rest the crafted ones.
 constexpr std::size_t bt_weapon_index(Weapon kind) { return weapon_index(kind) - WEAPON_COUNT; }
+
+// Whether only crafting makes the kind.
+constexpr bool crafted_weapon(Weapon kind) { return bt_weapon(kind) && bt_weapon_index(kind) >= BT_WEAPON_COUNT; }
+
+// The weapon a crafted kind is made after, which it is aimed, held and used
+// like; any other kind itself.
+constexpr Weapon crafted_from(Weapon kind) {
+    switch (kind) {
+    case Weapon::TRIPLE_BARREL_SHOTGUN:
+    case Weapon::LASER_SHOTGUN:
+        return Weapon::SHOTGUN;
+    case Weapon::MEGA_PUNCH:
+        return Weapon::FIRE_PUNCH;
+    case Weapon::ALLOY_BAT:
+        return Weapon::BASEBALL_BAT;
+    case Weapon::DOUBLE_PROD:
+    case Weapon::FURIOUS_PROD:
+        return Weapon::PROD;
+    case Weapon::BAZOOKA_PIE:
+        return Weapon::BAZOOKA;
+    case Weapon::HOMING_CLUSTILE:
+        return Weapon::HOMING_MISSILE;
+    case Weapon::CLUSTER_BOMB_MK2:
+    case Weapon::DELAYED_CLUSTERS:
+        return Weapon::CLUSTER_BOMB;
+    case Weapon::HOLY_MINE_GRENADE:
+        return Weapon::HOLY_GRENADE;
+    case Weapon::POISONED_DYNAMITE:
+        return Weapon::DYNAMITE;
+    case Weapon::BARBECUED_SHEEP:
+        return Weapon::SHEEP;
+    case Weapon::SUPER_FLATULENCE_SHEEP:
+        return Weapon::SUPER_SHEEP;
+    case Weapon::AGILE_OLD_LADY:
+        return Weapon::OLD_WOMAN;
+    case Weapon::DEMON_STRIKE:
+        return Weapon::AIR_STRIKE;
+    case Weapon::STINKING_CARPET_BOMB:
+        return Weapon::CARPET_BOMB;
+    case Weapon::FULL_BLOW_TORCH:
+        return Weapon::BLOW_TORCH;
+    case Weapon::SAFE_TELEPORT:
+        return Weapon::TELEPORT;
+    case Weapon::WORMAGEDDON:
+        return Weapon::ARMAGEDDON;
+    default:
+        return kind;
+    }
+}
 
 }  // namespace wh::ids

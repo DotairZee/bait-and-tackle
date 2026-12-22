@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <teams/team_roster_build.hh>
 
+#include <crafting/bench.hh>
+
 #include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/match_state.hh>
 
@@ -77,6 +79,7 @@ void build_inventories(const SettingsBlock& settings, MatchState& match) {
         // every alliance.
         if (match.setup.bt.on) {
             BtInventory& kinds = match.bt.inventories.at(alliance);
+            kinds = {};
             for (std::size_t weapon = 0; weapon < BT_WEAPON_COUNT; ++weapon) {
                 const BtWeaponRow& start = match.setup.bt.rows[weapon];
                 kinds.counts[weapon] = start.ammo;
@@ -87,6 +90,7 @@ void build_inventories(const SettingsBlock& settings, MatchState& match) {
     }
 
     region.alliance_group_count = settings.alliance_count;
+    lay_out_benches(match);
 }
 
 // One worm's record: waiting to be placed, with its health twice and its

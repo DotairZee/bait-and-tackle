@@ -475,6 +475,15 @@ TEST_CASE("a rain without its launcher, of a weapon past the table or over no ma
         CHECK(noted(match.state, "a rain of a weapon past the table"));
     }
 
+    // A Bait & Tackle match's rain can be one of its own kinds.
+    TestMatch crafted = raining_match();
+    crafted.state.setup.bt.on = true;
+    crafted.state.setup.bt.crafting.on = true;
+    weapon_def(crafted.state.setup, Weapon::WORMAGEDDON).options = 3;
+    crafted.manager().frame.rain_weapon = Weapon::WORMAGEDDON;
+    run_frame_work(crafted);
+    CHECK(all_of<Projectile>(crafted).size() == 1);
+
     TestMatch flat = raining_match();
     flat.state.setup.map_width = 0;
     run_frame_work(flat);

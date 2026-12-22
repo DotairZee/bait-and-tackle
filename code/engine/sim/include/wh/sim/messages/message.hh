@@ -143,6 +143,11 @@ enum class MessageId : std::int32_t {
     POINTER_MOVED = 131,      // a displayed frame's pointer and cursor move (a team's)
     DISPLAY_FRAME = 132,      // a displayed frame: the panel, the slides and the energy bars move
     DETONATE_OWED = 134,      // a cluster shot went off early: its team's input detonates next
+    // Bait & Tackle's own, only in a match with crafting on:
+    CRAFT_ORDER = 135,        // a team's bench makes a weapon or breaks one down (CraftOrder)
+    // The same order as a player whose turn it isn't sends it: the machine
+    // whose team is in play puts it in its own next step as a CRAFT_ORDER.
+    CRAFT_REQUEST = 136,
 };
 
 struct Message {

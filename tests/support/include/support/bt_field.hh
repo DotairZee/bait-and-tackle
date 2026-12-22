@@ -43,7 +43,7 @@ inline constexpr std::int32_t GROUND = 200;
 [[nodiscard]] inline const WeaponDef& weapon_of(Weapon kind) {
     static const auto TABLE = [] {
         const auto wa = std::make_unique<std::array<WeaponDef, WEAPON_COUNT>>();
-        auto bt = std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
+        auto bt = std::make_unique<std::array<WeaponDef, ids::BT_KIND_COUNT>>();
         setup::weapon_defaults::fill_defaults(*wa, {});
         setup::weapon_defaults::fill_bt_defaults(*bt, *wa, {});
         return bt;

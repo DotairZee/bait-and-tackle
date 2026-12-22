@@ -74,6 +74,12 @@ constexpr void set_stuck_jump(ShotConfig& shot, const ShotJump& jump) {
     shot.bounce_explosion_variance = jump.sound;
 }
 
+[[nodiscard]] constexpr ShotJump stuck_jump(const ShotConfig& shot) {
+    return {.degrees = shot.bounce_explosion_push,
+            .power = shot.bounce_explosion_size,
+            .sound = shot.bounce_explosion_variance};
+}
+
 // A walking shot's frame after its physics: it takes the crates it touches,
 // flies when it is in the air and walks otherwise, and counts down to its
 // gas.

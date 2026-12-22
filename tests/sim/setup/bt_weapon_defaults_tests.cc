@@ -22,6 +22,7 @@
 #include <bit>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -34,8 +35,7 @@ namespace {
 // WA's built-in table and Bait & Tackle's made from it.
 struct Tables {
     std::unique_ptr<std::array<WeaponDef, WEAPON_COUNT>> wa = std::make_unique<std::array<WeaponDef, WEAPON_COUNT>>();
-    std::unique_ptr<std::array<WeaponDef, BT_WEAPON_COUNT>> bt =
-        std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
+    std::unique_ptr<std::array<WeaponDef, BT_KIND_COUNT>> bt = std::make_unique<std::array<WeaponDef, BT_KIND_COUNT>>();
 
     Tables() {
         fill_defaults(*wa, {});
@@ -326,13 +326,13 @@ TEST_CASE("a kind's weight in crates is its Crates bar times 20 as a byte, and a
     rows[wh::ids::bt_weapon_index(Weapon::SENTRY_GUN)].crates = 5;
     // Past the bar's range the byte wraps, as WA's does.
     rows[wh::ids::bt_weapon_index(Weapon::CLONED_SHEEP)].crates = 13;
-    const auto bt = std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
+    const auto bt = std::make_unique<std::array<WeaponDef, BT_KIND_COUNT>>();
     fill_bt_defaults(*bt, *tables.wa, rows);
     CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::BOOMERANG)].drop_weight == 40);
     CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::SENTRY_GUN)].drop_weight == 100);
     CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::CLONED_SHEEP)].drop_weight == 4);
     CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::STICKY_GRENADE)].drop_weight == 0);
-    for (const WeaponDef& weapon : *bt) {
+    for (const WeaponDef& weapon : std::span(*bt).first(BT_WEAPON_COUNT)) {
         CHECK(weapon.crate_payload == 1);
     }
 }
