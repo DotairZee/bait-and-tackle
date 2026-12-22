@@ -41,6 +41,8 @@ struct WeaponIconPictures {
 struct PanelArt {
     // By kind, Bait & Tackle's own (kinds 71 on) loaded only in its matches.
     std::array<WeaponIconPictures, ids::ALL_WEAPON_COUNT> weapons{};
+    // The crafting bench's, with Bait & Tackle's own.
+    WeaponIconPictures bench{};
     std::optional<assets::Image> wind_left{};   // windl.img
     std::optional<assets::Image> wind_right{};  // windr.img
     std::optional<assets::Image> stop_sign{};   // stopsign.img

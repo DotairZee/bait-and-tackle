@@ -2,6 +2,7 @@
 // wh::renderer::match_view's worm binding: the eased values the view keeps,
 // message PRESENTATION's easing, where and whether message RENDER draws the worm, and what its
 // drawings read from a wh-sim match.
+#include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/match_view/teams/teams_seen.hh>
 #include <wh/renderer/match_view/worms/worm_binding.hh>
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using wh::math::Fixed;
@@ -432,6 +434,10 @@ TEST_CASE("a worm's scenes read its block, its eased values and its team", "[wor
     worm.block.weapon = 1;
     worm.block.team = 9;
     CHECK_FALSE(wh::renderer::match_view::crosshair_scene(*match, worm, drawn, hud, seen).laser_sight);
+    // The Laser Sighted Shotgun brings its own.
+    worm.block.weapon = std::to_underlying(wh::ids::Weapon::LASER_SHOTGUN);
+    CHECK(wh::renderer::match_view::crosshair_scene(*match, worm, drawn, hud, seen).laser_sight);
+    worm.block.weapon = 1;
     const wh::renderer::match_view::RopeShotScene shot =
         wh::renderer::match_view::rope_shot_scene(*match, worm, drawn, hud);
     CHECK(shot.flying);

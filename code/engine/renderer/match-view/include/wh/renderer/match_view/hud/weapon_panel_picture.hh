@@ -45,6 +45,13 @@ struct WeaponIcons {
     std::optional<renderer::ImageView> hovered{};
 };
 
+// A cell of the grid.
+struct PanelCellAt {
+    std::int32_t column = 0;
+    std::int32_t row = 0;
+    friend bool operator==(const PanelCellAt&, const PanelCellAt&) = default;
+};
+
 struct WeaponPanelLook {
     // The UI palette indices: the alliances' colours by number, and the frames'
     // (super weapons, utilities, the grid, the backdrop, the others).
@@ -54,6 +61,8 @@ struct WeaponPanelLook {
     std::span<const std::string_view> group_labels{};
     // By weapon kind.
     std::span<const WeaponIcons> icons{};
+    // The crafting bench's.
+    WeaponIcons bench{};
     std::array<IndexShade, 256> shades{};
     // The scheme's answer for Select Worm's frame
     bool select_worm_super = false;
@@ -68,6 +77,9 @@ struct WeaponPanelPictureScene {
     // Each row's five weapons, NONE for an empty cell.
     std::span<const std::array<ids::Weapon, 7>> cells{};
     std::span<const std::int32_t> row_groups{};
+    // The crafting bench's cell, in a match with crafting on. Its bench is
+    // open in anyone's turn, so it is never greyed out.
+    std::optional<PanelCellAt> bench{};
     // The alliances' tabs: shown with more than one, the shown one's index, and
     // each active alliance's colour number.
     bool multiple_alliances = false;
@@ -122,11 +134,6 @@ enum class WeaponPanelError : std::uint8_t {
                                                                            const WeaponPanelLook& look,
                                                                            renderer::IndexedSurface& picture,
                                                                            TextDriver& text);
-
-struct PanelCellAt {
-    std::int32_t column = 0;
-    std::int32_t row = 0;
-};
 
 [[nodiscard]] std::expected<void, WeaponPanelError> draw_weapon_panel_cell(const WeaponPanelPictureScene& scene,
                                                                            const WeaponPanelLook& look,

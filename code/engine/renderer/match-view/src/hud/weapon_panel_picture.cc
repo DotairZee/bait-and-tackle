@@ -290,6 +290,45 @@ private:
                static_cast<std::size_t>(column) < scene_.cells.front().size();
     }
 
+    [[nodiscard]] bool bench_at(std::int32_t column, std::int32_t row) const {
+        return scene_.bench == PanelCellAt{.column = column, .row = row};
+    }
+
+    // The crafting bench's cell: its frame, its row's label and its icon.
+    std::expected<void, WeaponPanelError> draw_bench(std::int32_t row, std::int32_t left, std::int32_t top,
+                                                     bool hovered) {
+        draw_frame(left, top, colour(hovered ? Colour::UTILITY : Colour::BACKDROP));
+        IndexShade carried = IndexShade::LIT;
+        if (const auto drawn = draw_label(row, top, hovered ? HOVERED_LABEL_FONT : LABEL_FONT, carried); !drawn) {
+            return drawn;
+        }
+
+        const std::optional<renderer::ImageView>& icon = hovered ? look_.bench.hovered : look_.bench.plain;
+        return icon ? draw_icon(left, top, *icon) : std::expected<void, WeaponPanelError>{};
+    }
+
+    void draw_frame(std::int32_t left, std::int32_t top, std::int32_t frame) {
+        renderer::fill_row_clipped(picture_, left - 1, left + ICON_SIZE + 1, top - 1, frame);
+        renderer::fill_row_clipped(picture_, left - 1, left + ICON_SIZE + 1, top + ICON_SIZE, frame);
+        renderer::fill_column_clipped(picture_, left - 1, top - 1, top + ICON_SIZE, frame);
+        renderer::fill_column_clipped(picture_, left + ICON_SIZE, top - 1, top + ICON_SIZE, frame);
+    }
+
+    std::expected<void, WeaponPanelError> draw_icon(std::int32_t left, std::int32_t top,
+                                                    const renderer::ImageView& icon) {
+        if (!renderer::blit_rect(picture_, {.x = left,
+                                            .y = top,
+                                            .width = ICON_SIZE,
+                                            .height = ICON_SIZE,
+                                            .source = icon,
+                                            .source_x = ICON_INSET,
+                                            .source_y = ICON_INSET})) {
+            return std::unexpected(WeaponPanelError::ICON_OUTSIDE);
+        }
+
+        return {};
+    }
+
     [[nodiscard]] std::expected<ids::Weapon, WeaponPanelError> kind_at(std::int32_t column, std::int32_t row) const {
         const ids::Weapon kind = scene_.cells[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)];
         const auto number = std::to_underlying(kind);
@@ -358,13 +397,13 @@ private:
             return std::unexpected(kind.error());
         }
 
-        const std::int32_t frame = frame_colour(*kind, hovered);
         const std::int32_t left = GRID_X + (CELL * column);
         const std::int32_t top = (CELL * row) + GRID_Y + ROW_TOP;
-        renderer::fill_row_clipped(picture_, left - 1, left + ICON_SIZE + 1, top - 1, frame);
-        renderer::fill_row_clipped(picture_, left - 1, left + ICON_SIZE + 1, top + ICON_SIZE, frame);
-        renderer::fill_column_clipped(picture_, left - 1, top - 1, top + ICON_SIZE, frame);
-        renderer::fill_column_clipped(picture_, left + ICON_SIZE, top - 1, top + ICON_SIZE, frame);
+        if (bench_at(column, row)) {
+            return draw_bench(row, left, top, hovered);
+        }
+
+        draw_frame(left, top, frame_colour(*kind, hovered));
 
         if (*kind == ids::Weapon::NONE) {
             if (!scene_.own_alliance) {
@@ -390,14 +429,8 @@ private:
             return std::unexpected(WeaponPanelError::NO_PLAIN_ICON);
         }
 
-        if (!renderer::blit_rect(picture_, {.x = left,
-                                            .y = top,
-                                            .width = ICON_SIZE,
-                                            .height = ICON_SIZE,
-                                            .source = *icon,
-                                            .source_x = ICON_INSET,
-                                            .source_y = ICON_INSET})) {
-            return std::unexpected(WeaponPanelError::ICON_OUTSIDE);
+        if (const auto drawn = draw_icon(left, top, *icon); !drawn) {
+            return drawn;
         }
 
         if (!scene_.own_alliance) {
@@ -432,6 +465,14 @@ private:
         }
 
         if ((scene_.multiple_alliances && row == ALLIANCE_ROW) || !in_grid(column, row)) {
+            return {};
+        }
+
+        if (bench_at(column, row)) {
+            if (!text_.draw_string(NAME_FONT, picture_, LABEL_X, top, scene_.hovered_name)) {
+                return std::unexpected(WeaponPanelError::TEXT_NO_FONT);
+            }
+
             return {};
         }
 

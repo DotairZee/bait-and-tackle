@@ -507,3 +507,45 @@ TEST_CASE("a grid with fewer cells than its counts draws only what it has", "[we
     REQUIRE(wide.draw());
     CHECK(wide.text.drawn.size() == 7);
 }
+
+TEST_CASE("the crafting bench's cell shows its icon and its name, never greyed out", "[weapon-panel][crafting]") {
+    Fixture panel;
+    panel.scene.bench = wh::renderer::match_view::PanelCellAt{.column = 1, .row = 1};
+    panel.look.bench = panel.icons[1];
+    panel.scene.own_alliance = false;
+    panel.scene.hovered_name = "Crafting";
+    REQUIRE(panel.draw().has_value());
+    // A cell right and one down of the first icon, at (33, 4).
+    constexpr std::int32_t LEFT = 33 + 29;
+    constexpr std::int32_t TOP = 4 + 29;
+    CHECK(panel.at(LEFT, TOP) == PLAIN_INK);
+    CHECK(panel.at(LEFT + 1, TOP) == PLAIN_INK);
+
+    const wh::renderer::match_view::PanelCellAt at = panel.scene.bench.value();
+    REQUIRE(
+        wh::renderer::match_view::draw_weapon_panel_cell(panel.scene, panel.look, panel.picture, panel.text, at, true)
+            .has_value());
+    CHECK(panel.at(LEFT, TOP) == HOVERED_INK);
+    CHECK(panel.at(LEFT - 1, TOP) == UTILITY_COLOUR);
+    panel.text.drawn.clear();
+    REQUIRE(
+        wh::renderer::match_view::draw_weapon_panel_name_line(panel.scene, panel.look, panel.picture, panel.text, at)
+            .has_value());
+    REQUIRE(panel.text.drawn.size() == 1);
+    CHECK(panel.text.drawn[0].text == "Crafting");
+
+    // Without its icon the cell stays empty; a font the driver lacks is
+    // refused, as for a weapon's cell.
+    panel.look.bench = {};
+    CHECK(
+        wh::renderer::match_view::draw_weapon_panel_cell(panel.scene, panel.look, panel.picture, panel.text, at, false)
+            .has_value());
+    panel.text.missing_font = panel.text.drawn.back().font;
+    CHECK_FALSE(
+        wh::renderer::match_view::draw_weapon_panel_cell(panel.scene, panel.look, panel.picture, panel.text, at, false)
+            .has_value());
+    panel.text.missing_font = 15;
+    CHECK_FALSE(
+        wh::renderer::match_view::draw_weapon_panel_name_line(panel.scene, panel.look, panel.picture, panel.text, at)
+            .has_value());
+}

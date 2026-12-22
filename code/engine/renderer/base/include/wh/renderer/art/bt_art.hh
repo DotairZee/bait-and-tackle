@@ -35,6 +35,9 @@ struct BtSpriteFile {
 // bt.dir's panel icons: lo\<name>.img and hi\<name>.img, as the game's.
 [[nodiscard]] std::span<const WeaponIcon> bt_weapon_icons();
 
+// The crafting bench's icon, by the same names.
+inline constexpr std::string_view BENCH_ICON = "crafting";
+
 // A record's palette, every colour replaced by the bank's nearest. The .spr
 // and the 8-bit .img records keep their colour count at byte 10 and the
 // colours from byte 12; a record too short for them is left as it is.

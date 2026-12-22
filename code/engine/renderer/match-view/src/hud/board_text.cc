@@ -6,6 +6,7 @@
 #include <array>
 #include <format>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace wh::renderer::match_view {
@@ -23,6 +24,11 @@ constexpr std::string_view AMMO{" (\x11)"};
 constexpr std::string_view FUSE{", \x11 \x12"};
 constexpr std::string_view BOUNCE{", \x11"};
 constexpr std::string_view PARAMETER{", \x11 x\x12"};
+
+// What crafting says, which WA's language files have no words for.
+constexpr std::string_view PARTS_CRATE{"A crate of parts"};
+constexpr std::string_view MADE{"Crafted: "};
+constexpr std::array<std::string_view, sim::CRAFTING_PARTS> PART_NAMES{"Scrap", "Tape", "Fuses", "Golden Cogs"};
 
 // The arguments' numbers: kind 0 "%d", kind 1 "%u", kind 3 "!%d" (the plural
 // form, which the text's drawing reads).
@@ -146,7 +152,25 @@ std::string taken_line(const sim::LineText& text, const BoardLanguage& language)
     return filled(WEAPONS_TAKEN, std::array<std::string_view, 2>{count, name}, language);
 }
 
+// "Scrap x3, Tape x2": the parts there are any of.
+std::string parts_line(const sim::PartCounts& parts) {
+    std::string line;
+    for (std::size_t part = 0; part < parts.size(); ++part) {
+        if (parts[part] <= 0) {
+            continue;
+        }
+
+        line += std::format("{}{} x{}", line.empty() ? "" : ", ", PART_NAMES[part], parts[part]);
+    }
+
+    return line;
+}
+
 }  // namespace
+
+std::string_view crafting_part_name(sim::CraftingPart part) {
+    return PART_NAMES.at(static_cast<std::size_t>(std::to_underlying(part)));
+}
 
 std::string board_text(const sim::LineText& text, const BoardLanguage& language) {
     switch (text.kind) {
@@ -160,6 +184,12 @@ std::string board_text(const sim::LineText& text, const BoardLanguage& language)
         return weapon_status(text, language);
     case LineTextKind::WEAPONS_TAKEN:
         return taken_line(text, language);
+    case LineTextKind::PARTS_TAKEN:
+        return parts_line(text.parts);
+    case LineTextKind::PARTS_CRATE:
+        return std::string(PARTS_CRATE);
+    case LineTextKind::WEAPON_MADE:
+        return std::string(MADE) + weapon_name(text.id, language);
     case LineTextKind::NONE:
     default:
         return {};

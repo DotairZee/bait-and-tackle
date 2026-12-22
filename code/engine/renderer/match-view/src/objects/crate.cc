@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/distance.hh>
@@ -82,6 +83,10 @@ CrateSprite crate_sprite(const CrateScene& crate) {
         break;
     case sim::CrateKind::WEAPONS:
         sprite = std::to_underlying(ids::Sprite::DONOR);
+        break;
+    case sim::CrateKind::PARTS:
+        sprite = std::to_underlying(crate.state == sim::CrateState::PARACHUTE ? ids::BtSprite::PARTS_CRATE_PARACHUTE
+                                                                              : ids::BtSprite::PARTS_CRATE);
         break;
     default:
         break;

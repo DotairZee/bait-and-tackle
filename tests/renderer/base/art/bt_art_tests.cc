@@ -79,7 +79,7 @@ TEST_CASE("bt.dir's sprites take their own ids past the game's, and its icons co
         kinds.insert(icon.kind);
     }
 
-    CHECK(kinds.size() == wh::ids::BT_WEAPON_COUNT);
+    CHECK(kinds.size() == wh::ids::BT_KIND_COUNT);
 }
 
 TEST_CASE("a record's colours become the bank's nearest, and a short record stays as it is", "[bt art]") {

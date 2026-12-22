@@ -3,11 +3,12 @@
 // (wh::sim::LineText) worded in the match's language, as WA.exe formats the
 // line before message STATUS_LINE carries it: a list's (draw % its length)th line, a
 // string with its argument, "+n" for health, a weapon's status and the weapons
-// a crate gave, each string's arguments filled in.
+// a crate gave, each string's arguments filled in; and what crafting says.
 #pragma once
 
 #include <wh/assets/text/language.hh>
 #include <wh/sim/messages/status_line.hh>
+#include <wh/sim/state/crafting.hh>
 
 #include <cstdint>
 #include <span>
@@ -30,5 +31,8 @@ struct BoardLanguage {
 
 // The line's words, in WA's internal charset.
 [[nodiscard]] std::string board_text(const sim::LineText& text, const BoardLanguage& language);
+
+// A crafting part's name, in every language the same.
+[[nodiscard]] std::string_view crafting_part_name(sim::CraftingPart part);
 
 }  // namespace wh::renderer::match_view

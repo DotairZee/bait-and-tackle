@@ -120,3 +120,15 @@ TEST_CASE("a weapon's status names it and the settings it shows", "[board-text]"
     alone.shown = 0;
     CHECK(wh::renderer::match_view::board_text(alone, language) == "Bazooka Long");
 }
+
+TEST_CASE("crafting says what a crate gave, that one falls, and what was made", "[board-text][crafting]") {
+    using wh::renderer::match_view::board_text;
+    const auto table = english();
+    const BoardLanguage language{.english = &table, .logic_version = 500, .weapon_names = WEAPON_NAMES};
+    CHECK(board_text({.kind = LineTextKind::PARTS_TAKEN, .parts = {5, 2, 0, 1}}, language) ==
+          "Scrap x5, Tape x2, Golden Cogs x1");
+    CHECK(board_text({.kind = LineTextKind::PARTS_TAKEN}, language).empty());
+    CHECK(board_text({.kind = LineTextKind::PARTS_CRATE}, language) == "A crate of parts");
+    CHECK(board_text({.kind = LineTextKind::WEAPON_MADE, .id = 1}, language) == "Crafted: Bazooka Long");
+    CHECK(wh::renderer::match_view::crafting_part_name(wh::sim::CraftingPart::FUSE) == "Fuses");
+}

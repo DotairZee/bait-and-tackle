@@ -228,6 +228,11 @@ TEST_CASE("a crate's sprite follows its look and state", "[objects][crate]") {
     CHECK(wh::renderer::match_view::crate_sprite(crate).sprite == 97);
     crate.look = sim::CrateKind::WEAPONS;
     CHECK(wh::renderer::match_view::crate_sprite(crate).sprite == 102);
+    crate.look = sim::CrateKind::PARTS;
+    CHECK(wh::renderer::match_view::crate_sprite(crate).sprite == 724);
+    crate.state = sim::CrateState::PARACHUTE;
+    CHECK(wh::renderer::match_view::crate_sprite(crate).sprite == 725);
+    crate.state = {};
     crate.look = sim::CrateKind::TIMED;
     CHECK(wh::renderer::match_view::crate_sprite(crate).sprite == 92);
     crate.ends_match = true;

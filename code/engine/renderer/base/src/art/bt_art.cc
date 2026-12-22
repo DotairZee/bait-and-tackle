@@ -46,6 +46,8 @@ constexpr std::array BT_SPRITE_FILES{
     BtSpriteFile{.id = BtSprite::PRESENT, .name = "present.spr"},
     BtSpriteFile{.id = BtSprite::PRESENT_TICKING, .name = "present-ticking.spr"},
     BtSpriteFile{.id = BtSprite::DEATH_MARK, .name = "death-mark.spr"},
+    BtSpriteFile{.id = BtSprite::PARTS_CRATE, .name = "parts-crate.spr"},
+    BtSpriteFile{.id = BtSprite::PARTS_CRATE_PARACHUTE, .name = "parts-crate-parachute.spr"},
 };
 
 constexpr std::array BT_WEAPON_ICONS{
@@ -73,6 +75,26 @@ constexpr std::array BT_WEAPON_ICONS{
     WeaponIcon{.kind = Weapon::STEAL, .name = "steal"},
     WeaponIcon{.kind = Weapon::LIGHTNING_STRIKE, .name = "lightningstrike"},
     WeaponIcon{.kind = Weapon::EMERGENCY_TELEPORT, .name = "emergencyteleport"},
+    WeaponIcon{.kind = Weapon::TRIPLE_BARREL_SHOTGUN, .name = "tripleshotgun"},
+    WeaponIcon{.kind = Weapon::LASER_SHOTGUN, .name = "lasershotgun"},
+    WeaponIcon{.kind = Weapon::MEGA_PUNCH, .name = "megapunch"},
+    WeaponIcon{.kind = Weapon::ALLOY_BAT, .name = "alloybat"},
+    WeaponIcon{.kind = Weapon::DOUBLE_PROD, .name = "doubleprod"},
+    WeaponIcon{.kind = Weapon::FURIOUS_PROD, .name = "furiousprod"},
+    WeaponIcon{.kind = Weapon::BAZOOKA_PIE, .name = "bazookapie"},
+    WeaponIcon{.kind = Weapon::HOMING_CLUSTILE, .name = "homingclustile"},
+    WeaponIcon{.kind = Weapon::CLUSTER_BOMB_MK2, .name = "clustermk2"},
+    WeaponIcon{.kind = Weapon::DELAYED_CLUSTERS, .name = "delayedclusters"},
+    WeaponIcon{.kind = Weapon::HOLY_MINE_GRENADE, .name = "holyminegrenade"},
+    WeaponIcon{.kind = Weapon::POISONED_DYNAMITE, .name = "poisoneddynamite"},
+    WeaponIcon{.kind = Weapon::BARBECUED_SHEEP, .name = "barbecuedsheep"},
+    WeaponIcon{.kind = Weapon::SUPER_FLATULENCE_SHEEP, .name = "flatulencesheep"},
+    WeaponIcon{.kind = Weapon::AGILE_OLD_LADY, .name = "agileoldlady"},
+    WeaponIcon{.kind = Weapon::DEMON_STRIKE, .name = "demonstrike"},
+    WeaponIcon{.kind = Weapon::STINKING_CARPET_BOMB, .name = "stinkingcarpet"},
+    WeaponIcon{.kind = Weapon::FULL_BLOW_TORCH, .name = "fullblowtorch"},
+    WeaponIcon{.kind = Weapon::SAFE_TELEPORT, .name = "safeteleport"},
+    WeaponIcon{.kind = Weapon::WORMAGEDDON, .name = "wormageddon"},
 };
 
 // Where both formats keep their colours.
@@ -172,11 +194,15 @@ std::expected<void, SpriteLoadFailure> load_bt_art(const assets::DirArchive& bt,
         }
     }
 
+    const auto read_icon = [&bt, &bank](WeaponIconPictures& pictures, std::string_view name) {
+        pictures.low = nearest_picture(bt, std::format("lo\\{}.img", name), bank);
+        pictures.high = nearest_picture(bt, std::format("hi\\{}.img", name), bank);
+    };
     for (const WeaponIcon& icon : BT_WEAPON_ICONS) {
-        WeaponIconPictures& pictures = panel.weapons.at(ids::weapon_index(icon.kind));
-        pictures.low = nearest_picture(bt, std::format("lo\\{}.img", icon.name), bank);
-        pictures.high = nearest_picture(bt, std::format("hi\\{}.img", icon.name), bank);
+        read_icon(panel.weapons.at(ids::weapon_index(icon.kind)), icon.name);
     }
+
+    read_icon(panel.bench, BENCH_ICON);
 
     return {};
 }

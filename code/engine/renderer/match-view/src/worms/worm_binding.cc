@@ -380,7 +380,9 @@ CrosshairScene crosshair_scene(const sim::MatchState& match, const sim::Worm& wo
     const std::uint32_t team = block.team;
     const sim::WormRecord* record = worm_record_of(match, block);
     const bool turn_running = record != nullptr && record->turn_running != 0;
-    const bool laser_sight = (team_flags(match, team) & LASER_SIGHT_FLAG) != 0;
+    // The Laser Sighted Shotgun, only crafted, has a sight of its own.
+    const bool laser_sight = (team_flags(match, team) & LASER_SIGHT_FLAG) != 0 ||
+                             block.weapon == std::to_underlying(ids::Weapon::LASER_SHOTGUN);
     CrosshairScene scene{.x = drawn.x,
                          .y = drawn.y,
                          .holds_weapon = block.weapon != 0,
@@ -406,8 +408,8 @@ CrosshairScene crosshair_scene(const sim::MatchState& match, const sim::Worm& wo
                          .dot_outline = hud_colour(look, HudColour::TEXT_BORDER)};
 
     // The weapon is read only where the laser sight is.
-    if (laser_sight && block.weapon < match.setup.weapons.size()) {
-        const sim::WeaponDef& weapon = match.setup.weapons.at(block.weapon);
+    if (laser_sight && block.weapon < ids::ALL_WEAPON_COUNT) {
+        const sim::WeaponDef& weapon = sim::weapon_def(match.setup, sim::weapon_kind(block.weapon));
         scene.weapon = {.aim_style = weapon.aim_style, .type = weapon.type, .options = weapon.options};
     }
 
