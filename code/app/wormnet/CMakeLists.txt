@@ -42,6 +42,7 @@ add_library(wh-app-wormnet STATIC
 )
 target_include_directories(wh-app-wormnet PUBLIC include PRIVATE src)
 target_compile_features(wh-app-wormnet PUBLIC cxx_std_23)
-target_link_libraries(wh-app-wormnet PUBLIC wh-app-network wh-protocol wh-match-setup PRIVATE wh-app-utils)
+target_link_libraries(wh-app-wormnet PUBLIC wh-app-network wh-protocol wh-match-setup wh-sim
+                      PRIVATE wh-app-utils)
 wh_warnings(wh-app-wormnet)
 wh_source_groups(wh-app-wormnet)

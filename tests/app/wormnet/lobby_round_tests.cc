@@ -316,6 +316,26 @@ TEST_CASE("the round has the B&T rules the host chose on every machine, and WA's
     CHECK(game.joined.round()->choices.bt == rules);
 }
 
+TEST_CASE("the round has crafting as the host chose it on every machine, with or without the B&T weapons",
+          "[wormnet][crafting]") {
+    Game game;
+    REQUIRE(game.run([&] { return game.joined.step() == lobby::Step::LOBBY; }));
+    CHECK_FALSE(game.hosted.bt_choice().on);
+    CHECK_FALSE(game.joined.bt_choice().on);
+    wh::sim::setup::BtChoice rules{.on = true, .weapons = false};
+    rules.crafting = {.on = true, .starting_parts = wh::sim::PartSupply::FEW, .part_crates = wh::sim::PartSupply::LOTS};
+    game.hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
+    CHECK(game.hosted.bt_choice().crafting == rules.crafting);
+    CHECK_FALSE(game.hosted.bt_choice().weapons);
+    REQUIRE(game.start());
+    CHECK(game.joined.bt_choice().crafting == rules.crafting);
+    for (const wh::sim::setup::BtChoice& played : {game.hosted.round()->choices.bt, game.joined.round()->choices.bt}) {
+        CHECK(played.on);
+        CHECK_FALSE(played.weapons);
+        CHECK(played.crafting == rules.crafting);
+    }
+}
+
 TEST_CASE("a host's B&T rules no match could play are bounded, alike on every machine", "[wormnet][bt weapons]") {
     constexpr std::int32_t HUGE_COUNT = 2'000'000'000;
     Game game;
