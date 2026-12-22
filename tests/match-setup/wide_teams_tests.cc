@@ -209,4 +209,12 @@ TEST_CASE("wide teams that don't read stop the request", "[wide teams]") {
     cut.trailing.insert(cut.trailing.begin() + ADDED_AT, {std::uint8_t{0}, std::uint8_t{1}});
     set_size(cut, ADDED_AT + 2);
     damaged(cut);
+    // An alliance that begins with a team the match hasn't, and a lead past
+    // the last alliance.
+    cut.trailing.at(ADDED_AT) = MOST_TEAMS;
+    cut.trailing.at(ADDED_AT + 1) = 0;
+    damaged(cut);
+    cut.trailing.at(ADDED_AT) = 0;
+    cut.trailing.at(LEAD_AT) = 1;
+    damaged(cut);
 }
