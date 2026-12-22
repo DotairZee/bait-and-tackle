@@ -7,6 +7,7 @@
 #include <wh/assets/landgen/random_terrain.hh>
 #include <wh/assets/maps/map.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/ids/ascii.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/match_land.hh>
@@ -83,6 +84,10 @@ std::optional<assets::MapHeader> map_header(const MatchMapSource& source) {
         return *header;
     }
 
+    if (const auto* landscape = std::get_if<Landscape>(&source)) {
+        return landscape_header(*landscape);
+    }
+
     if (std::holds_alternative<LibraryMap>(source)) {
         return std::nullopt;
     }
@@ -115,6 +120,15 @@ MatchMapSource seeded_map(std::uint32_t seed) {
 
 std::expected<MatchMap, std::string> build_match_map(const MatchMapSource& source,
                                                      const std::filesystem::path& game_folder) {
+    if (const auto* landscape = std::get_if<Landscape>(&source)) {
+        auto thm = landscape_thm(*landscape, game_folder);
+        if (!thm) {
+            return std::unexpected(std::move(thm.error()));
+        }
+
+        return build_match_map(MapFile{.thm = std::move(*thm)}, game_folder);
+    }
+
     auto land = land_of(source);
     if (!land) {
         return std::unexpected(std::move(land.error()));
@@ -131,10 +145,13 @@ std::expected<MatchMap, std::string> build_match_map(const MatchMapSource& sourc
         *named = std::move(*read);
     }
 
-    // Every kind takes the least limits here, the preview's. A seeded or
-    // named map's spawn limit is its own, whatever the match; a match gives
-    // a map file limits of its own.
-    const auto built = match_setup::build_land(land->source, sim::setup::LandLimits{}, folder);
+    // Every kind takes the least limits here, the preview's, but for the
+    // places a map file of more than 32 worms asks for, which such a match
+    // finds too. A seeded or named map's spawn limit is its own, whatever the
+    // match; a match gives a map file limits of its own.
+    sim::setup::LandLimits limits;
+    limits.quota_raises_spawn_limit = true;
+    const auto built = match_setup::build_land(land->source, limits, folder);
     if (!built) {
         return std::unexpected(std::format("the map can't be built: {}", built.error().detail));
     }

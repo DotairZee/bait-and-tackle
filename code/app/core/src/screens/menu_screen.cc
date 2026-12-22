@@ -885,12 +885,27 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
         return menu_.page() == menu::MenuPage::MATCH_SETUP ? ScreenRequest::NEW_MAP : ScreenRequest::NONE;
     }
 
+    // The seed's field asks as it is typed in: a map at each seed that reads.
+    if (const auto typed = map_seed_typed(action)) {
+        if (map_edit_ && !map_edit_->colour()) {
+            const auto seeds = game::read_seed_text(*typed);
+            if (seeds) {
+                map_edit_->reseed(*seeds);
+                show_map_editor(ui, *map_edit_);
+            }
+
+            show_map_seed_refused(ui, !seeds);
+        }
+
+        return ScreenRequest::NONE;
+    }
+
     if (const auto step = map_step(action)) {
         if (!map_edit_) {
             return ScreenRequest::NONE;
         }
 
-        // A colour map disables the shapes and the sliders, and one of a size
+        // A colour map disables the type, the size and the sliders, and one of a size
         // no match plays isn't used.
         if (refused_map_change(*map_edit_, *step)) {
             sounds_.push_back(ui::Sound::REFUSED);
@@ -902,7 +917,7 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
             map_edit_->cut_colours();
             const bool over_lobby = menu_.holds_lobby();
             if (over_lobby) {
-                used_map_ = map_edit_->map_file();
+                used_map_ = map_edit_->source();
             } else {
                 choices_.map = map_edit_->source();
             }
@@ -911,8 +926,7 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
             return over_lobby ? ScreenRequest::USE_LOBBY_MAP : ScreenRequest::NONE;
         }
 
-        if (step->change == MapChange::SHAPE || step->change == MapChange::ROLL) {
-            rolled_shape_ = shape_rolled(*map_edit_, *step);
+        if (step->change == MapChange::GENERATE) {
             return ScreenRequest::ROLL_MAP;
         }
 
@@ -1099,7 +1113,11 @@ menu::MenuRequest MenuScreen::apply(const menu::MenuAction& action, rmlui::UI& u
     // made, even under a map of the library, or as from Match setup with
     // none.
     if (menu_.page() == menu::MenuPage::LOBBY && next.page() == menu::MenuPage::MAP_EDITOR) {
-        map_edit_.emplace(lobby_map_.own ? game::MatchMapSource(*lobby_map_.own) : game::seeded_map(0));
+        map_edit_.emplace(lobby_map_.own.value_or(game::seeded_map(0)));
+    }
+
+    if (map_edit_) {
+        static_cast<void>(map_edit_->fit(crowd()));
     }
 
     // Off the lobby, its window goes, and the row that opened it is the
@@ -1770,6 +1788,7 @@ void MenuScreen::saved_map_loaded(game::MapEdit&& map, rmlui::UI& ui) {
     }
 
     map_edit_ = std::move(map);
+    static_cast<void>(map_edit_->fit(crowd()));
     show_map_editor(ui, *map_edit_);
     map_files_.done(filesystem::utf8_file_name(map_files_.file()).value_or(map_files_.file()));
     show_map_files(ui, map_files_);
@@ -1877,8 +1896,46 @@ void MenuScreen::read_builtin_scheme(const assets::BuiltinSchemes& builtins, rml
 }
 
 void MenuScreen::new_map(std::uint32_t seed, rmlui::UI& ui) {
-    choices_.map = game::seeded_map(seed);
-    show_map_kind(ui, *choices_.map);
+    // A seeded map has a header.
+    choices_.map = game::new_landscape(game::map_header(game::seeded_map(seed)).value(), crowd());
+    show_map_kind(ui, *choices_.map, crowd().teams);
+}
+
+game::MatchCrowd MenuScreen::crowd() const {
+    if (menu_.holds_lobby()) {
+        return lobby_map_.crowd;
+    }
+
+    game::MatchCrowd crowd{.teams = choices_.teams.teams().size(), .worms = 0};
+    for (const match_setup::LiveTeam& team : choices_.teams.teams()) {
+        crowd.worms += static_cast<std::size_t>(team.worm_count);
+    }
+
+    return crowd;
+}
+
+void MenuScreen::fit_maps(rmlui::UI& ui) {
+    if (rounds_) {
+        return;
+    }
+
+    const game::MatchCrowd now = crowd();
+    if (map_edit_ && map_edit_->crowd() != now) {
+        static_cast<void>(map_edit_->fit(now));
+        show_map_editor(ui, *map_edit_);
+    }
+
+    if (choices_.map && !menu_.holds_lobby()) {
+        game::MatchMapSource& map = *choices_.map;
+        if (auto* landscape = std::get_if<game::Landscape>(&map)) {
+            const bool changed = game::fit_landscape(*landscape, now);
+            if (changed || shown_teams_ != now.teams) {
+                show_map_kind(ui, map, now.teams);
+            }
+        }
+    }
+
+    shown_teams_ = now.teams;
 }
 
 std::optional<std::string_view> MenuScreen::library_seed_wanted(std::size_t place) const {
@@ -1977,12 +2034,12 @@ std::size_t MenuScreen::library_place() const {
     return found == library_maps_.end() ? 0 : static_cast<std::size_t>(found - library_maps_.begin());
 }
 
-void MenuScreen::roll_map(std::uint32_t seed, std::uint32_t object_seed, rmlui::UI& ui) {
+void MenuScreen::roll_map(std::uint32_t seed, rmlui::UI& ui) {
     if (!map_edit_) {
         return;
     }
 
-    map_edit_->roll(rolled_shape_, seed, object_seed);
+    map_edit_->reseed({.seed = seed, .object_seed = assets::roll_seed(seed)});
     show_map_editor(ui, *map_edit_);
 }
 
@@ -2288,7 +2345,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
         show_match_setup(ui, choices_.scheme);
         show_match_teams(ui, choices_.teams, open_team_, rounds_ ? &*rounds_ : nullptr);
         show_match_rounds(ui, rounds_ ? &*rounds_ : nullptr, choices_.teams);
-        show_map_kind(ui, choices_.map.value_or(game::seeded_map(0)));
+        show_map_kind(ui, choices_.map.value_or(game::seeded_map(0)), crowd().teams);
     }
 
     if (page == menu::MenuPage::SCHEME_RULES) {

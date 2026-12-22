@@ -4,6 +4,7 @@
 #include <wh/assets/maps/map.hh>
 #include <wh/assets/pictures/colour_cut.hh>
 #include <wh/assets/pictures/paletted_picture.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/match_setup/quick_options.hh>
 
@@ -67,7 +68,12 @@ std::optional<assets::MapPicture> file_picture(const MatchMapSource& source) {
 
 MapEdit::MapEdit(const MatchMapSource& source)
     : map_(generated_header(source).or_else([] { return map_header(seeded_map(0)); }).value())
+    , type_(header_type(map_))
     , source_(map_) {
+    if (const auto* made = std::get_if<Landscape>(&source)) {
+        take_landscape(*made);
+    }
+
     if (auto picture = file_picture(source)) {
         load_png(std::move(*picture));
     }
@@ -129,24 +135,18 @@ void MapEdit::take_picture(assets::PalettedPicture&& loaded) {
     changed();
 }
 
-// The map the match plays: the header, or the picture with the header as
-// the editor writes it, its last word 0. A colour map's rows stay deflated,
-// so only its header chunk is written again.
+// The map the match plays: the header, a landscape, or the picture with the
+// header as the editor writes it, its last word 0. A colour map's rows stay
+// deflated, so only its header chunk is written again.
 void MapEdit::changed() {
     if (!image_) {
-        source_ = map_;
+        const bool original = type_ <= LandscapeType::OPEN_CAVERN && size_ == LandscapeSize::CLASSIC;
+        source_ = original ? MatchMapSource(map_) : MatchMapSource(landscape());
         return;
     }
     assets::MapHeader written = map_;
     written.reserved = 0;
     source_ = MapFile{.thm = assets::write_png_thm(written, *image_)};
-}
-
-MapFile MapEdit::map_file() const {
-    if (const auto* file = std::get_if<MapFile>(&source_)) {
-        return *file;
-    }
-    return MapFile{.thm = assets::write_generated_thm(map_)};
 }
 
 std::optional<std::vector<std::uint8_t>> MapEdit::saved_png() const {
@@ -178,24 +178,66 @@ bool MapEdit::unplayable_size() const {
     return picture_ && assets::map_size_error(picture_->width, picture_->height, map_.cavern != 0).has_value();
 }
 
-std::int32_t MapEdit::shape() const {
-    return (map_.cavern != 0 ? MAP_OUTLINES : 0) + std::clamp(map_.variant, 0, MAP_OUTLINES - 1);
+Landscape MapEdit::landscape() const {
+    return Landscape{.header = map_, .type = type_, .size = size_, .fitted = fitted_};
 }
 
-void MapEdit::roll(std::int32_t shape, std::uint32_t seed, std::uint32_t object_seed) {
-    if (colour()) {
-        return;
-    }
-    const std::int32_t held = std::clamp(shape, 0, MAP_SHAPES - 1);
-    map_.seed = seed;
-    map_.object_seed = object_seed;
-    map_.cavern = held >= MAP_OUTLINES ? 1 : 0;
-    map_.variant = held % MAP_OUTLINES;
-    map_.spawn_quota = assets::DEFAULT_SPAWN_QUOTA;
+void MapEdit::take_landscape(const Landscape& landscape) {
+    map_ = landscape_header(landscape);
+    type_ = landscape.type;
+    size_ = landscape.size;
+    fitted_ = landscape.fitted;
     changed();
 }
 
-void MapEdit::reseed() {
+void MapEdit::reseed(LandscapeSeeds seeds) {
+    if (colour()) {
+        picture_.reset();
+        image_.reset();
+        size_ = LandscapeSize::AUTO;
+    }
+
+    Landscape made = landscape();
+    made.header.seed = seeds.seed;
+    made.header.object_seed = seeds.object_seed;
+    fit_landscape(made, crowd_);
+    take_landscape(made);
+}
+
+void MapEdit::step_type(match_setup::StepWay way) {
+    if (colour()) {
+        return;
+    }
+
+    Landscape made = landscape();
+    made.type = static_cast<LandscapeType>(stepped(static_cast<std::int32_t>(type_), LANDSCAPE_TYPES, way));
+    fit_landscape(made, crowd_);
+    take_landscape(made);
+}
+
+void MapEdit::step_size(match_setup::StepWay way) {
+    if (colour()) {
+        return;
+    }
+
+    Landscape made = landscape();
+    made.size = static_cast<LandscapeSize>(stepped(static_cast<std::int32_t>(size_), LANDSCAPE_SIZES, way));
+    fit_landscape(made, crowd_);
+    take_landscape(made);
+}
+
+bool MapEdit::fit(MatchCrowd crowd) {
+    crowd_ = crowd;
+    Landscape made = landscape();
+    if (colour() || !fit_landscape(made, crowd)) {
+        return false;
+    }
+
+    take_landscape(made);
+    return true;
+}
+
+void MapEdit::step_objects_seed() {
     std::uint32_t& stepped_seed = colour() ? map_.seed : map_.object_seed;
     stepped_seed = (stepped_seed * RESEED_MULTIPLIER) + RESEED_INCREMENT;
     changed();

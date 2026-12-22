@@ -8,8 +8,9 @@ The match's map, the scheme it plays by and its teams, from the data model
 "match" (made by the app, pages/match_setup_page.cc). The Map window shows
 the match's map, the picture "match-map", once the app has built it
 (`map_shown`), what kind of map it is (`map_kind`: "Random map", "Generated
-map", "Library map"), its theme, or the library's name for a library map
-(`map_name`), and how many places for worms it has; its box stays blank while
+map", "Library map"), its theme, the type of land it has or the
+library's name for a library map (`map_name`), its size (`map_size`: "Auto:
+Large, 4 teams"), and how many places for worms it has; its box stays blank while
 the app builds it, or keeps the map before while it builds another, and a
 note under it says so when it can't be built. The line under the box keeps
 its room, so the row under it stays put. New random map asks the app for
@@ -73,9 +74,10 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="window-drop map-drop" data-model="match">
 <div class="window-face">
 <div class="window-head"><div class="window-title">Map</div><div class="note">{{ map_kind }}</div></div>
-<div class="map-box" data-class-blank="!map_shown"><img src="picture:match-map" width="480" height="160"/></div>
+<div class="map-box" data-class-blank="!map_shown"><img src="picture:match-map" width="960" height="320"/></div>
 <div class="map-facts">
 <div class="map-fact" data-if="map_shown &amp;&amp; map_name != ''">{{ map_name }}</div>
+<div class="map-fact" data-if="map_shown &amp;&amp; map_size != ''">{{ map_size }}</div>
 <div class="map-fact" data-if="map_shown &amp;&amp; map_theme != ''">{{ map_theme }}</div>
 <div class="map-fact" data-if="map_shown">{{ map_places }}</div>
 <div class="note" data-if="map_failed">The map can't be built from the game's files.</div>
@@ -281,7 +283,7 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="page-foot" data-model="match">
 <div class="help" data-if="about == 'new-map'">Another random map: a new seed rolls its shape, theme and objects.</div>
 <div class="help" data-if="about == 'map-library'">Choose one of the game's own maps.</div>
-<div class="help" data-if="about == 'map-editor'">Make another map: choose its shape, theme, bridges and objects.</div>
+<div class="help" data-if="about == 'map-editor'">Make another map: choose its type, size, theme, bridges and objects.</div>
 <div class="help" data-if="about == 'scheme'">The scheme the match plays by: one of the game's, or one you saved. Changing it sets every option below to its own.</div>
 <!-- The quick options' lines, Turn time to Placing worms, are the lobby's (lobby.rml) word for word: keep the two alike. -->
 <div class="help" data-if="about == 'turn-time'">How long each turn lasts.</div>

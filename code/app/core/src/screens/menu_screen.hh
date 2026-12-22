@@ -15,6 +15,7 @@
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/maps/map.hh>
 #include <wh/assets/pictures/rgb_picture.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/map_edit.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match_teams.hh>
@@ -113,7 +114,10 @@ struct SchemeSave {
 struct LobbyMap {
     std::string name;
     std::optional<std::uint32_t> seed;
-    std::optional<game::MapFile> own;
+    // The settings of a landscape the host made, else its map file.
+    std::optional<game::MatchMapSource> own;
+    // The lobby's teams, which Auto sizes the Map editor's map for.
+    game::MatchCrowd crowd{};
 
     bool operator==(const LobbyMap&) const = default;
 };
@@ -184,9 +188,9 @@ public:
     // the app brings it: team_brought); a rule's stepper
     // steps it, and a group chosen shows with its first rule lit. New random
     // map asks the app for a new seed (ScreenRequest::NEW_MAP), as the Map
-    // editor's shape does for a new map (ScreenRequest::ROLL_MAP); its other
-    // controls change its map, and USE THIS MAP makes it the match's, or
-    // over the lobby asks the app to make it the game's
+    // editor's Generate does (ScreenRequest::ROLL_MAP); its other controls
+    // change its map, and CONFIRM makes it the match's, or over the lobby
+    // asks the app to make it the game's
     // (ScreenRequest::USE_LOBBY_MAP). The host's Map row on the lobby opens
     // the Map window, whose New random map asks the app for a map for the
     // game (ScreenRequest::NEW_MAP), and whose other rows open the Map
@@ -346,9 +350,13 @@ public:
     // the list, which the app lists again.
     void saved_map_deleted(rmlui::UI& ui);
 
-    // The match's map is the one `seed` rolls, from now on: a random one
-    // again, as Match setup says.
+    // The match's map is the one `seed` rolls, from now on, at the size that
+    // fits the match's teams.
     void new_map(std::uint32_t seed, rmlui::UI& ui);
+    // Once a frame: the match's map, and the Map editor's, at the size that
+    // fits the teams now, where it is Auto's. Not between an offline match's
+    // rounds, whose map stays.
+    void fit_maps(rmlui::UI& ui);
 
     // On the Map library, the map of the row at `place`, which needs a seed
     // picked as it is lit: none when the row is lit already, when it is the
@@ -369,9 +377,9 @@ public:
     // over the lobby opens on it while it is the host's own.
     void follow_lobby_map(LobbyMap&& map);
 
-    // The map USE THIS MAP of the Map editor over the lobby made the game's
+    // The map CONFIRM of the Map editor over the lobby made the game's
     // (ScreenRequest::USE_LOBBY_MAP): the last one, none before.
-    [[nodiscard]] const std::optional<game::MapFile>& used_map() const { return used_map_; }
+    [[nodiscard]] const std::optional<game::MatchMapSource>& used_map() const { return used_map_; }
 
     // The map the Map library's lit row shows, while it shows one.
     [[nodiscard]] const std::optional<game::LibraryMap>& library_lit() const { return library_lit_; }
@@ -396,9 +404,9 @@ public:
     // The map the Map editor shows, while it shows one.
     [[nodiscard]] const std::optional<game::MapEdit>& map_edit() const { return map_edit_; }
 
-    // The Map editor's map is a new one of the shape asked for
-    // (ScreenRequest::ROLL_MAP), from `seed` and `object_seed`.
-    void roll_map(std::uint32_t seed, std::uint32_t object_seed, rmlui::UI& ui);
+    // The Map editor's map is one of the same settings from `seed`
+    // (ScreenRequest::ROLL_MAP).
+    void roll_map(std::uint32_t seed, rmlui::UI& ui);
 
     // The team the Team editor shows, while it shows one.
     [[nodiscard]] const std::optional<game::TeamEdit>& team_edit() const { return edit_; }
@@ -498,6 +506,9 @@ public:
                                                         const sdl::SwapchainTexture& screen);
 
 private:
+    // The teams the map is for: the lobby's while the Game tab holds it, else
+    // the match's.
+    [[nodiscard]] game::MatchCrowd crowd() const;
     // The tests' way to Match setup's choices without its pages.
     friend struct test::AppAccess;
 
@@ -660,6 +671,8 @@ private:
     // shows over the lobby, if any, and the map the Map editor over it last used.
     LobbyMap lobby_map_;
     std::optional<LobbyWindow> lobby_window_;
+    // The number of teams Match setup's map last said.
+    std::size_t shown_teams_ = 0;
     // The players the host may send away, the player the window asks about
     // while it shows, the control lit before it, and the player REMOVE sent
     // away, until the app takes it.
@@ -667,9 +680,7 @@ private:
     std::optional<std::string> remove_asked_;
     std::string before_remove_;
     std::string removed_;
-    std::optional<game::MapFile> used_map_;
-    // The shape the Map editor's next map is rolled in.
-    std::int32_t rolled_shape_ = 0;
+    std::optional<game::MatchMapSource> used_map_;
 };
 
 }  // namespace wh::app

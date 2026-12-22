@@ -234,8 +234,10 @@ std::string parting(const match_engine::Divergence& parted) {
 // WA's offline screen's choices for the match (LiveChoices): a map of the map
 // library by name, with the seed picked for it as the rolling seed; else a map
 // file, as data\current.thm holds it. A seeded or generated map goes as a
-// generated map's file.
-match_setup::LiveChoices live_choices(const LocalChoices& local) {
+// generated map's file, a landscape as the file its generator makes from
+// `game_folder`, or why it can't.
+std::expected<match_setup::LiveChoices, std::string> live_choices(const LocalChoices& local,
+                                                                  const std::filesystem::path& game_folder) {
     match_setup::LiveChoices choices;
     std::ranges::copy(local.scheme.bytes(), choices.scheme.begin());
     choices.builtin_scheme = static_cast<std::int8_t>(local.scheme.builtin());
@@ -247,6 +249,13 @@ match_setup::LiveChoices live_choices(const LocalChoices& local) {
         choices.rolling_seed = library->seed;
     } else if (const auto* file = std::get_if<MapFile>(&local.map)) {
         choices.map_thm = file->thm;
+    } else if (const auto* landscape = std::get_if<Landscape>(&local.map)) {
+        auto thm = landscape_thm(*landscape, game_folder);
+        if (!thm) {
+            return std::unexpected(std::move(thm.error()));
+        }
+
+        choices.map_thm = std::move(*thm);
     } else {
         choices.map_thm = assets::write_generated_thm(map_header(local.map).value());
     }
@@ -1087,8 +1096,13 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
                                                      const MatchLoadSteps& steps) {
     // The words are the player's; the set-up's detail, which names where it
     // stopped, is the log's.
-    match_setup::LiveChoices live = live_choices(choices);
-    auto request = match_setup::live_request(live, builtins);
+    auto live = live_choices(choices, game_folder);
+    if (!live) {
+        spdlog::warn("the match's map isn't made: {}", live.error());
+        return std::unexpected("the game's files don't set it up");
+    }
+
+    auto request = match_setup::live_request(*live, builtins);
     if (!request) {
         spdlog::warn("the match isn't set up: {}", request.error().detail);
         return std::unexpected("Bait & Tackle doesn't play a match set up like this yet");
@@ -1128,7 +1142,7 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
     auto heard_with =
         sound_loaded(request->request, set_up->built->settings, filesystem::GameFolder(game_folder), steps);
     RoundLog log({.request = request->request,
-                  .map_block = map_block(request->request.map, std::move(live.map_thm)),
+                  .map_block = map_block(request->request.map, std::move(live->map_thm)),
                   .started = sdl::utc_seconds().value_or(0),
                   .kind = recording_kind(choices.screen),
                   .before = rounds_before,
@@ -1138,7 +1152,7 @@ std::expected<Match, std::string> Match::start_local(const LocalChoices& choices
                                              set_up->start_checksum, game_folder, std::move(set_up->land_dat),
                                              std::move(heard_with), bindings, std::move(log));
     playing->offline.emplace(OfflineRound{
-        .request = std::move(request->request), .launched = std::move(trace.launched), .named_map = live.named_map});
+        .request = std::move(request->request), .launched = std::move(trace.launched), .named_map = live->named_map});
     playing->screen = choices.screen;
     return Match(std::move(playing));
 }

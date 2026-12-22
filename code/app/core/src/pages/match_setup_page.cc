@@ -147,7 +147,7 @@ std::expected<void, std::string> add_match_setup_model(rmlui::UI& ui, const game
     values.merge(match_teams_values(game::MatchTeams(), std::nullopt));
     values.merge(setup_rounds_values(nullptr, game::MatchTeams()));
     values.merge(match_map_values(nullptr));
-    values.merge(map_kind_values(game::seeded_map(0)));
+    values.merge(map_kind_values(game::seeded_map(0), 0));
     values.emplace(ABOUT, std::string());
     return ui.add_model(MATCH_SETUP_MODEL, values);
 }

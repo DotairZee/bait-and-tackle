@@ -5,24 +5,29 @@
 </head>
 <!--
 The match's map as the Map editor makes another, from the data model
-"mapedit" (made by the app, pages/map_editor_page.cc). The Map window shows
-the map, the picture "match-map", once the app has built it (`map_shown`),
-and how many places for worms it has; while a map changed is built the
-picture before it stays. The Generate window has steppers for its shape,
-whose steps roll a new map of the shape stepped to, as A rolls one of the
-same shape; its theme; how much of it is bridges and objects; and its
-indestructible border. Left and Right step them going round, as does a
-press of either arrow. A colour map, a picture loaded (`colour`), has its
-shape, bridges and objects off. One of more than 113 colours
-(`too_many_colours`) says that USE THIS MAP and Save this map cut them to
-113 first, as Worms Armageddon does. One of a size no match plays
-(`unplayable_size`) says so, and those two show as refused. New objects moves the objects and bridges and keeps
-the outline. USE THIS MAP makes the map the match's and goes back to Match
-setup; back leaves the match's map as it was. Under the map, Load a saved
-map opens the window of the player's saved maps (`files_window` "list"):
-the rows of the folder it shows (`files_rows`), where A opens a folder, or
-loads a map and closes the window, and X asks whether to delete a map
-("delete"); and Save this map opens the window with the name to save it
+"mapedit" (made by the app, pages/map_editor_page.cc), laid out as W.M.D's
+landscape generator. The Preview window shows the map, the picture
+"match-map", once the app has built it (`map_shown`), its size in pixels
+(`extent`) and how many places for worms it has; while a map changed is
+built the picture before it stays. The Landscape window under it has the
+map's settings: its theme, its type of land, its size, how much of it is
+objects and bridges, and its indestructible border, each a stepper that Left
+and Right, or a press of either arrow, step going round; and its seed, which
+the player can type. The same settings and seed always make the same map,
+and a step keeps the seed. Auto, among the sizes, is the size that fits the
+match's teams, and says which that is. New objects moves the objects and
+bridges and keeps the land, GENERATE makes a map of another seed, and
+CONFIRM makes the map the match's and goes back to Match setup, or the
+lobby; back leaves the match's map as it was. A colour map, a picture loaded
+(`colour`), has its type, size, bridges, objects and seed off, and GENERATE
+puts a new land in its place. One of more than 113 colours
+(`too_many_colours`) says that CONFIRM and Save this map cut them to 113
+first, as Worms Armageddon does. One of a size no match plays
+(`unplayable_size`) says so, and those two show as refused. Beside the map,
+Load a saved map opens the window of the player's saved maps (`files_window`
+"list"): the rows of the folder it shows (`files_rows`), where A opens a
+folder, or loads a map and closes the window, and X asks whether to delete a
+map ("delete"); and Save this map opens the window with the name to save it
 as ("save"), which asks before saving over a map. Import a picture opens
 the list of pictures in User\Import ("import"), where A imports one; a
 picture of another size than a map's asks first whether to stretch or
@@ -32,9 +37,9 @@ centres or crops, as Escape does in Worms Armageddon. While a picture is
 read, then cut, the window shows a line of it (`files_work`) and takes no
 action, as Worms Armageddon shows one at each step. The footer tells
 about the lit control, which sets `about` as it takes the focus. The page
-opens with the focus on the shape.
+opens with the focus on the theme.
 -->
-<body template="menu" class="on-game map-editor" open-focus="map-shape">
+<body template="menu" class="on-game map-editor" open-focus="map-theme">
 <div class="page-head">
 <div class="page-name">
 <div class="page-title">Map editor</div>
@@ -42,13 +47,16 @@ opens with the focus on the shape.
 </div>
 <div class="window-drop preview-drop" data-model="mapedit">
 <div class="window-face">
-<div class="window-head"><div class="window-title">Map</div><div id="map-kind" class="note">{{ colour ? 'Picture' : 'Generated' }}</div></div>
-<div class="map-box" data-class-blank="!map_shown"><img src="picture:match-map" width="480" height="160"/></div>
+<div class="window-head"><div class="window-title">Preview</div><div id="map-kind" class="note">{{ colour ? 'Picture' : 'Generated' }}</div></div>
+<div class="preview-row">
+<div class="map-box" data-class-blank="!map_shown"><img src="picture:match-map" width="960" height="320"/></div>
+<div class="preview-side">
 <div class="map-facts">
+<div class="map-fact">{{ extent }}</div>
 <div class="map-fact" data-if="map_shown">{{ map_places }}</div>
 <div class="note" data-if="map_failed">The map can't be built from the game's files.</div>
 <div id="map-colours" class="note" data-if="too_many_colours">It has more than 113 colours. Using or saving the map cuts them to 113, as Worms Armageddon does.</div>
-<div id="map-size" class="note" data-if="unplayable_size">No match plays a map of this size. A map is 640 x 32 to 28408 x 30552, in steps of 8.</div>
+<div id="map-size-note" class="note" data-if="unplayable_size">No match plays a map of this size. A map is 640 x 32 to 28408 x 30552, in steps of 8.</div>
 </div>
 <div class="well files-rows">
 <div id="load-map" class="face file-row first" action="mapfiles:load" focus-shows="mapedit.about=load"><div class="map-text"><div class="map-name">Load a saved map</div></div><div class="map-arrow">›</div></div>
@@ -57,24 +65,43 @@ opens with the focus on the shape.
 </div>
 </div>
 </div>
+</div>
+</div>
 <div class="window-drop generate-drop" data-model="mapedit">
 <div class="window-face">
-<div class="window-head"><div class="window-title">Generate</div></div>
 <div class="well">
-<div class="setting" focus-lights="" data-class-off="colour">
-<div class="setting-text">Shape</div>
-<div id="map-shape" class="face stepper" focus-shows="mapedit.about=shape" action="mapedit:roll" step-left="mapedit:shape:down" step-right="mapedit:shape:up">
-<div class="step-arrow" action="mapedit:shape:down">‹</div>
-<div class="step-value">{{ shape }}</div>
-<div class="step-arrow" action="mapedit:shape:up">›</div>
-</div>
-</div>
 <div class="setting" focus-lights="">
 <div class="setting-text">Theme</div>
 <div id="map-theme" class="face stepper" focus-shows="mapedit.about=theme" action="mapedit:theme:up" step-left="mapedit:theme:down" step-right="mapedit:theme:up">
 <div class="step-arrow" action="mapedit:theme:down">‹</div>
 <div class="step-value">{{ theme }}</div>
 <div class="step-arrow" action="mapedit:theme:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="" data-class-off="colour">
+<div class="setting-text">Type</div>
+<div id="map-type" class="face stepper" focus-shows="mapedit.about=type" action="mapedit:type:up" step-left="mapedit:type:down" step-right="mapedit:type:up">
+<div class="step-arrow" action="mapedit:type:down">‹</div>
+<div class="step-value">{{ type }}</div>
+<div class="step-arrow" action="mapedit:type:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="" data-class-off="colour">
+<div class="setting-text">Size</div>
+<div id="map-size" class="face stepper" focus-shows="mapedit.about=size" action="mapedit:size:up" step-left="mapedit:size:down" step-right="mapedit:size:up">
+<div class="step-arrow" action="mapedit:size:down">‹</div>
+<div class="step-value">{{ land_size }}</div>
+<div class="step-arrow" action="mapedit:size:up">›</div>
+</div>
+</div>
+</div>
+<div class="well">
+<div class="setting" focus-lights="" data-class-off="colour">
+<div class="setting-text">Objects</div>
+<div id="map-objects" class="face stepper" focus-shows="mapedit.about=objects" action="mapedit:objects:up" step-left="mapedit:objects:down" step-right="mapedit:objects:up">
+<div class="step-arrow" action="mapedit:objects:down">‹</div>
+<div class="step-value">{{ objects }}</div>
+<div class="step-arrow" action="mapedit:objects:up">›</div>
 </div>
 </div>
 <div class="setting" focus-lights="" data-class-off="colour">
@@ -85,14 +112,6 @@ opens with the focus on the shape.
 <div class="step-arrow" action="mapedit:bridges:up">›</div>
 </div>
 </div>
-<div class="setting" focus-lights="" data-class-off="colour">
-<div class="setting-text">Objects</div>
-<div id="map-objects" class="face stepper" focus-shows="mapedit.about=objects" action="mapedit:objects:up" step-left="mapedit:objects:down" step-right="mapedit:objects:up">
-<div class="step-arrow" action="mapedit:objects:down">‹</div>
-<div class="step-value">{{ objects }}</div>
-<div class="step-arrow" action="mapedit:objects:up">›</div>
-</div>
-</div>
 <div class="setting" focus-lights="">
 <div class="setting-text">Border</div>
 <div id="map-border" class="face stepper" focus-shows="mapedit.about=border" action="mapedit:border:up" step-left="mapedit:border:down" step-right="mapedit:border:up">
@@ -101,12 +120,18 @@ opens with the focus on the shape.
 <div class="step-arrow" action="mapedit:border:up">›</div>
 </div>
 </div>
-<div id="new-objects" class="face team-row" action="mapedit:reseed" focus-shows="mapedit.about=new-objects">
-<div class="team-text"><div class="team-name">New objects</div></div>
-<div class="team-arrow">›</div>
 </div>
+<div class="seed-side">
+<div class="setting" focus-lights="" data-class-off="colour">
+<div class="setting-text">Seed</div>
+<input id="map-seed" class="name-field" type="text" maxlength="21" data-attr-value="seed" action="mapedit:seed" send-action="mapedit:seed" send-keeps="" focus-shows="mapedit.about=seed"/>
 </div>
-<div class="save-line"><div id="use-map" class="face play-face save-face" data-class-refused="unplayable_size" action="mapedit:use" focus-shows="mapedit.about=use"><div>USE THIS MAP</div></div></div>
+<div class="generate-buttons">
+<div class="drop"><div id="new-objects" class="face cancel-face" action="mapedit:new-objects" focus-shows="mapedit.about=new-objects"><div>NEW OBJECTS</div></div></div>
+<div class="drop"><div id="generate" class="face cancel-face" action="mapedit:generate" focus-shows="mapedit.about=generate"><div>GENERATE</div></div></div>
+</div>
+<div class="save-line"><div id="use-map" class="face play-face save-face" data-class-refused="unplayable_size" action="mapedit:use" focus-shows="mapedit.about=use"><div>CONFIRM</div></div></div>
+</div>
 </div>
 </div>
 <div class="menu-window-veil files-veil" data-model="mapedit" data-if="files_window != ''">
@@ -153,8 +178,13 @@ opens with the focus on the shape.
 </div>
 </div>
 <div class="page-foot" data-model="mapedit">
-<div class="help" data-if="about == 'shape' &amp;&amp; !colour">The land's outline, as an island or under a cavern's roof.</div>
-<div class="help" data-if="(about == 'shape' || about == 'bridges' || about == 'objects') &amp;&amp; colour">A picture map has its own land: this is off.</div>
+<div class="help" data-if="about == 'type' &amp;&amp; !colour">The kind of land: islands, caverns, forts or towers. Random lets the seed pick one.</div>
+<div class="help" data-if="about == 'size' &amp;&amp; !colour">How big the map is. Auto follows the teams: more of them, more land.</div>
+<div class="help" data-if="about == 'seed' &amp;&amp; !colour &amp;&amp; !seed_refused">The same seed and settings always make the same map. Type a friend's to play on theirs.</div>
+<div id="map-seed-help" class="help" data-if="about == 'seed' &amp;&amp; !colour &amp;&amp; seed_refused">A seed is a number up to 4294967295. The map keeps the one it had.</div>
+<div class="help" data-if="(about == 'type' || about == 'size' || about == 'seed' || about == 'bridges' || about == 'objects') &amp;&amp; colour">A picture map has its own land: this is off. GENERATE makes a new land in its place.</div>
+<div class="help" data-if="about == 'generate' &amp;&amp; !colour">Another map of the same settings, from a new seed.</div>
+<div class="help" data-if="about == 'generate' &amp;&amp; colour">A new land in the picture's place.</div>
 <div class="help" data-if="about == 'theme'">The land's look: its soil, its sky and the objects on it.</div>
 <div class="help" data-if="about == 'bridges' &amp;&amp; !colour">How many bridges the map has between its islands.</div>
 <div class="help" data-if="about == 'objects' &amp;&amp; !colour">How many of the theme's objects stand on the land.</div>
@@ -180,8 +210,8 @@ opens with the focus on the shape.
 <div class="help" data-if="about == 'window-cancel' &amp;&amp; files_window != 'delete'">Close this window.</div>
 <div class="help" data-if="about == 'window-cancel' &amp;&amp; files_window == 'delete'">Back to the list, keeping the map.</div>
 <div class="help" data-if="about == ''">Make another map for the match.</div>
-<div class="hint" data-if="files_window == '' &amp;&amp; about != 'new-objects' &amp;&amp; about != 'use' &amp;&amp; about != 'load' &amp;&amp; about != 'import' &amp;&amp; about != 'save' &amp;&amp; !(colour &amp;&amp; (about == 'shape' || about == 'bridges' || about == 'objects'))"><div class="glyph">‹ ›</div><div>Change</div></div>
-<div class="hint" data-if="about == 'shape' &amp;&amp; !colour"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>New map</div></div>
+<div class="hint" data-if="files_window == '' &amp;&amp; about != 'seed' &amp;&amp; about != 'generate' &amp;&amp; about != 'new-objects' &amp;&amp; about != 'use' &amp;&amp; about != 'load' &amp;&amp; about != 'import' &amp;&amp; about != 'save' &amp;&amp; !(colour &amp;&amp; (about == 'type' || about == 'size' || about == 'bridges' || about == 'objects'))"><div class="glyph">‹ ›</div><div>Change</div></div>
+<div class="hint" data-if="about == 'generate'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>New map</div></div>
 <div class="hint" data-if="about == 'new-objects'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>New objects</div></div>
 <div class="hint" data-if="about == 'use' &amp;&amp; !unplayable_size"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Use map</div></div>
 <div class="hint" data-if="about == 'load' || about == 'import' || (about == 'save' &amp;&amp; !unplayable_size)"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Open</div></div>

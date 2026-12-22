@@ -46,6 +46,7 @@
 #include <wh/crash/crash_watch.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/maps/import_pictures.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/maps/saved_maps.hh>
 #include <wh/game/match/match.hh>
@@ -897,8 +898,33 @@ void RunningApp::play_lesson(std::size_t row) {
         {.replay_row = std::nullopt, .next_round = false});
 }
 
+LobbyMap RunningApp::follow_lobby_landscape() {
+    game::MatchCrowd crowd;
+    for (const wormnet::LobbyTeamRow& team : host_game_.teams()) {
+        ++crowd.teams;
+        crowd.worms += team.worms;
+    }
+
+    if (host_game_.round() == nullptr && !host_game_.between_rounds()) {
+        if (const auto made = lobby_landscape_.follow(
+                {.crowd = crowd, .own = host_game_.own_map(), .on_library_map = !host_game_.map_name().empty()},
+                game_folder_)) {
+            host_game_.choose_own_map(made->file, made->rolling_seed, ui_);
+        }
+    }
+
+    return LobbyMap{.name = host_game_.map_name(),
+                    .seed = host_game_.map_seed(),
+                    .own = lobby_landscape_.source(host_game_.own_map()),
+                    .crowd = crowd};
+}
+
 void RunningApp::follow_map_pages() {
     auto* menu = std::get_if<MenuScreen>(&screen_);
+    if (menu != nullptr) {
+        menu->fit_maps(ui_);
+    }
+
     // The page's map and the one kept built beside it, compared where they
     // are: a picture map's file is large, so it is copied only as it changes.
     const game::MatchMapSource first_map = game::seeded_map(0);
@@ -934,7 +960,8 @@ void RunningApp::follow_map_pages() {
     std::optional<MapShown> wanted;
     if (source != nullptr) {
         wanted = MapShown{.model = model, .source = *source, .kept = *kept};
-        spdlog::debug("the {} model builds: {}", model, std::get<std::string>(map_kind_values(*source).at("map_kind")));
+        spdlog::debug("the {} model builds: {}", model,
+                      std::get<std::string>(map_kind_values(*source, 0).at("map_kind")));
     }
 
     if (wanted) {
@@ -2080,8 +2107,7 @@ void RunningApp::advance(std::uint64_t now_ms) {
 
     if (auto* holding = std::get_if<MenuScreen>(&screen_); holding != nullptr && lobby_kept) {
         holding->follow_lobby_teams(lobby_game().teams(), ui_);
-        holding->follow_lobby_map(
-            LobbyMap{.name = host_game_.map_name(), .seed = host_game_.map_seed(), .own = host_game_.own_map()});
+        holding->follow_lobby_map(follow_lobby_landscape());
     }
 
     if (auto* asking = std::get_if<MenuScreen>(&screen_)) {
@@ -2862,8 +2888,8 @@ void RunningApp::carry_out(ScreenRequest request) {
             // Over the lobby, the map is the game hosted's, with the rolling
             // seed it leaves.
             const assets::RandomMap made = assets::random_map(sdl::random_bits(), christmas_today());
-            host_game_.choose_own_map(game::MapFile{.thm = assets::write_generated_thm(made.header)}, made.rolling_seed,
-                                      ui_);
+            lobby_landscape_.choose(game::new_landscape(made.header, {}), made.rolling_seed);
+            menu->follow_lobby_map(follow_lobby_landscape());
         } else if (menu != nullptr) {
             menu->new_map(sdl::random_bits(), ui_);
             follow_map_pages();
@@ -2871,8 +2897,9 @@ void RunningApp::carry_out(ScreenRequest request) {
 
         return;
     case ScreenRequest::USE_LOBBY_MAP:
-        if (const auto* menu = std::get_if<MenuScreen>(&screen_); menu != nullptr && menu->used_map()) {
-            host_game_.choose_own_map(*menu->used_map(), std::nullopt, ui_);
+        if (auto* menu = std::get_if<MenuScreen>(&screen_); menu != nullptr && menu->used_map()) {
+            lobby_landscape_.choose(*menu->used_map(), std::nullopt);
+            menu->follow_lobby_map(follow_lobby_landscape());
         }
 
         return;
@@ -2910,8 +2937,7 @@ void RunningApp::carry_out(ScreenRequest request) {
         return;
     case ScreenRequest::ROLL_MAP:
         if (auto* menu = std::get_if<MenuScreen>(&screen_)) {
-            const std::uint32_t seed = sdl::random_bits();
-            menu->roll_map(seed, sdl::random_bits(), ui_);
+            menu->roll_map(sdl::random_bits(), ui_);
             follow_map_pages();
         }
 

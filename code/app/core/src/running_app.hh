@@ -14,6 +14,7 @@
 #include <online/join_games.hh>
 #include <online/joined_game.hh>
 #include <online/lobby_game.hh>
+#include <online/lobby_landscape.hh>
 #include <online/online_match.hh>
 #include <overlays/match_mark.hh>
 #include <overlays/shown_page.hh>
@@ -224,6 +225,10 @@ private:
     // its own. Each map changed is built, and shown once it is: the picture
     // before it stays until then.
     void follow_map_pages();
+    // The lobby's map as the menu follows it, once the host's own map, a
+    // landscape sized for the lobby's teams, is the game's
+    // (LobbyLandscape::follow). It stays as it is from START on.
+    [[nodiscard]] LobbyMap follow_lobby_landscape();
     // The Replays page's card tells about the row the focus lit, and Match
     // setup shows the window of the control it lit, however it got there.
     void follow_lit_row();
@@ -648,6 +653,8 @@ private:
     std::optional<game::TeamStore> team_store_;
     // The match's map, built while the frames go on, or the Map editor's.
     MatchMaps match_maps_;
+    // The host's own map, as the lobby sends it.
+    LobbyLandscape lobby_landscape_;
 
     // The page showing a map, by its model, the map it shows, and the map
     // kept built beside it.

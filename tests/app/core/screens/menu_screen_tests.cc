@@ -33,6 +33,7 @@
 #include <wh/assets/pictures/rgb.hh>
 #include <wh/assets/pictures/rgb_picture.hh>
 #include <wh/controls/profile/default_bindings.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/map_edit.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match_teams.hh>
@@ -3000,6 +3001,54 @@ TEST_CASE("Add a team lists the saved teams, and Enter adds the lit one and goes
     CHECK(screen.choices().teams.teams().empty());
 }
 
+TEST_CASE("a new map's size follows the match's teams as they are added and taken out, and its worms", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    MenuScreen screen = must(menu_screen(ui, must(base_folder())));
+    // With no map there is none to fit.
+    screen.fit_maps(ui);
+    screen.new_map(1U, ui);
+    CHECK(screen.apply_action("game:play", ui) == ScreenRequest::NONE);
+    const auto landscape = [&screen] { return std::get<wh::game::Landscape>(screen.choices().map.value()); };
+    const wh::assets::MapHeader made = landscape().header;
+    CHECK(landscape().fitted == wh::game::LandscapeSize::CLASSIC);
+
+    constexpr std::size_t TEAMS = 6;
+    for (std::size_t team = 0; team < TEAMS; ++team) {
+        CHECK(screen.apply_action("match:add-team", ui) == ScreenRequest::LIST_SAVED_TEAMS);
+        list_teams(screen, saved_teams(TEAMS), ui);
+        std::ignore = screen.apply_action(std::format("saved:{}", team), ui);
+        screen.fit_maps(ui);
+        const wh::game::MatchCrowd crowd{.teams = team + 1, .worms = (team + 1) * wh::match_setup::LOBBY_WORM_COUNT};
+        CHECK(landscape().fitted == wh::game::fitting_size(wh::game::landscape_shape(landscape()), crowd));
+    }
+
+    CHECK(landscape().fitted != wh::game::LandscapeSize::CLASSIC);
+    CHECK(landscape().header == made);
+
+    // The Map editor opens at the size the teams have; taken out, they
+    // leave the map Classic again.
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(screen.apply_action("match:map-editor", ui) == ScreenRequest::NONE);
+    CHECK(screen.map_edit().value().crowd().teams == TEAMS);
+    CHECK(screen.map_edit().value().fitted() == landscape().fitted);
+    CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
+    ui.update({.width = WIDE, .height = TALL});
+    while (screen.choices().teams.teams().size() > 2) {
+        CHECK(screen.apply_action("team:0:open", ui) == ScreenRequest::NONE);
+        CHECK(screen.apply_action("team:remove", ui) == ScreenRequest::NONE);
+        screen.fit_maps(ui);
+    }
+
+    CHECK(landscape().fitted == wh::game::LandscapeSize::CLASSIC);
+    CHECK(landscape().header == made);
+}
+
 TEST_CASE("Add a team lists only the player's own teams, and a row is its team's place in the file", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
@@ -3385,10 +3434,12 @@ TEST_CASE("New random map asks the app for a map on Match setup only, and the se
 
     constexpr std::uint32_t SEED = 0xC0FFEE;
     screen.new_map(SEED, ui);
-    CHECK(screen.choices().map == wh::game::seeded_map(SEED));
+    const wh::game::MatchMapSource made =
+        wh::game::new_landscape(wh::game::map_header(wh::game::seeded_map(SEED)).value(), {});
+    CHECK(screen.choices().map == made);
     // The next menu starts on the same map.
     const MenuScreen next = must(MenuScreen::create(ui, {.folder = must(base_folder()), .choices = screen.choices()}));
-    CHECK(next.choices().map == wh::game::seeded_map(SEED));
+    CHECK(next.choices().map == made);
 }
 
 TEST_CASE("Map library lists the game's own maps, and a row chosen is the match's map with the seed its card showed",
@@ -3519,8 +3570,7 @@ TEST_CASE("Map library lists the game's own maps, and a row chosen is the match'
     CHECK(logs.warnings().empty());
 }
 
-TEST_CASE("Map editor opens on the match's map, whose steppers change it, and USE THIS MAP makes it the match's",
-          "[app]") {
+TEST_CASE("Map editor opens on the match's map, whose steppers change it, and CONFIRM makes it the match's", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
@@ -3557,74 +3607,99 @@ TEST_CASE("Map editor opens on the match's map, whose steppers change it, and US
     CHECK(key(Key::RETURN) == std::vector<std::string>{"match:map-editor"});
     CHECK(screen.page() == MenuPage::MAP_EDITOR);
     REQUIRE(screen.map_edit().has_value());
-    const wh::game::MapEdit opened(wh::game::seeded_map(SEED));
-    CHECK(screen.map_edit().value() == opened);
-    CHECK(MenuScreen::focused(ui) == "map-shape");
+    // A new map is a landscape of the seed's, its size Auto's for the teams.
+    const wh::game::MapEdit opened = screen.map_edit().value();
+    CHECK(opened.source() == screen.choices().map);
+    CHECK(opened.map().seed == wh::game::MapEdit(wh::game::seeded_map(SEED)).map().seed);
+    CHECK(opened.size() == wh::game::LandscapeSize::AUTO);
+    CHECK(MenuScreen::focused(ui) == "map-theme");
 
-    // The shape's steps and Enter ask the app for a new map's seeds, of the
-    // shape stepped to or the same one.
-    CHECK(key(Key::RIGHT) == std::vector<std::string>{"mapedit:shape:up"});
-    CHECK(asked == ScreenRequest::ROLL_MAP);
-    screen.roll_map(1, 2, ui);
-    CHECK(screen.map_edit().value().shape() == (opened.shape() + 1) % wh::game::MAP_SHAPES);
-    CHECK(screen.map_edit().value().map().seed == 1);
-    CHECK(screen.map_edit().value().map().object_seed == 2);
-    CHECK(key(Key::RETURN) == std::vector<std::string>{"mapedit:roll"});
-    CHECK(asked == ScreenRequest::ROLL_MAP);
-    screen.roll_map(3, 4, ui);
-    CHECK(screen.map_edit().value().shape() == (opened.shape() + 1) % wh::game::MAP_SHAPES);
-    CHECK(screen.map_edit().value().map().seed == 3);
-
-    // Down goes along the steppers, New objects and USE THIS MAP, and no
-    // further; up from the shape is the Game tab.
+    // Up from the theme is the Game tab; down goes along the settings, the
+    // seed, GENERATE and CONFIRM, and no further.
     CHECK(key(Key::UP).empty());
     CHECK(MenuScreen::focused(ui) == "tab-game");
     CHECK(key(Key::DOWN).empty());
-    CHECK(MenuScreen::focused(ui) == "map-shape");
-    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "map-theme");
     const std::uint32_t theme = screen.map_edit().value().map().terrain().index;
     CHECK(key(Key::RIGHT) == std::vector<std::string>{"mapedit:theme:up"});
     CHECK(asked == ScreenRequest::NONE);
-    CHECK(screen.map_edit().value().map().terrain().index == theme + 1);
+    CHECK(screen.map_edit().value().map().terrain().index == (theme + 1) % 29);
+
+    // The type's and the size's steps keep the seed.
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "map-type");
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"mapedit:type:up"});
+    CHECK(asked == ScreenRequest::NONE);
+    CHECK(screen.map_edit().value().type() != opened.type());
+    CHECK(key(Key::DOWN).empty());
+    CHECK(MenuScreen::focused(ui) == "map-size");
+    CHECK(key(Key::RIGHT) == std::vector<std::string>{"mapedit:size:up"});
+    CHECK(screen.map_edit().value().size() == wh::game::LandscapeSize::SMALL);
+    CHECK(screen.map_edit().value().map().seed == opened.map().seed);
     for (const std::string_view id :
-         {"map-bridges", "map-objects", "map-border", "new-objects", "use-map", "use-map"}) {
+         {"map-objects", "map-bridges", "map-border", "map-seed", "generate", "use-map", "use-map"}) {
         CHECK(key(Key::DOWN).empty());
         CHECK(MenuScreen::focused(ui) == id);
     }
 
+    // GENERATE asks the app for a new seed and keeps the settings.
     CHECK(key(Key::UP).empty());
-    const std::uint32_t object_seed = screen.map_edit().value().map().object_seed;
-    CHECK(key(Key::RETURN) == std::vector<std::string>{"mapedit:reseed"});
-    CHECK(screen.map_edit().value().map().object_seed != object_seed);
+    CHECK(MenuScreen::focused(ui) == "generate");
+    CHECK(key(Key::RETURN) == std::vector<std::string>{"mapedit:generate"});
+    CHECK(asked == ScreenRequest::ROLL_MAP);
+    const wh::game::MapEdit before_roll = screen.map_edit().value();
+    screen.roll_map(3, ui);
+    CHECK(screen.map_edit().value().map().seed == 3);
+    CHECK(screen.map_edit().value().map().object_seed == wh::assets::roll_seed(3));
+    CHECK(screen.map_edit().value().type() == before_roll.type());
+    CHECK(screen.map_edit().value().size() == before_roll.size());
+
+    // New objects, left of GENERATE, moves the objects alone.
+    CHECK(key(Key::LEFT).empty());
+    CHECK(MenuScreen::focused(ui) == "new-objects");
+    CHECK(key(Key::RETURN) == std::vector<std::string>{"mapedit:new-objects"});
+    CHECK(screen.map_edit().value().map().seed == 3);
+    CHECK(screen.map_edit().value().map().object_seed != wh::assets::roll_seed(3));
+
+    // A seed typed is the map's; text that is none is refused and said so.
+    CHECK(MenuScreen::focus(ui, "map-seed"));
+    CHECK(screen.apply_action("mapedit:seed:42", ui) == ScreenRequest::NONE);
+    CHECK(screen.map_edit().value().map().seed == 42);
+    CHECK(screen.map_edit().value().map().object_seed == wh::assets::roll_seed(42));
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(ui.box("menu", "map-seed-help").has_value());
+    CHECK(screen.apply_action("mapedit:seed:rocks", ui) == ScreenRequest::NONE);
+    CHECK(screen.map_edit().value().map().seed == 42);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(ui.box("menu", "map-seed-help").has_value());
 
     // Back leaves the match's map as it was, on Map editor.
     CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
     ui.update({.width = WIDE, .height = TALL});
     CHECK(screen.page() == MenuPage::MATCH_SETUP);
     CHECK_FALSE(screen.map_edit().has_value());
-    CHECK(screen.choices().map == wh::game::seeded_map(SEED));
+    CHECK(screen.choices().map == opened.source());
     CHECK(MenuScreen::focused(ui) == "map-editor");
 
-    // USE THIS MAP makes the map the match's, and goes back.
+    // CONFIRM makes the map the match's, and goes back.
     CHECK(key(Key::RETURN) == std::vector<std::string>{"match:map-editor"});
-    CHECK(key(Key::RIGHT) == std::vector<std::string>{"mapedit:shape:up"});
-    screen.roll_map(5, 6, ui);
-    const wh::assets::MapHeader made = screen.map_edit().value().map();
+    CHECK(screen.apply_action("mapedit:type:up", ui) == ScreenRequest::NONE);
+    screen.roll_map(5, ui);
+    const wh::game::MatchMapSource made = screen.map_edit().value().source();
     CHECK(screen.apply_action("mapedit:use", ui) == ScreenRequest::NONE);
     ui.update({.width = WIDE, .height = TALL});
     CHECK(screen.page() == MenuPage::MATCH_SETUP);
-    CHECK(screen.choices().map == wh::game::MatchMapSource(made));
+    CHECK(screen.choices().map == made);
     CHECK(MenuScreen::focused(ui) == "map-editor");
     // Opened again, the editor starts on it.
     CHECK(screen.apply_action("match:map-editor", ui) == ScreenRequest::NONE);
-    CHECK(screen.map_edit().value().map() == made);
+    CHECK(screen.map_edit().value().source() == made);
     // Rolled with no editor, nothing changes.
     CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
-    screen.roll_map(7, 8, ui);
-    CHECK(screen.choices().map == wh::game::MatchMapSource(made));
+    screen.roll_map(7, ui);
+    CHECK(screen.choices().map == made);
 
-    // Match setup says the map is the editor's until New random map rolls
-    // a random one.
+    // Match setup says what the map is; New random map rolls another.
     const auto map_is = [&logs] {
         constexpr std::string_view SAID = "Match setup's map is: ";
         const auto said = std::ranges::find_last_if(
@@ -3633,8 +3708,8 @@ TEST_CASE("Map editor opens on the match's map, whose steppers change it, and US
     };
     CHECK(map_is() == "Generated map");
     screen.new_map(SEED, ui);
-    CHECK(screen.choices().map == wh::game::seeded_map(SEED));
-    CHECK(map_is() == "Random map");
+    CHECK(screen.choices().map == opened.source());
+    CHECK(map_is() == "Generated map");
 
     for (const wh::testing::Logged& warning : logs.warnings()) {
         UNSCOPED_INFO(warning.text);
@@ -5372,7 +5447,7 @@ TEST_CASE("a tab left keeps its page and its lit control, which choosing it agai
     update();
     choose("match:map-editor");
     REQUIRE(screen.page() == MenuPage::MAP_EDITOR);
-    screen.roll_map(1, 2, ui);
+    screen.roll_map(1, ui);
     REQUIRE(screen.map_edit().has_value());
     const wh::game::MapEdit rolled = screen.map_edit().value();
     choose("tab:settings");
@@ -5600,8 +5675,8 @@ TEST_CASE("the Map editor's saved maps window keeps the keys, lights its rows, a
 }
 
 TEST_CASE(
-    "the Map editor on a colour map refuses its shapes and sliders, cuts over 113 colours on USE and Save, and "
-    "refuses USE THIS MAP at a size no match plays",
+    "the Map editor on a colour map refuses its type, size and sliders, cuts over 113 colours on CONFIRM and Save, and "
+    "refuses CONFIRM at a size no match plays",
     "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
@@ -5637,13 +5712,13 @@ TEST_CASE(
         load_edit(std::move(edit));
     };
 
-    // The shapes, the roll and the sliders are off: each sounds so and
+    // The type, the size and the sliders are off: each sounds so and
     // leaves the map as it was.
     load_picture(2);
     const wh::game::MapEdit loaded = screen.map_edit().value();
     std::ignore = screen.take_sounds();
     for (const std::string_view action :
-         {"mapedit:shape:up", "mapedit:roll", "mapedit:bridges:up", "mapedit:objects:down"}) {
+         {"mapedit:type:up", "mapedit:size:up", "mapedit:bridges:up", "mapedit:objects:down"}) {
         CAPTURE(action);
         CHECK(screen.apply_action(action, ui) == ScreenRequest::NONE);
         CHECK(screen.take_sounds() == std::vector<Sound>{Sound::REFUSED});
@@ -5651,7 +5726,7 @@ TEST_CASE(
 
     CHECK(screen.map_edit().value() == loaded);
 
-    // The theme still changes; USE THIS MAP makes the picture the match's.
+    // The theme still changes; CONFIRM makes the picture the match's.
     CHECK(screen.apply_action("mapedit:theme:up", ui) == ScreenRequest::NONE);
     CHECK(screen.take_sounds().empty());
     const wh::game::MatchMapSource used = screen.map_edit().value().source();
@@ -5661,7 +5736,7 @@ TEST_CASE(
     CHECK(screen.page() == MenuPage::MATCH_SETUP);
     CHECK(screen.choices().map == used);
 
-    // Over 113 colours, USE THIS MAP cuts them to 113 first, as WA.exe's OK
+    // Over 113 colours, CONFIRM cuts them to 113 first, as WA.exe's OK
     // does, and the match plays the cut map.
     const auto many_colours = [&] {
         wh::game::MapEdit edit(wh::game::seeded_map(5U));
@@ -8281,7 +8356,7 @@ TEST_CASE("the host's Sudden death row opens a window of its rows, whose arrows 
 }
 
 TEST_CASE(
-    "the Map window's Map editor opens on the host's own map, and its USE THIS MAP asks the app to make it "
+    "the Map window's Map editor opens on the host's own map, and its CONFIRM asks the app to make it "
     "the game's",
     "[app]") {
     if (!gpu_available()) {
@@ -8315,7 +8390,7 @@ TEST_CASE(
     CHECK(MenuScreen::focused(ui) == "match-map");
     CHECK_FALSE(screen.used_map().has_value());
 
-    // On the host's own map, it opens on it; USE THIS MAP asks the app for
+    // On the host's own map, it opens on it; CONFIRM asks the app for
     // it, leaves the match's map as it was, and the Map row is lit.
     wh::assets::MapHeader own = wh::game::MapEdit(wh::game::seeded_map(0)).map();
     own.seed = 0x1234;
@@ -8330,12 +8405,12 @@ TEST_CASE(
     CHECK(screen.apply_action("mapedit:use", ui) == ScreenRequest::USE_LOBBY_MAP);
     ui.update({.width = WIDE, .height = TALL});
     CHECK(screen.page() == MenuPage::LOBBY);
-    CHECK(screen.used_map() == wh::game::MapFile{.thm = wh::assets::write_generated_thm(changed)});
+    CHECK(screen.used_map() == wh::game::MatchMapSource(changed));
     CHECK(screen.choices().map == match_map);
     CHECK(MenuScreen::focused(ui) == "match-map");
 
-    // On the host's own picture map, it opens in colour mode, and USE THIS
-    // MAP asks the app for the picture as it is. A picture's sliders aren't
+    // On the host's own picture map, it opens in colour mode, and CONFIRM
+    // asks the app for the picture as it is. A picture's sliders aren't
     // loaded, so this one has the editor's.
     wh::assets::MapHeader drawn = wh::game::MapEdit(wh::game::seeded_map(0)).map();
     drawn.seed = 0x4321;
@@ -8348,7 +8423,7 @@ TEST_CASE(
     CHECK(screen.map_edit().value().colour());
     CHECK(screen.apply_action("mapedit:use", ui) == ScreenRequest::USE_LOBBY_MAP);
     ui.update({.width = WIDE, .height = TALL});
-    CHECK(screen.used_map() == wh::game::MapFile{.thm = picture_thm.value()});
+    CHECK(screen.used_map() == wh::game::MatchMapSource(wh::game::MapFile{.thm = picture_thm.value()}));
     CHECK(screen.choices().map == match_map);
     for (const wh::testing::Logged& warning : logs.warnings()) {
         UNSCOPED_INFO(warning.text);
@@ -8396,6 +8471,30 @@ void refused_between_rounds(std::string_view action) {
 }
 
 }  // namespace
+
+TEST_CASE("between an offline match's rounds the map keeps its size, whatever the teams need", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    const MenuScreen first = must(menu_screen(ui, must(base_folder())));
+    const wh::game::Landscape played{.header = wh::game::MapEdit(wh::game::seeded_map(1)).map(),
+                                     .type = wh::game::LandscapeType::FORTS,
+                                     .size = wh::game::LandscapeSize::AUTO,
+                                     .fitted = wh::game::LandscapeSize::GIANT};
+    wh::app::MatchChoices choices;
+    choices.map = played;
+    MenuScreen screen = must(MenuScreen::create(ui, {.folder = must(base_folder()),
+                                                     .tab = MenuTab::GAME,
+                                                     .on_match_setup = true,
+                                                     .choices = choices,
+                                                     .rounds = first_round_won()}));
+    screen.fit_maps(ui);
+    CHECK(screen.choices().map == wh::game::MatchMapSource(played));
+}
 
 // Two tests, each quick: every action builds a menu of its own.
 TEST_CASE("between an offline match's rounds Match setup's scheme, map and teams are refused, and change nothing",

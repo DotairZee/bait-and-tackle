@@ -19,11 +19,11 @@
 
 using wh::app::change_map;
 using wh::app::map_editor_values;
+using wh::app::map_seed_typed;
 using wh::app::map_step;
 using wh::app::MapChange;
 using wh::app::MapStep;
 using wh::app::refused_map_change;
-using wh::app::shape_rolled;
 using wh::assets::MapHeader;
 using wh::game::MapEdit;
 using wh::match_setup::StepWay;
@@ -65,8 +65,12 @@ MapEdit colour_edit(std::uint16_t colours) {
 
 }  // namespace
 
-TEST_CASE("the Map editor shows the map's shape, theme, bridges, objects and border", "[app]") {
-    CHECK(map_editor_values(cavern_edit()) == PageValues{{"shape", text("Cavern 3")},
+TEST_CASE("the Map editor shows the map's type, size, seed, theme, bridges, objects and border", "[app]") {
+    CHECK(map_editor_values(cavern_edit()) == PageValues{{"type", text("Funnel")},
+                                                         {"land_size", text("Classic")},
+                                                         {"extent", text("1920 x 696")},
+                                                         {"seed", text("1:2")},
+                                                         {"seed_refused", PageValue{false}},
                                                          {"theme", text("Forest")},
                                                          {"bridges", text("100 %")},
                                                          {"objects", text("44 %")},
@@ -75,43 +79,45 @@ TEST_CASE("the Map editor shows the map's shape, theme, bridges, objects and bor
                                                          {"too_many_colours", PageValue{false}},
                                                          {"unplayable_size", PageValue{false}}});
 
-    MapEdit island(wh::game::seeded_map(0));
-    island.roll(0, 1, 2);
-    const PageValues values = map_editor_values(island);
-    CHECK(values.at("shape") == text("Island 1"));
     // A seeded map's border is the match's: the editor starts it with none.
-    CHECK(values.at("border") == text("Off"));
+    CHECK(map_editor_values(MapEdit(wh::game::seeded_map(0))).at("border") == text("Off"));
+}
+
+TEST_CASE("Auto's size says which it is and for how many teams, as the teams come and go", "[app]") {
+    MapEdit edit = cavern_edit();
+    // Classic, Small, Auto.
+    edit.step_size(StepWay::DOWN);
+    edit.step_size(StepWay::DOWN);
+    CHECK(map_editor_values(edit).at("land_size") == text("Auto: Classic"));
+    CHECK(edit.fit({.teams = 6, .worms = 48}));
+    CHECK(map_editor_values(edit).at("land_size") == text("Auto: Huge, 6 teams"));
+    CHECK(map_editor_values(edit).at("extent") == text("3840 x 1392"));
+    CHECK(edit.fit({.teams = 1, .worms = 1}));
+    CHECK(map_editor_values(edit).at("land_size") == text("Auto: Classic, 1 team"));
 }
 
 TEST_CASE("the Map editor's actions name the change they ask for", "[app]") {
     CHECK(map_step("mapedit:use") == MapStep{});
-    CHECK(map_step("mapedit:roll") == MapStep{.change = MapChange::ROLL, .way = StepWay::UP});
-    CHECK(map_step("mapedit:reseed") == MapStep{.change = MapChange::RESEED, .way = StepWay::UP});
-    CHECK(map_step("mapedit:shape:down") == MapStep{.change = MapChange::SHAPE, .way = StepWay::DOWN});
+    CHECK(map_step("mapedit:generate") == MapStep{.change = MapChange::GENERATE, .way = StepWay::UP});
+    CHECK(map_step("mapedit:new-objects") == MapStep{.change = MapChange::NEW_OBJECTS, .way = StepWay::UP});
+    CHECK(map_step("mapedit:type:down") == MapStep{.change = MapChange::TYPE, .way = StepWay::DOWN});
+    CHECK(map_step("mapedit:size:up") == MapStep{.change = MapChange::SIZE, .way = StepWay::UP});
     CHECK(map_step("mapedit:theme:up") == MapStep{.change = MapChange::THEME, .way = StepWay::UP});
     CHECK(map_step("mapedit:bridges:down") == MapStep{.change = MapChange::BRIDGES, .way = StepWay::DOWN});
     CHECK(map_step("mapedit:objects:up") == MapStep{.change = MapChange::OBJECTS, .way = StepWay::UP});
     CHECK(map_step("mapedit:border:down") == MapStep{.change = MapChange::BORDER, .way = StepWay::DOWN});
 
     const std::string_view other =
-        GENERATE(as<std::string_view>{}, "", "map:new", "mapedit:", "mapedit:shape:", "mapedit:shape:left",
+        GENERATE(as<std::string_view>{}, "", "map:new", "mapedit:", "mapedit:type:", "mapedit:type:left",
                  "mapedit:water:up", "mapedit:usee", "editor:save");
     CAPTURE(other);
     CHECK(map_step(other) == std::nullopt);
 }
 
-TEST_CASE("the Map editor's shape steps go round its eight shapes; a new map keeps the shape", "[app]") {
-    const MapEdit edit = cavern_edit();
-    CHECK(shape_rolled(edit, MapStep{.change = MapChange::ROLL, .way = StepWay::UP}) == 6);
-    CHECK(shape_rolled(edit, MapStep{.change = MapChange::SHAPE, .way = StepWay::UP}) == 7);
-    CHECK(shape_rolled(edit, MapStep{.change = MapChange::SHAPE, .way = StepWay::DOWN}) == 5);
-
-    MapEdit last = edit;
-    last.roll(7, 1, 2);
-    CHECK(shape_rolled(last, MapStep{.change = MapChange::SHAPE, .way = StepWay::UP}) == 0);
-    MapEdit first = edit;
-    first.roll(0, 1, 2);
-    CHECK(shape_rolled(first, MapStep{.change = MapChange::SHAPE, .way = StepWay::DOWN}) == 7);
+TEST_CASE("the seed typed is the action's rest, whatever it holds", "[app]") {
+    CHECK(map_seed_typed("mapedit:seed:42:7") == "42:7");
+    CHECK(map_seed_typed("mapedit:seed:") == "");
+    CHECK(map_seed_typed("mapedit:use") == std::nullopt);
 }
 
 TEST_CASE("the Map editor's steppers change the map, but a new map waits for the app's seeds", "[app]") {
@@ -141,23 +147,34 @@ TEST_CASE("the Map editor's steppers change the map, but a new map waits for the
     CHECK(change_map(border, MapStep{.change = MapChange::BORDER, .way = StepWay::DOWN}));
     CHECK(map_editor_values(border).at("border") == text("Off"));
 
+    MapEdit type = before;
+    CHECK(change_map(type, MapStep{.change = MapChange::TYPE, .way = StepWay::UP}));
+    CHECK(map_editor_values(type).at("type") == text("Open cavern"));
+
+    MapEdit size = before;
+    CHECK(change_map(size, MapStep{.change = MapChange::SIZE, .way = StepWay::UP}));
+    CHECK(map_editor_values(size).at("land_size") == text("Large"));
+    CHECK(size.map().seed == before.map().seed);
+
     MapEdit reseeded = before;
-    CHECK(change_map(reseeded, MapStep{.change = MapChange::RESEED, .way = StepWay::UP}));
+    CHECK(change_map(reseeded, MapStep{.change = MapChange::NEW_OBJECTS, .way = StepWay::UP}));
     CHECK(reseeded.map().object_seed != before.map().object_seed);
     CHECK(reseeded.map().seed == before.map().seed);
 
-    const MapChange waits = GENERATE(MapChange::SHAPE, MapChange::ROLL, MapChange::USE);
+    const MapChange waits = GENERATE(MapChange::GENERATE, MapChange::USE);
     CAPTURE(waits);
     MapEdit same = before;
     CHECK_FALSE(change_map(same, MapStep{.change = waits, .way = StepWay::UP}));
     CHECK(same == before);
 }
 
-TEST_CASE("a colour map is a picture, its shape and sliders are off, and at a size no match plays it isn't used",
+TEST_CASE("a colour map is a picture, its type, size and sliders are off, and at a size no match plays it isn't used",
           "[app]") {
     const MapEdit colour = colour_edit(2);
     const PageValues values = map_editor_values(colour);
-    CHECK(values.at("shape") == text("Picture"));
+    CHECK(values.at("type") == text("Picture"));
+    CHECK(values.at("land_size") == text("Its own"));
+    CHECK(values.at("extent") == text("640 x 32"));
     CHECK(values.at("colour") == PageValue{true});
     CHECK(values.at("too_many_colours") == PageValue{false});
     CHECK(values.at("unplayable_size") == PageValue{false});
@@ -165,11 +182,12 @@ TEST_CASE("a colour map is a picture, its shape and sliders are off, and at a si
     const auto refused = [](const MapEdit& edit, MapChange change) {
         return refused_map_change(edit, MapStep{.change = change, .way = StepWay::UP});
     };
-    for (const MapChange off : {MapChange::SHAPE, MapChange::ROLL, MapChange::BRIDGES, MapChange::OBJECTS}) {
+    for (const MapChange off : {MapChange::TYPE, MapChange::SIZE, MapChange::BRIDGES, MapChange::OBJECTS}) {
         CHECK(refused(colour, off));
         CHECK_FALSE(refused(cavern_edit(), off));
     }
-    for (const MapChange on : {MapChange::RESEED, MapChange::THEME, MapChange::BORDER, MapChange::USE}) {
+    for (const MapChange on :
+         {MapChange::NEW_OBJECTS, MapChange::GENERATE, MapChange::THEME, MapChange::BORDER, MapChange::USE}) {
         CHECK_FALSE(refused(colour, on));
     }
 

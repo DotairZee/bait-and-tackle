@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <pages/match_map_page.hh>
 
+#include <pages/map_editor_page.hh>
 #include <pages/match_setup_page.hh>
 
 #include <wh/assets/maps/map.hh>
@@ -39,11 +40,16 @@ rmlui::PageValues match_map_values(const std::expected<game::MatchMap, std::stri
     };
 }
 
-rmlui::PageValues map_kind_values(const game::MatchMapSource& map) {
+rmlui::PageValues map_kind_values(const game::MatchMapSource& map, std::size_t teams) {
     std::string kind = "Random map";
     std::string name;
+    std::string size;
     if (std::holds_alternative<assets::MapHeader>(map)) {
         kind = "Generated map";
+    } else if (const auto* landscape = std::get_if<game::Landscape>(&map)) {
+        kind = "Generated map";
+        name = landscape_type_text(landscape->type);
+        size = landscape_size_text(landscape->size, landscape->fitted, teams);
     } else if (const auto* library = std::get_if<game::LibraryMap>(&map)) {
         kind = "Library map";
         name = library->name;
@@ -51,11 +57,11 @@ rmlui::PageValues map_kind_values(const game::MatchMapSource& map) {
         kind = "Map file";
     }
 
-    return {{"map_kind", std::move(kind)}, {"map_name", std::move(name)}};
+    return {{"map_kind", std::move(kind)}, {"map_name", std::move(name)}, {"map_size", std::move(size)}};
 }
 
-void show_map_kind(rmlui::UI& ui, const game::MatchMapSource& map) {
-    const rmlui::PageValues values = map_kind_values(map);
+void show_map_kind(rmlui::UI& ui, const game::MatchMapSource& map, std::size_t teams) {
+    const rmlui::PageValues values = map_kind_values(map, teams);
     spdlog::debug("Match setup's map is: {}", std::get<std::string>(values.at("map_kind")));
     for (const auto& [name, value] : values) {
         if (const auto set = ui.set_value(MATCH_SETUP_MODEL, name, value); !set) {

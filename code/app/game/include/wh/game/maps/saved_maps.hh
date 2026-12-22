@@ -80,14 +80,16 @@ struct LoadedMap {
 [[nodiscard]] std::expected<std::string, FileNameError> saved_map_name(std::string_view typed);
 // The file `map` saves as under `name` (saved_map_name's): "name.LEV" for a
 // generated map, "name.PNG" for a colour map, as the editor's Save picks the
-// extension by its mode.
+// extension by its mode; and "name.PNG" for a landscape WA.exe's generator
+// doesn't make, which loads again as a colour map.
 [[nodiscard]] std::string saved_map_file(std::string_view name, const MapEdit& map);
 // Whether that file is saved already, in any case: Save always saves at the
 // top of SavedLevels.
 [[nodiscard]] bool has_saved_map(const std::filesystem::path& game_folder, std::string_view name, const MapEdit& map);
 // `map` saved as `name` (saved_map_name's) at the top of SavedLevels, as the
 // editor's Save writes it: a .lev is the 40-byte header, its last word 0; a
-// .png is MapEdit::saved_png's. A file of that name is replaced whole, or left
+// .png is MapEdit::saved_png's, or the landscape's picture, drawn with its
+// theme in `game_folder`. A file of that name is replaced whole, or left
 // as it was. A colour map of more than assets::MOST_MAP_COLOURS colours isn't
 // saved, as the editor cuts it first (MapEdit::cut_colours), nor one of a size
 // no match plays. Why not, as the player can act on it.

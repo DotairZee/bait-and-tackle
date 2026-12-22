@@ -2,6 +2,7 @@
 add_library(wh-app-game STATIC
     include/wh/game/files/file_name.hh
     include/wh/game/maps/import_pictures.hh
+    include/wh/game/maps/landscape.hh
     include/wh/game/maps/map_edit.hh
     include/wh/game/maps/match_map.hh
     include/wh/game/maps/saved_maps.hh
@@ -54,6 +55,7 @@ add_library(wh-app-game STATIC
     src/files/write_failure.cc
     src/files/write_failure.hh
     src/maps/import_pictures.cc
+    src/maps/landscape.cc
     src/maps/map_edit.cc
     src/maps/map_picture.cc
     src/maps/map_picture.hh

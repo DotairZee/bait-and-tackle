@@ -5,6 +5,7 @@
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
 
+#include <cstddef>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -24,12 +25,14 @@ inline constexpr std::string_view NEW_MAP_ACTION = "map:new";
 [[nodiscard]] rmlui::PageValues match_map_values(const std::expected<game::MatchMap, std::string>* built);
 
 // What kind of map `map` is, as Match setup's Map window says (`map_kind`):
-// "Random map", "Generated map", "Library map" or "Map file"; and a library
-// map's name (`map_name`), empty for the others.
-[[nodiscard]] rmlui::PageValues map_kind_values(const game::MatchMapSource& map);
+// "Random map", "Generated map", "Library map" or "Map file"; a library map's
+// name or a landscape's type (`map_name`), and a landscape's size
+// (`map_size`: "Auto: Large, 4 teams", for `teams` teams), empty for the
+// others.
+[[nodiscard]] rmlui::PageValues map_kind_values(const game::MatchMapSource& map, std::size_t teams);
 
 // On Match setup, what kind of map the match's map is (map_kind_values).
-void show_map_kind(rmlui::UI& ui, const game::MatchMapSource& map);
+void show_map_kind(rmlui::UI& ui, const game::MatchMapSource& map, std::size_t teams);
 
 // The page whose model is `model`, Match setup's or the Map editor's, shows
 // the map as `built`, its picture once it's built.

@@ -3,6 +3,7 @@
 
 #include <wh/assets/landgen/land_builder.hh>
 #include <wh/assets/maps/map.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/replays/replay_map.hh>
 
 #include <cstddef>
@@ -43,16 +44,17 @@ struct MapFile {
 
 // The match's map: a random map the game rolls from a seed, as it builds a
 // recording's seeded map; a generated map the Map editor made, as the game
-// builds a map file's; a map of the map library; or a map file.
-using MatchMapSource = std::variant<assets::SeededMap, assets::MapHeader, LibraryMap, MapFile>;
+// builds a map file's; a land of the Map editor's generator; a map of the map
+// library; or a map file.
+using MatchMapSource = std::variant<assets::SeededMap, assets::MapHeader, Landscape, LibraryMap, MapFile>;
 
 // The random map `seed` rolls, for a match of this version of the game.
 [[nodiscard]] MatchMapSource seeded_map(std::uint32_t seed);
 
 // The map as a generated map's header, the one WA saves and builds it from: a
 // seeded map's own seeds, shape, objects, bridges and theme, rolled as the
-// game rolls them, with no border of its own; a generated map's own; a map
-// file's header, when it reads. None for a map of the map library, and for a
+// game rolls them, with no border of its own; a generated map's own; a
+// landscape's (landscape_header); a map file's header, when it reads. None for a map of the map library, and for a
 // map file that doesn't read.
 [[nodiscard]] std::optional<assets::MapHeader> map_header(const MatchMapSource& source);
 

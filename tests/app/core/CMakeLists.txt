@@ -22,6 +22,7 @@ add_executable(wh-app-core-tests
     online/join_games_tests.cc
     online/joined_game_tests.cc
     online/lobby_bots_tests.cc
+    online/lobby_landscape_tests.cc
     online/lobby_start_tests.cc
     online/online_match_tests.cc
     online/refusal_text_tests.cc

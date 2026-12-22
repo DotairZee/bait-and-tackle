@@ -443,7 +443,7 @@ a lock line under the map says when they open again (`lock_line`).
 <div id="lobby-map-help" class="help" data-if="about == 'map' &amp;&amp; map_action != ''">The map the game plays on. Make a new one or choose another: every player gets it, and everyone's ready goes back.</div>
 <div id="lobby-new-map-help" class="help" data-if="about == 'new-map'">A new map made at random, sent to every player.</div>
 <div id="lobby-map-library-help" class="help" data-if="about == 'map-library'">Choose one of the game's own maps.</div>
-<div id="lobby-map-editor-help" class="help" data-if="about == 'map-editor'">Make a map of your own: its shape, theme, bridges and objects.</div>
+<div id="lobby-map-editor-help" class="help" data-if="about == 'map-editor'">Make a map of your own: its type, size, theme, bridges and objects.</div>
 <div id="lobby-say-help" class="help" data-if="hosting &amp;&amp; about == 'say'">Enter says it to everyone. Start with /me to say what you do, or with /msg and a nick to say it to one player.</div>
 <div id="lobby-joined-say-help" class="help" data-if="!hosting &amp;&amp; about == 'say'">Enter says it to everyone. Start with /me to say what you do, or with /msg and a nick to say it to one player. /afk makes you ready whenever the host is, until you type here again.</div>
 <div id="lobby-help" class="help" data-if="about == '' &amp;&amp; !findable &amp;&amp; !asks_password">{{ help }}</div>

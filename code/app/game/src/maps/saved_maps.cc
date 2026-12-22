@@ -9,6 +9,7 @@
 #include <wh/assets/pictures/paletted_picture.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/files/file_name.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/map_edit.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/ids/ascii.hh>
@@ -25,6 +26,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace wh::game {
@@ -129,6 +131,12 @@ std::expected<LoadedMap, std::string> editor_picture_map(
     return loaded;
 }
 
+// The map's landscape, when WA.exe's generator doesn't make it.
+const Landscape* drawn_landscape(const MapEdit& map) {
+    const auto* landscape = std::get_if<Landscape>(&map.source());
+    return landscape != nullptr && !original_landscape(*landscape) ? landscape : nullptr;
+}
+
 }  // namespace
 
 bool SavedMapEntry::operator==(const SavedMapEntry&) const = default;
@@ -194,7 +202,8 @@ std::expected<std::string, FileNameError> saved_map_name(std::string_view typed)
 }
 
 std::string saved_map_file(std::string_view name, const MapEdit& map) {
-    return std::format("{}{}", name, map.colour() ? COLOUR_EXTENSION : ISLAND_EXTENSION);
+    const bool picture = map.colour() || drawn_landscape(map) != nullptr;
+    return std::format("{}{}", name, picture ? COLOUR_EXTENSION : ISLAND_EXTENSION);
 }
 
 bool has_saved_map(const std::filesystem::path& game_folder, std::string_view name, const MapEdit& map) {
@@ -219,6 +228,14 @@ std::expected<void, std::string> save_map(const std::filesystem::path& game_fold
     }
     if (auto png = map.saved_png()) {
         bytes = std::move(*png);
+    } else if (const Landscape* landscape = drawn_landscape(map)) {
+        const auto thm = landscape_thm(*landscape, game_folder);
+        if (!thm) {
+            return std::unexpected(std::format("{} isn't saved: {}", shown_path(relative), thm.error()));
+        }
+
+        const std::span<const std::uint8_t> picture = assets::thm_png(*thm).value();
+        bytes.assign(picture.begin(), picture.end());
     } else {
         assets::MapHeader saved = map.map();
         saved.reserved = 0;

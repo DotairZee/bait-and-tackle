@@ -41,7 +41,7 @@ enum class ScreenRequest : std::uint8_t {
     // A new random map for the match (MenuScreen::new_map), or over the
     // lobby for the game hosted (HostGame::choose_own_map).
     NEW_MAP,
-    // A new map of the Map editor's shape, from new seeds
+    // A map of the Map editor's settings from a new seed
     // (MenuScreen::roll_map).
     ROLL_MAP,
     // The seed of the map the Map library asked to choose

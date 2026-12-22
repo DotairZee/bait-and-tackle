@@ -20,6 +20,7 @@
 #include <wh/controls/panel/weapon_panel.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/frame_clock.hh>
 #include <wh/game/match/match.hh>
@@ -440,6 +441,47 @@ TEST_CASE("a match on a map file starts on that file, as data\\current.thm", "[g
     wh::match_setup::LiveChoices expected = screen_choices(chosen);
     expected.map_thm = thm.get();
     CHECK(match->checksum() == set_up_checksum(expected, game));
+}
+
+TEST_CASE("a match on a drawn landscape starts on its picture map, every worm on the land, and plays", "[game]") {
+    constexpr std::uint32_t FOREST = 11;
+    SyntheticGame game;
+    wh::testing::install_match_files(game);
+    game.archive(wh::assets::land_level_archive_path(wh::assets::ThmType::PNG, FOREST).value(),
+                 wh::assets::test::terrain_records());
+    const wh::game::Landscape forts{
+        .header = {.seed = 1234,
+                   .object_seed = 5678,
+                   .no_indestructible_border = 1,
+                   .objects_percent = 30,
+                   .bridges_percent = 30,
+                   .terrain_word = wh::assets::pack_terrain({.index = FOREST, .version = 0})},
+        .type = wh::game::LandscapeType::FORTS,
+        .size = wh::game::LandscapeSize::LARGE,
+        .fitted = wh::game::LandscapeSize::LARGE};
+    LocalChoices chosen = choices(6);
+    chosen.map = forts;
+    const wh::testing::CapturedLogs logs;
+    auto match = Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                              wh::controls::default_bindings());
+    REQUIRE(match.has_value());
+    CHECK(logged(logs, "starts on the map seeded with 1234"));
+    wh::match_setup::LiveChoices expected = screen_choices(chosen);
+    expected.map_thm = wh::game::landscape_thm(forts, game.folder().root()).value();
+    CHECK(match->checksum() == set_up_checksum(expected, game));
+
+    Devices devices;
+    constexpr std::uint64_t PLAYED_MS = 1000;
+    for (std::uint64_t now = 0; now <= PLAYED_MS; now += FrameClock::FRAME_MS) {
+        match->advance(now, devices);
+    }
+
+    CHECK(match->steps() > 0);
+
+    // Without the land's theme there is no match, and it says so.
+    const wh::testing::TempFolder empty("wh-app-game-match");
+    CHECK_FALSE(Match::start(chosen, empty.root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                             wh::controls::default_bindings()));
 }
 
 TEST_CASE("a Bait & Tackle match sets up with its own weapons, and loads and shows as WA's does",

@@ -33,6 +33,8 @@
 #include <wh/controls/events/pointer_motion.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/maps/landscape.hh>
+#include <wh/game/maps/map_edit.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/maps/saved_maps.hh>
 #include <wh/game/match/frame_clock.hh>
@@ -3136,8 +3138,8 @@ struct OnMapEditor {
         return shown_after_frames(app, logs, times, "the mapedit model shows the map");
     }
 
-    // The shape's step, which rolls a new map.
-    void step_shape() {
+    // The lit setting's step: the theme's, on which the page opens.
+    void step_setting() {
         REQUIRE(app.draw().has_value());
         press(SDL_SCANCODE_RIGHT, SDLK_RIGHT);
         app.handle_events();
@@ -3158,24 +3160,23 @@ struct OnMapEditor {
 
 }  // namespace
 
-TEST_CASE("Match setup's Map editor builds the match's map again, its shape's step rolls another, and so once more",
-          "[app]") {
+TEST_CASE("Match setup's Map editor shows the match's map, a setting's step makes another, and so once more", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
 
-    // The editor shows the match's picture at once, while the map as a
-    // generated map is built again, and its shape's step rolls a new one.
+    // The editor shows the match's map as it was built, and a setting's
+    // step makes another.
     OnMapEditor editor;
     App& app = editor.app;
     const wh::testing::CapturedLogs& logs = editor.logs;
     REQUIRE(editor.menu().map_edit().has_value());
     const wh::assets::MapHeader opened = editor.menu().map_edit().value().map();
     CHECK(logged(logs, "the mapedit model shows the map") == 1);
+    editor.step_setting();
+    CHECK(editor.menu().map_edit().value().map().terrain() != opened.terrain());
+    CHECK(editor.menu().map_edit().value().map().seed == opened.seed);
     CHECK(editor.edited_after_frames(2));
-    editor.step_shape();
-    CHECK(editor.menu().map_edit().value().map().seed != opened.seed);
-    CHECK(editor.edited_after_frames(3));
     CHECK(logged(logs, "the mapedit model has no map to show") == 0);
 
     // Back finds the match's map still built, and shows it at once.
@@ -3183,28 +3184,32 @@ TEST_CASE("Match setup's Map editor builds the match's map again, its shape's st
     CHECK(logged(logs, "the match model shows the map") == 2);
     CHECK(logged(logs, "the match model has no map to show") == 1);
 
-    // Opened again, the editor rolls a new map once more.
+    // Opened again, the editor shows it at once too, and a step builds another.
     REQUIRE(app.draw().has_value());
     press(SDL_SCANCODE_RETURN, SDLK_RETURN);
     app.handle_events();
     REQUIRE(editor.menu().page() == MenuPage::MAP_EDITOR);
-    CHECK(logged(logs, "the mapedit model shows the map") == 4);
-    CHECK(editor.edited_after_frames(5));
+    CHECK(logged(logs, "the mapedit model shows the map") == 3);
+    editor.step_setting();
+    CHECK(editor.edited_after_frames(4));
 }
 
 namespace {
 
-// The Map editor's rows under its map.
+// CONFIRM's place under the theme, on the Map editor.
+constexpr int CONFIRM_FROM_THEME = 8;
+
+// The Map editor's rows beside its map.
 enum class FilesRow : std::uint8_t {
     LOAD,
     IMPORT,
     SAVE
 };
 
-// On the Map editor, from the shape down to New objects, left to Load a
-// saved map and down to `row`. Enter opens its window.
+// On the Map editor, from the theme down to CONFIRM, left to Load a saved
+// map and down to `row`. Enter opens its window.
 void open_files_row(OnMapEditor& editor, FilesRow row) {
-    for (int down = 0; down < 5; ++down) {
+    for (int down = 0; down < CONFIRM_FROM_THEME; ++down) {
         key_on(editor.app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     }
 
@@ -3265,7 +3270,7 @@ TEST_CASE("the Map editor saves its map in SavedLevels, asks before saving over 
     // Another map rolled, Load a saved map lists Rocks.LEV, lit: Enter loads
     // it, and the window closes.
     key_on(app, SDL_SCANCODE_RIGHT, SDLK_RIGHT);
-    editor.step_shape();
+    editor.step_setting();
     REQUIRE(editor.menu().map_edit().value().map() != saved);
     key_on(app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     open_files_row(editor, FilesRow::LOAD);
@@ -3380,7 +3385,6 @@ TEST_CASE("the Map editor loads a picture map from SavedLevels, shows it, and sa
     OnMapEditor editor;
     App& app = editor.app;
     const wh::testing::CapturedLogs& logs = editor.logs;
-    REQUIRE(editor.edited_after_frames(2));
 
     // A picture as the editor writes one: sky, then earth from row 300 in
     // stripes of two colours.
@@ -3417,7 +3421,7 @@ TEST_CASE("the Map editor loads a picture map from SavedLevels, shows it, and sa
     // The map built is the picture, as a map file, not an island of its
     // header.
     CHECK(logged(logs, "the mapedit model builds: Map file") == 1);
-    CHECK(editor.edited_after_frames(3));
+    CHECK(editor.edited_after_frames(2));
 
     // Save this map, two rows down, keeps the loaded name, whose extension
     // goes: it asks before saving over Drawn.PNG, and writes the same
@@ -3485,14 +3489,14 @@ TEST_CASE("without the game's folder the Map editor saves nothing, and a toast s
     const wh::testing::CapturedLogs logs;
     to_match_setup(app);
     // Q goes to the Map window, and two rows down from New random map is
-    // the Map editor; from its shape, down to New objects, left to Load a
-    // saved map and two down to Save this map.
+    // the Map editor; from its theme, down to CONFIRM, left to Load a saved
+    // map and two down to Save this map.
     key_on(app, SDL_SCANCODE_Q, SDLK_Q);
     key_on(app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     key_on(app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     key_on(app, SDL_SCANCODE_RETURN, SDLK_RETURN);
     REQUIRE(menu_of(app).page() == MenuPage::MAP_EDITOR);
-    for (int row = 0; row < 5; ++row) {
+    for (int row = 0; row < CONFIRM_FROM_THEME; ++row) {
         key_on(app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     }
 
@@ -3517,13 +3521,13 @@ TEST_CASE("without the game's folder the Map editor lists no saved maps, and a t
     App app = hidden_app(Settings{});
     const wh::testing::CapturedLogs logs;
     to_match_setup(app);
-    // To the Map editor, then down to New objects, left to Load a saved map.
+    // To the Map editor, then down to CONFIRM, left to Load a saved map.
     key_on(app, SDL_SCANCODE_Q, SDLK_Q);
     key_on(app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     key_on(app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     key_on(app, SDL_SCANCODE_RETURN, SDLK_RETURN);
     REQUIRE(menu_of(app).page() == MenuPage::MAP_EDITOR);
-    for (int row = 0; row < 5; ++row) {
+    for (int row = 0; row < CONFIRM_FROM_THEME; ++row) {
         key_on(app, SDL_SCANCODE_DOWN, SDLK_DOWN);
     }
 
@@ -3535,28 +3539,27 @@ TEST_CASE("without the game's folder the Map editor lists no saved maps, and a t
     CHECK(logged(logs, "no saved maps listed: choose Worms Armageddon's folder in Settings") == 1);
 }
 
-TEST_CASE("Match setup's Map editor's USE THIS MAP makes its map the match's", "[app]") {
+TEST_CASE("Match setup's Map editor's CONFIRM makes its map the match's", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
 
-    // Opened again, the editor's shape's step still rolls a new map.
+    // Opened again, a setting's step still makes another map.
     OnMapEditor editor;
     App& app = editor.app;
     const wh::testing::CapturedLogs& logs = editor.logs;
-    CHECK(editor.edited_after_frames(2));
     editor.back();
     REQUIRE(app.draw().has_value());
     press(SDL_SCANCODE_RETURN, SDLK_RETURN);
     app.handle_events();
     REQUIRE(editor.menu().page() == MenuPage::MAP_EDITOR);
-    CHECK(logged(logs, "the mapedit model shows the map") == 3);
-    editor.step_shape();
-    CHECK(editor.edited_after_frames(4));
+    CHECK(logged(logs, "the mapedit model shows the map") == 2);
+    editor.step_setting();
+    CHECK(editor.edited_after_frames(3));
 
-    // USE THIS MAP makes it the match's, shown at once as it's built.
+    // CONFIRM makes it the match's, shown at once as it's built.
     REQUIRE(app.draw().has_value());
-    for (int row = 0; row < 6; ++row) {
+    for (int row = 0; row < CONFIRM_FROM_THEME; ++row) {
         press(SDL_SCANCODE_DOWN, SDLK_DOWN);
     }
 
@@ -3564,7 +3567,7 @@ TEST_CASE("Match setup's Map editor's USE THIS MAP makes its map the match's", "
     app.handle_events();
     REQUIRE(editor.menu().page() == MenuPage::MATCH_SETUP);
     REQUIRE(editor.menu().choices().map.has_value());
-    CHECK(std::holds_alternative<wh::assets::MapHeader>(editor.menu().choices().map.value()));
+    CHECK(std::holds_alternative<wh::game::Landscape>(editor.menu().choices().map.value()));
     CHECK(logged(logs, "the match model shows the map") == 3);
 
     // Back on the page after another, the map built shows at once.
@@ -7331,7 +7334,7 @@ constexpr float MAP_EDITOR_Y = 395.0F;
 
 }  // namespace
 
-TEST_CASE("the lobby's New random map and the Map editor's USE THIS MAP go to the game hosted, not to Match setup",
+TEST_CASE("the lobby's New random map and the Map editor's CONFIRM go to the game hosted, not to Match setup",
           "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
@@ -7366,7 +7369,7 @@ TEST_CASE("the lobby's New random map and the Map editor's USE THIS MAP go to th
     CHECK(menu().choices().map == match_map);
     CHECK(hosting.page() == MenuPage::LOBBY);
 
-    // The Map editor opens on it; a step of its objects and USE THIS MAP
+    // The Map editor opens on it; a step of its objects and CONFIRM
     // send Ewa the map changed.
     click(LOBBY_MAP_ROW_X, LOBBY_MAP_ROW_Y);
     click(MAP_WINDOW_ROW_X, MAP_EDITOR_Y);
@@ -7382,6 +7385,8 @@ TEST_CASE("the lobby's New random map and the Map editor's USE THIS MAP go to th
     hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN},
                   {SDL_SCANCODE_DOWN, SDLK_DOWN},
                   {SDL_SCANCODE_DOWN, SDLK_DOWN},
+                  {SDL_SCANCODE_DOWN, SDLK_DOWN},
+                  {SDL_SCANCODE_DOWN, SDLK_DOWN},
                   {SDL_SCANCODE_RETURN, SDLK_RETURN}});
     REQUIRE(hosting.page() == MenuPage::LOBBY);
     REQUIRE(hosting.run([&] { return ewa.client().map().file == wh::assets::write_generated_thm(edited); }));
@@ -7391,6 +7396,83 @@ TEST_CASE("the lobby's New random map and the Map editor's USE THIS MAP go to th
     CHECK(std::ranges::all_of(hosting.logs.warnings(), [](const wh::testing::Logged& warning) {
         return warning.text.starts_with("the match's map isn't built");
     }));
+}
+
+TEST_CASE("a map of Auto's size in the lobby follows the teams players bring, and clears the ready flags as any does",
+          "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const GameWithRecordings game;
+    HostingApp hosting(std::nullopt, game.settings());
+    hosting.light_the_game();
+    hosting.keys({{SDL_SCANCODE_UP, SDLK_UP}, {SDL_SCANCODE_UP, SDLK_UP}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    REQUIRE(hosting.page() == MenuPage::HOST_GAME);
+    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    REQUIRE(hosting.page() == MenuPage::LOBBY);
+    LobbyPlayer& ewa = hosting.join_locally("Ewa");
+    REQUIRE(hosting.run([&] { return ewa.client().step() == lobby::Step::LOBBY; }));
+    const auto click = [&hosting](float x, float y) {
+        push_click(x, y);
+        hosting.frame();
+    };
+
+    // A new random map, its type stepped to Valley in the Map editor.
+    click(LOBBY_MAP_ROW_X, LOBBY_MAP_ROW_Y);
+    click(MAP_WINDOW_ROW_X, NEW_RANDOM_MAP_Y);
+    REQUIRE(hosting.run([&] { return !ewa.client().map().file.empty(); }));
+    click(LOBBY_MAP_ROW_X, LOBBY_MAP_ROW_Y);
+    click(MAP_WINDOW_ROW_X, MAP_EDITOR_Y);
+    REQUIRE(hosting.page() == MenuPage::MAP_EDITOR);
+    const auto edit = [&hosting]() -> const wh::game::MapEdit& {
+        return std::get<MenuScreen>(AppAccess::screen(hosting.app)).map_edit().value();
+    };
+    hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}});
+    for (int step = 0; step < wh::game::LANDSCAPE_TYPES && edit().type() != wh::game::LandscapeType::VALLEY; ++step) {
+        hosting.keys({{SDL_SCANCODE_RIGHT, SDLK_RIGHT}});
+    }
+
+    REQUIRE(edit().type() == wh::game::LandscapeType::VALLEY);
+    REQUIRE(edit().size() == wh::game::LandscapeSize::AUTO);
+    wh::game::Landscape valley = std::get<wh::game::Landscape>(edit().source());
+    for (int row = 1; row < CONFIRM_FROM_THEME; ++row) {
+        hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}});
+    }
+
+    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    REQUIRE(hosting.page() == MenuPage::LOBBY);
+    const auto on = [&](wh::game::LandscapeSize size) {
+        valley.fitted = size;
+        const auto file = wh::game::landscape_thm(valley, game.game.folder().root());
+        return hosting.run([&] { return ewa.client().map().file == file; });
+    };
+    REQUIRE(on(wh::game::LandscapeSize::CLASSIC));
+
+    // Four teams of four worms: the land is Large, and the player, ready on
+    // the map before, isn't any more.
+    const auto bring = [&](std::uint8_t place, std::string_view name) {
+        const std::size_t teams = ewa.client().teams().size();
+        REQUIRE(ewa.client().bring_team(place, stored_team(name)));
+        REQUIRE(hosting.run([&] { return ewa.client().teams().size() == teams + 1; }));
+    };
+    bring(0, "Robaki");
+    bring(1, "Dzdzownice");
+    REQUIRE(hosting.run([&] { return ewa.client().can_press_ready(); }));
+    REQUIRE(ewa.client().press_ready());
+    REQUIRE(hosting.run([&] { return ewa.client().own_ready(); }));
+    bring(2, "Glisty");
+    bring(3, "Pijawki");
+    REQUIRE(on(wh::game::LandscapeSize::LARGE));
+    CHECK_FALSE(ewa.client().own_ready());
+
+    // Two go, and it is the same land at Classic size again.
+    for (std::size_t left = 4; left > 2; --left) {
+        REQUIRE(ewa.take_back_team());
+        REQUIRE(hosting.run([&] { return ewa.client().teams().size() == left - 1; }));
+    }
+
+    CHECK(on(wh::game::LandscapeSize::CLASSIC));
 }
 
 namespace {

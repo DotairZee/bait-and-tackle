@@ -3,6 +3,7 @@
 #include <wh/assets/landgen/random_terrain.hh>
 #include <wh/assets/maps/map.hh>
 #include <wh/assets/pictures/colour_cut.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/map_edit.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/match_setup/quick_options.hh>
@@ -21,6 +22,9 @@ namespace {
 
 using wh::assets::MapHeader;
 using wh::assets::MapPicture;
+using wh::game::Landscape;
+using wh::game::LandscapeSize;
+using wh::game::LandscapeType;
 using wh::game::MapEdit;
 using wh::match_setup::StepWay;
 
@@ -40,6 +44,9 @@ MapHeader header(std::int32_t bridges, std::int32_t objects) {
                      .reserved = 0,
                      .spawn_quota = wh::assets::DEFAULT_SPAWN_QUOTA};
 }
+
+// A colour map's file, which the match plays and a host sends.
+const wh::game::MapFile& file_of(const MapEdit& edit) { return std::get<wh::game::MapFile>(edit.source()); }
 
 }  // namespace
 
@@ -61,30 +68,84 @@ TEST_CASE("the editor starts on a seeded map as the game rolls it", "[game]") {
     CHECK(drawn.map() == header(0, 0));
 }
 
-TEST_CASE("a shape rolls a new map of its outline, island or cavern", "[game]") {
+TEST_CASE("a map of WA.exe's generator opens at Classic size, its outline its type", "[game]") {
     MapEdit edit(header(0, 0));
-    CHECK(edit.shape() == 1);
-    edit.roll(6, 7, 8);
-    CHECK(edit.shape() == 6);
-    CHECK(edit.map().cavern == 1);
-    CHECK(edit.map().variant == 2);
-    CHECK(edit.map().seed == 7);
-    CHECK(edit.map().object_seed == 8);
-    CHECK(edit.map().spawn_quota == wh::assets::DEFAULT_SPAWN_QUOTA);
-    edit.roll(-1, 7, 8);
-    CHECK(edit.shape() == 0);
-    edit.roll(wh::game::MAP_SHAPES, 7, 8);
-    CHECK(edit.shape() == wh::game::MAP_SHAPES - 1);
+    CHECK(edit.type() == LandscapeType::TWO_ISLANDS);
+    CHECK(edit.size() == LandscapeSize::CLASSIC);
+    CHECK(std::holds_alternative<MapHeader>(edit.source()));
+
+    // The cavern flag is the type's, and WA.exe's own stay a header.
+    for (int step = 0; step < 5; ++step) {
+        edit.step_type(StepWay::UP);
+    }
+
+    CHECK(edit.type() == LandscapeType::FUNNEL);
+    MapHeader funnel = header(0, 0);
+    funnel.cavern = 1;
+    funnel.variant = 2;
+    CHECK(edit.source() == wh::game::MatchMapSource(funnel));
 
     // An outline past 3 builds as 3.
     MapHeader past = header(0, 0);
     past.variant = 6;
-    CHECK(MapEdit(past).shape() == 3);
+    CHECK(MapEdit(past).type() == LandscapeType::VALLEY);
 }
 
-TEST_CASE("reseed steps the object seed alone", "[game]") {
+TEST_CASE("a step of the type or the size keeps the seeds and the rest, and goes round", "[game]") {
+    MapEdit edit(header(44, 55));
+    for (std::int32_t step = 0; step < wh::game::LANDSCAPE_TYPES; ++step) {
+        edit.step_type(StepWay::DOWN);
+        CHECK(edit.map().seed == SEED);
+        CHECK(edit.map().object_seed == OBJECT_SEED);
+        CHECK(edit.map().bridges_percent == 44);
+        CHECK(edit.map().objects_percent == 55);
+    }
+
+    CHECK(edit.source() == wh::game::MatchMapSource(header(44, 55)));
+    edit.step_size(StepWay::UP);
+    CHECK(edit.size() == LandscapeSize::LARGE);
+    const auto* large = std::get_if<Landscape>(&edit.source());
+    REQUIRE(large != nullptr);
+    CHECK(large->type == LandscapeType::TWO_ISLANDS);
+    CHECK(large->header.seed == SEED);
+    for (std::int32_t step = 1; step < wh::game::LANDSCAPE_SIZES; ++step) {
+        edit.step_size(StepWay::UP);
+    }
+
+    CHECK(edit.source() == wh::game::MatchMapSource(header(44, 55)));
+    // A landscape opens as it is.
+    edit.step_size(StepWay::UP);
+    CHECK(MapEdit(edit.source()).source() == edit.source());
+    CHECK(MapEdit(edit.source()).size() == LandscapeSize::LARGE);
+}
+
+TEST_CASE("another seed keeps the map's settings, and Auto follows the match's teams", "[game]") {
     MapEdit edit(header(0, 0));
-    edit.reseed();
+    edit.reseed({.seed = 7, .object_seed = 8});
+    CHECK(edit.type() == LandscapeType::TWO_ISLANDS);
+    CHECK(edit.size() == LandscapeSize::CLASSIC);
+    CHECK(edit.map().seed == 7);
+    CHECK(edit.map().object_seed == 8);
+
+    // At a size of its own the map stays as it is, whoever plays.
+    CHECK_FALSE(edit.fit({.teams = 10, .worms = 80}));
+    CHECK(edit.fitted() == LandscapeSize::CLASSIC);
+    CHECK(edit.crowd() == wh::game::MatchCrowd{.teams = 10, .worms = 80});
+
+    // Classic, Small, Auto.
+    edit.step_size(StepWay::DOWN);
+    edit.step_size(StepWay::DOWN);
+    CHECK(edit.size() == LandscapeSize::AUTO);
+    CHECK(edit.fitted() == LandscapeSize::GIANT);
+    CHECK(edit.fit({.teams = 2, .worms = 8}));
+    CHECK(edit.fitted() == LandscapeSize::CLASSIC);
+    CHECK_FALSE(edit.fit({.teams = 2, .worms = 6}));
+    CHECK(edit.map().seed == 7);
+}
+
+TEST_CASE("New objects steps the object seed alone", "[game]") {
+    MapEdit edit(header(0, 0));
+    edit.step_objects_seed();
     CHECK(edit.map().object_seed == OBJECT_SEED * 1'664'525U + 1'013'904'223U);
     CHECK(edit.map().seed == SEED);
 }
@@ -270,7 +331,6 @@ TEST_CASE("an .IMG or a .DAT is a colour map of its own size with a header of ze
     REQUIRE(png.has_value());
     CHECK(png.value().pixels == picture.pixels);
     CHECK(png.value().palette.at(2) == picture.palette.at(2));
-    CHECK(edit.source() == wh::game::MatchMapSource(edit.map_file()));
 }
 
 TEST_CASE("an imported picture is a colour map that keeps the header", "[game]") {
@@ -292,7 +352,6 @@ TEST_CASE("an imported picture is a colour map that keeps the header", "[game]")
     REQUIRE(png.has_value());
     CHECK(png.value().pixels == picture.pixels);
     CHECK(png.value().palette.at(1) == picture.palette.at(1));
-    CHECK(edit.source() == wh::game::MatchMapSource(edit.map_file()));
 }
 
 TEST_CASE("an .IMG or a .DAT of a size no match plays is unplayable", "[game]") {
@@ -315,9 +374,8 @@ TEST_CASE("a picture loaded over another plays and saves as its own rows", "[gam
     // The rows the map plays, sends and saves, as read back from each.
     const auto rows = [](const MapEdit& edit) {
         const auto png = wh::assets::read_map_png(edit.saved_png().value_or(std::vector<std::uint8_t>{}));
-        const auto thm = wh::assets::read_thm(edit.map_file().thm);
-        const bool same = edit.source() == wh::game::MatchMapSource(edit.map_file());
-        return png.has_value() && thm.has_value() && same && png.value().pixels == thm.value().picture.value().pixels
+        const auto thm = wh::assets::read_thm(file_of(edit).thm);
+        return png.has_value() && thm.has_value() && png.value().pixels == thm.value().picture.value().pixels
                    ? png.value().pixels
                    : std::vector<std::uint8_t>{};
     };
@@ -345,11 +403,12 @@ TEST_CASE("a picture loaded over another plays and saves as its own rows", "[gam
     CHECK(edit.picture().value().palette_count == 65);
 }
 
-TEST_CASE("a colour map keeps its shape and sliders, reseeds its seed and keeps its theme's version", "[game]") {
+TEST_CASE("a colour map keeps its type, size and sliders, reseeds its seed and keeps its theme's version", "[game]") {
     MapEdit edit(header(11, 22));
     edit.load_png(colour_picture(5));
     const MapEdit loaded = edit;
-    edit.roll(3, 1, 2);
+    edit.step_type(StepWay::UP);
+    edit.step_size(StepWay::UP);
     edit.step_bridges(StepWay::UP);
     edit.step_objects(StepWay::DOWN);
     CHECK(edit == loaded);
@@ -359,14 +418,14 @@ TEST_CASE("a colour map keeps its shape and sliders, reseeds its seed and keeps 
     const auto follows = [&edit] {
         MapHeader written = edit.map();
         written.reserved = 0;
-        const wh::game::MapFile file = edit.map_file();
+        const wh::game::MapFile file = file_of(edit);
         const auto thm = wh::assets::read_thm(file.thm);
         const auto png = wh::assets::read_map_png(edit.saved_png().value_or(std::vector<std::uint8_t>{}));
         return thm.has_value() && png.has_value() && thm.value().header == written && png.value().header == written &&
-               edit.source() == wh::game::MatchMapSource(file);
+               edit.colour();
     };
     CHECK(follows());
-    edit.reseed();
+    edit.step_objects_seed();
     CHECK(edit.map().seed == (SEED * 1'664'525U) + 1'013'904'223U);
     CHECK(edit.map().object_seed == OBJECT_SEED);
     CHECK(follows());
@@ -385,7 +444,6 @@ TEST_CASE("a colour map plays and saves as a PNG of its header, and has too many
     edit.load_png(picture);
     CHECK_FALSE(edit.too_many_colours());
     const auto source = edit.source();
-    CHECK(source == wh::game::MatchMapSource(edit.map_file()));
     const auto* file = std::get_if<wh::game::MapFile>(&source);
     REQUIRE(file != nullptr);
     const auto thm = wh::assets::read_thm(file->thm);
@@ -411,20 +469,20 @@ TEST_CASE("a colour map plays and saves as a PNG of its header, and has too many
     edit.load_png(colour_picture(static_cast<std::uint16_t>(wh::assets::MOST_MAP_COLOURS + 1)));
     CHECK(edit.too_many_colours());
 
-    // A generated map plays as its header, its file is type 2, and it has
+    // A generated map plays as its header, and it has
     // no PNG.
     const MapEdit generated(header(1, 2));
     CHECK_FALSE(generated.too_many_colours());
     CHECK(generated.source() == wh::game::MatchMapSource(header(1, 2)));
-    CHECK(generated.map_file().thm == wh::assets::write_generated_thm(header(1, 2)));
+    CHECK(generated.map() == header(1, 2));
     CHECK_FALSE(generated.saved_png());
 
     // Its header as it changes.
     MapEdit changed(header(1, 2));
     const auto plays_header = [&changed] { return changed.source() == wh::game::MatchMapSource(changed.map()); };
-    changed.roll(5, 3, 4);
+    changed.reseed({.seed = 3, .object_seed = 4});
     CHECK(plays_header());
-    changed.reseed();
+    changed.step_objects_seed();
     CHECK(plays_header());
     changed.step_theme(StepWay::DOWN);
     CHECK(plays_header());
@@ -467,4 +525,19 @@ TEST_CASE("a colour map of too many colours is cut to 113, its header and transp
     MapEdit generated(header(1, 2));
     generated.cut_colours();
     CHECK(generated == MapEdit(header(1, 2)));
+}
+
+TEST_CASE("another seed over a colour map makes a new land in its place, its size Auto's", "[game]") {
+    MapEdit edit(header(11, 22));
+    CHECK_FALSE(edit.fit({.teams = 4, .worms = 32}));
+    edit.load_png(colour_picture(5));
+    CHECK_FALSE(edit.fit({.teams = 2, .worms = 16}));
+    CHECK_FALSE(edit.fit({.teams = 4, .worms = 32}));
+    edit.reseed({.seed = 7, .object_seed = 8});
+    CHECK_FALSE(edit.colour());
+    CHECK_FALSE(edit.saved_png().has_value());
+    CHECK(edit.size() == LandscapeSize::AUTO);
+    CHECK(edit.fitted() != LandscapeSize::CLASSIC);
+    CHECK(edit.map().seed == 7);
+    CHECK(edit.map().bridges_percent == 11);
 }

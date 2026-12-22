@@ -2684,46 +2684,137 @@ body {
     }
 }
 
-/* The Map editor: the map on the left, as wide as it can be, and the
-   Generate window's steppers on the right, then New objects and USE THIS
-   MAP. Up from the shape is the Game tab. */
+/* The Map editor, as W.M.D's landscape generator: the map on top, as large
+   as its window lets it be, and the Landscape window's settings under it, in
+   two wells of steppers, then the seed and the buttons. Up from the theme is
+   the Game tab. */
 
 .window-drop.preview-drop {
-    right: 42%;
-    margin-right: 8dp;
+    bottom: 236dp;
 }
 
 .window-drop.generate-drop {
-    left: 58%;
-    margin-left: 8dp;
+    top: auto;
+    height: 162dp;
 }
 
-/* The editor's map is as wide as its window, past the picture's size, but
-   never so tall that it fills its window: 130vh wide is about half the
-   window's height. */
-.preview-drop .map-box {
-    max-width: 130vh;
+.map-editor .window-face {
+    padding: 10dp 12dp;
+}
+
+.generate-drop .window-face {
+    flex-direction: row;
+}
+
+.generate-drop .well {
+    flex: 1 1 0;
+    justify-content: space-around;
+}
+
+.generate-drop .setting {
+    padding: 2dp 8dp;
+}
+
+.generate-drop .setting-text {
+    min-width: 0;
 }
 
 .map-editor .stepper {
     flex: 0 0 auto;
-    width: 170dp;
+    width: 244dp;
+}
+
+.preview-row {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 14dp;
+}
+
+/* A map three times as wide as it is tall, in the height the windows leave. */
+.preview-row .map-box {
+    flex: 0 1 auto;
+    width: 76%;
+    max-width: 132vh;
+    align-self: center;
+    margin: 0 auto;
+}
+
+.preview-side {
+    flex: 0 0 210dp;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8dp;
+}
+
+.seed-side {
+    flex: 0 0 300dp;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6dp;
+}
+
+.seed-side .setting {
+    padding: 0 8dp;
+}
+
+#map-seed {
+    flex: 0 0 auto;
+    width: 214dp;
+    height: 30dp;
+    padding: 4dp 8dp;
+    box-sizing: border-box;
+    font-family: "JetBrains Mono";
+    font-size: 14dp;
+}
+
+.generate-buttons {
+    display: flex;
+    flex-direction: row;
+    gap: 8dp;
+}
+
+.generate-buttons .drop {
+    flex: 1 1 0;
+}
+
+.generate-buttons .cancel-face {
+    height: 34dp;
+    font-size: 15dp;
+}
+
+.map-editor .save-line {
+    margin-top: 0;
+}
+
+.map-editor .save-face {
+    height: 42dp;
+    font-size: 24dp;
 }
 
 .map-editor .tab {
-    nav-down: #map-shape;
+    nav-down: #map-theme;
 }
 
-#map-shape { nav-up: #tab-game; }
-#use-map { nav-down: none; }
+/* The settings go down one well, then the other, then the seed and the
+   buttons, since Left and Right step them. */
+#map-theme { nav-up: #tab-game; nav-down: #map-type; }
+#map-type { nav-up: #map-theme; nav-down: #map-size; }
+#map-size { nav-up: #map-type; nav-down: #map-objects; }
+#map-objects { nav-up: #map-size; nav-down: #map-bridges; }
+#map-bridges { nav-up: #map-objects; nav-down: #map-border; }
+#map-border { nav-up: #map-bridges; nav-down: #map-seed; }
+#map-seed { nav-up: #map-border; nav-down: #generate; }
+#new-objects { nav-up: #map-seed; nav-down: #use-map; nav-left: #load-map; nav-right: #generate; }
+#generate { nav-up: #map-seed; nav-down: #use-map; nav-left: #new-objects; nav-right: none; }
+#use-map { nav-up: #generate; nav-down: none; nav-left: #load-map; nav-right: none; }
 
-/* Under the map, Load a saved map and Save this map: left of the Generate
-   window's rows, which go left to them. They and the saved maps' rows are
-   rows of their own, styled as a team's. */
-.preview-drop .files-rows {
-    margin-top: 8dp;
-}
-
+/* Beside the map, Load a saved map, Import a picture and Save this map: left
+   from the buttons goes to them. They and the saved maps' rows are rows of
+   their own, styled as a team's. */
 .file-row {
     display: flex;
     flex-direction: row;
@@ -2744,28 +2835,24 @@ body {
     nav-up: #tab-game;
     nav-down: #import-map;
     nav-left: none;
-    nav-right: #map-shape;
+    nav-right: #map-theme;
 }
 
 #import-map {
     nav-up: #load-map;
     nav-down: #save-map;
     nav-left: none;
-    nav-right: #map-shape;
+    nav-right: #map-theme;
 }
 
 #save-map {
     nav-up: #import-map;
     nav-down: none;
     nav-left: none;
-    nav-right: #map-shape;
+    nav-right: #map-theme;
 }
 
-.generate-drop .stepper, #new-objects, #use-map {
-    nav-left: #load-map;
-}
-
-/* A colour map's shape, bridges and objects are off, and Save this map
+/* A colour map's type, size, bridges, objects and seed are off, and Save this map
    at a size no match plays: dim, still lit. */
 .generate-drop .setting.off .setting-text,
 .generate-drop .setting.off .step-value,
@@ -2804,50 +2891,112 @@ body {
     nav-right: none;
 }
 
-/* On a short window the rows close up and USE THIS MAP is smaller; on a
-   narrow one the steppers are too, so both windows fit side by side. */
-@media (max-height: 640dp) {
-    .map-editor .setting {
-        padding: 2dp 10dp;
-    }
-
-    .map-editor .save-face {
-        height: 44dp;
-        font-size: 22dp;
-    }
-
-    .map-editor .save-line {
-        margin-top: 6dp;
-    }
-}
-
-/* On a window as short as 480dp the rows go closer still, and Match
-   setup's map is smaller, so both windows end above the footer. */
+/* On a window as short as 480dp Match setup's map is smaller, so both its
+   windows end above the footer. */
 @media (max-height: 500dp) {
-    .map-editor .setting {
-        padding: 0 10dp;
-    }
-
     .map-drop .map-box {
         max-width: 400dp;
     }
 }
 
-@media (max-width: 900dp) {
+/* On a narrow window the seed and the buttons go in a row of their own under
+   the wells. */
+@media (max-width: 1100dp) {
     .window-drop.preview-drop {
-        right: 50%;
+        bottom: 240dp;
     }
 
     .window-drop.generate-drop {
-        left: 50%;
+        height: 168dp;
     }
 
-    .generate-drop .setting-text {
-        min-width: 0;
+    .generate-drop .window-face {
+        flex-wrap: wrap;
+        gap: 6dp 8dp;
+    }
+
+    .generate-drop .well {
+        flex: 1 1 40%;
+    }
+
+    .generate-drop .setting {
+        padding: 0 6dp;
     }
 
     .map-editor .stepper {
-        width: 128dp;
+        width: 60%;
+        padding: 2dp 0;
+        font-size: 13dp;
+    }
+
+    .seed-side {
+        flex: 0 0 100%;
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .seed-side .setting, .generate-buttons, .seed-side .save-line {
+        flex: 1 1 0;
+    }
+
+    #map-seed {
+        width: 78%;
+    }
+
+    .generate-buttons .cancel-face {
+        font-size: 12dp;
+    }
+
+    .map-editor .save-face {
+        height: 34dp;
+        font-size: 18dp;
+    }
+
+    .preview-side {
+        flex: 0 0 180dp;
+    }
+}
+
+@media (max-width: 700dp) {
+    #map-seed {
+        width: 70%;
+    }
+
+    .generate-buttons .cancel-face {
+        font-size: 10dp;
+    }
+
+    .preview-side {
+        flex: 0 0 160dp;
+    }
+}
+
+/* On a window as short as 480dp the Preview window is its map and its three
+   rows alone. */
+@media (max-height: 540dp) {
+    .preview-drop .window-head, .preview-side .map-fact {
+        display: none;
+    }
+
+    .preview-row .map-box {
+        max-width: 76vh;
+    }
+
+    .preview-side {
+        gap: 0;
+    }
+
+    .map-editor .preview-side .files-rows {
+        padding: 2dp;
+    }
+
+    .map-editor .preview-side .file-row {
+        margin: 0;
+        padding: 1dp 6dp;
+    }
+
+    .map-editor .preview-side .map-name {
+        font-size: 13dp;
     }
 }
 

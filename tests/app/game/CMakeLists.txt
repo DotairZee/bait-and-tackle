@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 add_executable(wh-app-game-tests
     maps/import_pictures_tests.cc
+    maps/landscape_tests.cc
     maps/map_edit_tests.cc
     maps/match_map_tests.cc
     maps/saved_maps_tests.cc
