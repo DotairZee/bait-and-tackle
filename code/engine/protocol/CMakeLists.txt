@@ -54,7 +54,7 @@ add_library(wh-protocol STATIC
     src/wormnet/text.hh
 )
 target_include_directories(wh-protocol PUBLIC include PRIVATE src)
-target_link_libraries(wh-protocol PRIVATE wh-ids)
+target_link_libraries(wh-protocol PUBLIC wh-ids)
 target_compile_features(wh-protocol PUBLIC cxx_std_23)
 wh_warnings(wh-protocol)
 wh_source_groups(wh-protocol)

@@ -81,18 +81,26 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     for (const std::int32_t version : {120, 500}) {
         if (const auto list = lobby::read_player_list(message, version)) {
             require(list->own_row >= 1 && list->own_row <= 12);
-            require(list->players >= 1 && list->players <= lobby::PLAYER_ROWS && list->teams <= lobby::TEAM_SLOTS);
+            require(list->players >= 1 && list->players <= lobby::PLAYER_ROWS &&
+                    list->teams <= lobby::lobby_team_slots(list->rows));
             require(std::ranges::all_of(
                 list->rows, [version](const lobby::PlayerRow& player) { return lobby::row_valid(player, version); }));
             require(same_list(lobby::read_player_list(lobby::player_list(*list), version).value(), *list));
         }
     }
 
-    if (const auto team = lobby::read_team(message)) {
-        require(team->slot >= 0 && static_cast<std::size_t>(team->slot) < lobby::TEAM_SLOTS);
-        require(team->team[lobby::team::WORMS] >= 1 && team->team[lobby::team::WORMS] <= 8);
-        const auto back = lobby::read_team(lobby::team_message(*team)).value();
-        require(back.slot == team->slot && back.team == team->team);
+    for (const std::size_t slots : {lobby::TEAM_SLOTS, lobby::MOST_TEAM_SLOTS}) {
+        if (const auto team = lobby::read_team(message, slots)) {
+            require(team->slot >= 0 && static_cast<std::size_t>(team->slot) < slots);
+            require(team->team[lobby::team::COLOUR] < slots);
+            require(team->team[lobby::team::WORMS] >= 1 && team->team[lobby::team::WORMS] <= 8);
+            const auto back = lobby::read_team(lobby::team_message(*team), slots).value();
+            require(back.slot == team->slot && back.team == team->team);
+        }
+
+        if (const auto step = lobby::read_team_step(message, slots)) {
+            require(step->slot < slots);
+        }
     }
 
     if (const auto scheme = lobby::read_scheme(message)) {
@@ -113,10 +121,6 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     if (lobby::read_option(message)) {
         require(message.size() >= 5);
-    }
-
-    if (const auto step = lobby::read_team_step(message)) {
-        require(step->slot < lobby::TEAM_SLOTS);
     }
 
     if (const auto row = lobby::read_player_left(message)) {

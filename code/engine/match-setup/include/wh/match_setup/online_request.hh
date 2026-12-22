@@ -17,6 +17,7 @@
 
 #include <wh/assets/game_files/builtin_schemes.hh>
 #include <wh/assets/landgen/land_builder.hh>
+#include <wh/ids/teams.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/sim/match/round_results.hh>
 #include <wh/sim/setup/host_switches.hh>
@@ -38,7 +39,8 @@ namespace wh::match_setup {
 inline constexpr std::size_t ONLINE_PLAYER_SIZE = 0x78;
 inline constexpr std::size_t ONLINE_PLAYER_ROWS = 13;
 inline constexpr std::size_t ONLINE_TEAM_SIZE = 0xD7B;
-inline constexpr std::size_t ONLINE_TEAM_SLOTS = 6;
+// WA.exe's lobby has the first six, a lobby of B&T's players alone them all.
+inline constexpr std::size_t ONLINE_TEAM_SLOTS = ids::MOST_TEAMS;
 using OnlinePlayer = std::array<std::uint8_t, ONLINE_PLAYER_SIZE>;
 using OnlineTeam = std::array<std::uint8_t, ONLINE_TEAM_SIZE>;
 
@@ -64,7 +66,8 @@ struct OnlineChoices {
     // the land's loading leaves it.
     std::uint32_t seed = 0;
     std::int32_t logic_version = 0;
-    // B&T's rules the host chose; a WA match for none.
+    // B&T's rules the host chose; a WA match for none, unless the teams are
+    // more than WA.exe's match has (sim::setup::bt_for_teams).
     sim::setup::BtChoice bt;
     // The game was joined from WormNET's list, not from the local network's.
     bool from_wormnet = false;

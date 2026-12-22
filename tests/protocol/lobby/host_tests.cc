@@ -1594,6 +1594,202 @@ TEST_CASE("B&T's rules reach a lobby::Client", "[lobby][host][client]") {
     }
 }
 
+TEST_CASE("a lobby of B&T's players alone takes ten teams, in ten colours", "[lobby][host][client]") {
+    constexpr std::uint8_t RULES = 5;
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = RULES;
+    options.team_worms = 8;
+    Lobby lobby(options);
+    CHECK(lobby.host.team_slots() == lobby::MOST_TEAM_SLOTS);
+
+    lobby::Client client({.nick = "Me",
+                          .game_id = "extern",
+                          .password = std::nullopt,
+                          .flag = 1,
+                          .version = {.bt_rules = RULES},
+                          .seed = 7},
+                         lobby.schemes, 0);
+    const std::size_t slot = lobby.host.accept(LOOPBACK).value();
+    const auto settle = [&] {
+        for (int round = 0; round < 8; ++round) {
+            lobby.host.received(slot, client.take_outgoing());
+            lobby.host.pass(ALL_SENT);
+            client.received(lobby.host.take_outgoing(slot), 1);
+        }
+    };
+    // Both sides hold the same teams, in the same slots and colours, but for
+    // the worms of a team added, which WA.exe's player counts as three.
+    const auto alike = [&] {
+        settle();
+        return std::ranges::equal(lobby.host.teams(), client.teams(), [](const auto& ours, const auto& theirs) {
+            const auto name = [](const auto& team) { return std::span(team.data).subspan(lobby::team::NAME, 17); };
+            return ours.slot == theirs.slot && std::ranges::equal(name(ours), name(theirs)) &&
+                   ours.data[lobby::team::COLOUR] == theirs.data[lobby::team::COLOUR];
+        });
+    };
+    const auto colour = [&](std::size_t team) { return lobby.host.teams().at(team).data[lobby::team::COLOUR]; };
+
+    // Eight teams before the player joins: every one is the host's, so all
+    // but the first are stepped to a colour of their own.
+    for (std::int32_t team = 0; team < 8; ++team) {
+        REQUIRE(lobby.host.bring_team(0, stored_team(std::format("Host {}", team))));
+        lobby.host.step_colour(static_cast<std::size_t>(team), team, false);
+        CHECK(colour(static_cast<std::size_t>(team)) == team);
+    }
+
+    client.connected(0);
+    settle();
+    REQUIRE(client.step() == lobby::Step::LOBBY);
+    CHECK(client.team_slots() == lobby::MOST_TEAM_SLOTS);
+    CHECK(alike());
+
+    // The player's two fill it; one more is refused on both sides.
+    REQUIRE(client.bring_team(0, stored_team("Mine")));
+    CHECK(alike());
+    CHECK(colour(8) == 8);
+    REQUIRE(client.bring_team(1, stored_team("Mine too")));
+    CHECK(alike());
+    // Its player's first team's colour, and a colour of its own as it asks.
+    CHECK(colour(9) == 8);
+    REQUIRE(client.ask_colour(9, 1));
+    CHECK(alike());
+    CHECK(colour(9) == 9);
+    CHECK_FALSE(client.bring_team(2, stored_team("No room")));
+    CHECK_FALSE(lobby.host.bring_team(1, stored_team("No room")));
+    lobby.host.received(slot, framed(lobby::team_added(1, team_data("No room", 0))));
+    CHECK(alike());
+    CHECK(lobby.host.team_count() == lobby::MOST_TEAM_SLOTS);
+
+    // Round the ten colours at either end.
+    lobby.host.step_colour(9, 1, true);
+    CHECK(alike());
+    CHECK(colour(9) == 0);
+    lobby.host.step_colour(9, -1, true);
+    CHECK(alike());
+    CHECK(colour(9) == 9);
+    lobby.host.step_colour(9, 1, false);
+    CHECK(colour(9) == 9);
+
+    // Eighty worms, all of them.
+    CHECK(std::ranges::all_of(lobby.host.teams(), [](const auto& team) { return team.data[lobby::team::WORMS] == 8; }));
+    lobby.host.step_worms(9, -1);
+    lobby.host.step_worms(9, 1);
+    CHECK(lobby.host.teams().at(9).data[lobby::team::WORMS] == 8);
+    lobby.host.step_worms(9, 1);
+    CHECK(lobby.host.teams().at(9).data[lobby::team::WORMS] == 8);
+
+    // Teams leave from either side of the sixth slot, and the player with its
+    // own.
+    REQUIRE(lobby.host.take_out_team(2));
+    REQUIRE(client.take_back_team(9));
+    CHECK(alike());
+    CHECK(lobby.host.team_count() == 8);
+    REQUIRE(lobby.host.bring_team(0, stored_team("Again")));
+    CHECK(alike());
+    CHECK(lobby.host.teams().at(2).slot == 2);
+    lobby.host.connection_lost(slot);
+    lobby.host.pass(ALL_SENT);
+    CHECK(lobby.host.team_count() == 8);
+}
+
+TEST_CASE("with teams past WA's in, the host turns away a player without its B&T", "[lobby][host]") {
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = 5;
+    Lobby lobby(options);
+    const auto bring = [&](std::size_t teams) {
+        for (std::size_t team = lobby.host.team_count(); team < teams; ++team) {
+            REQUIRE(lobby.host.bring_team(0, stored_team(std::format("Host {}", team))));
+        }
+    };
+    const std::uint8_t version = GENERATE(std::uint8_t{0}, std::uint8_t{4});
+    const auto turned_away = [&] {
+        const std::size_t slot = lobby.accepted("Worm");
+        lobby.from(slot, player_info("Worm", lobby::encode_version_info({.bt_rules = version})));
+        CHECK(lobby.to(slot) == std::vector<Bytes>{lobby::bare(Opcode::GAME_FULL)});
+        CHECK(lobby.host.take_refused() ==
+              std::vector<lobby::RefusedPlayer>{refused("Worm", lobby::Refusal::TEAMS_PAST_WA)});
+        CHECK(lobby.host.player_count() == 1);
+    };
+
+    SECTION("a seventh") {
+        bring(7);
+        CHECK(lobby.host.teams_past_wa());
+        turned_away();
+        // Another with it is let in, and is sent all seven.
+        const std::size_t same = lobby.accepted("Same");
+        lobby.from(same, player_info("Same", lobby::encode_version_info({.bt_rules = 5})));
+        CHECK(lobby.host.step(same) == SlotStep::LOBBY);
+        CHECK(std::ranges::count(lobby.to(same), std::optional(Opcode::TEAM), lobby::opcode_of) == 7);
+    }
+
+    SECTION("a team left in the seventh slot") {
+        bring(7);
+        for (std::size_t team = 0; team < 6; ++team) {
+            REQUIRE(lobby.host.take_out_team(team));
+        }
+
+        turned_away();
+    }
+
+    SECTION("a colour of B&T's own, which a match of B&T's rules has") {
+        bring(2);
+        lobby.host.set_bt_rules({7});
+        lobby.host.step_colour(1, 6, false);
+        REQUIRE(lobby.host.teams().at(1).data[lobby::team::COLOUR] == 6);
+        turned_away();
+        // Back to one of WA's, and the player is let in.
+        lobby.host.step_colour(1, -1, false);
+        CHECK_FALSE(lobby.host.teams_past_wa());
+        lobby.joined("Worm", 500, lobby::encode_version_info({.bt_rules = version}));
+        CHECK(lobby.host.team_slots() == lobby::TEAM_SLOTS);
+    }
+}
+
+TEST_CASE("with a player in without the host's B&T, a lobby has WA's six teams and colours", "[lobby][host]") {
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = 5;
+    options.bt_rules = {7};
+    options.team_worms = 8;
+    Lobby lobby(options);
+    const std::size_t worm = lobby.joined("Worm");
+    const std::size_t same = lobby.joined("Same", 500, lobby::encode_version_info({.bt_rules = 5}));
+    CHECK(lobby.host.team_slots() == lobby::TEAM_SLOTS);
+
+    for (std::int32_t team = 0; team < 6; ++team) {
+        REQUIRE(lobby.host.bring_team(0, stored_team(std::format("Host {}", team))));
+    }
+
+    CHECK_FALSE(lobby.host.bring_team(0, stored_team("Seventh")));
+    lobby.clear();
+    lobby.from(same, lobby::team_added(lobby.host.row_of(same), team_data("Seventh", 0)));
+    CHECK(lobby.to(same) == std::vector<Bytes>{lobby::bare(Opcode::TEAM_REFUSED)});
+
+    // The step goes as WA's host sends it.
+    lobby.host.step_colour(0, -1, true);
+    CHECK(lobby.host.teams().front().data[lobby::team::COLOUR] == 5);
+    CHECK(lobby.to(worm) == std::vector<Bytes>{lobby::team_step(Opcode::TEAM_COLOUR, {.slot = 0, .step = -1})});
+    // With the player gone the lobby has ten.
+    lobby.host.connection_lost(worm);
+    lobby.host.pass(ALL_SENT);
+    CHECK(lobby.host.team_slots() == lobby::MOST_TEAM_SLOTS);
+    CHECK(lobby.host.bring_team(0, stored_team("Seventh")));
+}
+
+TEST_CASE("a match of WA's has WA's colours, however many the players' games have", "[lobby][host]") {
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = 5;
+    Lobby lobby(options);
+    const std::size_t same = lobby.joined("Same", 500, lobby::encode_version_info({.bt_rules = 5}));
+    REQUIRE(lobby.host.bring_team(0, stored_team("Robaki")));
+    lobby.host.step_colour(0, -1, true);
+    CHECK(lobby.host.teams().front().data[lobby::team::COLOUR] == 5);
+    static_cast<void>(lobby.to(same));
+    // The player's game goes round ten, so it is told the way to the first.
+    lobby.host.step_colour(0, 1, true);
+    CHECK(lobby.host.teams().front().data[lobby::team::COLOUR] == 0);
+    CHECK(lobby.to(same) == std::vector<Bytes>{lobby::team_step(Opcode::TEAM_COLOUR, {.slot = 0, .step = -5})});
+}
+
 TEST_CASE("a host whose game plays no B&T rules has nobody to play them with", "[lobby][host]") {
     Lobby lobby;
     const std::size_t a = lobby.joined("A");

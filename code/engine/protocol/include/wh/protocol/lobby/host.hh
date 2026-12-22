@@ -161,6 +161,7 @@ enum class HostStage : std::uint8_t {
 // Why the host turned a joining player away, by the answer it sent.
 enum class Refusal : std::uint8_t {
     GAME_FULL,         // GAME_FULL
+    TEAMS_PAST_WA,     // GAME_FULL: the teams in are more than its game has, or in colours it hasn't
     WRONG_GAME_ID,     // WRONG_GAME_ID, then GAME_FULL: the join named another game
     NICK_NOT_VALID,    // NICK_REFUSED: the join named no nick, or one with a letter the host refuses
     NICK_TAKEN,        // NICK_REFUSED: a player in the lobby, the host too, has the nick
@@ -234,8 +235,8 @@ public:
     // and its slot closed; the next pass takes the player out. Nothing for the
     // host's row.
     void kick(std::size_t row);
-    // A team's buttons: its colour (0-5), handicap (-1 to 1) and worms (1-8,
-    // 48 in the lobby at most). `wrap`: the control's notification goes round
+    // A team's buttons: its colour (0-5, or 0-9 in a B&T match), handicap (-1
+    // to 1) and worms (1-8, eight for each of the lobby's team slots at most). `wrap`: the control's notification goes round
     // past the last value (its +4 word); without it a step past the end does
     // nothing. Every ready flag is cleared and every player told (opcodes 22,
     // 23, 24).
@@ -362,6 +363,14 @@ public:
 
     [[nodiscard]] std::vector<LobbyTeam> teams() const;
 
+    // The lobby's team slots and colours, as its players' games have them: six
+    // with a WA.exe player in, or a B&T of another version of B&T's rules.
+    [[nodiscard]] std::size_t team_slots() const { return lobby_team_slots(rows_); }
+
+    // Whether a team has a slot or a colour WA.exe's lobby doesn't have: only
+    // B&T's players of the host's version of its rules are let in then.
+    [[nodiscard]] bool teams_past_wa() const;
+
     [[nodiscard]] std::size_t team_count() const { return team_total_; }
 
     [[nodiscard]] const HostedScheme& scheme() const { return options_.scheme; }
@@ -399,8 +408,7 @@ private:
     };
 
     [[nodiscard]] bool in_lobby(std::size_t slot) const;
-    // The allied groups 0 to 5, as WA.exe's callers count: the allied groups,
-    // the colours, that have a team in.
+    // The allied groups, the colours, that have a team in.
     [[nodiscard]] std::size_t alliances() const;
     void send(std::size_t slot, std::span<const std::uint8_t> message);
     // Every slot in the lobby; all but one.
@@ -444,10 +452,17 @@ private:
 
     void send_scheme(std::size_t slot);
     void send_map(std::size_t slot);
-    // Whether the player's game plays the host's version of B&T's rules.
+    // Whether the game a version blob is of, a present player's or a joining
+    // one's, plays the host's version of B&T's rules.
+    [[nodiscard]] bool same_bt_rules(std::span<const std::uint8_t> blob) const;
     [[nodiscard]] bool plays_bt_rules(std::size_t row) const;
     [[nodiscard]] std::int8_t colour_for(std::uint8_t owner) const;
     [[nodiscard]] std::uint8_t new_team_worms() const;
+    // The first free one of the lobby's team slots, none when they are taken.
+    [[nodiscard]] std::optional<std::size_t> free_team_slot() const;
+    // The last colour a team is stepped to: one of B&T's own colours only in a
+    // match that is B&T's already, by its rules or its teams.
+    [[nodiscard]] std::int32_t last_colour() const;
     [[nodiscard]] Readiness readiness() const;
     [[nodiscard]] bool team_in(std::size_t team_slot) const;
     [[nodiscard]] bool row_in(std::size_t row) const;
@@ -464,7 +479,7 @@ private:
     const SchemeSource* schemes_;
     std::array<Slot, HOST_SLOTS> slots_{};
     std::array<PlayerRow, PLAYER_ROWS> rows_{};
-    std::array<TeamData, TEAM_SLOTS> teams_{};
+    std::array<TeamData, MOST_TEAM_SLOTS> teams_{};
     std::size_t players_ = 1;
     std::size_t team_total_ = 0;
     std::deque<ChatLine> chat_;

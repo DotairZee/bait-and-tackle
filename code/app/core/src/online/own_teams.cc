@@ -29,7 +29,8 @@ std::optional<std::int32_t> step_to_own_side(std::span<const wormnet::LobbyTeamR
         return std::nullopt;
     }
 
-    // Six teams at most, two of them in one colour: one of the six is free.
+    // As many colours as the most teams, two of them in one: one is free, and
+    // with six teams or fewer it is one of WA.exe's six.
     for (std::int32_t colour = 0; colour < game::TEAM_COLOURS; ++colour) {
         if (!std::ranges::contains(teams, colour, &wormnet::LobbyTeamRow::colour)) {
             return colour - std::int32_t{team->colour};

@@ -85,6 +85,12 @@ public:
     // Its teams, in the order of its slots, and its chat lines, the oldest
     // first: none before the game opens and after the host leaves.
     [[nodiscard]] std::vector<LobbyTeamRow> teams() const;
+
+    // How many teams it takes: ten while every player's game plays B&T's rules
+    // as the host's does, and WA.exe's six with another in, and before the
+    // game opens.
+    [[nodiscard]] std::size_t team_slots() const { return lobby_ ? lobby_->team_slots() : protocol::lobby::TEAM_SLOTS; }
+
     [[nodiscard]] std::vector<LobbyChatLine> chat() const;
     // The players its lobby turned away since the last call, the first
     // first: none before the game opens and after the host leaves.

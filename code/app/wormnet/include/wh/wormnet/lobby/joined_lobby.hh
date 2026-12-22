@@ -152,6 +152,11 @@ public:
     // them, so none until the player is in.
     [[nodiscard]] std::vector<LobbyPlayer> players() const;
     [[nodiscard]] std::vector<LobbyTeamRow> teams() const;
+
+    // How many teams the lobby takes: ten in a B&T host's of B&T players
+    // alone, else WA.exe's six.
+    [[nodiscard]] std::size_t team_slots() const { return client_.team_slots(); }
+
     [[nodiscard]] std::vector<LobbyChatLine> chat() const;
     // The scheme the host plays: none until the player is in. The host's scheme
     // is the message that takes the join into the lobby (opcodes 13 and 31),

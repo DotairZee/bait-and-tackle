@@ -348,11 +348,11 @@ TEST_CASE("a team", "[lobby][messages]") {
     const Bytes message = lobby::team_message(team);
 
     REQUIRE(message.size() == 3460);
-    const auto read = lobby::read_team(message);
+    const auto read = lobby::read_team(message, lobby::TEAM_SLOTS);
     REQUIRE(read.has_value());
     CHECK(read->slot == 5);
     CHECK(read->team == team.team);
-    CHECK(lobby::read_team(std::span(message).first(3459)).error() == MessageError::TOO_SHORT);
+    CHECK(lobby::read_team(std::span(message).first(3459), lobby::TEAM_SLOTS).error() == MessageError::TOO_SHORT);
 }
 
 TEST_CASE("the team fields WA.exe checks", "[lobby][messages]") {
@@ -379,7 +379,7 @@ TEST_CASE("the team fields WA.exe checks", "[lobby][messages]") {
         error = MessageError::BAD_TEXT;
     }
 
-    CHECK(lobby::read_team(lobby::team_message(team)).error() == error);
+    CHECK(lobby::read_team(lobby::team_message(team), lobby::TEAM_SLOTS).error() == error);
 }
 
 TEST_CASE("the scheme message", "[lobby][messages]") {
@@ -470,14 +470,66 @@ TEST_CASE("the scheme options the host sets one at a time", "[lobby][messages]")
     CHECK_FALSE(lobby::option_offset(Opcode::TEAM_COLOUR));
 }
 
+TEST_CASE("a lobby has ten team slots while the host's game and every player's play the same B&T rules, and else six",
+          "[lobby][messages]") {
+    lobby::PlayerList list{.own_row = 1, .rows = {}, .players = 2, .unknown_1 = 0, .teams = 10};
+    const auto put = [&list](std::size_t row, std::uint8_t rules) {
+        lobby::PlayerRow& player = list.rows.at(row);
+        player = player_row("Worm");
+        std::ranges::copy(lobby::encode_version_info({.bt_rules = rules}), player.begin() + lobby::row::BLOB);
+    };
+    put(0, 5);
+    put(1, 5);
+    CHECK(lobby::lobby_team_slots(list.rows) == lobby::MOST_TEAM_SLOTS);
+    // The list's teams are at most the lobby's.
+    CHECK(lobby::read_player_list(lobby::player_list(list), 500).value().teams == 10);
+    list.teams = 11;
+    CHECK(lobby::read_player_list(lobby::player_list(list), 500).error() == MessageError::OUT_OF_RANGE);
+    list.teams = 7;
+
+    SECTION("another version of the rules") { put(4, 4); }
+    SECTION("a WA.exe player") { put(4, 0); }
+    SECTION("a WA.exe host") { put(0, 0); }
+    SECTION("nobody's game B&T") {
+        put(0, 0);
+        put(1, 0);
+    }
+
+    CHECK(lobby::lobby_team_slots(list.rows) == lobby::TEAM_SLOTS);
+    CHECK(lobby::read_player_list(lobby::player_list(list), 500).error() == MessageError::OUT_OF_RANGE);
+    list.teams = 6;
+    CHECK(lobby::read_player_list(lobby::player_list(list), 500).has_value());
+}
+
+TEST_CASE("a team of a slot or a colour past six is one only of a lobby of ten", "[lobby][messages]") {
+    lobby::TeamMessage team{.slot = 9, .team = {}};
+    team.team[lobby::team::WORMS] = 8;
+    team.team[lobby::team::ACTIVE] = 1;
+    SECTION("its slot") {}
+    SECTION("its colour") {
+        team.slot = 0;
+        team.team[lobby::team::COLOUR] = 9;
+    }
+
+    const Bytes message = lobby::team_message(team);
+    CHECK(lobby::read_team(message, lobby::TEAM_SLOTS).error() == MessageError::OUT_OF_RANGE);
+    CHECK(lobby::read_team(message, lobby::MOST_TEAM_SLOTS).value().team == team.team);
+    // Nor is there an eleventh.
+    team.slot = 10;
+    CHECK(lobby::read_team(lobby::team_message(team), lobby::MOST_TEAM_SLOTS).error() == MessageError::OUT_OF_RANGE);
+    const Bytes step = lobby::team_step(Opcode::TEAM_WORMS, {.slot = 9, .step = 1});
+    CHECK(lobby::read_team_step(step, lobby::TEAM_SLOTS).error() == MessageError::OUT_OF_RANGE);
+    CHECK(lobby::read_team_step(step, lobby::MOST_TEAM_SLOTS).value().slot == 9);
+}
+
 TEST_CASE("a team's step", "[lobby][messages]") {
     const Bytes message = lobby::team_step(Opcode::TEAM_WORMS, {.slot = 5, .step = -1});
 
     CHECK(message == hex("18 00 00 00 05 00 00 00 FF FF FF FF"));
-    CHECK(lobby::read_team_step(message).value().step == -1);
-    CHECK(lobby::read_team_step(lobby::team_step(Opcode::TEAM_WORMS, {.slot = 6, .step = 1})).error() ==
-          MessageError::OUT_OF_RANGE);
-    CHECK(lobby::read_team_step(std::span(message).first(11)).error() == MessageError::TOO_SHORT);
+    CHECK(lobby::read_team_step(message, lobby::TEAM_SLOTS).value().step == -1);
+    CHECK(lobby::read_team_step(lobby::team_step(Opcode::TEAM_WORMS, {.slot = 6, .step = 1}), lobby::TEAM_SLOTS)
+              .error() == MessageError::OUT_OF_RANGE);
+    CHECK(lobby::read_team_step(std::span(message).first(11), lobby::TEAM_SLOTS).error() == MessageError::TOO_SHORT);
 }
 
 TEST_CASE("a player left", "[lobby][messages]") {

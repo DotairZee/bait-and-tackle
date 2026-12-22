@@ -192,10 +192,13 @@ struct LobbyShown {
     // The teams in the game, in the lobby's order, and its chat lines, the
     // oldest first.
     std::span<const wormnet::LobbyTeamRow> teams;
+    // How many teams it takes: ten while everyone in it plays B&T, and
+    // WA.exe's six with another in.
+    std::size_t team_slots = protocol::lobby::TEAM_SLOTS;
     // Whether the player may bring one of its saved teams into the lobby:
     // the host's game is open, or the player is in the game joined. Add
-    // your team takes the first free place, so none shows once six teams
-    // fill them.
+    // your team takes the first free place, so none shows once the lobby's
+    // teams fill them.
     bool can_add = false;
     // How many of the lobby's teams the player brought, with those on their
     // way there.
@@ -274,10 +277,12 @@ void light_place_left(rmlui::UI& ui, std::size_t place, std::size_t rows);
 // ("1 of 2", "wins to take the match"), `banner_colour`, the winner's
 // colour class, empty for none, and `banner_won`; `match_note` ("Round 2
 // next") and `lock_line`, why teams, scheme and map stay as they are.
-// The Teams panel's: `team_note` ("2 of 6", between rounds the wins the
-// match takes, "First to 2 wins"), and its six places,
-// `left_places` and `right_places`, three each, the teams in the lobby's
-// order down the left and then the right, each place with whether a team
+// The Teams panel's: `team_note` ("2 of 10", or "2 of 6" with a player in
+// whose game isn't the host's B&T, and between rounds the wins the match
+// takes, "First to 2 wins"), `six_teams_only`, whether it is full with those
+// six, which a line under the places tells, and its places, `left_places` and
+// `right_places`, three each, or as many as its teams past the sixth need
+// (`many_places`), the teams in the lobby's order down the left and then the right, each place with whether a team
 // is in it, `filled`, or Add your team, `add`, in the first free place while
 // the host can add one, its row's `id` ("team-3" for the right column's
 // first), what a press on it asks for, `action` (Add your team's opens Add a

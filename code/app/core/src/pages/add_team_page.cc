@@ -154,8 +154,8 @@ rmlui::PageValues saved_teams_values(std::span<const assets::Team> saved, const 
 }
 
 rmlui::PageValues saved_teams_values(std::span<const assets::Team> saved, std::span<const wormnet::LobbyTeamRow> lobby,
-                                     std::string_view problem) {
-    const std::size_t left = protocol::lobby::TEAM_SLOTS - std::min(lobby.size(), protocol::lobby::TEAM_SLOTS);
+                                     std::size_t team_slots, std::string_view problem) {
+    const std::size_t left = team_slots - std::min(lobby.size(), team_slots);
     rmlui::PageRows rows;
     for (std::size_t place = 0; place < saved.size(); ++place) {
         if (game::computer_team(saved[place])) {
@@ -197,8 +197,8 @@ void show_saved_teams(rmlui::UI& ui, std::span<const assets::Team> saved, const 
 }
 
 void show_saved_teams(rmlui::UI& ui, std::span<const assets::Team> saved, std::span<const wormnet::LobbyTeamRow> lobby,
-                      std::string_view problem) {
-    show(ui, saved_teams_values(saved, lobby, problem));
+                      std::size_t team_slots, std::string_view problem) {
+    show(ui, saved_teams_values(saved, lobby, team_slots, problem));
 }
 
 std::optional<std::size_t> saved_team_chosen(std::string_view action) {

@@ -54,13 +54,11 @@ constexpr std::size_t EXTENDED_IN_MESSAGE = 301;
 
 constexpr std::size_t FREE_ROWS = 7;
 constexpr std::uint8_t MOST_WORMS = 8;
-constexpr std::size_t WORMS_IN_GAME = 48;
 constexpr std::size_t OLD_WORMS_IN_GAME = 18;
 constexpr std::uint8_t DEFAULT_WORMS = 3;
 constexpr std::size_t TEAM_NAME_LETTERS = 16;
 // Where the add message names the store place the team came from.
 constexpr std::size_t BROUGHT_PLACE = 294;
-constexpr std::int32_t LAST_COLOUR = 5;
 constexpr std::size_t CHAT_LINES = 100;
 // The byte after a named map's name (message +35).
 constexpr std::size_t NAMED_MAP_FLAG = 33;
@@ -280,7 +278,7 @@ bool Client::bring_team(std::uint8_t place, const StoredTeam& team) {
     }
 
     const std::string name = stored_name(team);
-    const bool full = std::ranges::all_of(teams_, team_active);
+    const bool full = !free_team_slot();
     const bool name_used = std::ranges::any_of(
         teams_, [&name](const TeamData& data) { return team_active(data) && team_name(data) == name; });
     const bool too_many_worms = version_ < OLDEST_VERSION && worm_total() >= OLD_WORMS_IN_GAME;
@@ -540,7 +538,7 @@ void Client::set_player_list(const PlayerList& list) {
 
 // The join dialog, opcode 12
 void Client::take_team(std::span<const std::uint8_t> message) {
-    const auto team = read_team(message);
+    const auto team = read_team(message, team_slots());
     if (joining_ != Joining::LIST_TAKEN || !team) {
         finish(End::INVALID_DATA);
         return;
@@ -921,16 +919,17 @@ void Client::take_option(std::span<const std::uint8_t> message, std::size_t offs
 
 // The lobby, opcodes 22 and 50: a team's colour, or its group's.
 void Client::take_colour(std::span<const std::uint8_t> message, bool group) {
-    const auto step = read_team_step(message);
+    const auto step = read_team_step(message, team_slots());
     if (!step) {
         return;
     }
 
+    const auto last_colour = static_cast<std::int64_t>(team_slots()) - 1;
     TeamData& changed = teams_[step->slot];
     std::int64_t colour = std::int64_t{changed[team::COLOUR]} + step->step;
     if (colour < 0) {
-        colour = LAST_COLOUR;
-    } else if (colour > LAST_COLOUR) {
+        colour = last_colour;
+    } else if (colour > last_colour) {
         colour = 0;
     }
 
@@ -945,7 +944,7 @@ void Client::take_colour(std::span<const std::uint8_t> message, bool group) {
 
 // The lobby, opcode 23
 void Client::take_handicap(std::span<const std::uint8_t> message) {
-    const auto step = read_team_step(message);
+    const auto step = read_team_step(message, team_slots());
     if (!step) {
         return;
     }
@@ -963,7 +962,7 @@ void Client::take_handicap(std::span<const std::uint8_t> message) {
 
 // The lobby, opcode 24: a team's worms.
 void Client::take_worms(std::span<const std::uint8_t> message) {
-    const auto step = read_team_step(message);
+    const auto step = read_team_step(message, team_slots());
     if (!step) {
         return;
     }
@@ -971,7 +970,7 @@ void Client::take_worms(std::span<const std::uint8_t> message) {
     TeamData& data = teams_[step->slot];
     const std::int64_t worms = std::int64_t{data[team::WORMS]} + step->step;
     const std::int64_t total = static_cast<std::int64_t>(worm_total()) + step->step;
-    const std::size_t most = version_ < OLDEST_VERSION ? OLD_WORMS_IN_GAME : WORMS_IN_GAME;
+    const std::size_t most = version_ < OLDEST_VERSION ? OLD_WORMS_IN_GAME : team_slots() * MOST_WORMS;
     if (worms < 1 || worms > MOST_WORMS || total > static_cast<std::int64_t>(most)) {
         return;
     }
@@ -1010,12 +1009,12 @@ void Client::take_team_added(std::span<const std::uint8_t> message) {
 
     const bool clash = !own && team_pending_ >= 0 && added->name == team_pending_name_;
 
-    const auto free_slot = std::ranges::find_if_not(teams_, team_active);
+    const std::optional<std::size_t> free_slot = free_team_slot();
     const auto same_name = [&added](const TeamData& data) {
         return team_active(data) && team_name(data) == added->name;
     };
 
-    if (free_slot == teams_.end() || std::ranges::any_of(teams_, same_name)) {
+    if (!free_slot || std::ranges::any_of(teams_, same_name)) {
         return;
     }
 
@@ -1027,8 +1026,8 @@ void Client::take_team_added(std::span<const std::uint8_t> message) {
     if (same_owner != teams_.end()) {
         colour = signed_byte((*same_owner)[team::COLOUR]);
     } else {
-        // A free slot leaves at least one of the six colours free.
-        std::array<bool, LAST_COLOUR + 1> used{};
+        // As many colours as slots: a free slot leaves at least one free.
+        std::array<bool, MOST_TEAM_SLOTS> used{};
 
         for (const TeamData& data : teams_) {
             if (team_active(data)) {
@@ -1039,7 +1038,7 @@ void Client::take_team_added(std::span<const std::uint8_t> message) {
         colour = static_cast<std::int8_t>(std::ranges::find(used, false) - used.begin());
     }
 
-    *free_slot = team_from_added(added->bytes, colour, DEFAULT_WORMS);
+    teams_.at(*free_slot) = team_from_added(added->bytes, colour, DEFAULT_WORMS);
 
     if (own || clash) {
         team_pending_ = -1;
@@ -1287,6 +1286,12 @@ bool Client::owner_allowed(std::int32_t owner) const {
     }
 
     return row_present(rows_[static_cast<std::size_t>(std::max(owner, 0))]);
+}
+
+std::optional<std::size_t> Client::free_team_slot() const {
+    const auto free = std::ranges::find_if_not(teams_, team_active);
+    const auto slot = static_cast<std::size_t>(free - teams_.begin());
+    return slot < team_slots() ? std::optional(slot) : std::nullopt;
 }
 
 std::size_t Client::active_teams() const {

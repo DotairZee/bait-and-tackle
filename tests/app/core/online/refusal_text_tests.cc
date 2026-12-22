@@ -27,6 +27,8 @@ LobbyRefusal refused(std::string_view nick, Refusal refusal) {
 TEST_CASE("a player turned away is told of by why, in a room or on the local network", "[app]") {
     const bool in_room = GENERATE(false, true);
     CHECK(refusal_text(refused("Ewa", Refusal::GAME_FULL), HOST, in_room) == "The game is full.");
+    CHECK(refusal_text(refused("Ewa", Refusal::TEAMS_PAST_WA), HOST, in_room) ==
+          "The teams in the game need its Bait & Tackle, which it hasn't, or not this version.");
     CHECK(refusal_text(refused("", Refusal::NICK_NOT_VALID), HOST, in_room) ==
           "Its name is empty, or has a letter the game doesn't take.");
     CHECK(refusal_text(refused("Ewa", Refusal::PLAYER_NOT_VALID), HOST, in_room) ==

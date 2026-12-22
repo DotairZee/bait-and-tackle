@@ -4,6 +4,7 @@
 #include <wh/assets/game_files/team.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/teams/team_slots.hh>
+#include <wh/protocol/lobby/messages.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
 
@@ -26,6 +27,7 @@ using wh::app::saved_teams_values;
 using wh::assets::Team;
 using wh::game::MatchTeams;
 using wh::game::TeamSlots;
+using wh::protocol::lobby::TEAM_SLOTS;
 using wh::rmlui::PageField;
 using wh::rmlui::PageFields;
 using wh::rmlui::PageRows;
@@ -215,7 +217,7 @@ TEST_CASE(
     // A player's team of the same name as one of the host's takes it too.
     std::vector<wh::wormnet::LobbyTeamRow> lobby{
         {.name = "Caf\u00e9", .owner = "Ewa", .colour = 1, .worms = 3, .handicap = 0, .slot = 2}};
-    const PageValues values = saved_teams_values(saved, lobby, {});
+    const PageValues values = saved_teams_values(saved, lobby, TEAM_SLOTS, {});
     CHECK(row(values, 0).at("action") == PageField{std::string("saved:0")});
     CHECK(row(values, 0).at("line") == PageField{std::string("Mole Bomb")});
     CHECK(row(values, 1).at("line") == PageField{std::string("Already in the lobby")});
@@ -229,19 +231,19 @@ TEST_CASE(
     CHECK(saved_teams_values(saved, MatchTeams(), {}, true, TeamSlots()).at("in_lobby") == PageValue{false});
 
     lobby.resize(6);
-    const PageValues full = saved_teams_values(saved, lobby, {});
+    const PageValues full = saved_teams_values(saved, lobby, TEAM_SLOTS, {});
     CHECK(row(full, 0).at("action") == PageField{std::string()});
     CHECK(row(full, 0).at("taken") == PageField{false});
     CHECK(full.at("count_note") == PageValue{std::string("2 saved teams · 0 places left in the lobby")});
 
     // A file of computer teams alone lists none over the lobby either.
     const std::vector<Team> computers{saved_team("CPU 1", 1, wh::assets::TeamWeapon::MOLE_BOMB)};
-    const PageValues only = saved_teams_values(computers, {}, {});
+    const PageValues only = saved_teams_values(computers, {}, TEAM_SLOTS, {});
     CHECK(std::get<PageRows>(only.at("rows")).empty());
     CHECK(only.at("none") == PageValue{true});
     CHECK(only.at("count_note") == PageValue{std::string("0 saved teams · 6 places left in the lobby")});
 
-    const PageValues unread = saved_teams_values({}, lobby, "it isn't a team file");
+    const PageValues unread = saved_teams_values({}, lobby, TEAM_SLOTS, "it isn't a team file");
     CHECK(unread.at("count_note") == PageValue{std::string()});
     CHECK(unread.at("problem") == PageValue{std::string("it isn't a team file")});
     CHECK(unread.at("none") == PageValue{true});

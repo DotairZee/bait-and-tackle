@@ -365,9 +365,10 @@ the one place the limits are). Past six teams it is a *wide match*.
   the match's blocks whole. The sixth team's alliance is WA.exe's dword after
   its records; with ten it is in the seventh record, as the first five's are in
   the next one's.
-- **The rules.** More than six teams, or a colour that is not WA.exe's, makes a
-  match a Bait & Tackle match (`bt_for_teams`), with none of its weapons when
-  they were not asked for. The setup refuses such teams in any other match.
+- **The rules.** A team in a slot past the sixth, or in a colour that is not
+  WA.exe's, makes a match a Bait & Tackle match (`bt_for_teams`), with none of
+  its weapons when they were not asked for. The setup refuses such teams in any
+  other match.
 - **The worms' places.** WA.exe leaves every worm to the players to place when
   the map has fewer spawn points than worms. A wide match does not, as few maps
   have 80: the worms past the points start where the game respawns a worm.

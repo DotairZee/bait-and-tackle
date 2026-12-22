@@ -185,6 +185,8 @@ std::vector<wormnet::LobbyTeamRow> HostGame::teams() const {
     return lobby_ ? lobby_->teams() : std::vector<wormnet::LobbyTeamRow>();
 }
 
+std::size_t HostGame::team_slots() const { return lobby_ ? lobby_->team_slots() : protocol::lobby::TEAM_SLOTS; }
+
 std::optional<std::size_t> HostGame::bring_team(std::size_t place, const assets::Team& team, rmlui::UI& ui) {
     const std::optional<std::size_t> brought =
         lobby_ ? lobby_->bring_team(place, assets::loaded_team(team)) : std::nullopt;
@@ -734,6 +736,7 @@ void HostGame::show(rmlui::UI& ui) {
                            .host = game.nick(),
                            .players = players,
                            .teams = teams,
+                           .team_slots = team_slots(),
                            .can_add = can_add,
                            .own_teams = count_own_teams(teams, host),
                            .chat = chat,

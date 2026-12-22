@@ -165,8 +165,7 @@ std::optional<std::size_t> JoinedGame::bring_team(std::size_t place, const asset
 
     // The first free place: the host puts the team after those in.
     const std::size_t free_place = teams().size() + teams_coming();
-    const bool taken =
-        lobby_ && lobby_->step() == Step::LOBBY && free_place < protocol::lobby::TEAM_SLOTS && !holds_team(team);
+    const bool taken = lobby_ && lobby_->step() == Step::LOBBY && free_place < team_slots() && !holds_team(team);
     const SavedTeam saved{.place = place, .team = team};
     if (taken && lobby_->team_on_its_way()) {
         waiting_.push_back(saved);
@@ -296,6 +295,8 @@ std::vector<wormnet::LobbyTeamRow> JoinedGame::teams() const {
     return lobby_ ? lobby_->teams() : std::vector<wormnet::LobbyTeamRow>();
 }
 
+std::size_t JoinedGame::team_slots() const { return lobby_ ? lobby_->team_slots() : protocol::lobby::TEAM_SLOTS; }
+
 void JoinedGame::type_line(std::string_view line) {
     // The page sets Say's text too: only the player's own changes end away.
     if (line == line_) {
@@ -376,7 +377,8 @@ void JoinedGame::show(rmlui::UI& ui) {
         .host = game_.host,
         .players = players,
         .teams = teams,
-        .can_add = lobby_->step() == Step::LOBBY && teams.size() < protocol::lobby::TEAM_SLOTS,
+        .team_slots = team_slots(),
+        .can_add = lobby_->step() == Step::LOBBY && teams.size() < team_slots(),
         .own_teams = count_own_teams(teams, nick_) + teams_coming(),
         .teams_coming = teams_coming(),
         .chat = chat,

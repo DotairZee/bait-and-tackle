@@ -28,6 +28,9 @@ public:
 
     // The teams in the lobby, in its order: none without a game.
     [[nodiscard]] virtual std::vector<wormnet::LobbyTeamRow> teams() const = 0;
+    // How many teams the lobby takes now: ten while everyone in it plays B&T,
+    // and else WA.exe's six.
+    [[nodiscard]] virtual std::size_t team_slots() const = 0;
     // The player's saved team `team`, at `place` in its team file, brought
     // into the lobby: the place it takes on the Teams panel, once in. None
     // when it can't go now.

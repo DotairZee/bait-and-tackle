@@ -102,6 +102,12 @@ TEST_CASE("teams WA has no room for make a WA match a Bait & Tackle match withou
     teams.at(2).emplace().alliance = 6;
     CHECK(setup::past_wa(teams));
 
+    // A slot past WA's six counts however few the teams are.
+    teams = {};
+    teams.at(0).emplace().alliance = 0;
+    teams.at(6).emplace().alliance = 1;
+    CHECK(setup::past_wa(teams));
+
     // A Bait & Tackle match keeps its own choice.
     const setup::BtChoice chosen{.on = true, .sentry_guns_on_land = 4};
     CHECK(setup::bt_for_teams(chosen, teams) == chosen);

@@ -456,12 +456,38 @@ machine, as WA.exe's player does. Two things differ from WA.exe:
   the app then steps each team brought under it to a colour no other has: its
   own teams by the host's TEAM_COLOUR, a guest's by the message below.
 - **TEAM_COLOUR_ASKED (201)**, {201, 0, team, step}: a player asks a B&T host to
-  step the colour of a team of its own, up to 5 either way and round past an
-  end. The host does it as a change of its own, TEAM_COLOUR to everyone. It
-  passes over a team of another's, a step of 0 or past 5, and the message once
-  the round started. The client sends it only to a host whose record names B&T's
-  rules, so a WA.exe host never gets it; there the teams stay allies until the
-  host steps them.
+  step the colour of a team of its own, up to 5 either way (9 in a lobby of ten
+  teams) and round past an end. The host does it as a change of its own,
+  TEAM_COLOUR to everyone. It passes over a team of another's, a step of 0 or
+  past the most, and the message once the round started. The client sends it
+  only to a host whose record names B&T's rules, so a WA.exe host never gets it;
+  there the teams stay allies until the host steps them.
+
+### More than six teams
+
+WA.exe's lobby has six team slots in six colours, and so has every lobby a
+WA.exe is in, to the byte. A lobby where the host's record and every present
+player's name the same version of B&T's rules takes ten teams of eight worms,
+in B&T's ten colours. `lobby::lobby_team_slots` reads it from the player rows,
+which the host and its players keep alike, so no message says it:
+
+- **The messages.** None has another shape. In a lobby of ten, the team slot of
+  TEAM, TEAM_REMOVED, TEAM_COLOUR, TEAM_WORMS, TEAM_HANDICAP and the
+  PLAYER_LIST's count of teams go up to ten, a team's colour up to the tenth,
+  and a colour's step up to 9 either way. In any other lobby a slot or colour
+  past WA.exe's is out of range, as in WA.exe. A lobby of ten's TEAM_COLOUR
+  names the step that lands on the new colour, as the host may pass over the
+  added ones.
+- **The added colours** are for a match that is B&T's already: by the rules
+  chosen, or a team past the sixth. Else a colour steps through WA.exe's six, so
+  a match stays WA's until someone makes it B&T's.
+- **Who can still come in.** While a team is in a slot or colour past WA.exe's,
+  a player whose record is missing or names another version gets GAME_FULL
+  instead of a place, and the host's page says why. While such a player is in,
+  the seventh team can't be added, and the full page says so to everyone.
+- **The round** of such teams is a B&T match whatever the rules chosen
+  (`docs/design/setup.md`, section 4.10); with WA's rules chosen it plays without
+  B&T's weapons.
 
 ## 16. Inviting a friend
 

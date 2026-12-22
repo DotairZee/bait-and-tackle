@@ -12,6 +12,7 @@
 // whatever its receive buffer held), the reader refuses the message instead.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/protocol/lobby/version_info.hh>
 
 #include <array>
@@ -94,7 +95,10 @@ inline constexpr std::size_t PASSWORD_SIZE = 16;
 inline constexpr std::size_t PLAYER_ROW_SIZE = 120;
 inline constexpr std::size_t PLAYER_ROWS = 13;
 inline constexpr std::size_t TEAM_DATA_SIZE = 3451;
-inline constexpr std::size_t TEAM_SLOTS = 6;
+// The lobby's team slots, and with them its colours: WA.exe's six, and as many
+// as a B&T match has teams in a lobby of B&T's players alone (lobby_team_slots).
+inline constexpr std::size_t TEAM_SLOTS = ids::WA_TEAMS;
+inline constexpr std::size_t MOST_TEAM_SLOTS = ids::MOST_TEAMS;
 inline constexpr std::size_t SCHEME_BODY_SIZE = 402;
 inline constexpr std::size_t SCHEME_EXTENDED_OFFSET = 0x124;
 inline constexpr std::size_t SCHEME_EXTENDED_SIZE = 110;
@@ -254,6 +258,12 @@ struct PlayerList {
     std::uint8_t teams = 0;
 };
 
+// How many team slots, and colours, a lobby of `rows` has: MOST_TEAM_SLOTS while
+// the host's game plays B&T's rules and so does every other player's, by the
+// same version of them, and else TEAM_SLOTS. The host and every B&T player work
+// it out alike, from the version blobs in the rows.
+[[nodiscard]] std::size_t lobby_team_slots(std::span<const PlayerRow, PLAYER_ROWS> rows);
+
 [[nodiscard]] Parsed<PlayerList> read_player_list(std::span<const std::uint8_t> message, std::int32_t version);
 [[nodiscard]] std::vector<std::uint8_t> player_list(const PlayerList& list);
 
@@ -289,7 +299,9 @@ struct TeamMessage {
     TeamData team{};
 };
 
-[[nodiscard]] Parsed<TeamMessage> read_team(std::span<const std::uint8_t> message);
+// `slots`: the lobby's (lobby_team_slots), which the team's slot and its colour
+// must be under.
+[[nodiscard]] Parsed<TeamMessage> read_team(std::span<const std::uint8_t> message, std::size_t slots);
 [[nodiscard]] std::vector<std::uint8_t> team_message(const TeamMessage& message);
 
 // Opcode 13: the scheme, 228 bytes or more: the built-in it starts from
@@ -342,13 +354,13 @@ struct PlayerJoined {
 // worm placement.
 [[nodiscard]] std::optional<std::size_t> option_offset(Opcode which);
 
-// Opcodes 22, 23, 24 and 50: a team's slot (under 6) and a step.
+// Opcodes 22, 23, 24 and 50: a team's slot, under the lobby's, and a step.
 struct TeamStep {
     std::uint32_t slot = 0;
     std::int32_t step = 0;
 };
 
-[[nodiscard]] Parsed<TeamStep> read_team_step(std::span<const std::uint8_t> message);
+[[nodiscard]] Parsed<TeamStep> read_team_step(std::span<const std::uint8_t> message, std::size_t slots);
 [[nodiscard]] std::vector<std::uint8_t> team_step(Opcode which, const TeamStep& step);
 
 // Opcode 25: the row of a player who left, 1-12.

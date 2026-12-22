@@ -4584,6 +4584,21 @@ body {
     margin: 2dp 0;
 }
 
+/* More teams than WA.exe's lobby has take lower rows, so Chat keeps some
+   lines. */
+.lobby-middle.many-places .lobby-place {
+    height: 36dp;
+}
+
+.lobby-middle.many-places .lobby-place .team-row {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.six-teams {
+    padding: 0 8dp 2dp 8dp;
+}
+
 .lobby-place .team-row {
     height: 100%;
     box-sizing: border-box;
@@ -5029,6 +5044,20 @@ body {
 
     .lobby-middle.team-open .lobby-place {
         height: 26dp;
+    }
+
+    /* Under more teams than WA.exe's lobby has, their lines are lower and
+       every team's controls scroll. */
+    .lobby-middle.many-places.team-open .lobby-place {
+        height: 22dp;
+        margin: 1dp 0;
+    }
+
+    .lobby-middle.many-places .lobby-team-controls,
+    .lobby-middle.many-places .lobby-team-controls.own-team {
+        display: block;
+        max-height: 76dp;
+        overflow-y: auto;
     }
 
     .lobby-middle.team-open .team-foot {

@@ -15,7 +15,7 @@ namespace wh::wormnet {
 
 // The lobby's tables are copied whole, row by row and slot by slot.
 static_assert(protocol::lobby::PLAYER_ROWS == match_setup::ONLINE_PLAYER_ROWS);
-static_assert(protocol::lobby::TEAM_SLOTS == match_setup::ONLINE_TEAM_SLOTS);
+static_assert(protocol::lobby::MOST_TEAM_SLOTS == match_setup::ONLINE_TEAM_SLOTS);
 
 namespace {
 

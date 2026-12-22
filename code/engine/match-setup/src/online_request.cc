@@ -4,6 +4,7 @@
 #include <wh/assets/game_files/builtin_schemes.hh>
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/assets/maps/map.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/next_round.hh>
 
 #include <algorithm>
@@ -215,7 +216,6 @@ std::expected<OnlineRequest, setup::SetupStop> online_request(const OnlineChoice
         request.builtin_resource.assign(file.begin(), file.end());
     }
 
-    request.bt = choices.bt;
     request.blood_default = choices.blood_default;
     request.rope_knock_default = choices.rope_knock_default;
     request.local_name = counted(choices.local_name, LOCAL_NAME_CAP);
@@ -242,6 +242,8 @@ std::expected<OnlineRequest, setup::SetupStop> online_request(const OnlineChoice
         request.teams[slot] = team_choice(selector, choices.logic_version);
         any_team = true;
     }
+
+    request.bt = setup::bt_for_teams(choices.bt, request.teams);
 
     // WA.exe throws -2 for a round without a team.
     if (!any_team) {

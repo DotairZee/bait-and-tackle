@@ -129,11 +129,13 @@ void check_outgoing(std::span<const std::uint8_t> bytes) {
     }
 }
 
+// More names than team slots.
+constexpr std::uint8_t TEAM_NAMES = lobby::MOST_TEAM_SLOTS + 2;
 constexpr std::array<const char*, 4> NICKS{"A", "B", "Host", "a:b"};
 
 lobby::TeamData team_of(std::uint8_t detail) {
     lobby::TeamData team{};
-    team[lobby::team::NAME] = static_cast<std::uint8_t>('a' + (detail % 8));
+    team[lobby::team::NAME] = static_cast<std::uint8_t>('a' + (detail % TEAM_NAMES));
     return team;
 }
 
@@ -154,7 +156,8 @@ std::vector<std::uint8_t> client_message(std::uint8_t pick, std::uint8_t detail)
         return message;
     }
     case 1: {
-        lobby::VersionBlob blob = lobby::encode_version_info({});
+        lobby::VersionBlob blob =
+            lobby::encode_version_info({.bt_rules = static_cast<std::uint8_t>((detail & 32) != 0 ? 1 : 0)});
 
         if ((detail & 16) != 0) {
             blob = wh::protocol::test::chained_blob(std::vector<std::uint8_t>{2, 0, 0x0A, 0x04});
@@ -203,6 +206,8 @@ lobby::HostOptions options_of(std::span<const std::uint8_t, 4> game) {
     }
 
     options.wormnet = (game[0] & 2) != 0;
+    // A B&T host, whose lobby of B&T's players alone has ten team slots.
+    options.version.bt_rules = (game[0] & 0x80) != 0 ? 1 : 0;
     options.max_players = 2 + (game[0] >> 2) % 6;
     options.team_worms = static_cast<std::int8_t>(game[1]) % 4;
 
@@ -226,7 +231,7 @@ lobby::HostOptions options_of(std::span<const std::uint8_t, 4> game) {
 
 lobby::StoredTeam stored_team(std::uint8_t detail) {
     lobby::StoredTeam team{};
-    team[lobby::stored::NAME] = static_cast<std::uint8_t>('a' + (detail % 8));
+    team[lobby::stored::NAME] = static_cast<std::uint8_t>('a' + (detail % TEAM_NAMES));
     team[lobby::stored::CPU_LEVEL] = detail >= 240 ? 1 : 0;
     return team;
 }
@@ -238,13 +243,13 @@ void host_change(lobby::Host& host, std::uint8_t pick, std::uint8_t detail, std:
         static_cast<void>(host.bring_team(detail, stored_team(detail)));
         break;
     case 1:
-        static_cast<void>(host.take_out_team(detail % (lobby::TEAM_SLOTS + 1)));
+        static_cast<void>(host.take_out_team(detail % (lobby::MOST_TEAM_SLOTS + 1)));
         break;
     case 2:
         host.kick(detail % (lobby::PLAYER_ROWS + 1));
         break;
     case 3: {
-        const std::size_t team = detail % (lobby::TEAM_SLOTS + 1);
+        const std::size_t team = detail % (lobby::MOST_TEAM_SLOTS + 1);
         const std::int32_t step = static_cast<std::int8_t>(more) % 4;
 
         if ((detail & 0x40) != 0) {
@@ -423,10 +428,11 @@ void check(const lobby::Host& host) {
 
     require(with_rows == in);
     const auto teams = host.teams();
-    require(teams.size() == host.team_count() && teams.size() <= lobby::TEAM_SLOTS);
+    require(teams.size() == host.team_count() && teams.size() <= host.team_slots());
 
     for (const auto& team : teams) {
-        require(team.data[lobby::team::COLOUR] < 6);
+        require(team.slot < host.team_slots());
+        require(team.data[lobby::team::COLOUR] < host.team_slots());
         require(host.rows().at(team.data[lobby::team::OWNER])[lobby::row::PRESENT] == 1);
     }
 }

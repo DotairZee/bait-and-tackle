@@ -9,7 +9,7 @@
 // whole frames, lobby frames carrying only the client's ten messages at
 // their sizes, pongs and wrong-channel notices; an ended client stays
 // ended with a reason, but for a started one whose round was played; a
-// client in the lobby has its row within 1-12 and teams with colours 0-5
+// client in the lobby has its row within 1-12 and teams with colours 0-9
 // and 1-8 worms; the map file kept stays within max_map_file, and an
 // oversized one is empty.
 #include <wh/protocol/framing.hh>
@@ -79,10 +79,10 @@ lobby::StoredTeam stored_of(std::uint8_t pick) {
     return team;
 }
 
-lobby::PlayerRow row_of(std::uint8_t pick) {
+lobby::PlayerRow row_of(std::uint8_t pick, std::uint8_t bt_rules = 0) {
     lobby::PlayerRow player{};
     player[lobby::row::NICK] = static_cast<std::uint8_t>('A' + (pick % 26));
-    const auto blob = lobby::encode_version_info({});
+    const auto blob = lobby::encode_version_info({.bt_rules = bt_rules});
     std::copy_n(blob.begin(), 48, player.begin() + lobby::row::BLOB);
     player[lobby::row::FLAG] = 1;
     player[lobby::row::PRESENT] = 1;
@@ -95,16 +95,18 @@ constexpr std::uint8_t FAR_PIECE = 0xF0;
 // A well-formed host message, picked by `pick` and shaped by `detail`.
 std::vector<std::uint8_t> host_message(std::uint8_t pick, std::uint8_t detail) {
     const auto signed_detail = static_cast<std::int8_t>(detail);
-    const std::size_t slot = detail % lobby::TEAM_SLOTS;
+    const std::size_t slot = detail % lobby::MOST_TEAM_SLOTS;
     lobby::TeamData team{};
     team[lobby::team::OWNER] = detail % 3 == 0 ? 0 : static_cast<std::uint8_t>(detail % 13);
-    team[lobby::team::COLOUR] = static_cast<std::uint8_t>(detail % 6);
+    team[lobby::team::COLOUR] = static_cast<std::uint8_t>(slot);
     team[lobby::team::NAME] = static_cast<std::uint8_t>('a' + (detail % 26));
     team[lobby::team::WORMS] = static_cast<std::uint8_t>(1 + (detail % 8));
     team[lobby::team::ACTIVE] = 1;
     lobby::PlayerList list{.own_row = 1 + (detail % 12), .rows = {}, .players = 2, .unknown_1 = 0, .teams = 0};
-    list.rows[0] = row_of(0);
-    list.rows[static_cast<std::size_t>(list.own_row)] = row_of(1);
+    // Some of B&T's players alone, whose lobby has ten team slots.
+    const std::uint8_t bt_rules = (detail & 0x40) != 0 ? 1 : 0;
+    list.rows[0] = row_of(0, bt_rules);
+    list.rows[static_cast<std::size_t>(list.own_row)] = row_of(1, bt_rules);
 
     switch (pick % 17) {
     case 0:
@@ -249,7 +251,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             } else if (argument % 4 == 2) {
                 static_cast<void>(client.bring_team(argument % 5, stored_of(argument)));
             } else if (argument % 4 == 3) {
-                static_cast<void>(client.take_back_team((argument / 4) % lobby::TEAM_SLOTS));
+                static_cast<void>(client.take_back_team((argument / 4) % lobby::MOST_TEAM_SLOTS));
             }
 
             break;
@@ -304,7 +306,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             require(client.own_row() >= 1 && client.own_row() <= 12);
 
             for (const auto& team : client.teams()) {
-                require(team.data[lobby::team::COLOUR] < 6);
+                require(team.data[lobby::team::COLOUR] < lobby::MOST_TEAM_SLOTS);
                 require(team.data[lobby::team::WORMS] >= 1 && team.data[lobby::team::WORMS] <= 8);
             }
         }

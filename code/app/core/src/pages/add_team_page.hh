@@ -50,13 +50,13 @@ inline constexpr std::string_view NEW_TEAM_ID = "new-team";
                                                    std::string_view problem, bool can_edit,
                                                    const game::TeamSlots& slots);
 // The same over the lobby of the game the player hosts, which holds the
-// `lobby` teams and is full with six, without the computer teams, which an
+// `lobby` teams and is full with `team_slots`, without the computer teams, which an
 // online game doesn't take yet: a saved team of the name of one in it
 // asks for nothing ("Already in the lobby"); `count_note` counts the lobby's
 // places, `can_edit`, `new_row` and `store_full` are false and `in_lobby`
 // true.
 [[nodiscard]] rmlui::PageValues saved_teams_values(std::span<const assets::Team> saved,
-                                                   std::span<const wormnet::LobbyTeamRow> lobby,
+                                                   std::span<const wormnet::LobbyTeamRow> lobby, std::size_t team_slots,
                                                    std::string_view problem);
 
 // The place in `saved` of the first team the page lists that isn't in the
@@ -76,7 +76,7 @@ inline constexpr std::string_view NEW_TEAM_ID = "new-team";
 void show_saved_teams(rmlui::UI& ui, std::span<const assets::Team> saved, const game::MatchTeams& teams,
                       std::string_view problem, bool can_edit, const game::TeamSlots& slots);
 void show_saved_teams(rmlui::UI& ui, std::span<const assets::Team> saved, std::span<const wormnet::LobbyTeamRow> lobby,
-                      std::string_view problem);
+                      std::size_t team_slots, std::string_view problem);
 
 // The name of `team`'s special weapon, "None" without one.
 [[nodiscard]] std::string weapon_name(const assets::Team& team);

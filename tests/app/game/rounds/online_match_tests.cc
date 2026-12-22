@@ -343,6 +343,54 @@ std::int32_t wins_of(const PlayedRound& played, std::size_t slot) { return playe
 
 }  // namespace
 
+TEST_CASE("a round of ten teams of eight on two machines stays in step, and each one's recording plays back the same",
+          "[app]") {
+    constexpr std::size_t EVERY = 25;
+    constexpr std::uint8_t WORMS_AT = 0x98;
+    Machines machines;
+    const auto ten_teams = [](std::uint8_t local_slot) {
+        OnlineChoices choices = round_choices(local_slot);
+        for (std::size_t team = 0; team < choices.teams.size(); ++team) {
+            choices.teams.at(team) = human_team(team % 2 == 0 ? HOST_ROW : GUEST_ROW, static_cast<std::uint8_t>(team),
+                                                std::format("Team {}", team));
+            choices.teams.at(team).at(WORMS_AT) = 8;
+        }
+
+        return choices;
+    };
+    auto host = machines.start(ten_teams(HOST_ROW));
+    REQUIRE(host.has_value());
+    auto guest = machines.start(ten_teams(GUEST_ROW));
+    REQUIRE(guest.has_value());
+    CHECK(host->state().setup.bt.on);
+    CHECK(host->state().data.teams.team_count == 10);
+    Checksums seen;
+    CHECK(play_both(*host, *guest, EVERY, &seen).value_or(0) > 1);
+
+    REQUIRE(host->save_recording().has_value());
+    REQUIRE(guest->save_recording().has_value());
+    const auto saved = wh::game::list_replays(machines.game.folder().root());
+    REQUIRE(saved.size() == 2);
+    for (const wh::game::ReplayEntry& entry : saved) {
+        CAPTURE(entry.file.string());
+        CHECK(entry.file.extension() == ".BTgame");
+        auto replay = Match::load(entry.file, machines.game.folder().root(),
+                                  wh::testing::folder_builtin_schemes(machines.game.folder().root()),
+                                  wh::controls::default_bindings());
+        REQUIRE(replay.has_value());
+        const Checksums states = played_alone(*replay, EVERY).value_or(Checksums{});
+        std::size_t alike = 0;
+        for (const auto& [step, checksum] : states) {
+            if (const auto live = seen.find(step); live != seen.end()) {
+                CHECK(live->second == checksum);
+                ++alike;
+            }
+        }
+
+        CHECK(alike > 1);
+    }
+}
+
 TEST_CASE("an online round plays alike on the host's machine and a joined player's, over their connection",
           "[game][online]") {
     Machines machines;

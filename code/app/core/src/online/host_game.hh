@@ -80,6 +80,7 @@ public:
     void say_line(std::string_view line, rmlui::UI& ui) override;
     // The teams in the lobby, in its order: none while no game is open.
     [[nodiscard]] std::vector<wormnet::LobbyTeamRow> teams() const override;
+    [[nodiscard]] std::size_t team_slots() const override;
     // The player's saved team `team`, at `place` in the team file, brought
     // into the lobby, as WA.exe's host brings a team of its own: the place
     // it takes on the lobby's Teams panel. None while the lobby isn't open,

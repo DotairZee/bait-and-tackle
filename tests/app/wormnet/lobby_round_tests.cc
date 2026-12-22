@@ -30,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -223,6 +224,37 @@ std::unique_ptr<session::Session> session_of(const LobbyRound& round, std::size_
 }
 
 }  // namespace
+
+TEST_CASE("a lobby of ten teams hands every one of them over, the same on both machines", "[wormnet]") {
+    Game game;
+    REQUIRE(game.run([&] { return game.joined.step() == lobby::Step::LOBBY; }));
+    CHECK(game.hosted.team_slots() == lobby::MOST_TEAM_SLOTS);
+    CHECK(game.joined.team_slots() == lobby::MOST_TEAM_SLOTS);
+    for (std::uint8_t team = 0; team < 5; ++team) {
+        REQUIRE(game.hosted.lobby()->bring_team(team, stored_team(std::format("Host {}", team))));
+        REQUIRE(game.joined.bring_team(team, stored_team(std::format("Guest {}", team))));
+        const std::size_t in = (std::size_t{team} + 1) * 2;
+        REQUIRE(game.run([&] { return game.joined.teams().size() == in && game.hosted.teams().size() == in; }));
+        // A side each, up to B&T's own colours.
+        for (std::size_t slot = 0; slot < in; ++slot) {
+            const auto colour = std::int32_t{game.hosted.teams().at(slot).colour};
+            game.hosted.step_colour(slot, static_cast<std::int32_t>(slot) - colour);
+        }
+    }
+
+    REQUIRE(game.hosted.press_ready());
+    REQUIRE(game.run([&] { return game.joined.ready_takes(); }));
+    REQUIRE(game.joined.press_ready());
+    REQUIRE(game.run([&] { return game.hosted.start_state().startable; }));
+    REQUIRE(game.hosted.start(SEED));
+    REQUIRE(game.both_in_round());
+    const auto& hosted = game.hosted.round()->choices;
+    CHECK(hosted.teams == game.joined.round()->choices.teams);
+    for (std::size_t slot = 0; slot < hosted.teams.size(); ++slot) {
+        CHECK(hosted.teams.at(slot).at(lobby::team::ACTIVE) == 1);
+        CHECK(hosted.teams.at(slot).at(lobby::team::COLOUR) == slot);
+    }
+}
 
 TEST_CASE("the host's round is handed over on its player's connection, from the lobby's tables", "[wormnet]") {
     Game game;

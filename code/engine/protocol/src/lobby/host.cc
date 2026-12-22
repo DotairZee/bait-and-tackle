@@ -56,18 +56,16 @@ constexpr std::int32_t PIECE_UNREADY_VERSION = 121;
 
 constexpr std::int32_t LOWEST_FLAG = 1;
 constexpr std::int32_t HIGHEST_FLAG = 50;
-constexpr std::size_t LAST_COLOUR = 5;
 // The host's row's machine.
 constexpr std::int16_t HOST_MACHINE = -1;
 // The worms of a joining player's team when the host's setting gives none.
 constexpr std::int32_t DEFAULT_TEAM_WORMS = 3;
 
-// A team's handicap (-1 to 1), worms (1 to 8) and the lobby's worms at most.
+// A team's handicap (-1 to 1) and worms (1 to 8).
 constexpr std::int32_t LOWEST_HANDICAP = -1;
 constexpr std::int32_t HIGHEST_HANDICAP = 1;
 constexpr std::int32_t FEWEST_WORMS = 1;
 constexpr std::int32_t MOST_WORMS = 8;
-constexpr std::int32_t MOST_LOBBY_WORMS = 48;
 
 // The host's own logic version, the newest the start takes.
 constexpr std::int32_t HOST_VERSION = 500;
@@ -297,7 +295,7 @@ std::vector<std::uint8_t> Host::take_outgoing(std::size_t slot) { return std::ex
 std::vector<LobbyTeam> Host::teams() const {
     std::vector<LobbyTeam> active;
 
-    for (std::size_t slot = 0; slot < TEAM_SLOTS; ++slot) {
+    for (std::size_t slot = 0; slot < teams_.size(); ++slot) {
         if (team_active(teams_.at(slot))) {
             active.push_back({.slot = slot, .data = teams_.at(slot)});
         }
@@ -522,6 +520,13 @@ void Host::take_player_info(std::size_t slot, std::span<const std::uint8_t> mess
         return;
     }
 
+    // A player whose game has no place for the teams in: WA.exe's knows only
+    // the answer that the game is full.
+    if (teams_past_wa() && !same_bt_rules(player.blob)) {
+        turn_away(slot, Opcode::GAME_FULL, Refusal::TEAMS_PAST_WA, joining.nick);
+        return;
+    }
+
     const auto free_row = std::ranges::find_if_not(rows_, row_present);
 
     welcome(slot, player, static_cast<std::size_t>(free_row - rows_.begin()));
@@ -551,7 +556,7 @@ void Host::welcome(std::size_t slot, const JoiningPlayer& player, std::size_t ro
                     .teams = static_cast<std::uint8_t>(team_total_)};
     send(slot, player_list(list));
 
-    for (std::size_t index = 0; index < TEAM_SLOTS; ++index) {
+    for (std::size_t index = 0; index < teams_.size(); ++index) {
         if (!team_active(teams_.at(index))) {
             continue;
         }
@@ -786,14 +791,14 @@ void Host::take_team_removed(std::size_t slot, std::span<const std::uint8_t> mes
 // Opcode 201, B&T's: a step of the colour of a team of the slot's player, which
 // goes to everyone as the host's own step does.
 void Host::take_colour_asked(std::size_t slot, std::span<const std::uint8_t> message) {
-    const auto asked = read_team_step(message);
+    const auto asked = read_team_step(message, team_slots());
     if (!asked || !team_in(asked->slot) || signed_byte(teams_.at(asked->slot)[team::OWNER]) != slots_.at(slot).row) {
         return;
     }
 
     // Once round the colours at most, so the sum stays in its byte.
-    constexpr auto MOST_STEP = static_cast<std::int32_t>(LAST_COLOUR);
-    if (asked->step >= -MOST_STEP && asked->step <= MOST_STEP && asked->step != 0) {
+    const std::int32_t most_step = last_colour();
+    if (asked->step >= -most_step && asked->step <= most_step && asked->step != 0) {
         step_colour(asked->slot, asked->step, true);
     }
 }
@@ -807,8 +812,8 @@ void Host::take_team_added(std::size_t slot, std::span<const std::uint8_t> messa
 
     // The handler's second refusal, more than 6 teams, cannot hold while a
     // team slot is free.
-    const auto free_slot = std::ranges::find_if_not(teams_, team_active);
-    if (free_slot == teams_.end()) {
+    const std::optional<std::size_t> free_slot = free_team_slot();
+    if (!free_slot) {
         send(slot, bare(Opcode::TEAM_REFUSED));
         return;
     }
@@ -819,7 +824,7 @@ void Host::take_team_added(std::size_t slot, std::span<const std::uint8_t> messa
     }
 
     clear_ready();
-    *free_slot = team_from_added(message, colour_for(message[HEADER_SIZE]), new_team_worms());
+    teams_.at(*free_slot) = team_from_added(message, colour_for(message[HEADER_SIZE]), new_team_worms());
     ++team_total_;
     send_all(echoed(message, TEAM_ADDED_SIZE));
 }
@@ -833,8 +838,8 @@ std::int8_t Host::colour_for(std::uint8_t owner) const {
         return signed_byte((*same_owner)[team::COLOUR]);
     }
 
-    // Five teams at most are in, so one of the six colours is free.
-    std::array<bool, LAST_COLOUR + 1> used{};
+    // As many colours as slots: a free slot leaves at least one free.
+    std::array<bool, MOST_TEAM_SLOTS> used{};
 
     for (const TeamData& data : teams_) {
         if (team_active(data)) {
@@ -843,6 +848,27 @@ std::int8_t Host::colour_for(std::uint8_t owner) const {
     }
 
     return static_cast<std::int8_t>(std::ranges::find(used, false) - used.begin());
+}
+
+std::optional<std::size_t> Host::free_team_slot() const {
+    const auto free = std::ranges::find_if_not(teams_, team_active);
+    const auto slot = static_cast<std::size_t>(free - teams_.begin());
+    return slot < team_slots() ? std::optional(slot) : std::nullopt;
+}
+
+bool Host::teams_past_wa() const {
+    for (std::size_t slot = 0; slot < teams_.size(); ++slot) {
+        if (team_active(teams_.at(slot)) && (slot >= TEAM_SLOTS || teams_.at(slot)[team::COLOUR] >= TEAM_SLOTS)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::int32_t Host::last_colour() const {
+    const bool bt_match = !options_.bt_rules.empty() || teams_past_wa();
+    return static_cast<std::int32_t>(bt_match ? team_slots() : TEAM_SLOTS) - 1;
 }
 
 // The host's setting's worms, 3 for 0 or -1.
@@ -867,7 +893,7 @@ void Host::leave(std::size_t slot) {
 // A row's leaving: the row's teams out, the row cleared, the players counted
 // down.
 void Host::drop_row(std::size_t row) {
-    for (std::size_t index = 0; index < TEAM_SLOTS; ++index) {
+    for (std::size_t index = 0; index < teams_.size(); ++index) {
         if (team_active(teams_.at(index)) &&
             signed_byte(teams_.at(index)[team::OWNER]) == static_cast<std::int8_t>(row)) {
             remove_team(index);
@@ -935,7 +961,7 @@ void Host::remove_team(std::size_t index) {
 }
 
 bool Host::team_in(std::size_t team_slot) const {
-    return stage_ == HostStage::LOBBY && team_slot < TEAM_SLOTS && team_active(teams_.at(team_slot));
+    return stage_ == HostStage::LOBBY && team_slot < teams_.size() && team_active(teams_.at(team_slot));
 }
 
 bool Host::row_in(std::size_t row) const {
@@ -945,8 +971,8 @@ bool Host::row_in(std::size_t row) const {
 // A team from the host's own store. The team as a client builds it from the
 // message is the team the host builds from the store, field by field.
 bool Host::bring_team(std::uint8_t place, const StoredTeam& team) {
-    const auto free_slot = std::ranges::find_if_not(teams_, team_active);
-    if (stage_ != HostStage::LOBBY || free_slot == teams_.end() || team[stored::CPU_LEVEL] != 0) {
+    const std::optional<std::size_t> free_slot = free_team_slot();
+    if (stage_ != HostStage::LOBBY || !free_slot || team[stored::CPU_LEVEL] != 0) {
         return false;
     }
 
@@ -959,7 +985,7 @@ bool Host::bring_team(std::uint8_t place, const StoredTeam& team) {
     }
 
     clear_ready();
-    *free_slot = brought;
+    teams_.at(*free_slot) = brought;
     ++team_total_;
     send_all(message);
     return true;
@@ -1002,21 +1028,25 @@ void Host::step_colour(std::size_t team_slot, std::int32_t step, bool wrap) {
     }
 
     std::uint8_t& colour = teams_.at(team_slot)[team::COLOUR];
-    const std::int32_t end = step <= 0 ? 0 : static_cast<std::int32_t>(LAST_COLOUR);
+    const std::int32_t last = last_colour();
+    const std::int32_t end = step <= 0 ? 0 : last;
     if (!wrap && colour == end) {
         return;
     }
 
     std::int32_t stepped = colour + step;
     if (stepped < 0) {
-        stepped = static_cast<std::int32_t>(LAST_COLOUR);
-    } else if (stepped > static_cast<std::int32_t>(LAST_COLOUR)) {
+        stepped = last;
+    } else if (stepped > last) {
         stepped = 0;
     }
 
+    // B&T's players have ten colours to go round however many the match uses,
+    // so they are sent the step that lands on the colour.
+    const std::int32_t sent = team_slots() == TEAM_SLOTS ? step : stepped - colour;
     colour = static_cast<std::uint8_t>(stepped);
     clear_ready();
-    send_all(team_step(Opcode::TEAM_COLOUR, {.slot = static_cast<std::uint32_t>(team_slot), .step = step}));
+    send_all(team_step(Opcode::TEAM_COLOUR, {.slot = static_cast<std::uint32_t>(team_slot), .step = sent}));
 }
 
 void Host::step_handicap(std::size_t team_slot, std::int32_t step, bool wrap) {
@@ -1042,7 +1072,8 @@ void Host::step_handicap(std::size_t team_slot, std::int32_t step, bool wrap) {
     send_all(team_step(Opcode::TEAM_HANDICAP, {.slot = static_cast<std::uint32_t>(team_slot), .step = step}));
 }
 
-// A team's worms. Every player the host takes shows more than 18 worms.
+// A team's worms. Every player the host takes shows more than 18 worms. The
+// lobby's are at most eight for each of its team slots, WA.exe's 48.
 void Host::step_worms(std::size_t team_slot, std::int32_t step) {
     if (!team_in(team_slot)) {
         return;
@@ -1056,7 +1087,8 @@ void Host::step_worms(std::size_t team_slot, std::int32_t step) {
         lobby_worms += team_active(data) ? data[team::WORMS] : 0;
     }
 
-    if (stepped < FEWEST_WORMS || stepped > MOST_WORMS || lobby_worms + step > MOST_LOBBY_WORMS) {
+    if (stepped < FEWEST_WORMS || stepped > MOST_WORMS ||
+        lobby_worms + step > static_cast<std::int32_t>(team_slots()) * MOST_WORMS) {
         return;
     }
 
@@ -1106,12 +1138,14 @@ bool Host::set_scheme(const HostedScheme& scheme) {
     return true;
 }
 
-bool Host::plays_bt_rules(std::size_t row) const {
-    const auto rules_of = [this](std::size_t index) {
-        return decode_version_info(std::span(rows_.at(index)).subspan(row::BLOB, VERSION_BLOB_SIZE)).bt_rules;
-    };
+bool Host::same_bt_rules(std::span<const std::uint8_t> blob) const {
+    const std::uint8_t rules =
+        decode_version_info(std::span(rows_.front()).subspan(row::BLOB, VERSION_BLOB_SIZE)).bt_rules;
+    return rules != 0 && decode_version_info(blob).bt_rules == rules;
+}
 
-    return rules_of(0) != 0 && rules_of(row) == rules_of(0);
+bool Host::plays_bt_rules(std::size_t row) const {
+    return same_bt_rules(std::span(rows_.at(row)).subspan(row::BLOB, VERSION_BLOB_SIZE));
 }
 
 void Host::set_bt_rules(std::vector<std::uint8_t> rules) {
@@ -1470,7 +1504,7 @@ bool Host::next_round_shows() const {
 }
 
 std::size_t Host::alliances() const {
-    std::array<bool, LAST_COLOUR + 1> in{};
+    std::array<bool, MOST_TEAM_SLOTS> in{};
     for (const TeamData& data : teams_) {
         if (team_active(data)) {
             in.at(data[team::COLOUR]) = true;

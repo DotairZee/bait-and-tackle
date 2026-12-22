@@ -29,8 +29,11 @@ the switch shows while the player is in the lobby (`ready_shows`), and Say
 while it is in the game (`say_shows`); once the host started while the
 player isn't ready, the switch flashes (`ready_flash`) and the line says
 so, and a press starts the game here too, as in WA.exe.
-Teams shows its six places, three on the left and three on the right
-(`left_places`, `right_places`), each team with its colour, its owner and
+Teams shows its places, three on the left and three on the right
+(`left_places`, `right_places`), up to five each (`many_places`, whose rows
+are lower) in a lobby that takes ten teams, as one of players of the same
+Bait & Tackle alone does; full with six for another's sake, it says so
+(`six_teams_only`). Each team shows its colour, its owner and
 its worms, and its handicap at the end of that line; an empty place keeps
 its room. Over them, while the lobby takes changes (`own_teams_shown`),
 Teams you play steps how many teams the player brings, `own_teams`: one more
@@ -155,7 +158,7 @@ a lock line under the map says when they open again (`lock_line`).
 <div id="lobby-back" class="face back-face" data-if="back_shows" data-class-off="!back_on" action="lobby:back-to-lobby" data-attr-sound="back_on ? 'click' : 'refused'" focus-shows="lobby.about=back-to-lobby" blur-shows="lobby.about=">Back to the lobby</div>
 </div>
 </div>
-<div class="lobby-middle" data-class-team-open="team_open" data-class-own-teams="own_teams_shown">
+<div class="lobby-middle" data-class-team-open="team_open" data-class-own-teams="own_teams_shown" data-class-many-places="many_places">
 <div class="window-drop lobby-teams-drop">
 <div class="window-face">
 <div class="window-head"><div class="window-title">Teams</div>
@@ -199,6 +202,7 @@ a lock line under the map says when they open again (`lock_line`).
 </div>
 </div>
 </div>
+<div id="lobby-six-teams" class="note six-teams" data-if="six_teams_only">Six teams at most: not everyone here has this Bait &amp; Tackle.</div>
 <div class="well team-controls lobby-team-controls" data-if="team_open" data-class-own-team="open_own">
 <div class="setting" focus-lights="">
 <div class="setting-text">Colour</div>

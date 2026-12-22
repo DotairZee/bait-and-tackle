@@ -38,8 +38,8 @@ struct BtChoice {
 // super weapons' do.
 [[nodiscard]] std::array<BtWeaponRow, BT_WEAPON_COUNT> bt_starting_rows();
 
-// Whether WA has no room for the teams: more than its six, or one in a colour
-// that isn't WA's.
+// Whether WA has no room for the teams: one in a slot past its six, or in a
+// colour that isn't WA's.
 [[nodiscard]] bool past_wa(std::span<const std::optional<TeamChoice>> teams);
 
 // The choice for a match of these teams: the front end's, or where WA has no

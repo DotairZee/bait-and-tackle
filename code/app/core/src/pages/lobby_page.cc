@@ -64,7 +64,7 @@ constexpr std::int64_t MS_A_SECOND = 1000;
 // panel's teams, by their places.
 constexpr std::string_view PLAYER_ID = "player-";
 constexpr std::string_view TEAM_ID = "team-";
-// The places of the Teams panel's each column.
+// The places of the Teams panel's each column, for WA.exe's six teams.
 constexpr std::size_t COLUMN_PLACES = protocol::lobby::TEAM_SLOTS / 2;
 // The players' list scrolls, and RmlUi's own navigation neither leaves a
 // scrolling box nor enters one, so the rows next to it name where Left and
@@ -150,6 +150,17 @@ bool takes_own_teams(const LobbyShown& shown) {
 // Whether the player may bring a team: never between rounds.
 bool can_add(const LobbyShown& shown) { return shown.can_add && !shown.rounds; }
 
+// Whether the lobby is full with WA.exe's six teams, as not everyone in it has
+// the host's B&T, with which it takes ten.
+bool full_for_wa(const LobbyShown& shown) {
+    return takes_own_teams(shown) && shown.team_slots == protocol::lobby::TEAM_SLOTS &&
+           shown.teams.size() + shown.teams_coming >= shown.team_slots;
+}
+
+// The places of each column: three, and as many as the rows past the sixth
+// need.
+std::size_t column_places(std::size_t rows) { return std::max(COLUMN_PLACES, (rows + 1) / 2); }
+
 // Right from player row `row`: the team beside it in the left column, the
 // last there below it, or the Match panel when there is no team.
 std::string player_right(std::size_t row, std::size_t teams) {
@@ -157,7 +168,7 @@ std::string player_right(std::size_t row, std::size_t teams) {
         return std::string(MATCH_FIRST);
     }
 
-    return std::format("#{}{}", TEAM_ID, std::min(row, std::min(teams, COLUMN_PLACES) - 1));
+    return std::format("#{}{}", TEAM_ID, std::min(row, std::min(teams, column_places(teams)) - 1));
 }
 
 // Whose row it is: the host's, and the player's own: on the host's side the
@@ -253,8 +264,8 @@ rmlui::PageRows player_rows(const LobbyShown& shown, std::span<const wormnet::Lo
 
 // Left from the left column's place `place`: the player row beside it, the
 // last one above it.
-std::string place_left(std::size_t place, std::size_t players) {
-    if (place >= COLUMN_PLACES) {
+std::string place_left(std::size_t place, std::size_t teams, std::size_t players) {
+    if (place >= column_places(teams)) {
         return std::string(AUTO_NAVIGATION);
     }
 
@@ -269,7 +280,7 @@ std::string place_left(std::size_t place, std::size_t players) {
 // column's last the open team's Colour, or else none.
 std::string place_down(std::size_t place, std::size_t teams, bool open) {
     const std::size_t below = place + 1;
-    if (below % COLUMN_PLACES != 0 && below < teams) {
+    if (below % column_places(teams) != 0 && below < teams) {
         return std::string(AUTO_NAVIGATION);
     }
 
@@ -349,7 +360,7 @@ rmlui::PageFields team_place(std::size_t place, const wormnet::LobbyTeamRow* tea
                              {"line", std::string()},
                              {"handicap", std::string()},
                              {"colour", std::string()},
-                             {"left", place_left(place, players)},
+                             {"left", place_left(place, teams, players)},
                              {"down", place_down(place, teams, open.has_value())}};
     fields.merge(place_wins(shown, team));
     if (team != nullptr) {
@@ -367,7 +378,7 @@ rmlui::PageFields team_place(std::size_t place, const wormnet::LobbyTeamRow* tea
 // A column's places, from the lobby's team `first` on.
 rmlui::PageRows team_places(const LobbyShown& shown, std::size_t first, std::size_t players) {
     rmlui::PageRows places;
-    for (std::size_t place = first; place < first + COLUMN_PLACES; ++place) {
+    for (std::size_t place = first; place < first + column_places(lobby_team_rows(shown)); ++place) {
         places.push_back(team_place(place, place < shown.teams.size() ? &shown.teams[place] : nullptr, shown, players));
     }
 
@@ -587,7 +598,7 @@ rmlui::PageValues own_teams_values(const LobbyShown& shown) {
     return {{"own_teams_shown", takes_own_teams(shown)},
             {"own_teams", std::to_string(shown.own_teams)},
             {"fewest_own", shown.own_teams == 0},
-            {"most_own", shown.teams.size() + shown.teams_coming >= protocol::lobby::TEAM_SLOTS},
+            {"most_own", shown.teams.size() + shown.teams_coming >= shown.team_slots},
             {"own_sides", join == nullptr || join->own_colours}};
 }
 
@@ -865,7 +876,7 @@ std::string hosted_error_text(wormnet::HostedError error, std::string_view serve
 }
 
 std::size_t lobby_team_rows(const LobbyShown& shown) {
-    return std::min(shown.teams.size() + (can_add(shown) ? 1 : 0), protocol::lobby::TEAM_SLOTS);
+    return std::min(shown.teams.size() + (can_add(shown) ? 1 : 0), shown.team_slots);
 }
 
 rmlui::PageValues lobby_values(const LobbyShown& shown) {
@@ -877,10 +888,11 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
         {"rows", player_rows(shown, players, lobby_team_rows(shown))},
         {"local", !shown.room},
         {"room", std::string(shown.room.value_or(""))},
-        {"team_note",
-         shown.rounds ? wins_note(shown) : std::format("{} of {}", shown.teams.size(), protocol::lobby::TEAM_SLOTS)},
+        {"team_note", shown.rounds ? wins_note(shown) : std::format("{} of {}", shown.teams.size(), shown.team_slots)},
+        {"six_teams_only", full_for_wa(shown)},
+        {"many_places", column_places(lobby_team_rows(shown)) > COLUMN_PLACES},
         {"left_places", team_places(shown, 0, players.size())},
-        {"right_places", team_places(shown, COLUMN_PLACES, players.size())},
+        {"right_places", team_places(shown, column_places(lobby_team_rows(shown)), players.size())},
         {"chat_lines", chat_lines(shown.chat)},
         {"no_chat", shown.chat.empty()},
         {"say_length", std::to_string(protocol::lobby::CHAT_BOX_LENGTH)},

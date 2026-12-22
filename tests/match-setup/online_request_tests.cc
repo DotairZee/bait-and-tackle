@@ -219,6 +219,27 @@ TEST_CASE("an online round plays by the B&T rules its lobby chose, and so do the
     CHECK(next->live.request.bt == choices.bt);
 }
 
+TEST_CASE("an online round of teams past WA's six is a B&T match, without B&T's weapons unless its lobby chose them",
+          "[online request]") {
+    const auto request_of = [](const OnlineChoices& choices) {
+        return wh::match_setup::online_request(choices, wh::assets::test::made_builtin_schemes()).value().live.request;
+    };
+    OnlineChoices choices = two_players();
+    choices.teams.at(9) = human_team(1, "Tenth");
+    const wh::sim::setup::MatchRequest first = request_of(choices);
+    CHECK(first.teams.at(9).has_value());
+    CHECK(first.bt.on);
+    CHECK_FALSE(first.bt.weapons);
+    const auto next = wh::match_setup::next_online_request(choices, wh::assets::test::made_builtin_schemes(), first,
+                                                           wh::sim::setup::PreMatch{}, wh::sim::RoundResults{});
+    REQUIRE(next.has_value());
+    CHECK(next->live.request.bt == first.bt);
+    CHECK(next->live.request.teams.at(9).has_value());
+
+    choices.bt = {.on = true, .rows = wh::sim::setup::bt_starting_rows()};
+    CHECK(request_of(choices).bt == choices.bt);
+}
+
 TEST_CASE("each field of a row and a selector goes where WA.exe writes it", "[online request]") {
     OnlineChoices choices = two_players();
     OnlinePlayer& row = choices.players[1];

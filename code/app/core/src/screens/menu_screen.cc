@@ -1247,7 +1247,7 @@ menu::MenuRequest MenuScreen::apply(const menu::MenuAction& action, rmlui::UI& u
     // last team once the lobby is full.
     if (before == menu::MenuPage::ADD_TEAM && menu_.page() == menu::MenuPage::LOBBY) {
         ui.refresh();
-        if (!focus(ui, lobby_team_id(std::min(lobby_teams_.size(), protocol::lobby::TEAM_SLOTS - 1)))) {
+        if (!focus(ui, lobby_team_id(std::min(lobby_teams_.size(), lobby_team_slots_ - 1)))) {
             spdlog::debug("the lobby's Add your team takes no focus");
         }
     }
@@ -1349,12 +1349,13 @@ void MenuScreen::list_saved_teams(std::expected<std::vector<assets::Team>, std::
     }
 }
 
-void MenuScreen::follow_lobby_teams(std::vector<wormnet::LobbyTeamRow>&& teams, rmlui::UI& ui) {
-    if (teams == lobby_teams_) {
+void MenuScreen::follow_lobby_teams(std::vector<wormnet::LobbyTeamRow>&& teams, std::size_t team_slots, rmlui::UI& ui) {
+    if (teams == lobby_teams_ && team_slots == lobby_team_slots_) {
         return;
     }
 
     lobby_teams_ = std::move(teams);
+    lobby_team_slots_ = team_slots;
     if (menu_.page() == menu::MenuPage::ADD_TEAM && menu_.holds_lobby()) {
         show_listed_teams(ui);
     }
@@ -1426,7 +1427,7 @@ void MenuScreen::ask_before_leaving(bool asks, rmlui::UI& ui) {
 
 void MenuScreen::show_listed_teams(rmlui::UI& ui) const {
     if (menu_.holds_lobby()) {
-        show_saved_teams(ui, saved_, lobby_teams_, saved_problem_);
+        show_saved_teams(ui, saved_, lobby_teams_, lobby_team_slots_, saved_problem_);
         return;
     }
 

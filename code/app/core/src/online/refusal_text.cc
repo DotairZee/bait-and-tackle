@@ -7,6 +7,8 @@ std::string refusal_text(const wormnet::LobbyRefusal& refused, std::string_view 
     switch (refused.refusal) {
     case protocol::lobby::Refusal::GAME_FULL:
         return "The game is full.";
+    case protocol::lobby::Refusal::TEAMS_PAST_WA:
+        return "The teams in the game need its Bait & Tackle, which it hasn't, or not this version.";
     case protocol::lobby::Refusal::WRONG_GAME_ID:
         return in_room ? "It didn't come from WormNET's list, where a game in a room takes its players from."
                        : "It asked for another game than this one.";

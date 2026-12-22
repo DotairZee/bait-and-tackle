@@ -34,6 +34,7 @@
 #include <wh/menu/menu.hh>
 #include <wh/menu/menu_action.hh>
 #include <wh/menu/menu_page.hh>
+#include <wh/protocol/lobby/messages.hh>
 #include <wh/rmlui/page_box.hh>
 #include <wh/rmlui/ui.hh>
 #include <wh/sdl/gpu/frame.hh>
@@ -280,7 +281,7 @@ public:
     // The teams in the lobby of the game the player hosts, once a frame while
     // the Game tab holds the lobby: Add a team over the lobby shows which
     // saved teams can go in, and back from it lights Add your team.
-    void follow_lobby_teams(std::vector<wormnet::LobbyTeamRow>&& teams, rmlui::UI& ui);
+    void follow_lobby_teams(std::vector<wormnet::LobbyTeamRow>&& teams, std::size_t team_slots, rmlui::UI& ui);
     // The saved team chosen on Add a team over the lobby went in, and took
     // place `place` on its Teams panel: the lobby shows again, the team lit.
     // With no place it can't go now, as one is on its way: Add a team stays,
@@ -652,6 +653,7 @@ private:
     std::vector<assets::Team> saved_;
     // The lobby's teams, while the Game tab holds the lobby.
     std::vector<wormnet::LobbyTeamRow> lobby_teams_;
+    std::size_t lobby_team_slots_ = protocol::lobby::TEAM_SLOTS;
     std::string saved_problem_;
     bool saved_can_edit_ = true;
     std::optional<game::TeamEdit> edit_;

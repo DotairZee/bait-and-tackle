@@ -2207,7 +2207,7 @@ void RunningApp::advance(std::uint64_t now_ms) {
     follow_steam(now_ms);
 
     if (auto* holding = std::get_if<MenuScreen>(&screen_); holding != nullptr && lobby_kept) {
-        holding->follow_lobby_teams(lobby_game().teams(), ui_);
+        holding->follow_lobby_teams(lobby_game().teams(), lobby_game().team_slots(), ui_);
         holding->follow_lobby_map(follow_lobby_landscape());
     }
 

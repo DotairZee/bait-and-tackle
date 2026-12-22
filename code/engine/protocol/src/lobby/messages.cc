@@ -4,6 +4,7 @@
 #include <wh/protocol/lobby/messages.hh>
 
 #include <wh/protocol/bytes.hh>
+#include <wh/protocol/lobby/version_info.hh>
 
 #include <algorithm>
 #include <iterator>
@@ -435,6 +436,16 @@ bool row_valid(const PlayerRow& player, std::int32_t version) {
     return version < NICK_CHECK_VERSION || nick_allowed(*nick);
 }
 
+std::size_t lobby_team_slots(std::span<const PlayerRow, PLAYER_ROWS> rows) {
+    const auto rules_of = [](const PlayerRow& player) {
+        return decode_version_info(std::span(player).subspan(row::BLOB, VERSION_BLOB_SIZE)).bt_rules;
+    };
+    const std::uint8_t rules = rules_of(rows.front());
+    const bool all_play_them = std::ranges::all_of(
+        rows, [&](const PlayerRow& player) { return player[row::PRESENT] == 0 || rules_of(player) == rules; });
+    return rules != 0 && all_play_them ? MOST_TEAM_SLOTS : TEAM_SLOTS;
+}
+
 // The join dialog, opcode 11
 Parsed<PlayerList> read_player_list(std::span<const std::uint8_t> message, std::int32_t version) {
     if (message.size() < PLAYER_LIST_SIZE) {
@@ -457,7 +468,7 @@ Parsed<PlayerList> read_player_list(std::span<const std::uint8_t> message, std::
         std::ranges::all_of(list.rows, [version](const PlayerRow& player) { return row_valid(player, version); });
 
     if (list.own_row < FIRST_PLAYER_ROW || list.own_row > LAST_PLAYER_ROW || list.players < 1 ||
-        list.players > PLAYER_ROWS || list.teams > TEAM_SLOTS || !rows_fine) {
+        list.players > PLAYER_ROWS || list.teams > lobby_team_slots(list.rows) || !rows_fine) {
         return std::unexpected(MessageError::OUT_OF_RANGE);
     }
 
@@ -481,7 +492,7 @@ std::vector<std::uint8_t> player_list(const PlayerList& list) {
 }
 
 // The join dialog, opcode 12
-Parsed<TeamMessage> read_team(std::span<const std::uint8_t> message) {
+Parsed<TeamMessage> read_team(std::span<const std::uint8_t> message, std::size_t slots) {
     if (message.size() < TEAM_MESSAGE_SIZE) {
         return std::unexpected(MessageError::TOO_SHORT);
     }
@@ -491,7 +502,7 @@ Parsed<TeamMessage> read_team(std::span<const std::uint8_t> message) {
     std::ranges::copy(message.subspan(TEAM_AT, TEAM_DATA_SIZE), result.team.begin());
     const TeamData& data = result.team;
     const std::uint8_t worms = data[team::WORMS];
-    if (slot >= TEAM_SLOTS || data[team::ACTIVE] != 1 || data[team::COLOUR] >= TEAM_SLOTS || worms < 1 || worms > 8 ||
+    if (slot >= slots || data[team::ACTIVE] != 1 || data[team::COLOUR] >= slots || worms < 1 || worms > 8 ||
         data[team::PASSIVE] > 1) {
         return std::unexpected(MessageError::OUT_OF_RANGE);
     }
@@ -669,13 +680,13 @@ std::optional<std::size_t> option_offset(Opcode which) {
 }
 
 // The client lobby, opcodes 22, 23, 24 and 50
-Parsed<TeamStep> read_team_step(std::span<const std::uint8_t> message) {
+Parsed<TeamStep> read_team_step(std::span<const std::uint8_t> message, std::size_t slots) {
     if (message.size() < TEAM_STEP_SIZE) {
         return std::unexpected(MessageError::TOO_SHORT);
     }
 
     const std::uint32_t slot = u32_at(message, HEADER_SIZE);
-    if (slot >= TEAM_SLOTS) {
+    if (slot >= slots) {
         return std::unexpected(MessageError::OUT_OF_RANGE);
     }
 

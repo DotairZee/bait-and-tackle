@@ -425,6 +425,64 @@ TEST_CASE("a team of the host's own shows who plays it, and a bot's its level an
     CHECK_FALSE(flag(lobby_values(lobby), "open_bot"));
 }
 
+TEST_CASE("a lobby of ten teams has a place for each, five to a column, and one of six says why it is full", "[app]") {
+    LobbyShown lobby = shown(HostedStatus::OPEN);
+    lobby.can_add = true;
+    lobby.team_slots = 10;
+    std::vector<LobbyTeamRow> teams = TEAMS;
+    const auto fill = [&](std::size_t count) {
+        while (teams.size() < count) {
+            teams.push_back({.name = std::format("Team {}", teams.size()),
+                             .owner = "Ewa",
+                             .colour = static_cast<std::uint8_t>(teams.size()),
+                             .worms = 8,
+                             .handicap = 0,
+                             .slot = teams.size()});
+        }
+
+        lobby.teams = teams;
+        return lobby_values(lobby);
+    };
+    const auto places = [](const PageValues& values, std::string_view column) {
+        return std::get<PageRows>(values.at(std::string(column)));
+    };
+
+    PageValues values = fill(5);
+    CHECK(text(values, "team_note") == "5 of 10");
+    CHECK(places(values, "left_places").size() == 3);
+    CHECK_FALSE(flag(values, "many_places"));
+
+    // Add your team is the seventh place.
+    values = fill(6);
+    CHECK(flag(values, "many_places"));
+    CHECK_FALSE(flag(values, "six_teams_only"));
+    CHECK(places(values, "left_places").size() == 4);
+    CHECK(places(values, "right_places").at(2) == add_place("team-6", {.left = "auto", .down = "none"}));
+    CHECK(places(values, "right_places").at(3) == free_place("team-7", {.left = "auto", .down = "none"}));
+
+    values = fill(10);
+    CHECK(text(values, "team_note") == "10 of 10");
+    CHECK(flag(values, "most_own"));
+    CHECK(wh::app::lobby_team_rows(lobby) == 10);
+    CHECK(places(values, "left_places").size() == 5);
+    CHECK(places(values, "left_places").back().at("left") == PageField{std::string("#player-1")});
+    CHECK(places(values, "left_places").back().at("down") == PageField{std::string("none")});
+    CHECK(places(values, "right_places").back().at("id") == PageField{std::string("team-9")});
+    CHECK(places(values, "right_places").back().at("colour") == PageField{std::string("team-9")});
+    CHECK_FALSE(flag(values, "six_teams_only"));
+
+    // With a player in whose game isn't the host's B&T, six fill it.
+    teams.resize(5);
+    lobby.team_slots = 6;
+    CHECK_FALSE(flag(fill(5), "six_teams_only"));
+    values = fill(6);
+    CHECK(flag(values, "six_teams_only"));
+    CHECK(text(values, "team_note") == "6 of 6");
+    CHECK_FALSE(flag(values, "many_places"));
+    hosting(lobby).stage = HostStage::PLAYING;
+    CHECK_FALSE(flag(lobby_values(lobby), "six_teams_only"));
+}
+
 TEST_CASE("Teams you play counts the player's own teams, up to the lobby's six, while the lobby takes changes",
           "[app]") {
     LobbyShown lobby = shown(HostedStatus::OPEN);

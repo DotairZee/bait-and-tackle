@@ -272,6 +272,10 @@ public:
 
     [[nodiscard]] std::size_t player_count() const;
     [[nodiscard]] std::vector<LobbyTeam> teams() const;
+
+    // The lobby's team slots and colours, as its players' games have them.
+    [[nodiscard]] std::size_t team_slots() const { return lobby_team_slots(rows_); }
+
     [[nodiscard]] bool own_ready() const;
 
     [[nodiscard]] const SchemeBody& scheme() const { return scheme_; }
@@ -375,6 +379,8 @@ private:
     [[nodiscard]] std::size_t worm_total() const;
     [[nodiscard]] bool owner_allowed(std::int32_t owner) const;
     [[nodiscard]] std::size_t active_teams() const;
+    // The first free one of the lobby's team slots, none when they are taken.
+    [[nodiscard]] std::optional<std::size_t> free_team_slot() const;
     void copy_scheme(std::span<const std::uint8_t> bytes, std::size_t count);
     void default_extended();
 
@@ -399,7 +405,7 @@ private:
     bool short_extended_ = false;
     std::int32_t own_row_ = 0;
     std::array<PlayerRow, PLAYER_ROWS> rows_{};
-    std::array<TeamData, TEAM_SLOTS> teams_{};
+    std::array<TeamData, MOST_TEAM_SLOTS> teams_{};
 
     SchemeBody scheme_{};
     std::int32_t scheme_builtin_ = -1;

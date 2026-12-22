@@ -95,6 +95,7 @@ public:
     [[nodiscard]] std::optional<std::string> take_out_team(rmlui::UI& ui);
     // The teams in the game, in the lobby's order; none without a game.
     [[nodiscard]] std::vector<wormnet::LobbyTeamRow> teams() const override;
+    [[nodiscard]] std::size_t team_slots() const override;
 
     // What Say says as the player types in it, and the line Enter sends
     // from it, as the host's: and /afk or /away, which make the player

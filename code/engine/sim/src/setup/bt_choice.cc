@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <ranges>
 #include <utility>
 
 namespace wh::sim::setup {
@@ -68,7 +69,7 @@ std::array<BtWeaponRow, BT_WEAPON_COUNT> bt_starting_rows() {
 
 bool past_wa(std::span<const std::optional<TeamChoice>> teams) {
     const auto in_match = [](const auto& team) { return team.has_value(); };
-    return ids::wide_match(static_cast<std::size_t>(std::ranges::count_if(teams, in_match))) ||
+    return std::ranges::any_of(teams | std::views::drop(ids::WA_TEAMS), in_match) ||
            std::ranges::any_of(teams, [](const auto& team) {
                return team && std::cmp_greater_equal(team->alliance, ids::WA_TEAM_COLOURS);
            });

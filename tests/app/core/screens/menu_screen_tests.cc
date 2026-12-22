@@ -7179,7 +7179,7 @@ TEST_CASE("Add your team opens the saved teams over the lobby, which says which 
     wh::rmlui::PageValues values;
     wh::app::show_lobby(ui, shown, values);
     ui.update({.width = WIDE, .height = TALL});
-    screen.follow_lobby_teams(std::vector(teams), ui);
+    screen.follow_lobby_teams(std::vector(teams), wh::protocol::lobby::TEAM_SLOTS, ui);
     CHECK(screen.holds_lobby());
     const auto key = [&ui, &screen](Key pressed) {
         CHECK(ui.apply(KeyChanged{.key = pressed, .down = true}));
@@ -7210,7 +7210,7 @@ TEST_CASE("Add your team opens the saved teams over the lobby, which says which 
     CHECK(key(Key::DOWN).empty());
     CHECK(key(Key::RETURN).empty());
     teams.push_back({.name = "3-UP", .owner = "Ewa", .colour = 0, .worms = 3, .handicap = 0, .slot = 1});
-    screen.follow_lobby_teams(std::vector(teams), ui);
+    screen.follow_lobby_teams(std::vector(teams), wh::protocol::lobby::TEAM_SLOTS, ui);
     ui.update({.width = WIDE, .height = TALL});
     CHECK(key(Key::DOWN).empty());
     CHECK(key(Key::RETURN).empty());
@@ -7237,7 +7237,7 @@ TEST_CASE("Add your team opens the saved teams over the lobby, which says which 
     teams.push_back({.name = "1-UP", .owner = "Ola", .colour = 1, .worms = 3, .handicap = 0, .slot = 2});
     shown.teams = teams;
     wh::app::show_lobby(ui, shown, values);
-    screen.follow_lobby_teams(std::vector(teams), ui);
+    screen.follow_lobby_teams(std::vector(teams), wh::protocol::lobby::TEAM_SLOTS, ui);
     screen.team_brought(2U, ui);
     CHECK(screen.page() == MenuPage::LOBBY);
     ui.update({.width = WIDE, .height = TALL});
@@ -7280,7 +7280,7 @@ TEST_CASE("Add your team over a lobby lights the first saved team not in the lob
     // the lit row follows the lobby.
     std::vector<wh::wormnet::LobbyTeamRow> teams{
         {.name = "1-UP", .owner = "Ewa", .colour = 0, .worms = 3, .handicap = 0, .slot = 0}};
-    screen.follow_lobby_teams(std::vector(teams), ui);
+    screen.follow_lobby_teams(std::vector(teams), wh::protocol::lobby::TEAM_SLOTS, ui);
     REQUIRE(screen.holds_lobby());
     CHECK(screen.apply_action("match:add-team", ui) == ScreenRequest::LIST_SAVED_TEAMS);
     REQUIRE(screen.page() == MenuPage::ADD_TEAM);
@@ -7290,7 +7290,7 @@ TEST_CASE("Add your team over a lobby lights the first saved team not in the lob
 
     // With the second in the lobby too, the third.
     teams.push_back({.name = "2-UP", .owner = "Ewa", .colour = 1, .worms = 3, .handicap = 0, .slot = 1});
-    screen.follow_lobby_teams(std::vector(teams), ui);
+    screen.follow_lobby_teams(std::vector(teams), wh::protocol::lobby::TEAM_SLOTS, ui);
     list_teams(screen, saved_teams(3), ui);
     ui.update({.width = WIDE, .height = TALL});
     CHECK(MenuScreen::focused(ui) == "saved-2");
@@ -7303,7 +7303,7 @@ namespace {
 // show under the teams, Say too, and Up and Down go between them and its row.
 // Ewa's team Glisty, or the host's own Robaki, which the bot plays when
 // `bot` says so.
-void check_open_team(int width, int height, bool own = false, bool bot = false) {
+void check_open_team(int width, int height, bool own = false, bool bot = false, std::size_t team_count = 4) {
     std::vector<std::string_view> controls{"lobby-team-colour", "lobby-team-worms", "lobby-team-handicap",
                                            "lobby-team-remove"};
     if (own) {
@@ -7329,11 +7329,25 @@ void check_open_team(int width, int height, bool own = false, bool bot = false) 
     MenuScreen screen = lobby_screen(ui);
     const std::vector<wh::wormnet::LobbyPlayer> players{{.nick = "Ola", .host = true, .ready = false},
                                                         {.nick = "Ewa", .host = false, .ready = false}};
-    const std::vector<wh::wormnet::LobbyTeamRow> teams{
+    std::vector<wh::wormnet::LobbyTeamRow> teams{
         {.name = "Robaki", .owner = "Ola", .colour = 0, .worms = 3, .handicap = 0, .slot = 0},
         {.name = "Glisty", .owner = "Ewa", .colour = 1, .worms = 3, .handicap = 0, .slot = 1},
         {.name = "Krety", .owner = "Ewa", .colour = 1, .worms = 3, .handicap = 0, .slot = 2},
         {.name = "Pedraki", .owner = "Ola", .colour = 0, .worms = 3, .handicap = 0, .slot = 3}};
+    for (std::size_t team = teams.size(); team < team_count; ++team) {
+        teams.push_back({.name = std::format("Team {}", team),
+                         .owner = "Ewa",
+                         .colour = static_cast<std::uint8_t>(team),
+                         .worms = 8,
+                         .handicap = 0,
+                         .slot = team});
+    }
+
+    // The left column's last row, and the right one's, Add your team.
+    const std::size_t column_rows = std::max<std::size_t>(3, (team_count + 2) / 2);
+    const std::string last_left = std::format("team-{}", column_rows - 1);
+    const std::string over_last = std::format("team-{}", column_rows - 2);
+    const std::string add_team = std::format("team-{}", team_count);
     const std::vector<wh::wormnet::LobbyChatLine> chat{
         {.kind = wh::wormnet::ChatKind::EVERYONE, .from = "Ewa", .to = "", .text = "hello"}};
     wh::app::LobbyShown shown{.name = "Ola's game",
@@ -7341,6 +7355,7 @@ void check_open_team(int width, int height, bool own = false, bool bot = false) 
                               .host = "Ola",
                               .players = players,
                               .teams = teams,
+                              .team_slots = wh::protocol::lobby::MOST_TEAM_SLOTS,
                               .can_add = true,
                               .chat = chat,
                               .scheme = {},
@@ -7357,13 +7372,13 @@ void check_open_team(int width, int height, bool own = false, bool bot = false) 
                                                             .start = {}}};
     wh::rmlui::PageValues values;
     wh::app::show_lobby(ui, shown, values);
-    screen.follow_lobby_teams(std::vector(teams), ui);
+    screen.follow_lobby_teams(std::vector(teams), wh::protocol::lobby::MOST_TEAM_SLOTS, ui);
 
     // The controls under both columns, and the Chat panel's Say still in the
     // window.
     CAPTURE(width, height);
     ui.update({.width = width, .height = height});
-    const wh::rmlui::PageBox column = ui.box("menu", "team-2").value();
+    const wh::rmlui::PageBox column = ui.box("menu", last_left).value();
     std::vector<std::string_view> in_sight = controls;
     in_sight.emplace_back("lobby-say");
     for (const std::string_view id : in_sight) {
@@ -7387,8 +7402,8 @@ void check_open_team(int width, int height, bool own = false, bool bot = false) 
     };
     // Down from each column's last row is the open team's Colour, and Up
     // from it its row.
-    REQUIRE(MenuScreen::focus(ui, "team-1"));
-    CHECK(press(Key::DOWN) == "team-2");
+    REQUIRE(MenuScreen::focus(ui, over_last));
+    CHECK(press(Key::DOWN) == last_left);
     for (const std::string_view id : controls) {
         CHECK(press(Key::DOWN) == id);
         // Lit, it is in sight above Say, however little room there is.
@@ -7410,7 +7425,7 @@ void check_open_team(int width, int height, bool own = false, bool bot = false) 
     }
 
     CHECK(press(Key::UP) == std::format("team-{}", open_team));
-    REQUIRE(MenuScreen::focus(ui, "team-4"));
+    REQUIRE(MenuScreen::focus(ui, add_team));
     CHECK(press(Key::DOWN) == "lobby-team-colour");
 
     // With none open the controls go, and Down stays on a column's last.
@@ -7418,12 +7433,22 @@ void check_open_team(int width, int height, bool own = false, bool bot = false) 
     wh::app::show_lobby(ui, shown, values);
     ui.update({.width = width, .height = height});
     CHECK_FALSE(shows(ui, "lobby-team-colour"));
-    REQUIRE(MenuScreen::focus(ui, "team-2"));
-    CHECK(press(Key::DOWN) == "team-2");
+    REQUIRE(MenuScreen::focus(ui, last_left));
+    CHECK(press(Key::DOWN) == last_left);
     CHECK(logs.warnings().empty());
 }
 
 }  // namespace
+
+TEST_CASE("the controls of a team among ten fit every window too, and the line of a lobby full with six", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const auto [width, height] = GENERATE(std::pair(WIDE, TALL), std::pair(900, 600), std::pair(640, 480));
+    const bool own = GENERATE(false, true);
+    check_open_team(width, height, own, own, wh::protocol::lobby::MOST_TEAM_SLOTS - 1);
+}
 
 TEST_CASE("a lobby team's controls show under the teams, and Up and Down go between them and its row", "[app]") {
     if (!gpu_available()) {
