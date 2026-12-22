@@ -11,9 +11,11 @@
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/worm.hh>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <string>
 
 namespace wh::tools {
@@ -34,7 +36,7 @@ struct Standing {
     return {.at = worm == nullptr ? bot::Place{} : bot::place_of(*worm),
             .cover = bot::shelter_value(state, turn),
             .way = bot::approach_value(state, turn),
-            .seen = static_cast<std::int32_t>(-bot::exposure_value(state, turn) / bot::EXPOSED_VALUE),
+            .seen = std::ranges::fold_left(bot::seen_by(state, turn), 0, std::plus{}),
             .crates_taken = bot::crates_taken(state),
             .mines = bot::mines(state).size(),
             .land = sim::landscape_checksum(state.landscape)};

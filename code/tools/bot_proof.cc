@@ -143,6 +143,7 @@
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -547,7 +548,7 @@ std::string fight_distance(const wh::sim::MatchState& state, Turn turn) {
     }
 
     return std::format("worm at {} {}, seen by {}, nearest enemy {} px; {}", at.x, at.y,
-                       -wh::bot::exposure_value(state, turn) / wh::bot::EXPOSED_VALUE,
+                       std::ranges::fold_left(wh::bot::seen_by(state, turn), 0, std::plus{}),
                        wh::bot::nearest(at, wh::bot::enemies(state, turn.team)), crate_words);
 }
 

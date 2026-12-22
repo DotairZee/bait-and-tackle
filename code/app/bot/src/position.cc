@@ -54,17 +54,35 @@ bool clear_between(const sim::MatchState& state, Place from, Place to) {
     return true;
 }
 
-std::int64_t exposure_value(const sim::MatchState& state, Turn turn) {
+std::vector<std::int32_t> seen_by(const sim::MatchState& state, Turn turn) {
+    std::vector<std::int32_t> seers(state.data.teams.team_count);
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
-        return 0;
+        return seers;
     }
 
     const Place at = place_of(*worm);
+    for (std::uint32_t team = 1; team <= state.data.teams.team_count; ++team) {
+        for (std::uint32_t slot = 1; team != turn.team && slot <= MOST_WORMS; ++slot) {
+            const sim::Worm* const enemy = worm_of(state, team, slot);
+            if (enemy != nullptr && health_of(state, team, slot) > 0 &&
+                distance(at, place_of(*enemy)) < EXPOSED_RANGE && clear_between(state, at, place_of(*enemy))) {
+                ++seers[team - 1];
+            }
+        }
+    }
+
+    return seers;
+}
+
+std::int64_t exposure_value(const sim::MatchState& state, Turn turn) {
+    const std::vector<std::int32_t> seers = seen_by(state, turn);
+    const std::vector<std::int32_t> alive = alive_worms(state);
     std::int64_t value = 0;
-    for (const Place enemy : enemies(state, turn.team)) {
-        if (distance(at, enemy) < EXPOSED_RANGE && clear_between(state, at, enemy)) {
-            value -= EXPOSED_VALUE;
+    for (std::size_t team = 0; team < seers.size(); ++team) {
+        // The turns the team's worms that see it play before it plays again.
+        if (seers[team] > 0) {
+            value -= std::min(EXPOSED_VALUE * seers[team] * alive.at(turn.team - 1) / alive[team], EXPOSED_VALUE);
         }
     }
 
@@ -72,18 +90,9 @@ std::int64_t exposure_value(const sim::MatchState& state, Turn turn) {
 }
 
 std::int64_t setup_value(const sim::MatchState& state, Turn turn) {
-    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
-    if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
-        return 0;
-    }
-
-    const Place at = place_of(*worm);
-    const std::vector<Place> others = enemies(state, turn.team);
-    return std::ranges::any_of(others,
-                               [&state, at](Place enemy) {
-                                   return distance(at, enemy) < EXPOSED_RANGE && clear_between(state, at, enemy);
-                               })
-               ? SETUP_VALUE
+    const std::vector<std::int32_t> seers = seen_by(state, turn);
+    return std::ranges::any_of(seers, [](std::int32_t count) { return count > 0; })
+               ? SETUP_VALUE / alive_worms(state).at(turn.team - 1)
                : 0;
 }
 

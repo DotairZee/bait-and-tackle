@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <variant>
 #include <vector>
 
@@ -39,14 +40,20 @@ void set_land(sim::MatchState& state, Place place) {
     mask.rows.at(at) = static_cast<std::uint8_t>(mask.rows.at(at) | (1U << (place.x % BITS_A_BYTE)));
 }
 
-// What the enemy worms within range see, on open ground: each costs the same.
+// What the enemy team's worms within range see, on open ground: their share
+// of the turns the team has before the worm of `turn` plays again.
 std::int64_t in_sight(const sim::MatchState& state, Turn turn, Place at) {
-    std::int64_t value = 0;
-    for (const Place enemy : enemies(state, turn.team)) {
-        value -= distance(at, enemy) < EXPOSED_RANGE ? EXPOSED_VALUE : 0;
-    }
+    const auto seers = std::ranges::count_if(enemies(state, turn.team),
+                                             [at](Place enemy) { return distance(at, enemy) < EXPOSED_RANGE; });
+    const std::vector<std::int32_t> alive = alive_worms(state);
+    const std::int64_t own = alive.at(turn.team - 1);
+    const std::int64_t others = alive.at(turn.team == 1 ? 1 : 0);
+    return -std::min(EXPOSED_VALUE * seers * own / others, EXPOSED_VALUE);
+}
 
-    return value;
+// What its shot is worth to a worm that sees an enemy one.
+std::int64_t shot_worth(const sim::MatchState& state, Turn turn) {
+    return SETUP_VALUE / alive_worms(state).at(turn.team - 1);
 }
 
 std::int64_t far_cost(const sim::MatchState& state, Turn turn, Place at) {
@@ -101,12 +108,13 @@ TEST_CASE("a worm in the open is seen by each enemy worm in range and has a shot
     const wh::sim::Worm* const worm = worm_of(*state, match.turn.team, match.turn.worm);
     REQUIRE(worm != nullptr);
     const Place at = place_of(*worm);
-    const std::int64_t open = in_sight(*state, match.turn, at) + far_cost(*state, match.turn, at) + SETUP_VALUE;
+    const std::int64_t open =
+        in_sight(*state, match.turn, at) + far_cost(*state, match.turn, at) + shot_worth(*state, match.turn);
     CHECK(position_value(*state, match.turn) == open);
     CHECK(exposure_value(*state, match.turn) == in_sight(*state, match.turn, at));
-    CHECK(setup_value(*state, match.turn) == SETUP_VALUE);
+    CHECK(setup_value(*state, match.turn) == shot_worth(*state, match.turn));
     // Its cover counts the enemy's sight of it, and not its own of them.
-    CHECK(cover_value(*state, match.turn) == open - SETUP_VALUE);
+    CHECK(cover_value(*state, match.turn) == open - shot_worth(*state, match.turn));
 
     // A roof just above its head.
     for (std::int32_t dx = -3; dx <= 3; ++dx) {
@@ -224,6 +232,49 @@ TEST_CASE("an enemy worm near the water is worth more the nearer it stands", "[p
 
     CHECK(expected >= DANGER_POINT * 100);
     CHECK(danger_value(*state, match.turn.team) == expected);
+}
+
+TEST_CASE("being seen costs a worm by the enemy's turns before its next, its own shot is worth more to a last worm",
+          "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    const std::uint32_t enemy = match.turn.team == 1 ? 2 : 1;
+    REQUIRE(alive_worms(*state) == std::vector<std::int32_t>{2, 2});
+    const auto worm_in = [&state](std::uint32_t team, std::uint32_t slot) -> wh::sim::Worm& {
+        for (auto& node : state->objects) {
+            if (auto* found = std::get_if<wh::sim::Worm>(&node.kind);
+                found != nullptr && !node.removed && found->block.team == team && found->block.slot == slot) {
+                return *found;
+            }
+        }
+
+        throw std::out_of_range("no such worm");
+    };
+    // The enemy's first worm 100 pixels away, its second out of range.
+    const wh::sim::Worm& own = worm_in(match.turn.team, match.turn.worm);
+    const auto put = [&](std::uint32_t slot, std::int32_t away) {
+        wh::sim::Worm& worm = worm_in(enemy, slot);
+        worm.entity.block.x = wh::math::Fixed::from_int(place_of(own).x + away);
+        worm.entity.block.y = own.entity.block.y;
+    };
+    put(1, 100);
+    put(2, EXPOSED_RANGE + 100);
+    CHECK(seen_by(*state, match.turn).at(enemy - 1) == 1);
+    CHECK(seen_by(*state, match.turn).at(match.turn.team - 1) == 0);
+    // Two turns of the enemy's come before the worm's next, one of them by the
+    // worm that sees it.
+    CHECK(exposure_value(*state, match.turn) == -EXPOSED_VALUE);
+    CHECK(setup_value(*state, match.turn) == SETUP_VALUE / 2);
+
+    // Its last worm plays after one turn of the enemy's, by either worm.
+    const std::uint32_t mate = match.turn.worm == 1 ? 2 : 1;
+    state->data.teams.teams[match.turn.team - 1].worms[mate - 1].health = 0;
+    CHECK(exposure_value(*state, match.turn) == -EXPOSED_VALUE / 2);
+    CHECK(setup_value(*state, match.turn) == SETUP_VALUE);
+    // Both see it: it is shot at once all the same.
+    put(2, 200);
+    CHECK(seen_by(*state, match.turn).at(enemy - 1) == 2);
+    CHECK(exposure_value(*state, match.turn) == -EXPOSED_VALUE);
 }
 
 TEST_CASE("a worm dead or gone stands nowhere", "[position]") {

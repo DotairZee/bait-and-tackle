@@ -11,20 +11,25 @@
 
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace wh::bot {
 
 // An enemy worm nearer than this with a clear line to the worm can shoot it
 // straight next turn.
 inline constexpr std::int32_t EXPOSED_RANGE = 800;
-// What each such enemy worm costs: about a third of a Bazooka's hit on the
-// worm, as judge_turn counts the turn's own health.
-inline constexpr std::int64_t EXPOSED_VALUE = 150;
-// A clear line the other way is a shot of its own next turn: a worm that
-// sees at least one enemy worm within EXPOSED_RANGE earns SETUP_VALUE, twice
-// what one such line costs. A worm with no shot from where it stands goes
-// where it has one, rather than waiting in a pit turn after turn; where it
-// can choose, it faces one enemy worm rather than several.
+// A clear line is a shot for both, and the enemy has the first: every enemy
+// team plays before the worm does again, and with other worms alive in its
+// team as many times as those. So a worm that a team is sure to shoot at before
+// then costs EXPOSED_VALUE, what such worms lost more than those in cover, as
+// judge_turn counts the turn's own health; with only some of the team's worms
+// seeing it, their share of the turns it has until then.
+inline constexpr std::int64_t EXPOSED_VALUE = 270;
+// Its own shot, where it sees an enemy worm within EXPOSED_RANGE, is worth
+// SETUP_VALUE when it is the next of its team to play, and as many times less
+// as its team has worms living: a team down to its last worm goes where it has
+// a shot, rather than wait in a pit turn after turn, and one with others keeps
+// a worm that has none in cover.
 inline constexpr std::int64_t SETUP_VALUE = 300;
 // Land this far above the worm keeps off what falls: the strikes, a mortar,
 // a grenade lobbed high.
@@ -37,7 +42,7 @@ inline constexpr std::int64_t WATER_POINT = 3;
 // Farther than this from the nearest enemy worm, each APPROACH_PIXELS more
 // cost a point: a worm out of reach can hurt no one next turn, so a turn
 // with no shot worth taking goes toward the fight. Three hundred pixels
-// nearer are worth about two-thirds of an enemy worm's clear line on it,
+// nearer are worth about a third of an enemy worm's clear line on it,
 // so the worm goes nearer by cover where it can. A worm still after a shot
 // goes by the way it can go or dig (dug_way()), not the straight line: each
 // pixel of land on it counts as LAND_PIXEL, and at any distance, so that one
@@ -74,13 +79,18 @@ inline constexpr std::int64_t SENTRY_ENEMY_VALUE = 10 * SENTRY_BURST_DAMAGE;
 // around each end left out: a worm stands on land and touches it.
 [[nodiscard]] bool clear_between(const sim::MatchState& state, Place from, Place to);
 
-// What the enemy worms that see the worm of `turn` cost it: EXPOSED_VALUE
-// each, as position_value() counts them; 0 for a worm dead or gone.
+// How many living worms of each other team have a clear line to the worm of
+// `turn` within EXPOSED_RANGE, the first team's first: none to a worm dead or
+// gone.
+[[nodiscard]] std::vector<std::int32_t> seen_by(const sim::MatchState& state, Turn turn);
+
+// What the enemy worms that see the worm of `turn` cost it (EXPOSED_VALUE), as
+// position_value() counts them; 0 for a worm dead or gone.
 [[nodiscard]] std::int64_t exposure_value(const sim::MatchState& state, Turn turn);
 
-// SETUP_VALUE where the worm of `turn` sees an enemy worm within
-// EXPOSED_RANGE, as position_value() counts it; else 0, and 0 for a worm dead
-// or gone.
+// What a shot from where the worm of `turn` stands is worth (SETUP_VALUE), as
+// position_value() counts it; 0 with no enemy worm in clear sight, and for a
+// worm dead or gone.
 [[nodiscard]] std::int64_t setup_value(const sim::MatchState& state, Turn turn);
 
 // What being far from the fight costs the worm of `turn`, by the straight

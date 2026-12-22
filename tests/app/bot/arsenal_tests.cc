@@ -187,11 +187,11 @@ TEST_CASE("a turn that attacked counts its worm's cover, one that did not its ne
     // other wherever they stand.
     const auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
     std::ranges::fill(state->landscape.mask.rows, std::uint8_t{0});
-    REQUIRE(setup_value(*state, match.turn) == SETUP_VALUE);
+    REQUIRE(setup_value(*state, match.turn) > 0);
     const Before before = before_of(*state, Weapon::BAZOOKA);
     CHECK(judge_turn(Weapon::BAZOOKA, before, *state, match.turn) == cover_value(*state, match.turn) - WASTED_VALUE);
     CHECK(judge_turn(Weapon::SKIP_GO, before_of(*state, Weapon::SKIP_GO), *state, match.turn) ==
-          cover_value(*state, match.turn) + SETUP_VALUE);
+          cover_value(*state, match.turn) + setup_value(*state, match.turn));
 
     // Whatever hurt the enemy was an attack.
     Before hurt = before_of(*state, Weapon::NINJA_ROPE);
@@ -257,7 +257,7 @@ TEST_CASE("once a team's turns get nowhere, a shot or a way opened is worth more
     // The whole land gone: the turn's worm sees the enemy's.
     const auto open = std::make_unique<wh::sim::MatchState>(match.live->state());
     std::ranges::fill(open->landscape.mask.rows, std::uint8_t{0});
-    REQUIRE(setup_value(*open, match.turn) == SETUP_VALUE);
+    REQUIRE(setup_value(*open, match.turn) > 0);
     const auto judged = [&match](Weapon weapon, const wh::sim::MatchState& state, const Lull& lull) {
         return judge_turn(weapon, before_of(state, weapon), state, match.turn, {.lull = lull});
     };
