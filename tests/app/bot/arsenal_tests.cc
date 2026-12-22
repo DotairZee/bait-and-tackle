@@ -233,7 +233,7 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     killed.worm_health[last] = 10;
     CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn) == (std::int64_t{10} * 10) + 400 + standing);
     CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn, {.difficulty = Difficulty::HARD}) ==
-          (std::int64_t{10} * 10) + 400 + FINISH_VALUE + HARD_KILLED + hard_standing);
+          (std::int64_t{10} * 10) + 400 + FINISH_VALUE + HARD_KILLED + (KNOCKED_POINT * 10) + hard_standing);
 
     // The team's own worms count as much against: a worm for a worm is no
     // good trade.
@@ -249,7 +249,34 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     traded.alive[match.turn.team - 1] += 1;
     traded.worm_health[own_first + MOST_WORMS - 1] = 10;
     CHECK(judge_turn(Weapon::BAZOOKA, traded, state, match.turn, {.difficulty = Difficulty::HARD}) ==
-          (std::int64_t{10} * 10) + 400 - (OWN_POINT * 10) - OWN_KILLED + hard_standing);
+          (std::int64_t{10} * 10) + 400 + (KNOCKED_POINT * 10) - (OWN_POINT * 10) - OWN_KILLED + hard_standing);
+
+    // One knocked off with all its health counts for the more of it.
+    Before unhurt = killed;
+    unhurt.health[enemy - 1] += 90;
+    unhurt.worm_health[last] = 100;
+    CHECK(judge_turn(Weapon::BAZOOKA, unhurt, state, match.turn, {.difficulty = Difficulty::HARD}) -
+              judge_turn(Weapon::BAZOOKA, killed, state, match.turn, {.difficulty = Difficulty::HARD}) ==
+          (10 + KNOCKED_POINT) * 90);
+
+    // Two worms knocked off for one of the team's own beat a good hit that
+    // costs nothing, and one for one does not.
+    const auto hard = [&](const Before& before) {
+        return judge_turn(Weapon::BAZOOKA, before, state, match.turn, {.difficulty = Difficulty::HARD});
+    };
+    Before hit = before_of(state, Weapon::BAZOOKA);
+    hit.health[enemy - 1] += 45;
+    hit.worm_health[first] += 45;
+    Before one_for_one = unhurt;
+    one_for_one.health[match.turn.team - 1] += 100;
+    one_for_one.alive[match.turn.team - 1] += 1;
+    one_for_one.worm_health[own_first + MOST_WORMS - 1] = 100;
+    Before two_for_one = one_for_one;
+    two_for_one.health[enemy - 1] += 100;
+    two_for_one.alive[enemy - 1] += 1;
+    two_for_one.worm_health[last - 1] = 100;
+    CHECK(hard(two_for_one) > hard(hit));
+    CHECK(hard(one_for_one) < hard(hit));
 }
 
 TEST_CASE("once a team's turns get nowhere, a shot or a way opened is worth more with each, and an old place less",
@@ -524,14 +551,6 @@ TEST_CASE("a turn with a reasonable attack takes one, rather than only moving th
     CHECK(reasonable_attack(healths(from.state), thought.after, match.turn));
 }
 
-namespace {
-
-// A clock that is always out of time.
-class OutOfTime final : public ThinkClock {
-public:
-    [[nodiscard]] std::int64_t ms_left() const override { return 0; }
-};
-
 TEST_CASE("a turn with no weapon to attack with gains its worm something, and is not spent walking to and fro",
           "[arsenal]") {
     const testing::BotMatch match;
@@ -567,6 +586,14 @@ TEST_CASE("a turn with no weapon to attack with gains its worm something, and is
     INFO(thought.plan.words);
     CHECK(gained);
 }
+
+namespace {
+
+// A clock that is always out of time.
+class OutOfTime final : public ThinkClock {
+public:
+    [[nodiscard]] std::int64_t ms_left() const override { return 0; }
+};
 
 // A clock that moves a millisecond each time it is read, from `ms` left.
 class Ticking final : public ThinkClock {

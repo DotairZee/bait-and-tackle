@@ -100,10 +100,12 @@ struct Taste {
 // spent moving beats a shot at nothing. On Hard and Expert, HARD_KILLED
 // more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
 // share of its health it lost, and both as much against for the team's own
-// worms; danger_value() for the enemy worms pushed toward the water, and half
-// the worth of where the worm ends, all but its way to the fight. In a Bait & Tackle match, hazard_value() of the black
-// holes and sentry guns left on the land, and a Sentry Gun or Black Hole
-// Grenade that leaves one threatening the enemy is no wasted attack.
+// worms; KNOCKED_POINT for each point of health an enemy worm killed had left;
+// danger_value() for the enemy worms pushed toward the water; and after a turn
+// that hurt the enemy, half the worth of where the worm ends, all but its way
+// to the fight. In a Bait & Tackle match, hazard_value() of the black holes
+// and sentry guns left on the land, and a Sentry Gun or Black Hole Grenade
+// that leaves one threatening the enemy is no wasted attack.
 inline constexpr std::int64_t SPENT_VALUE = 40;
 // What each point of the team's own health, and each of its worms, lost
 // costs it.
@@ -115,6 +117,9 @@ inline constexpr std::int64_t WASTED_VALUE = 30;
 inline constexpr std::int64_t CRATE_VALUE = 200;
 inline constexpr std::int64_t HARD_KILLED = 800;
 inline constexpr std::int64_t FINISH_VALUE = 600;
+// What Hard and Expert add for each point of health an enemy worm had left as
+// the turn killed it: most for one knocked off the map unhurt.
+inline constexpr std::int64_t KNOCKED_POINT = 10;
 
 // With each turn of a lull from the second on, up to PATIENCE_TURNS of them, a
 // turn that hurts nobody again counts its approach_value() half as much again,

@@ -27,7 +27,8 @@ constexpr std::int64_t HUNDREDTHS = 100;
 // killed, and FINISH_VALUE for each in the share of its health it lost, so a
 // worm nearly dead is the one to hit; and as much against for each of the
 // team's own, `own` hundredths of it, or a worm for a worm would look a good
-// trade.
+// trade. KNOCKED_POINT is for the enemy's alone: a worm killed with much of
+// its health left went into the water or off the map, the turn Hard is after.
 std::int64_t finishing_value(const Before& before, const std::vector<std::int32_t>& after, Turn turn,
                              std::int64_t own) {
     std::int64_t value = 0;
@@ -39,7 +40,8 @@ std::int64_t finishing_value(const Before& before, const std::vector<std::int32_
 
         const std::int64_t lost = std::max<std::int64_t>(had - after[index], 0);
         const std::int64_t worth = ((FINISH_VALUE * lost) / had) + (after[index] == 0 ? HARD_KILLED : 0);
-        value += (index / std::size_t{MOST_WORMS}) + 1 == turn.team ? -worth * own / HUNDREDTHS : worth;
+        const std::int64_t knocked = after[index] == 0 ? KNOCKED_POINT * had : 0;
+        value += (index / std::size_t{MOST_WORMS}) + 1 == turn.team ? -worth * own / HUNDREDTHS : worth + knocked;
     }
 
     return value;
