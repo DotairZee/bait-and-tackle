@@ -89,7 +89,7 @@ void check_world(const recording::Recording& match) {
     REQUIRE(fields != nullptr);
 
     const auto launch = std::make_unique<SettingsBlock>(
-        settings_block_of(std::span(match.launch_settings).first<sizeof(SettingsBlock)>()));
+        settings_block_of(std::span(match.launch_settings).first<sizeof(WaSettingsBlock)>()));
     auto built = init_match_world(*launch, match.land.value(), game_data_of(match), match.host);
     REQUIRE(built.has_value());
     const BuiltMatch& world = built.value();

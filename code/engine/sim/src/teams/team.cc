@@ -510,7 +510,7 @@ void turn_ends(Team& team, const Message& message, MatchDelivery& delivery) {
     } else if (rules.blocked_worm_holds_physics()) {
         // A worm of a team in play in state IDLE_BLOCKED.
         const TeamRegion& teams = match.data.teams;
-        for (std::uint32_t other = 0; other < teams.team_count && other < 6; ++other) {
+        for (std::uint32_t other = 0; other < teams.team_count && other < teams.teams.size(); ++other) {
             const TeamRecord& record = teams.teams[other];
             if (record.eliminated != 0 || record.worm_count <= 0) {
                 continue;
@@ -696,7 +696,7 @@ void weapon_chosen(Team& team, const Message& message, MatchDelivery& delivery) 
     const WeaponDef& definition = weapon_def(match.setup, weapon);
     if (definition.kept != 0) {
         // The owner's team is this team (word 0 was checked); WA.exe checks
-        // it is 1..6 anyway.
+        // it is one of its teams' anyway.
         const std::int32_t owner_worm = choice.worm;
         if (owner_worm >= 1 && owner_worm <= 8) {
             worm_record(match, static_cast<std::uint32_t>(block.team), static_cast<std::uint32_t>(owner_worm))

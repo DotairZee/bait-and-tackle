@@ -15,7 +15,7 @@ namespace wh::sim {
 template <MessageId Id>
 struct TeamMessage {
     static constexpr MessageId ID = Id;
-    std::int32_t team = 0;  // [0] 1..6
+    std::int32_t team = 0;  // [0] from 1
     friend bool operator==(const TeamMessage&, const TeamMessage&) = default;
 };
 

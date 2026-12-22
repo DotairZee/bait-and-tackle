@@ -8,6 +8,7 @@
 // struct has no padding and is the block's bytes.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/checksum/stream_block.hh>
 #include <wh/sim/state/alliance_row.hh>
 #include <wh/sim/state/participant.hh>
@@ -47,7 +48,8 @@ enum class MapKind : std::int32_t {
     return kind == MapKind::NUMBER_3 || kind == MapKind::NUMBER_4;
 }
 
-struct SettingsBlock {
+template <std::size_t TEAMS>
+struct SettingsBlockOf {
     // How many participant records follow, read unsigned; the bound
     // of the participants' traits' loop. The match's teams and scheme setup
     // copies it from the front end's count.
@@ -67,16 +69,16 @@ struct SettingsBlock {
     std::uint8_t weapon_drop_flags_hidden = 0;
     std::uint8_t team_count = 0;
     std::array<std::uint8_t, 3> unused_2{};
-    std::array<RosterRecord, 6> roster{};
+    std::array<RosterRecord, TEAMS> roster{};
     // The team selector each roster record came from.
-    std::array<std::int32_t, 6> roster_selectors{};
+    std::array<std::int32_t, TEAMS> roster_selectors{};
     std::uint16_t event_queue_count = 0;
     std::uint16_t setup_queue_count = 0;
     // The missions' event and setup queues, which the match does not read.
     std::array<std::uint8_t, 0x8600> mission_queues{};
     std::uint8_t alliance_count = 0;
     std::uint8_t unused_3 = 0;
-    std::array<AllianceRow, 6> alliances{};
+    std::array<AllianceRow, TEAMS> alliances{};
     std::int8_t first_alliance = 0;  // the alliance before the first turn's
     std::uint8_t unused_4 = 0;
     // The match seed (the dword store), which
@@ -368,165 +370,172 @@ struct SettingsBlock {
     std::uint32_t header_value = 0;  // a dword the worker stores from the header
     std::array<std::uint8_t, 0xE0> playback_path{};  // the /play argument
 
-    friend bool operator==(const SettingsBlock&, const SettingsBlock&) = default;
+    friend bool operator==(const SettingsBlockOf&, const SettingsBlockOf&) = default;
 };
 
-static_assert(sizeof(SettingsBlock) == 0xDC00);
-static_assert(StreamBlock<SettingsBlock>);
-static_assert(offsetof(SettingsBlock, participant_count) == 0x0000);
-static_assert(offsetof(SettingsBlock, participants) == 0x0004);
-static_assert(offsetof(SettingsBlock, participant_slots) == 0x0414);
-static_assert(offsetof(SettingsBlock, standard_participants) == 0x0448);
-static_assert(offsetof(SettingsBlock, launch_flags) == 0x0449);
-static_assert(offsetof(SettingsBlock, weapon_drop_flags_hidden) == 0x044B);
-static_assert(offsetof(SettingsBlock, team_count) == 0x044C);
-static_assert(offsetof(SettingsBlock, roster) == 0x0450);
-static_assert(offsetof(SettingsBlock, roster_selectors) == 0x4AA0);
-static_assert(offsetof(SettingsBlock, event_queue_count) == 0x4AB8);
-static_assert(offsetof(SettingsBlock, setup_queue_count) == 0x4ABA);
-static_assert(offsetof(SettingsBlock, alliance_count) == 0xD0BC);
-static_assert(offsetof(SettingsBlock, alliances) == 0xD0BE);
-static_assert(offsetof(SettingsBlock, first_alliance) == 0xD772);
-static_assert(offsetof(SettingsBlock, match_seed) == 0xD774);
-static_assert(offsetof(SettingsBlock, logic_version) == 0xD778);
-static_assert(offsetof(SettingsBlock, max_wind) == 0xD77C);
-static_assert(offsetof(SettingsBlock, fixed_wind) == 0xD77E);
-static_assert(offsetof(SettingsBlock, entity_friction) == 0xD780);
-static_assert(offsetof(SettingsBlock, friction_percent) == 0xD784);
-static_assert(offsetof(SettingsBlock, friction_from_percent) == 0xD785);
-static_assert(offsetof(SettingsBlock, start_wait_seconds) == 0xD788);
-static_assert(offsetof(SettingsBlock, lag_wait_seconds) == 0xD78A);
-static_assert(offsetof(SettingsBlock, weapon_parameters) == 0xD78C);
-static_assert(offsetof(SettingsBlock, worm_placement) == 0xD924);
-static_assert(offsetof(SettingsBlock, worm_select) == 0xD925);
-static_assert(offsetof(SettingsBlock, fall_damage) == 0xD926);
-static_assert(offsetof(SettingsBlock, hud_lowered) == 0xD927);
-static_assert(offsetof(SettingsBlock, sudden_death_clock) == 0xD928);
-static_assert(offsetof(SettingsBlock, replay_damage) == 0xD92A);
-static_assert(offsetof(SettingsBlock, replay_kills) == 0xD92C);
-static_assert(offsetof(SettingsBlock, min_retreat_seconds) == 0xD92D);
-static_assert(offsetof(SettingsBlock, retreat_seconds) == 0xD92E);
-static_assert(offsetof(SettingsBlock, round_seconds) == 0xD930);
-static_assert(offsetof(SettingsBlock, turn_seconds) == 0xD932);
-static_assert(offsetof(SettingsBlock, dud_mines) == 0xD929);
-static_assert(offsetof(SettingsBlock, placed_mine_fuse) == 0xD934);
-static_assert(offsetof(SettingsBlock, placed_objects) == 0xD935);
-static_assert(offsetof(SettingsBlock, placed_object_kind) == 0xD936);
-static_assert(offsetof(SettingsBlock, spawn_keys_in_order) == 0xD937);
-static_assert(offsetof(SettingsBlock, crate_weapon_percent) == 0xD938);
-static_assert(offsetof(SettingsBlock, crate_health_percent) == 0xD939);
-static_assert(offsetof(SettingsBlock, crate_utility_percent) == 0xD93A);
-static_assert(offsetof(SettingsBlock, crate_health) == 0xD93B);
-static_assert(offsetof(SettingsBlock, super_weapons_available) == 0xD93C);
-static_assert(offsetof(SettingsBlock, water_rise_per_turn) == 0xD93D);
-static_assert(offsetof(SettingsBlock, sudden_death_health_drop) == 0xD93E);
-static_assert(offsetof(SettingsBlock, worm_select_until_sudden_death) == 0xD940);
-static_assert(offsetof(SettingsBlock, no_team_draw_after_delay) == 0xD941);
-static_assert(offsetof(SettingsBlock, sudden_death_ends_round) == 0xD942);
-static_assert(offsetof(SettingsBlock, timer_waits_for_worm) == 0xD943);
-static_assert(offsetof(SettingsBlock, hurt_keeps_turn) == 0xD944);
-static_assert(offsetof(SettingsBlock, round_ends_with_turn) == 0xD945);
-static_assert(offsetof(SettingsBlock, shots_keep_turn) == 0xD946);
-static_assert(offsetof(SettingsBlock, menu_without_draw) == 0xD947);
-static_assert(offsetof(SettingsBlock, menu_without_sudden_death) == 0xD948);
-static_assert(offsetof(SettingsBlock, menu_without_wins) == 0xD949);
-static_assert(offsetof(SettingsBlock, fall_damage_shown_whole) == 0xD94A);
-static_assert(offsetof(SettingsBlock, indestructible_border) == 0xD94B);
-static_assert(offsetof(SettingsBlock, indestructible_terrain) == 0xD94C);
-static_assert(offsetof(SettingsBlock, last_worm_leaves_weapons) == 0xD94D);
-static_assert(offsetof(SettingsBlock, ready_seconds) == 0xD94E);
-static_assert(offsetof(SettingsBlock, rounds_to_win) == 0xD94F);
-static_assert(offsetof(SettingsBlock, girder_reach) == 0xD950);
-static_assert(offsetof(SettingsBlock, worm_push_percent) == 0xD952);
-static_assert(offsetof(SettingsBlock, hit_particles) == 0xD953);
-static_assert(offsetof(SettingsBlock, drop_excludes_super_sheep) == 0xD955);
-static_assert(offsetof(SettingsBlock, withholds_super_sheep) == 0xD956);
-static_assert(offsetof(SettingsBlock, particle_event_variant) == 0xD957);
-static_assert(offsetof(SettingsBlock, score_spending_blocked) == 0xD958);
-static_assert(offsetof(SettingsBlock, undefined_weapons_cleared) == 0xD959);
-static_assert(offsetof(SettingsBlock, teams_stock_alliance) == 0xD95A);
-static_assert(offsetof(SettingsBlock, hit_refreshes_fall_damage) == 0xD95B);
-static_assert(offsetof(SettingsBlock, friendly_phasing) == 0xD95C);
-static_assert(offsetof(SettingsBlock, enemy_phasing) == 0xD95D);
-static_assert(offsetof(SettingsBlock, aim_wraps) == 0xD95E);
-static_assert(offsetof(SettingsBlock, aim_snap_after_shot) == 0xD95F);
-static_assert(offsetof(SettingsBlock, charge_falls_back) == 0xD960);
-static_assert(offsetof(SettingsBlock, worm_choice_keeps_wait) == 0xD961);
-static_assert(offsetof(SettingsBlock, worm_select_after_moving) == 0xD962);
-static_assert(offsetof(SettingsBlock, control_rules) == 0xD963);
-static_assert(offsetof(SettingsBlock, super_weapons) == 0xD964);
-static_assert(offsetof(SettingsBlock, impact_slide_threshold) == 0xD965);
-static_assert(offsetof(SettingsBlock, impact_on_floor) == 0xD966);
-static_assert(offsetof(SettingsBlock, skim_policy) == 0xD967);
-static_assert(offsetof(SettingsBlock, crate_limit) == 0xD968);
-static_assert(offsetof(SettingsBlock, crate_other_percent) == 0xD96A);
-static_assert(offsetof(SettingsBlock, crate_other_percent_kept) == 0xD96B);
-static_assert(offsetof(SettingsBlock, jet_pack_release_stands) == 0xD96E);
-static_assert(offsetof(SettingsBlock, aim_limits_off) == 0xD96F);
-static_assert(offsetof(SettingsBlock, bounce_probe) == 0xD970);
-static_assert(offsetof(SettingsBlock, walk_pause) == 0xD971);
-static_assert(offsetof(SettingsBlock, roof_mode) == 0xD972);
-static_assert(offsetof(SettingsBlock, projectiles_start_awake) == 0xD973);
-static_assert(offsetof(SettingsBlock, terrain_overlap_phasing) == 0xD974);
-static_assert(offsetof(SettingsBlock, max_speed) == 0xD978);
-static_assert(offsetof(SettingsBlock, max_rope_speed) == 0xD97C);
-static_assert(offsetof(SettingsBlock, drill_push_carries_speed) == 0xD984);
-static_assert(offsetof(SettingsBlock, frame_time_scale) == 0xD988);
-static_assert(offsetof(SettingsBlock, girder_cursor_kept_close) == 0xD98C);
-static_assert(offsetof(SettingsBlock, name_hiding) == 0xD99D);
-static_assert(offsetof(SettingsBlock, girders_overlap) == 0xD99E);
-static_assert(offsetof(SettingsBlock, explosions_push_projectiles) == 0xD99F);
-static_assert(offsetof(SettingsBlock, hidden_crates) == 0xD9A0);
-static_assert(offsetof(SettingsBlock, world_weapons_kept) == 0xD9A2);
-static_assert(offsetof(SettingsBlock, instant_utilities) == 0xD9AE);
-static_assert(offsetof(SettingsBlock, retreat_on_timeout) == 0xD9A3);
-static_assert(offsetof(SettingsBlock, cure_scope) == 0xD9A4);
-static_assert(offsetof(SettingsBlock, weapon_options) == 0xD9A5);
-static_assert(offsetof(SettingsBlock, wind_bias) == 0xD9A6);
-static_assert(offsetof(SettingsBlock, gravity) == 0xD9A8);
-static_assert(offsetof(SettingsBlock, round_time_exact) == 0xD9AC);
-static_assert(offsetof(SettingsBlock, utilities_stack) == 0xD9AD);
-static_assert(offsetof(SettingsBlock, utility_turn_limit) == 0xD9AF);
-static_assert(offsetof(SettingsBlock, emulation_bucket) == 0xD9B1);
-static_assert(offsetof(SettingsBlock, early_emulation) == 0xD9B3);
-static_assert(offsetof(SettingsBlock, bounce) == 0xD9B4);
-static_assert(offsetof(SettingsBlock, air_drag) == 0xD9B8);
-static_assert(offsetof(SettingsBlock, air_drag_on_worms) == 0xD9BC);
-static_assert(offsetof(SettingsBlock, wind_push) == 0xD9C0);
-static_assert(offsetof(SettingsBlock, wind_push_on_worms) == 0xD9C4);
-static_assert(offsetof(SettingsBlock, wind_delivery) == 0xD9C5);
-static_assert(offsetof(SettingsBlock, centre_pushes) == 0xD9C6);
-static_assert(offsetof(SettingsBlock, field_gravity) == 0xD9C8);
-static_assert(offsetof(SettingsBlock, drops_after_shot) == 0xD9CC);
-static_assert(offsetof(SettingsBlock, periodic_weapon_drops) == 0xD9CD);
-static_assert(offsetof(SettingsBlock, capture_idle_position) == 0xD9CE);
-static_assert(offsetof(SettingsBlock, weapons_kept) == 0xD9CF);
-static_assert(offsetof(SettingsBlock, long_fuses) == 0xD9D0);
-static_assert(offsetof(SettingsBlock, anti_lock_aim) == 0xD9D1);
-static_assert(offsetof(SettingsBlock, win_condition) == 0xD9D4);
-static_assert(offsetof(SettingsBlock, local_player) == 0xD9DC);
-static_assert(offsetof(SettingsBlock, local_participant) == 0xD9DD);
-static_assert(offsetof(SettingsBlock, streams_path) == 0xD9E0);
-static_assert(offsetof(SettingsBlock, music_picks) == 0xDA64);
-static_assert(offsetof(SettingsBlock, host_options) == 0xDAA4);
-static_assert(offsetof(SettingsBlock, map_descriptor_kind) == 0xDADC);
-static_assert(offsetof(SettingsBlock, map_seed) == 0xDAE0);
-static_assert(offsetof(SettingsBlock, map_name) == 0xDAE4);
-static_assert(offsetof(SettingsBlock, map_flag) == 0xDB05);
-static_assert(offsetof(SettingsBlock, plays_recording) == 0xDB08);
-static_assert(offsetof(SettingsBlock, records_game) == 0xDB09);
-static_assert(offsetof(SettingsBlock, recorded_online) == 0xDB0A);
-static_assert(offsetof(SettingsBlock, recorded_online_copy) == 0xDB0B);
-static_assert(offsetof(SettingsBlock, peers) == 0xDB0C);
-static_assert(offsetof(SettingsBlock, container_format) == 0xDB10);
-static_assert(offsetof(SettingsBlock, header_format) == 0xDB14);
-static_assert(offsetof(SettingsBlock, build) == 0xDB18);
-static_assert(offsetof(SettingsBlock, header_value) == 0xDB1C);
-static_assert(offsetof(SettingsBlock, playback_path) == 0xDB20);
+// The block a match is set up in, with room for the teams of a wide match
+// (ids::wide_match), and WA.exe's own.
+using SettingsBlock = SettingsBlockOf<ids::MOST_TEAMS>;
+using WaSettingsBlock = SettingsBlockOf<ids::WA_TEAMS>;
 
-// The block from its bytes, and back: bytes_of(settings_block_of(b)) == b.
-[[nodiscard]] SettingsBlock settings_block_of(std::span<const std::uint8_t, sizeof(SettingsBlock)> bytes);
-[[nodiscard]] std::array<std::uint8_t, sizeof(SettingsBlock)> bytes_of(const SettingsBlock& block);
+static_assert(StreamBlock<SettingsBlock>);
+static_assert(sizeof(WaSettingsBlock) == 0xDC00);
+static_assert(StreamBlock<WaSettingsBlock>);
+static_assert(offsetof(WaSettingsBlock, participant_count) == 0x0000);
+static_assert(offsetof(WaSettingsBlock, participants) == 0x0004);
+static_assert(offsetof(WaSettingsBlock, participant_slots) == 0x0414);
+static_assert(offsetof(WaSettingsBlock, standard_participants) == 0x0448);
+static_assert(offsetof(WaSettingsBlock, launch_flags) == 0x0449);
+static_assert(offsetof(WaSettingsBlock, weapon_drop_flags_hidden) == 0x044B);
+static_assert(offsetof(WaSettingsBlock, team_count) == 0x044C);
+static_assert(offsetof(WaSettingsBlock, roster) == 0x0450);
+static_assert(offsetof(WaSettingsBlock, roster_selectors) == 0x4AA0);
+static_assert(offsetof(WaSettingsBlock, event_queue_count) == 0x4AB8);
+static_assert(offsetof(WaSettingsBlock, setup_queue_count) == 0x4ABA);
+static_assert(offsetof(WaSettingsBlock, alliance_count) == 0xD0BC);
+static_assert(offsetof(WaSettingsBlock, alliances) == 0xD0BE);
+static_assert(offsetof(WaSettingsBlock, first_alliance) == 0xD772);
+static_assert(offsetof(WaSettingsBlock, match_seed) == 0xD774);
+static_assert(offsetof(WaSettingsBlock, logic_version) == 0xD778);
+static_assert(offsetof(WaSettingsBlock, max_wind) == 0xD77C);
+static_assert(offsetof(WaSettingsBlock, fixed_wind) == 0xD77E);
+static_assert(offsetof(WaSettingsBlock, entity_friction) == 0xD780);
+static_assert(offsetof(WaSettingsBlock, friction_percent) == 0xD784);
+static_assert(offsetof(WaSettingsBlock, friction_from_percent) == 0xD785);
+static_assert(offsetof(WaSettingsBlock, start_wait_seconds) == 0xD788);
+static_assert(offsetof(WaSettingsBlock, lag_wait_seconds) == 0xD78A);
+static_assert(offsetof(WaSettingsBlock, weapon_parameters) == 0xD78C);
+static_assert(offsetof(WaSettingsBlock, worm_placement) == 0xD924);
+static_assert(offsetof(WaSettingsBlock, worm_select) == 0xD925);
+static_assert(offsetof(WaSettingsBlock, fall_damage) == 0xD926);
+static_assert(offsetof(WaSettingsBlock, hud_lowered) == 0xD927);
+static_assert(offsetof(WaSettingsBlock, sudden_death_clock) == 0xD928);
+static_assert(offsetof(WaSettingsBlock, replay_damage) == 0xD92A);
+static_assert(offsetof(WaSettingsBlock, replay_kills) == 0xD92C);
+static_assert(offsetof(WaSettingsBlock, min_retreat_seconds) == 0xD92D);
+static_assert(offsetof(WaSettingsBlock, retreat_seconds) == 0xD92E);
+static_assert(offsetof(WaSettingsBlock, round_seconds) == 0xD930);
+static_assert(offsetof(WaSettingsBlock, turn_seconds) == 0xD932);
+static_assert(offsetof(WaSettingsBlock, dud_mines) == 0xD929);
+static_assert(offsetof(WaSettingsBlock, placed_mine_fuse) == 0xD934);
+static_assert(offsetof(WaSettingsBlock, placed_objects) == 0xD935);
+static_assert(offsetof(WaSettingsBlock, placed_object_kind) == 0xD936);
+static_assert(offsetof(WaSettingsBlock, spawn_keys_in_order) == 0xD937);
+static_assert(offsetof(WaSettingsBlock, crate_weapon_percent) == 0xD938);
+static_assert(offsetof(WaSettingsBlock, crate_health_percent) == 0xD939);
+static_assert(offsetof(WaSettingsBlock, crate_utility_percent) == 0xD93A);
+static_assert(offsetof(WaSettingsBlock, crate_health) == 0xD93B);
+static_assert(offsetof(WaSettingsBlock, super_weapons_available) == 0xD93C);
+static_assert(offsetof(WaSettingsBlock, water_rise_per_turn) == 0xD93D);
+static_assert(offsetof(WaSettingsBlock, sudden_death_health_drop) == 0xD93E);
+static_assert(offsetof(WaSettingsBlock, worm_select_until_sudden_death) == 0xD940);
+static_assert(offsetof(WaSettingsBlock, no_team_draw_after_delay) == 0xD941);
+static_assert(offsetof(WaSettingsBlock, sudden_death_ends_round) == 0xD942);
+static_assert(offsetof(WaSettingsBlock, timer_waits_for_worm) == 0xD943);
+static_assert(offsetof(WaSettingsBlock, hurt_keeps_turn) == 0xD944);
+static_assert(offsetof(WaSettingsBlock, round_ends_with_turn) == 0xD945);
+static_assert(offsetof(WaSettingsBlock, shots_keep_turn) == 0xD946);
+static_assert(offsetof(WaSettingsBlock, menu_without_draw) == 0xD947);
+static_assert(offsetof(WaSettingsBlock, menu_without_sudden_death) == 0xD948);
+static_assert(offsetof(WaSettingsBlock, menu_without_wins) == 0xD949);
+static_assert(offsetof(WaSettingsBlock, fall_damage_shown_whole) == 0xD94A);
+static_assert(offsetof(WaSettingsBlock, indestructible_border) == 0xD94B);
+static_assert(offsetof(WaSettingsBlock, indestructible_terrain) == 0xD94C);
+static_assert(offsetof(WaSettingsBlock, last_worm_leaves_weapons) == 0xD94D);
+static_assert(offsetof(WaSettingsBlock, ready_seconds) == 0xD94E);
+static_assert(offsetof(WaSettingsBlock, rounds_to_win) == 0xD94F);
+static_assert(offsetof(WaSettingsBlock, girder_reach) == 0xD950);
+static_assert(offsetof(WaSettingsBlock, worm_push_percent) == 0xD952);
+static_assert(offsetof(WaSettingsBlock, hit_particles) == 0xD953);
+static_assert(offsetof(WaSettingsBlock, drop_excludes_super_sheep) == 0xD955);
+static_assert(offsetof(WaSettingsBlock, withholds_super_sheep) == 0xD956);
+static_assert(offsetof(WaSettingsBlock, particle_event_variant) == 0xD957);
+static_assert(offsetof(WaSettingsBlock, score_spending_blocked) == 0xD958);
+static_assert(offsetof(WaSettingsBlock, undefined_weapons_cleared) == 0xD959);
+static_assert(offsetof(WaSettingsBlock, teams_stock_alliance) == 0xD95A);
+static_assert(offsetof(WaSettingsBlock, hit_refreshes_fall_damage) == 0xD95B);
+static_assert(offsetof(WaSettingsBlock, friendly_phasing) == 0xD95C);
+static_assert(offsetof(WaSettingsBlock, enemy_phasing) == 0xD95D);
+static_assert(offsetof(WaSettingsBlock, aim_wraps) == 0xD95E);
+static_assert(offsetof(WaSettingsBlock, aim_snap_after_shot) == 0xD95F);
+static_assert(offsetof(WaSettingsBlock, charge_falls_back) == 0xD960);
+static_assert(offsetof(WaSettingsBlock, worm_choice_keeps_wait) == 0xD961);
+static_assert(offsetof(WaSettingsBlock, worm_select_after_moving) == 0xD962);
+static_assert(offsetof(WaSettingsBlock, control_rules) == 0xD963);
+static_assert(offsetof(WaSettingsBlock, super_weapons) == 0xD964);
+static_assert(offsetof(WaSettingsBlock, impact_slide_threshold) == 0xD965);
+static_assert(offsetof(WaSettingsBlock, impact_on_floor) == 0xD966);
+static_assert(offsetof(WaSettingsBlock, skim_policy) == 0xD967);
+static_assert(offsetof(WaSettingsBlock, crate_limit) == 0xD968);
+static_assert(offsetof(WaSettingsBlock, crate_other_percent) == 0xD96A);
+static_assert(offsetof(WaSettingsBlock, crate_other_percent_kept) == 0xD96B);
+static_assert(offsetof(WaSettingsBlock, jet_pack_release_stands) == 0xD96E);
+static_assert(offsetof(WaSettingsBlock, aim_limits_off) == 0xD96F);
+static_assert(offsetof(WaSettingsBlock, bounce_probe) == 0xD970);
+static_assert(offsetof(WaSettingsBlock, walk_pause) == 0xD971);
+static_assert(offsetof(WaSettingsBlock, roof_mode) == 0xD972);
+static_assert(offsetof(WaSettingsBlock, projectiles_start_awake) == 0xD973);
+static_assert(offsetof(WaSettingsBlock, terrain_overlap_phasing) == 0xD974);
+static_assert(offsetof(WaSettingsBlock, max_speed) == 0xD978);
+static_assert(offsetof(WaSettingsBlock, max_rope_speed) == 0xD97C);
+static_assert(offsetof(WaSettingsBlock, drill_push_carries_speed) == 0xD984);
+static_assert(offsetof(WaSettingsBlock, frame_time_scale) == 0xD988);
+static_assert(offsetof(WaSettingsBlock, girder_cursor_kept_close) == 0xD98C);
+static_assert(offsetof(WaSettingsBlock, name_hiding) == 0xD99D);
+static_assert(offsetof(WaSettingsBlock, girders_overlap) == 0xD99E);
+static_assert(offsetof(WaSettingsBlock, explosions_push_projectiles) == 0xD99F);
+static_assert(offsetof(WaSettingsBlock, hidden_crates) == 0xD9A0);
+static_assert(offsetof(WaSettingsBlock, world_weapons_kept) == 0xD9A2);
+static_assert(offsetof(WaSettingsBlock, instant_utilities) == 0xD9AE);
+static_assert(offsetof(WaSettingsBlock, retreat_on_timeout) == 0xD9A3);
+static_assert(offsetof(WaSettingsBlock, cure_scope) == 0xD9A4);
+static_assert(offsetof(WaSettingsBlock, weapon_options) == 0xD9A5);
+static_assert(offsetof(WaSettingsBlock, wind_bias) == 0xD9A6);
+static_assert(offsetof(WaSettingsBlock, gravity) == 0xD9A8);
+static_assert(offsetof(WaSettingsBlock, round_time_exact) == 0xD9AC);
+static_assert(offsetof(WaSettingsBlock, utilities_stack) == 0xD9AD);
+static_assert(offsetof(WaSettingsBlock, utility_turn_limit) == 0xD9AF);
+static_assert(offsetof(WaSettingsBlock, emulation_bucket) == 0xD9B1);
+static_assert(offsetof(WaSettingsBlock, early_emulation) == 0xD9B3);
+static_assert(offsetof(WaSettingsBlock, bounce) == 0xD9B4);
+static_assert(offsetof(WaSettingsBlock, air_drag) == 0xD9B8);
+static_assert(offsetof(WaSettingsBlock, air_drag_on_worms) == 0xD9BC);
+static_assert(offsetof(WaSettingsBlock, wind_push) == 0xD9C0);
+static_assert(offsetof(WaSettingsBlock, wind_push_on_worms) == 0xD9C4);
+static_assert(offsetof(WaSettingsBlock, wind_delivery) == 0xD9C5);
+static_assert(offsetof(WaSettingsBlock, centre_pushes) == 0xD9C6);
+static_assert(offsetof(WaSettingsBlock, field_gravity) == 0xD9C8);
+static_assert(offsetof(WaSettingsBlock, drops_after_shot) == 0xD9CC);
+static_assert(offsetof(WaSettingsBlock, periodic_weapon_drops) == 0xD9CD);
+static_assert(offsetof(WaSettingsBlock, capture_idle_position) == 0xD9CE);
+static_assert(offsetof(WaSettingsBlock, weapons_kept) == 0xD9CF);
+static_assert(offsetof(WaSettingsBlock, long_fuses) == 0xD9D0);
+static_assert(offsetof(WaSettingsBlock, anti_lock_aim) == 0xD9D1);
+static_assert(offsetof(WaSettingsBlock, win_condition) == 0xD9D4);
+static_assert(offsetof(WaSettingsBlock, local_player) == 0xD9DC);
+static_assert(offsetof(WaSettingsBlock, local_participant) == 0xD9DD);
+static_assert(offsetof(WaSettingsBlock, streams_path) == 0xD9E0);
+static_assert(offsetof(WaSettingsBlock, music_picks) == 0xDA64);
+static_assert(offsetof(WaSettingsBlock, host_options) == 0xDAA4);
+static_assert(offsetof(WaSettingsBlock, map_descriptor_kind) == 0xDADC);
+static_assert(offsetof(WaSettingsBlock, map_seed) == 0xDAE0);
+static_assert(offsetof(WaSettingsBlock, map_name) == 0xDAE4);
+static_assert(offsetof(WaSettingsBlock, map_flag) == 0xDB05);
+static_assert(offsetof(WaSettingsBlock, plays_recording) == 0xDB08);
+static_assert(offsetof(WaSettingsBlock, records_game) == 0xDB09);
+static_assert(offsetof(WaSettingsBlock, recorded_online) == 0xDB0A);
+static_assert(offsetof(WaSettingsBlock, recorded_online_copy) == 0xDB0B);
+static_assert(offsetof(WaSettingsBlock, peers) == 0xDB0C);
+static_assert(offsetof(WaSettingsBlock, container_format) == 0xDB10);
+static_assert(offsetof(WaSettingsBlock, header_format) == 0xDB14);
+static_assert(offsetof(WaSettingsBlock, build) == 0xDB18);
+static_assert(offsetof(WaSettingsBlock, header_value) == 0xDB1C);
+static_assert(offsetof(WaSettingsBlock, playback_path) == 0xDB20);
+
+// The block from WA.exe's bytes, and back: bytes_of(settings_block_of(b)) ==
+// b. A wide match's teams past the sixth are not in them.
+[[nodiscard]] SettingsBlock settings_block_of(std::span<const std::uint8_t, sizeof(WaSettingsBlock)> bytes);
+[[nodiscard]] std::array<std::uint8_t, sizeof(WaSettingsBlock)> bytes_of(const SettingsBlock& block);
 
 // The settings the simulation reads, from the block's fields.
 [[nodiscard]] Settings settings_of(const SettingsBlock& block);

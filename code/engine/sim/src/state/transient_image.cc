@@ -14,7 +14,7 @@ namespace {
 // Calls visit(name, field) for every plain field of the transient fields, in
 // the order describe() lists them. Image is const or not.
 template <typename Fields, typename Visit>
-void visit_fields(Fields& fields, const Visit& visit) {
+void visit_fields(Fields& fields, std::size_t team_slots, const Visit& visit) {
     visit("lose-control timer", fields.lose_control_timer);
     visit("drowning worms", fields.drowning_worms);
     visit("replay wanted", fields.replay_wanted);
@@ -96,7 +96,7 @@ void visit_fields(Fields& fields, const Visit& visit) {
     const auto list = [&](const std::string& name, auto& entries) {
         visit(name + " count", entries.count);
 
-        for (std::size_t index = 0; index < entries.entries.size(); ++index) {
+        for (std::size_t index = 0; index < team_slots; ++index) {
             visit(std::format("{} entry {}", name, index), entries.entries[index]);
         }
 
@@ -111,7 +111,7 @@ void visit_fields(Fields& fields, const Visit& visit) {
     // The recordings name these values "panel".
     list("panel", fields.standings.alliances);
 
-    for (std::size_t slot = 0; slot < fields.standings.teams.size(); ++slot) {
+    for (std::size_t slot = 0; slot < team_slots; ++slot) {
         visit(std::format("panel alliance {}", slot), fields.standings.alliance_of[slot]);
         list(std::format("panel alliance {} teams", slot), fields.standings.teams[slot]);
     }
@@ -135,7 +135,7 @@ void visit_team(const std::string& prefix, Team& team, const Visit& visit) {
 
 template <typename Image, typename Visit>
 void visit_image(Image& image, const Visit& visit) {
-    visit_fields(image.fields, visit);
+    visit_fields(image.fields, image.team_slots, visit);
 
     for (std::size_t team = 0; team < image.teams.size(); ++team) {
         visit_team(std::format("team {}", team + 1), image.teams[team], visit);
@@ -167,6 +167,7 @@ void set_value(Integer& field, std::int64_t value) {
 TransientImage transient_of(const MatchState& state) {
     TransientImage image;
     image.fields = state.transient;
+    image.team_slots = ids::team_slots(state.settings.team_count);
     image.fields.collision_cache.entity = NO_OBJECT;
     const CollisionCache& cache = state.transient.collision_cache;
     const SlotList& entities = state.world.entities;

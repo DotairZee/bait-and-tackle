@@ -18,8 +18,8 @@ namespace {
 constexpr std::size_t SCHEME_STOCKPILING = 0x08;
 constexpr std::size_t SCHEME_WORM_SELECT = 0x09;
 constexpr std::size_t SCHEME_WINS = 0x18;
-// WA.exe's alliances, as many as its team selectors.
-constexpr std::size_t ALLIANCES = 6;
+// A match's alliances, as many as its team selectors.
+constexpr std::size_t ALLIANCES = ids::MOST_TEAMS;
 
 // The end states with no winner. It also refuses PLAYING and QUIT (and
 // them again), which have gone back to the menu before.
@@ -79,7 +79,7 @@ const RosterRecord* record_of(std::span<const RosterRecord> roster, const TeamCh
 
 // A team in use of the next round, in selector order, with its alliance as
 // the match's teams and scheme setup numbers it: by first appearance. One past
-// WA.exe's six alliances has none, -1; its setup stops on it.
+// a match's alliances has none, -1; its setup stops on it.
 struct NumberedTeam {
     const TeamChoice* team = nullptr;
     std::int8_t alliance = -1;
@@ -135,7 +135,7 @@ std::expected<bool, SetupStop> count_winner(MatchRequest& request, const PreMatc
 
     const auto top = round_winner(results);
     const std::int32_t local = top ? static_cast<std::int32_t>(*top) : -1;
-    if (local >= 6) {
+    if (std::cmp_greater_equal(local, ids::MOST_TEAMS)) {
         return false;
     }
 

@@ -136,10 +136,10 @@ TEST_CASE("the construction from WA.exe's S1 gives WA.exe's S4 on every recordin
             continue;  // a pointer file, not a recording
         }
 
-        REQUIRE(match->launch_settings.size() == sizeof(SettingsBlock));
+        REQUIRE(match->launch_settings.size() == sizeof(WaSettingsBlock));
         REQUIRE(match->land.has_value());
         const auto launch = std::make_unique<SettingsBlock>(
-            settings_block_of(std::span(match->launch_settings).first<sizeof(SettingsBlock)>()));
+            settings_block_of(std::span(match->launch_settings).first<sizeof(WaSettingsBlock)>()));
         setup::GameData data;
         data.glyphs = match->glyphs;
         data.shapes = match->shapes;

@@ -57,13 +57,13 @@ inline std::optional<setup::BuiltMatch> match_before_tree(const recording::Recor
     const recording::Checkpoint& checkpoint = *match.before_tree;
     const recording::NamedBytes* settings = region_of(checkpoint, recording::regions::SETTINGS);
     const recording::NamedBytes* fields = region_of(checkpoint, recording::regions::SETUP_FIELDS);
-    if (settings == nullptr || settings->bytes.size() != sizeof(SettingsBlock) || fields == nullptr ||
+    if (settings == nullptr || settings->bytes.size() != sizeof(WaSettingsBlock) || fields == nullptr ||
         fields->bytes.size() != sizeof(SetupFields) || !checkpoint.landscape) {
         return std::nullopt;
     }
 
     setup::BuiltMatch built;
-    built.settings = settings_block_of(std::span(settings->bytes).first<sizeof(SettingsBlock)>());
+    built.settings = settings_block_of(std::span(settings->bytes).first<sizeof(WaSettingsBlock)>());
     MatchState& state = built.state;
     state.settings = settings_of(built.settings);
     read_setup_fields(state.setup, fields->bytes);

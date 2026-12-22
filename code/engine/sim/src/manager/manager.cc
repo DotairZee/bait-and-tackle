@@ -131,7 +131,7 @@ void record_damage(Manager& manager, const Message& message, MatchDelivery& deli
     const std::int32_t victim_worm = lost.worm;
     const std::int32_t damage = lost.amount;
     const std::int32_t knocked_out = lost.counts;
-    if (victim_team < 1 || victim_team > 6 || victim_worm < 1 || victim_worm > 8) {
+    if (!ids::team_slot(victim_team, match.settings.team_count) || victim_worm < 1 || victim_worm > 8) {
         match.unported.note("message HEALTH_LOST for a worm past the roster");
         return;
     }
@@ -315,7 +315,7 @@ void utility_effect(Manager& manager, const Message& message, MatchDelivery& del
         }
 
         const std::int32_t team = effect.team;
-        if (team < 1 || team > 6) {
+        if (!ids::team_slot(team, match.settings.team_count)) {
             match.unported.note("message UTILITY_EFFECT for a team past the roster");
             return;
         }

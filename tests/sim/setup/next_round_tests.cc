@@ -293,11 +293,11 @@ TEST_CASE("stockpiling carries each alliance's weapons as the round left them", 
         CHECK_FALSE(next_round_request(played(), *match, results).alliances.entries[0].stocked_weapons.has_value());
     }
 
-    SECTION("a team past WA.exe's six alliances makes no alliance and carries nothing") {
+    SECTION("a team past a match's alliances makes no alliance and carries nothing") {
         MatchRequest odd = played();
         match->settings.roster[0].passive = 1;
 
-        for (const std::int8_t alliance : {std::int8_t{6}, std::int8_t{7}, std::int8_t{-1}}) {
+        for (const std::int8_t alliance : {std::int8_t{10}, std::int8_t{11}, std::int8_t{-1}}) {
             odd.teams[4].value().alliance = alliance;
             const MatchRequest next = next_round_request(odd, *match, results);
             REQUIRE(next.alliances.entries.size() == 2);

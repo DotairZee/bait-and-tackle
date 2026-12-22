@@ -5,6 +5,7 @@
 // damage bookkeeping.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/sim/checksum/stream_block.hh>
@@ -63,27 +64,32 @@ static_assert(offsetof(ManagerFrameBlock, team_count) == 0x44);
 static_assert(StreamBlock<ManagerFrameBlock>);
 
 // The round-robin turn scheduler's cursors.
-struct TurnCursors {
+template <std::size_t TEAMS>
+struct TurnCursorsOf {
     std::uint32_t alliance;               // the alliance whose turn was last
-    std::array<std::uint32_t, 6> teams;   // per alliance, its next team to try
+    std::array<std::uint32_t, TEAMS> teams;   // per alliance, its next team to try
     // Set while the worms are being placed: the round's time and the turn
     // count stand still. Once no worm waits to be placed, the scheduler
     // seeds its cursors again and clears it.
     std::uint32_t placing_worms;
 };
 
-static_assert(sizeof(TurnCursors) == 0x20);
+using TurnCursors = TurnCursorsOf<ids::MOST_TEAMS>;
+using WaTurnCursors = TurnCursorsOf<ids::WA_TEAMS>;
+
+static_assert(sizeof(WaTurnCursors) == 0x20);
 
 // Written after class tag 6.
-struct ManagerTurnBlock {
+template <std::size_t TEAMS>
+struct ManagerTurnBlockOf {
     // The weapon drops after a turn: how many have fallen, how
     // many from the rich list, and the frame of the last of those.
     std::int32_t drops;
     std::int32_t rich_drops;
     std::uint32_t rich_drop_frame;
     std::uint32_t scheduler_team_count;
-    TurnCursors cursors;
-    TurnCursors saved_cursors;                    // the scheduler's state while it peeks
+    TurnCursorsOf<TEAMS> cursors;
+    TurnCursorsOf<TEAMS> saved_cursors;           // the scheduler's state while it peeks
     std::uint32_t team;                           // the team whose turn it is, 1-based, 0 between turns
     std::uint32_t worm;                           // its worm, 1-based
     // The team and worm of the turn being played or just
@@ -145,12 +151,16 @@ struct ManagerTurnBlock {
     std::int32_t animated_value_target;
 };
 
-static_assert(sizeof(ManagerTurnBlock) == 0x138);
-static_assert(offsetof(ManagerTurnBlock, team) == 0x50);
-static_assert(offsetof(ManagerTurnBlock, turn_time_left_ms) == 0xB0);
-static_assert(offsetof(ManagerTurnBlock, killed_by_team) == 0xE4);
-static_assert(offsetof(ManagerTurnBlock, active_worm_x) == 0x110);
-static_assert(StreamBlock<ManagerTurnBlock>);
+// The block a match keeps, and WA.exe's.
+using ManagerTurnBlock = ManagerTurnBlockOf<ids::MOST_TEAMS>;
+using WaManagerTurnBlock = ManagerTurnBlockOf<ids::WA_TEAMS>;
+
+static_assert(sizeof(WaManagerTurnBlock) == 0x138);
+static_assert(offsetof(WaManagerTurnBlock, team) == 0x50);
+static_assert(offsetof(WaManagerTurnBlock, turn_time_left_ms) == 0xB0);
+static_assert(offsetof(WaManagerTurnBlock, killed_by_team) == 0xE4);
+static_assert(offsetof(WaManagerTurnBlock, active_worm_x) == 0x110);
+static_assert(StreamBlock<WaManagerTurnBlock>);
 
 // The root: the game manager (stream tags 5 and 6, registry key (0, 20)).
 struct Manager {

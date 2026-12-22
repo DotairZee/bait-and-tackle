@@ -17,8 +17,8 @@ namespace wh::sim {
 
 namespace {
 
-// The alliances the game counts in: six.
-constexpr std::size_t ALLIANCE_SLOTS = 6;
+// The alliances the game counts in.
+constexpr std::size_t ALLIANCE_SLOTS = ids::MOST_TEAMS;
 
 // The worms a team's record holds, as far as its worm count goes.
 std::span<WormRecord> worms_of(TeamRecord& record) {

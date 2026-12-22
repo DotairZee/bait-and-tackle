@@ -13,7 +13,7 @@ namespace wh::sim {
 
 struct AimPosition {
     static constexpr MessageId ID = MessageId::AIM_POSITION;
-    std::int32_t team = 0;  // [0] 1..6
+    std::int32_t team = 0;  // [0] from 1
     std::int32_t x = 0;     // [1]
     std::int32_t y = 0;     // [2]
     friend bool operator==(const AimPosition&, const AimPosition&) = default;

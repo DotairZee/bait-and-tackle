@@ -6,8 +6,10 @@
 // in the match's data, its entities and its team objects.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/match_state.hh>
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -18,6 +20,9 @@ namespace wh::sim {
 
 struct TransientImage {
     MatchTransient fields;  // with no collision cache entity
+    // The team slots the match goes through (ids::team_slots): the named
+    // values are those slots' alone.
+    std::size_t team_slots = ids::WA_TEAMS;
     // The collision cache's entity, by its index in the world's list of all
     // entities; -1 for none, and then the cache's other fields are 0.
     std::int32_t cache_entity = -1;

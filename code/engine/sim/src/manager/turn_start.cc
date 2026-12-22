@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <span>
+#include <utility>
 
 namespace wh::sim {
 
@@ -152,7 +153,8 @@ bool worm_awaits_placement(const MatchState& match) {
 }
 
 bool dead_worm_standing(const Manager& manager, const MatchState& match) {
-    for (std::int32_t team = 0; team < manager.frame.team_count && team < 6; ++team) {
+    for (std::int32_t team = 0; team < manager.frame.team_count && ids::team_slot(team + 1, match.settings.team_count);
+         ++team) {
         if (std::ranges::any_of(
                 worms_of(match.data.teams.teams[static_cast<std::size_t>(team)]),
                 [](const WormRecord& worm) { return worm.health == 0 && worm.control_state != WormState::DEAD; })) {
@@ -164,7 +166,8 @@ bool dead_worm_standing(const Manager& manager, const MatchState& match) {
 }
 
 bool damage_to_show(const Manager& manager, const MatchState& match) {
-    for (std::int32_t team = 0; team < manager.frame.team_count && team < 6; ++team) {
+    for (std::int32_t team = 0; team < manager.frame.team_count && ids::team_slot(team + 1, match.settings.team_count);
+         ++team) {
         if (std::ranges::any_of(worms_of(match.data.teams.teams[static_cast<std::size_t>(team)]),
                                 [](const WormRecord& worm) { return worm.pending_damage != 0; })) {
             return true;
@@ -191,7 +194,7 @@ void seed_turn_cursors(Manager& manager, const MatchState& match) {
         std::int32_t remaining = opening;
         std::int32_t team = 0;
         for (; team < settings.team_count; ++team) {
-            if (static_cast<std::size_t>(team) >= settings.roster.size()) {
+            if (!ids::team_slot(team + 1, settings.team_count)) {
                 break;
             }
 
@@ -226,23 +229,26 @@ std::int32_t next_turn_team(Manager& manager, MatchState& match) {
         return 0;
     }
 
-    for (std::int32_t alliance_pass = 0; alliance_pass < 6; ++alliance_pass) {
+    // As many passes as WA.exe makes, which move the cursors on even where no
+    // team can play; a wide match's are as many as its alliances and teams.
+    const std::size_t passes = ids::team_slots(match.settings.team_count);
+    for (std::size_t alliance_pass = 0; alliance_pass < passes; ++alliance_pass) {
         const auto alliance = static_cast<std::int32_t>(cursors.alliance);
         cursors.alliance = static_cast<std::uint32_t>((alliance + 1) % alliances);
 
-        if (alliance < 0 || alliance >= 6) {
-            match.unported.note("an alliance cursor past the six alliances");
+        if (alliance < 0 || std::cmp_greater_equal(alliance, passes)) {
+            match.unported.note("an alliance cursor past the match's alliances");
             return 0;
         }
 
         std::uint32_t& cursor = cursors.teams[static_cast<std::size_t>(alliance)];
 
-        for (std::int32_t team_pass = 0; team_pass < 6; ++team_pass) {
+        for (std::size_t team_pass = 0; team_pass < passes; ++team_pass) {
             const auto team = static_cast<std::int32_t>(cursor);
             cursor = static_cast<std::uint32_t>(team % teams + 1);
 
-            if (team < 1 || team > 6) {
-                match.unported.note("a team cursor past the six teams");
+            if (team < 1 || std::cmp_greater(team, passes)) {
+                match.unported.note("a team cursor past the match's teams");
                 continue;
             }
 

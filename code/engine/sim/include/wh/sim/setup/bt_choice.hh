@@ -6,11 +6,13 @@
 // fire, and when sudden death starts. A WA match chooses nothing here.
 #pragma once
 
+#include <wh/sim/setup/team_choice.hh>
 #include <wh/sim/state/match_setup.hh>
 
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace wh::sim::setup {
 
@@ -35,6 +37,15 @@ struct BtChoice {
 // when the choice names none. A super weapon's stock is small and comes late, as WA's
 // super weapons' do.
 [[nodiscard]] std::array<BtWeaponRow, BT_WEAPON_COUNT> bt_starting_rows();
+
+// Whether WA has no room for the teams: more than its six, or one in a colour
+// that isn't WA's.
+[[nodiscard]] bool past_wa(std::span<const std::optional<TeamChoice>> teams);
+
+// The choice for a match of these teams: the front end's, or where WA has no
+// room for them and it chose a WA match, a Bait & Tackle match by its
+// teams alone, without B&T's weapons.
+[[nodiscard]] BtChoice bt_for_teams(const BtChoice& choice, std::span<const std::optional<TeamChoice>> teams);
 
 // Lays the choice over a match's setup before its data is finalized: a
 // Bait & Tackle match gets its rows and its Sentry Guns on land; a WA match

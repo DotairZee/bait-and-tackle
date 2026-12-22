@@ -18,9 +18,7 @@ using namespace wh::sim::setup;
 
 namespace {
 
-std::uint8_t byte_at(const SettingsBlock& settings, std::size_t offset) {
-    return std::to_integer<std::uint8_t>(std::as_bytes(std::span(&settings, 1))[offset]);
-}
+std::uint8_t byte_at(const SettingsBlock& settings, std::size_t offset) { return bytes_of(settings).at(offset); }
 
 std::uint16_t word_at(const SettingsBlock& settings, std::size_t offset) {
     return static_cast<std::uint16_t>(byte_at(settings, offset) | byte_at(settings, offset + 1) << 8);
@@ -266,7 +264,7 @@ TEST_CASE("scheme bytes 0x85, 0xAD, 0x81 and 0xC1 pick their parameters", "[setu
     CHECK(with(0x85, 9)->settings().weapon_parameters[0x116] == 0xFF);
     CHECK(with(0x136, 1)->settings().weapon_parameters[0x118] == 0);
     CHECK(with(0xAD, 9)->settings().weapon_parameters[0x12A] == 0x64);  // at most 2
-    CHECK(word_at(with(0x81, 0xFE)->settings(), offsetof(SettingsBlock, girder_reach)) == 0xFF38);  // signed
+    CHECK(word_at(with(0x81, 0xFE)->settings(), offsetof(WaSettingsBlock, girder_reach)) == 0xFF38);  // signed
     CHECK(with(0xC1, 9)->settings().weapon_parameters[0x164] == 4);
     CHECK(with(0xC1, 4)->settings().weapon_parameters[0x164] == 30);
     CHECK(with(0xC1, 9, 76)->settings().weapon_parameters[0x164] == 30);
@@ -289,17 +287,17 @@ TEST_CASE("the rules after the weapons", "[setup][expansion]") {
     REQUIRE(c.run().has_value());
     const SettingsBlock& s = c.settings();
     CHECK(s.worm_select == WormSelect::RANDOM);
-    CHECK(word_at(s, offsetof(SettingsBlock, replay_damage)) == 350);
-    CHECK(byte_at(s, offsetof(SettingsBlock, replay_kills)) == 3);
-    CHECK(word_at(s, offsetof(SettingsBlock, round_seconds)) == 5);
-    CHECK(word_at(s, offsetof(SettingsBlock, turn_seconds)) == 0xFFFE);
-    CHECK(byte_at(s, offsetof(SettingsBlock, friction_from_percent)) ==
+    CHECK(word_at(s, offsetof(WaSettingsBlock, replay_damage)) == 350);
+    CHECK(byte_at(s, offsetof(WaSettingsBlock, replay_kills)) == 3);
+    CHECK(word_at(s, offsetof(WaSettingsBlock, round_seconds)) == 5);
+    CHECK(word_at(s, offsetof(WaSettingsBlock, turn_seconds)) == 0xFFFE);
+    CHECK(byte_at(s, offsetof(WaSettingsBlock, friction_from_percent)) ==
           0);  // 0x40 does not survive the percent's round trip
-    CHECK(word_at(s, offsetof(SettingsBlock, sudden_death_health_drop)) == 7);
-    CHECK(byte_at(s, offsetof(SettingsBlock, sudden_death_ends_round)) == 1);
-    CHECK(byte_at(s, offsetof(SettingsBlock, water_rise_per_turn)) == 45);
-    CHECK(byte_at(s, offsetof(SettingsBlock, hit_particles)) == 50);
-    CHECK(byte_at(s, offsetof(SettingsBlock, worm_push_percent)) == 60);
+    CHECK(word_at(s, offsetof(WaSettingsBlock, sudden_death_health_drop)) == 7);
+    CHECK(byte_at(s, offsetof(WaSettingsBlock, sudden_death_ends_round)) == 1);
+    CHECK(byte_at(s, offsetof(WaSettingsBlock, water_rise_per_turn)) == 45);
+    CHECK(byte_at(s, offsetof(WaSettingsBlock, hit_particles)) == 50);
+    CHECK(byte_at(s, offsetof(WaSettingsBlock, worm_push_percent)) == 60);
 
     Case const d(76);
     d.match->scheme[0x09] = 2;
@@ -309,19 +307,19 @@ TEST_CASE("the rules after the weapons", "[setup][expansion]") {
     d.match->scheme[0x134] = 8;
     REQUIRE(d.run().has_value());
     CHECK(d.settings().worm_select == WormSelect::CHOSEN);
-    CHECK(word_at(d.settings(), offsetof(SettingsBlock, replay_damage)) == 25000);
-    CHECK(word_at(d.settings(), offsetof(SettingsBlock, round_seconds)) == 180);
-    CHECK(word_at(d.settings(), offsetof(SettingsBlock, sudden_death_health_drop)) == 0xFFFF);
-    CHECK(byte_at(d.settings(), offsetof(SettingsBlock, friction_from_percent)) == 1);  // 0: the round trip holds
-    CHECK(byte_at(d.settings(), offsetof(SettingsBlock, hit_particles)) == 9);
-    CHECK(byte_at(d.settings(), offsetof(SettingsBlock, worm_push_percent)) == 8);
+    CHECK(word_at(d.settings(), offsetof(WaSettingsBlock, replay_damage)) == 25000);
+    CHECK(word_at(d.settings(), offsetof(WaSettingsBlock, round_seconds)) == 180);
+    CHECK(word_at(d.settings(), offsetof(WaSettingsBlock, sudden_death_health_drop)) == 0xFFFF);
+    CHECK(byte_at(d.settings(), offsetof(WaSettingsBlock, friction_from_percent)) == 1);  // 0: the round trip holds
+    CHECK(byte_at(d.settings(), offsetof(WaSettingsBlock, hit_particles)) == 9);
+    CHECK(byte_at(d.settings(), offsetof(WaSettingsBlock, worm_push_percent)) == 8);
 
     for (const auto& [event, ends] : {std::pair{3, 0}, std::pair{0, 1}}) {
         Case const e(500);
         e.match->scheme[0x0A] = static_cast<std::uint8_t>(event);
         e.match->scheme[0x09] = 0;
         REQUIRE(e.run().has_value());
-        CHECK(byte_at(e.settings(), offsetof(SettingsBlock, no_team_draw_after_delay)) == ends);
+        CHECK(byte_at(e.settings(), offsetof(WaSettingsBlock, no_team_draw_after_delay)) == ends);
     }
 
     Case const f(70);
@@ -338,10 +336,10 @@ TEST_CASE("scheme byte 0x11 is a turn-time switch or a turn time", "[setup][expa
         c->match->scheme[0x13] = 6;
         REQUIRE(c->run().has_value());
         const SettingsBlock& s = c->settings();
-        return std::array<std::uint8_t, 4>{byte_at(s, offsetof(SettingsBlock, placed_objects)),
-                                           byte_at(s, offsetof(SettingsBlock, placed_object_kind)),
-                                           byte_at(s, offsetof(SettingsBlock, placed_mine_fuse)),
-                                           byte_at(s, offsetof(SettingsBlock, dud_mines))};
+        return std::array<std::uint8_t, 4>{byte_at(s, offsetof(WaSettingsBlock, placed_objects)),
+                                           byte_at(s, offsetof(WaSettingsBlock, placed_object_kind)),
+                                           byte_at(s, offsetof(WaSettingsBlock, placed_mine_fuse)),
+                                           byte_at(s, offsetof(WaSettingsBlock, dud_mines))};
     };
     CHECK(mode(0, 4) == std::array<std::uint8_t, 4>{0, 0, 0xFF, 0});
     CHECK(mode(0, 2) == std::array<std::uint8_t, 4>{0, 0, 2, 0});
@@ -368,11 +366,11 @@ TEST_CASE("the crates' chances share out a fourth kind from logic 498", "[setup]
         c.match->scheme[0x138] = fourth;
         REQUIRE(c.run().has_value());
         const SettingsBlock& s = c.settings();
-        return std::array<std::uint8_t, 5>{byte_at(s, offsetof(SettingsBlock, crate_weapon_percent)),
-                                           byte_at(s, offsetof(SettingsBlock, crate_health_percent)),
-                                           byte_at(s, offsetof(SettingsBlock, crate_utility_percent)),
-                                           byte_at(s, offsetof(SettingsBlock, crate_other_percent)),
-                                           byte_at(s, offsetof(SettingsBlock, crate_other_percent_kept))};
+        return std::array<std::uint8_t, 5>{byte_at(s, offsetof(WaSettingsBlock, crate_weapon_percent)),
+                                           byte_at(s, offsetof(WaSettingsBlock, crate_health_percent)),
+                                           byte_at(s, offsetof(WaSettingsBlock, crate_utility_percent)),
+                                           byte_at(s, offsetof(WaSettingsBlock, crate_other_percent)),
+                                           byte_at(s, offsetof(WaSettingsBlock, crate_other_percent_kept))};
     };
     CHECK(crates(60, 30, 10, 0xFF, 500) == std::array<std::uint8_t, 5>{20, 10, 3, 0, 0});
     CHECK(crates(60, 0, 0, 40, 500) == std::array<std::uint8_t, 5>{30, 0, 0, 20, 1});

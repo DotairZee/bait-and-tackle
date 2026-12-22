@@ -7,6 +7,7 @@
 #include <setup/match_bags.hh>
 #include <teams/team_roster_build.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/setup/map_border.hh>
 #include <wh/sim/setup/participant_rules.hh>
 #include <wh/sim/setup/weapon_table.hh>
@@ -64,7 +65,9 @@ void set_map_bounds(const SettingsBlock& settings, MatchSetup& setup) {
 
 // How the worms are placed: by hand when the scheme says so, and on the
 // spawn keys whatever their number when a team has no player (the roster's
-// player byte compared signed).
+// player byte compared signed). A wide match's are too, unless by hand is the
+// scheme's choice: few maps have a key for each of its worms, and the players
+// would place them all. The worms past the keys start where a worm respawns.
 void set_worm_placement(const SettingsBlock& settings, MatchSetup& setup) {
     setup.worm_placement = static_cast<PlacementRule>(settings.worm_placement);
 
@@ -73,6 +76,10 @@ void set_worm_placement(const SettingsBlock& settings, MatchSetup& setup) {
             setup.worm_placement = PlacementRule::SPAWN_KEYS_ONLY;
             return;
         }
+    }
+
+    if (ids::wide_match(settings.team_count) && setup.worm_placement == PlacementRule::SPAWN_KEYS) {
+        setup.worm_placement = PlacementRule::SPAWN_KEYS_ONLY;
     }
 }
 

@@ -6,6 +6,7 @@
 // because they never change. Each is added with the first port that reads it.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/math/fixed.hh>
 #include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/landscape.hh>
@@ -22,7 +23,7 @@ namespace wh::sim {
 
 // How the worms are placed: by hand, the scheme's choice for any byte above 0
 // (kept as it is); on the spawn keys; or on them even when there are too few,
-// when a team has no player. It is read by its sign.
+// when a team has no player or the match is a wide one. It is read by its sign.
 enum class PlacementRule : std::int32_t {
     SPAWN_KEYS_ONLY = -1,
     SPAWN_KEYS = 0,
@@ -101,7 +102,7 @@ struct MatchSetup {
     std::int32_t rain_height = 0;
     // How the worms are placed, from SettingsBlock::worm_placement: by hand
     // each waits above the map; the setup's last pass makes it SPAWN_KEYS_ONLY when
-    // a team has no player, and the object seeding hands the others over to the
+    // a team has no player or the match is wide, and the object seeding hands the others over to the
     // players when the keys are too few.
     PlacementRule worm_placement = PlacementRule::SPAWN_KEYS;
     // Land.dat's border flag, set too when the scheme gives the map
@@ -205,7 +206,7 @@ struct MatchSetup {
     // the settings block wh-sim models). From logic version 35 its crate
     // pickups queue the chime and the line. wh::match_setup::set_up_match sets
     // it from the game's folders.
-    std::array<bool, 6> russian_speech{};
+    std::array<bool, ids::MOST_TEAMS> russian_speech{};
     // A mission's script: the event queue's entries and the setup queue's
     // steps, read from the settings block's records, as many as its counts
     // say up to 128 of each.

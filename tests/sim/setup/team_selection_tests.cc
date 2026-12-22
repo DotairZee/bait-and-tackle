@@ -214,6 +214,40 @@ TEST_CASE("a team's alliance, player or worms past WA.exe's tables stop the setu
     }
 }
 
+TEST_CASE("only a Bait & Tackle match has more than six teams, or a colour past WA's six", "[setup][pre-match]") {
+    MatchRequest coloured;
+    coloured.teams[0] = team(-1, 9, std::vector<std::uint8_t>{'t'});
+    MatchRequest seven;
+    for (std::size_t slot = 0; slot < 7; ++slot) {
+        seven.teams.at(slot) = team(-1, static_cast<std::int8_t>(slot % 6), std::vector<std::uint8_t>{'t'});
+    }
+
+    for (MatchRequest* const request : {&coloured, &seven}) {
+        auto wa = std::make_unique<PreMatch>(begin_pre_match(*request));
+        CHECK_FALSE(build_teams_and_scheme(*request, *wa).has_value());
+        request->bt.on = true;
+        auto bt = std::make_unique<PreMatch>(begin_pre_match(*request));
+        CHECK(build_teams_and_scheme(*request, *bt).has_value());
+    }
+
+    // The match has its colours' alliances in their order, each its own.
+    MatchRequest ten;
+    ten.bt.on = true;
+    for (std::size_t slot = 0; slot < ten.teams.size(); ++slot) {
+        ten.teams.at(slot) = team(-1, static_cast<std::int8_t>(9 - slot), std::vector<std::uint8_t>{'t'});
+        ten.teams.at(slot)->worm_count = 8;
+    }
+
+    auto match = std::make_unique<PreMatch>(begin_pre_match(ten));
+    REQUIRE(build_teams_and_scheme(ten, *match).has_value());
+    CHECK(match->settings.team_count == 10);
+    CHECK(match->settings.alliance_count == 10);
+    for (std::size_t slot = 0; slot < ten.teams.size(); ++slot) {
+        CHECK(match->settings.roster.at(slot).speech_bank == static_cast<std::int32_t>(9 - slot));
+        CHECK(match->settings.roster.at(slot).worm_count == 8);
+    }
+}
+
 TEST_CASE("the match's teams and scheme setup fills the participants and the roster", "[setup][pre-match]") {
     MatchRequest request;
     request.logic_version = 500;

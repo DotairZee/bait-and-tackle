@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <wh/sim/checksum/match_checksum.hh>
 #include <wh/sim/state/state_stream.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -179,6 +180,58 @@ TEST_CASE("the stream opens with the frame block and puts '!' before the world",
     std::int32_t damp = 0;
     std::memcpy(&damp, image.unhashed.data(), 4);
     CHECK(damp == 0x6666);
+}
+
+TEST_CASE("the stream of a match of six teams or fewer never sees the slots past them", "[state stream][teams]") {
+    Builder builder;
+    builder.state.settings.team_count = 6;
+    builder.state.data.teams.teams[6].previous_alliance_group = 77;  // the sixth team's alliance
+    const StateImage image = write_state(builder.state);
+    builder.state.data.teams.teams[7].worm_count = 5;
+    builder.state.data.teams.last_team_alliance_group = 9;
+    builder.state.data.teams.inventories[6].counts[0] = 3;
+    builder.state.data.random.health_bar_shown[6] = 4;
+    builder.state.data.alliance_turns[6] = 5;
+    CHECK(write_state(builder.state) == image);
+
+    // WA.exe's dword after the records is read back as the sixth team's.
+    const auto read = read_state(image, builder.state.settings);
+    REQUIRE(read.has_value());
+    CHECK(read->data.teams.teams[6].previous_alliance_group == 77);
+    CHECK(read->data.teams.teams[7].worm_count == 0);
+}
+
+TEST_CASE("the stream of a wide match has every team, and reads back the same match", "[state stream][teams]") {
+    Builder builder;
+    builder.state.settings.team_count = 10;
+    TeamRegion& teams = builder.state.data.teams;
+    teams.team_count = 10;
+    teams.teams[9].worm_count = 8;
+    teams.teams[9].worms[7].health = 55;
+    teams.last_team_alliance_group = 9;
+    teams.inventories[9].counts[0] = 3;
+    builder.state.data.random.health_bar_shown[9] = 4;
+    builder.state.data.alliance_turns[9] = 5;
+    Manager& manager = builder.state.objects.get<Manager>(builder.root);
+    manager.turn.cursors.teams[9] = 2;
+    manager.turn.saved_cursors.teams[9] = 3;
+    const StateImage image = write_state(builder.state);
+    const auto read = read_state(image, builder.state.settings);
+    REQUIRE(read.has_value());
+    CHECK(write_state(*read) == image);
+    CHECK(read->data.teams.teams[9].worm_count == 8);
+    CHECK(read->data.teams.teams[9].worms[7].health == 55);
+    CHECK(read->data.teams.last_team_alliance_group == 9);
+    CHECK(read->data.teams.inventories[9].counts[0] == 3);
+    CHECK(read->data.random.health_bar_shown[9] == 4);
+    CHECK(read->data.alliance_turns[9] == 5);
+    CHECK(read->objects.get<Manager>(read->objects.root()).turn.cursors.teams[9] == 2);
+    CHECK(read->objects.get<Manager>(read->objects.root()).turn.saved_cursors.teams[9] == 3);
+
+    // The tenth team is in the match's checksum.
+    const std::uint32_t before = match_checksum(builder.state);
+    teams.teams[9].worms[7].health = 54;
+    CHECK(match_checksum(builder.state) != before);
 }
 
 TEST_CASE("hidden weapon-drop flags are left out of the stream", "[state stream]") {

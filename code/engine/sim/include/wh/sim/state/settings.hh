@@ -4,6 +4,7 @@
 // scheme.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/rules.hh>
 
 #include <array>
@@ -288,8 +289,8 @@ struct Settings {
     std::int8_t first_alliance = 0;   // SettingsBlock::first_alliance: the alliance before the first turn's
     // Per alliance row: which of the alliance's teams, counted in roster
     // order, takes its first turn.
-    std::array<std::int8_t, 6> alliance_opening_team{};
-    std::array<RosterTeam, 6> roster{};
+    std::array<std::int8_t, ids::MOST_TEAMS> alliance_opening_team{};
+    std::array<RosterTeam, ids::MOST_TEAMS> roster{};
     std::int8_t local_player = 0;     // SettingsBlock::local_player: the player this machine plays
 
     // A network match's waits, in seconds: on a peer that has not started

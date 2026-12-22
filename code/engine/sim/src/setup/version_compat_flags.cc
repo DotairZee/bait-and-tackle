@@ -36,7 +36,7 @@ public:
     explicit Records(const SettingsBlock& settings) : bytes_(bytes_of(settings)) {}
 
     [[nodiscard]] RecordVersion at(std::size_t index) const {
-        const std::size_t record = offsetof(SettingsBlock, participants) + sizeof(Participant) * index;
+        const std::size_t record = offsetof(WaSettingsBlock, participants) + sizeof(Participant) * index;
         return {.engine_version = dword(record + offsetof(Participant, engine_version)),
                 .build = dword(record + offsetof(Participant, build))};
     }
@@ -48,7 +48,7 @@ private:
         return value;
     }
 
-    std::array<std::uint8_t, sizeof(SettingsBlock)> bytes_;
+    std::array<std::uint8_t, sizeof(WaSettingsBlock)> bytes_;
 };
 
 // A record below the cut that names a build, or a version from the cut's on.

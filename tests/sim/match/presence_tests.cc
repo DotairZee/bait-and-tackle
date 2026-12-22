@@ -3,6 +3,7 @@
 // the start, commands 6, 13, 43, 109 and 119 and the host election.
 #include <match/presence.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/match.hh>
 
 #include <support/match_checks.hh>
@@ -384,7 +385,7 @@ TEST_CASE("under a host past the first, a team's quit waits when this machine ha
     match.state.transient.active_teams.local = 1;
     CHECK(team_quits(match.state, 3));
     CHECK(presence_of(match).quit_queue_end == 3);
-    CHECK(presence_of(match).quit_waiting == std::array<std::uint8_t, 6>{0, 0, 1});
+    CHECK(presence_of(match).quit_waiting == std::array<std::uint8_t, wh::ids::MOST_TEAMS>{0, 0, 1});
     // Played from the queue it is weighed, not kept.
     CHECK_FALSE(team_quits(match.state, 3, true));
     // The step plays it before its next command, and the manager takes it.

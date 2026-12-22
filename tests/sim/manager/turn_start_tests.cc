@@ -224,10 +224,10 @@ TEST_CASE("an opening number past the alliance's teams runs off the end of the r
     // The count ran out at the scheme's two teams.
     CHECK(cursors.teams[0] == 3u);
     CHECK(cursors.teams[1] == 2u);
-    // A team count past the six roster entries stops at the sixth.
-    settings.team_count = 7;
+    // A team count past the roster's entries stops at the last.
+    settings.team_count = 12;
     seed_turn_cursors(match.manager(), match.state);
-    CHECK(cursors.teams[0] == 7u);
+    CHECK(cursors.teams[0] == 11u);
 }
 
 TEST_CASE("the scheduler gives each alliance its turn in order and each alliance's teams theirs", "[turn start]") {
@@ -244,6 +244,29 @@ TEST_CASE("the scheduler gives each alliance its turn in order and each alliance
     CHECK(manager.turn.cursors.alliance == 1u);
     CHECK(manager.turn.cursors.teams[0] == 2u);
     CHECK(manager.turn.cursors.teams[1] == 3u);
+}
+
+TEST_CASE("in a wide match each of ten teams has its turn, and a beaten one is passed over", "[turn start][teams]") {
+    TestMatch match({1, 1, 1, 1, 1, 1, 1, 1, 1, 1});
+    Manager& manager = match.manager();
+    manager.turn.scheduler_team_count = 10;
+    manager.turn.cursors.teams = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    for (std::int32_t team = 1; team <= 10; ++team) {
+        CHECK(next_turn_team(manager, match.state) == team);
+    }
+
+    match.state.data.teams.teams[0].eliminated = 1;
+    match.state.data.teams.teams[7].eliminated = 1;
+    for (const std::int32_t team : {2, 3, 4, 5, 6, 7, 9, 10, 2}) {
+        CHECK(next_turn_team(manager, match.state) == team);
+    }
+
+    // With the tenth alone in play, every alliance's try is passed over to it.
+    for (std::size_t team = 0; team < 9; ++team) {
+        match.state.data.teams.teams.at(team).eliminated = 1;
+    }
+
+    CHECK(next_turn_team(manager, match.state) == 10);
 }
 
 TEST_CASE("a peek moves no cursor; the host's peek keeps its copy apart and the spawn flag", "[turn start]") {
@@ -335,7 +358,7 @@ TEST_CASE("an alliance cursor outside the six alliances is noted and gives no te
         Manager& manager = match.manager();
         manager.turn.cursors.alliance = cursor;
         CHECK(next_turn_team(manager, match.state) == 0);
-        CHECK(noted(match.state, "an alliance cursor past the six alliances"));
+        CHECK(noted(match.state, "an alliance cursor past the match's alliances"));
     }
 }
 
@@ -345,7 +368,7 @@ TEST_CASE("a team cursor outside the six teams is noted and passed over", "[turn
         Manager& manager = match.manager();
         manager.turn.cursors.teams[0] = cursor;
         CHECK(next_turn_team(manager, match.state) == 1);
-        CHECK(noted(match.state, "a team cursor past the six teams"));
+        CHECK(noted(match.state, "a team cursor past the match's teams"));
     }
 }
 

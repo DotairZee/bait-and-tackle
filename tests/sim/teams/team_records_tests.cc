@@ -41,14 +41,16 @@ TEST_CASE("a worm record's dword is read where WA.exe computes it, worm 0 one re
     CHECK(state.unported.parts.size() == 1);
 }
 
-TEST_CASE("a team's alliance is kept in the next team's record, the sixth team's after the records", "[teams]") {
+TEST_CASE("a team's alliance is kept in the next team's record, the last team's after the records", "[teams]") {
     MatchState state{};
     state.data.teams.teams[1].previous_alliance_group = 4;
     state.data.teams.teams[5].previous_alliance_group = 2;
+    state.data.teams.teams[6].previous_alliance_group = 5;
     state.data.teams.last_team_alliance_group = 3;
     CHECK(alliance_of(state, 1) == 4);
     CHECK(alliance_of(state, 5) == 2);
-    CHECK(alliance_of(state, 6) == 3);
+    CHECK(alliance_of(state, 6) == 5);
+    CHECK(alliance_of(state, 10) == 3);
 }
 
 TEST_CASE("only the worms within the team's count with health left are living", "[teams]") {

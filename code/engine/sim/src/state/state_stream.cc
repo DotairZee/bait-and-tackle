@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/sim/state/state_stream.hh>
 
+#include <state/wa_teams.hh>
+
+#include <wh/ids/teams.hh>
 #include <wh/sim/checksum/stream_block.hh>
 #include <wh/sim/checksum/sync_stream.hh>
 #include <wh/sim/checksum/sync_stream_reader.hh>
@@ -132,7 +135,7 @@ std::span<const ByteRange> gas_cloud_block_parts(const Settings& settings) {
 
 // The random block: whole from 101; before, without the dword at.
 std::span<const ByteRange> random_block_parts(const Settings& settings) {
-    static constexpr std::array WHOLE{ByteRange{0, sizeof(RandomBlock)}};
+    static constexpr std::array WHOLE{ByteRange{0, sizeof(WaRandomBlock)}};
     static constexpr std::array OLD{ByteRange{0, 0xFD8}, ByteRange{0xFDC, 0x40}};
     return settings.rules().whole_random_and_frame_blocks() ? std::span<const ByteRange>(WHOLE)
                                                             : std::span<const ByteRange>(OLD);
@@ -167,6 +170,10 @@ std::span<const ByteRange> crate_block_parts(const Settings& settings) {
     return rules.crate_block_names_trigger_team() ? std::span<const ByteRange>(FROM_41)
                                                   : std::span<const ByteRange>(BEFORE_41);
 }
+
+// Whether the match has more teams than WA.exe's blocks hold: the stream then
+// carries the match's own, whole.
+bool wide(const Settings& settings) { return ids::wide_match(settings.team_count); }
 
 // The weapon-drop flags after the team region.
 bool has_weapon_drop_flags(const Settings& settings) {
@@ -238,14 +245,27 @@ private:
         write_dwords(hashed_, std::span(data.handles.slot_to_handle).first(capacity));
         hashed_.dword(data.handles.next_handle);
         write_dwords(hashed_, std::span(data.handles.handle_to_slot).first(capacity));
-        note(true, 4, sizeof(RandomBlock), "random block");
-        write_block_parts(hashed_, data.random, random_block_parts(state_.settings));
-        note(true, 4, sizeof(TeamRegion), "team region");
-        write_block(hashed_, data.teams);
+
+        // A wide match's teams are more than WA.exe's blocks hold.
+        if (wide(state_.settings)) {
+            note(true, 4, sizeof(data.random), "random block");
+            write_block(hashed_, data.random);
+            note(true, 4, sizeof(data.teams), "team region");
+            write_block(hashed_, data.teams);
+        } else {
+            note(true, 4, sizeof(WaRandomBlock), "random block");
+            write_block_parts(hashed_, with_teams<ids::WA_TEAMS>(data.random), random_block_parts(state_.settings));
+            note(true, 4, sizeof(WaTeamRegion), "team region");
+            write_block(hashed_, wa_block(data.teams));
+        }
 
         if (has_weapon_drop_flags(state_.settings)) {
-            note(true, 4, sizeof(data.alliance_turns), "weapon drop flags");
-            write_block(hashed_, data.alliance_turns);
+            const auto turns = std::span(data.alliance_turns).first(ids::team_slots(state_.settings.team_count));
+            note(true, 4, turns.size_bytes(), "weapon drop flags");
+
+            for (const std::int32_t count : turns) {
+                hashed_.dword(static_cast<std::uint32_t>(count));
+            }
         }
     }
 
@@ -362,8 +382,14 @@ private:
         note(true, 4, sizeof(ManagerFrameBlock), "manager frame block");
         write_block_parts(hashed_, manager.frame, manager_frame_parts(state_.settings));
         hashed_.byte(std::to_underlying(Manager::KIND_TAG));
-        note(true, 4, sizeof(ManagerTurnBlock), "manager turn block");
-        write_block(hashed_, manager.turn);
+
+        if (wide(state_.settings)) {
+            note(true, 4, sizeof(manager.turn), "manager turn block");
+            write_block(hashed_, manager.turn);
+        } else {
+            note(true, 4, sizeof(WaManagerTurnBlock), "manager turn block");
+            write_block(hashed_, with_teams<ids::WA_TEAMS>(manager.turn));
+        }
     }
 
     void write_kind(const Node& node, const Computer& computer) {
@@ -636,11 +662,22 @@ private:
         read_dwords(hashed_, std::span(data.handles.slot_to_handle).first(capacity));
         data.handles.next_handle = hashed_.dword();
         read_dwords(hashed_, std::span(data.handles.handle_to_slot).first(capacity));
-        read_block_parts(hashed_, data.random, random_block_parts(state_.settings));
-        data.teams = read_block<TeamRegion>(hashed_);
+
+        if (wide(state_.settings)) {
+            data.random = read_block<RandomBlock>(hashed_);
+            data.teams = read_block<TeamRegion>(hashed_);
+        } else {
+            WaRandomBlock random{};
+            read_block_parts(hashed_, random, random_block_parts(state_.settings));
+            data.random = with_teams<ids::MOST_TEAMS>(random);
+            data.teams = match_block(read_block<WaTeamRegion>(hashed_));
+        }
 
         if (has_weapon_drop_flags(state_.settings)) {
-            data.alliance_turns = read_block<std::array<std::int32_t, 6>>(hashed_);
+            for (std::int32_t& count :
+                 std::span(data.alliance_turns).first(ids::team_slots(state_.settings.team_count))) {
+                count = static_cast<std::int32_t>(hashed_.dword());
+            }
         }
     }
 
@@ -795,7 +832,8 @@ private:
         expect(std::to_underlying(KindTag::MANAGER_FRAME));
         read_block_parts(hashed_, manager.frame, manager_frame_parts(state_.settings));
         expect(std::to_underlying(Manager::KIND_TAG));
-        manager.turn = read_block<ManagerTurnBlock>(hashed_);
+        manager.turn = wide(state_.settings) ? read_block<ManagerTurnBlock>(hashed_)
+                                             : with_teams<ids::MOST_TEAMS>(read_block<WaManagerTurnBlock>(hashed_));
     }
 
     void read_data(ObjectId, EventListener& listener) {

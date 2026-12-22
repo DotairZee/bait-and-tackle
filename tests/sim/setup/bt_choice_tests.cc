@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // apply_bt_choice and the starting stock (wh/sim/setup/bt_choice.hh).
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/match_setup.hh>
@@ -8,7 +9,9 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 
 using namespace wh::sim;
 using wh::ids::Weapon;
@@ -78,4 +81,28 @@ TEST_CASE("a match that is B&T's by its sudden death alone has none of its weapo
     for (const BtWeaponRow& row : match->bt.rows) {
         CHECK(row == BtWeaponRow{});
     }
+}
+
+TEST_CASE("teams WA has no room for make a WA match a Bait & Tackle match without its weapons", "[setup][teams]") {
+    std::array<std::optional<setup::TeamChoice>, wh::ids::MOST_TEAMS> teams{};
+    for (std::size_t slot = 0; slot < wh::ids::WA_TEAMS; ++slot) {
+        teams.at(slot).emplace().alliance = static_cast<std::int8_t>(slot);
+    }
+
+    CHECK_FALSE(setup::past_wa(teams));
+    CHECK_FALSE(setup::bt_for_teams({}, teams).on);
+
+    // A seventh team, or a colour that isn't WA's.
+    teams.at(9).emplace().alliance = 0;
+    CHECK(setup::past_wa(teams));
+    const setup::BtChoice made = setup::bt_for_teams({}, teams);
+    CHECK(made.on);
+    CHECK_FALSE(made.weapons);
+    teams.at(9).reset();
+    teams.at(2).emplace().alliance = 6;
+    CHECK(setup::past_wa(teams));
+
+    // A Bait & Tackle match keeps its own choice.
+    const setup::BtChoice chosen{.on = true, .sentry_guns_on_land = 4};
+    CHECK(setup::bt_for_teams(chosen, teams) == chosen);
 }

@@ -111,7 +111,7 @@ void tick_standings_frame(Manager& manager, MatchDelivery& delivery) {
     // A queued team reaction is said unless the team is passive, which keeps
     // it queued.
     const std::int32_t team = match.transient.queued_team_reaction;
-    if (team >= 1 && team <= static_cast<std::int32_t>(match.settings.roster.size())) {
+    if (ids::team_slot(team, match.settings.team_count)) {
         const RosterTeam& roster = match.settings.roster[static_cast<std::size_t>(team - 1)];
         if (roster.passive == 0) {
             say_reaction(delivery, -4, team_line_kind(roster.speech_bank),

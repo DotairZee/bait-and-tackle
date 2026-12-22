@@ -53,7 +53,7 @@ const SettingsField& field_named(std::string_view name) {
 // Bytes all different from their neighbours and from zero. On the heap: a
 // block is 56 KB, and a few of them on a debug build's stack overflow it.
 std::vector<std::uint8_t> pattern() {
-    std::vector<std::uint8_t> bytes(sizeof(SettingsBlock));
+    std::vector<std::uint8_t> bytes(sizeof(WaSettingsBlock));
     for (std::size_t index = 0; index < bytes.size(); ++index) {
         bytes[index] = static_cast<std::uint8_t>(1 + (index * 89 + index / 253) % 255);
     }
@@ -81,7 +81,7 @@ std::vector<std::uint8_t> pattern_where(bool named) {
 }
 
 Settings settings_in(std::span<const std::uint8_t> bytes) {
-    return settings_of(settings_block_of(bytes.first<sizeof(SettingsBlock)>()));
+    return settings_of(settings_block_of(bytes.first<sizeof(WaSettingsBlock)>()));
 }
 
 }  // namespace
@@ -93,7 +93,7 @@ TEST_CASE("the table is sorted, its elements do not overlap and all lie in the b
     const std::vector<Range> ranges = element_ranges();
     for (std::size_t index = 0; index < ranges.size(); ++index) {
         CHECK(ranges[index].begin < ranges[index].end);
-        CHECK(ranges[index].end <= sizeof(SettingsBlock));
+        CHECK(ranges[index].end <= sizeof(WaSettingsBlock));
 
         if (index > 0) {
             CHECK(ranges[index - 1].end <= ranges[index].begin);
@@ -181,7 +181,7 @@ std::vector<Range> filler_ranges() {
     const auto add = [&](std::size_t begin, std::size_t size) {
         ranges.push_back({.begin = begin, .end = begin + size, .mask = false});
     };
-    using Block = SettingsBlock;
+    using Block = WaSettingsBlock;
 
     for (const auto& [begin, size] : std::to_array<std::pair<std::size_t, std::size_t>>({
              {offsetof(Block, unused_1), sizeof(Block::unused_1)},
@@ -237,7 +237,7 @@ std::vector<Range> filler_ranges() {
 TEST_CASE("the table and the filler cover every byte of the block once", "[settings_field]") {
     // A field named in settings_block.hh but missing from the table leaves
     // its bytes uncovered.
-    std::vector<int> covered(sizeof(SettingsBlock), 0);
+    std::vector<int> covered(sizeof(WaSettingsBlock), 0);
     for (const std::vector<Range>& ranges : {element_ranges(), filler_ranges()}) {
         for (const Range& range : ranges) {
             for (std::size_t at = range.begin; at < range.end; ++at) {
@@ -257,7 +257,7 @@ TEST_CASE("the settings read only bytes the table names", "[settings_field]") {
     const Settings whole = settings_in(pattern());
     CHECK(settings_in(pattern_where(true)) == whole);
     // ...and every other byte changes nothing.
-    const Settings empty = settings_in(std::vector<std::uint8_t>(sizeof(SettingsBlock)));
+    const Settings empty = settings_in(std::vector<std::uint8_t>(sizeof(WaSettingsBlock)));
     CHECK(settings_in(pattern_where(false)) == empty);
     CHECK_FALSE(whole == empty);
 }

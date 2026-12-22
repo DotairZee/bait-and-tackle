@@ -3,6 +3,7 @@
 // proven on the blocks of the recorded matches (WA.exe's own bytes) and on
 // a block of distinct bytes against the offsets wh-sim read it at before
 // the struct existed.
+#include <wh/ids/teams.hh>
 #include <wh/sim/recording/recording.hh>
 #include <wh/sim/state/scheme.hh>
 #include <wh/sim/state/settings_block.hh>
@@ -146,11 +147,16 @@ Settings settings_at_offsets(std::span<const std::uint8_t> block) {
     settings.alliance_count = byte(0xD0BC);
     settings.first_alliance = signed_byte(0xD772);
 
-    for (std::size_t alliance = 0; alliance < settings.alliance_opening_team.size(); ++alliance) {
+    for (std::size_t alliance = 0; alliance < wh::ids::WA_TEAMS; ++alliance) {
         settings.alliance_opening_team[alliance] = signed_byte(0xD0BE + 0x11E * alliance);
     }
 
-    for (std::size_t team = 0; team < settings.roster.size(); ++team) {
+    // WA.exe's bytes hold nothing of the teams past its six.
+    for (RosterTeam& added : std::span(settings.roster).subspan(wh::ids::WA_TEAMS)) {
+        added.player = 0;
+    }
+
+    for (std::size_t team = 0; team < wh::ids::WA_TEAMS; ++team) {
         const std::size_t record = 0x450 + 0xBB8 * team;
         RosterTeam& roster = settings.roster[team];
         roster.player = signed_byte(record);
@@ -223,7 +229,7 @@ Settings settings_at_offsets(std::span<const std::uint8_t> block) {
 // field read at the wrong offset or width reads another value. On the heap:
 // a block is 56 KB, and a few on a debug build's stack overflow it.
 std::vector<std::uint8_t> distinct_bytes() {
-    std::vector<std::uint8_t> bytes(sizeof(SettingsBlock));
+    std::vector<std::uint8_t> bytes(sizeof(WaSettingsBlock));
     for (std::size_t index = 0; index < bytes.size(); ++index) {
         bytes[index] = static_cast<std::uint8_t>(1 + (index * 97 + index / 251) % 255);
     }
@@ -239,8 +245,8 @@ TEST_CASE("every recorded match's settings block reads into the struct and back 
 
     for (const auto& [match, bytes] : blocks) {
         INFO(match);
-        REQUIRE(bytes.size() == sizeof(SettingsBlock));
-        const auto fixed = std::span<const std::uint8_t>(bytes).first<sizeof(SettingsBlock)>();
+        REQUIRE(bytes.size() == sizeof(WaSettingsBlock));
+        const auto fixed = std::span<const std::uint8_t>(bytes).first<sizeof(WaSettingsBlock)>();
         const SettingsBlock block = settings_block_of(fixed);
         CHECK(std::ranges::equal(bytes_of(block), bytes));
         CHECK(settings_of(block) == settings_at_offsets(bytes));
@@ -258,7 +264,7 @@ TEST_CASE("the recorded blocks are WA.exe's, logic 400 on the live path", "[sett
     for (const auto& [match, bytes] : recorded_blocks()) {
         INFO(match);
         const SettingsBlock block =
-            settings_block_of(std::span<const std::uint8_t>(bytes).first<sizeof(SettingsBlock)>());
+            settings_block_of(std::span<const std::uint8_t>(bytes).first<sizeof(WaSettingsBlock)>());
         CHECK(block.logic_version == 400);
         CHECK(block.plays_recording == 0);
         CHECK(block.team_count >= 2);
@@ -269,7 +275,7 @@ TEST_CASE("the recorded blocks are WA.exe's, logic 400 on the live path", "[sett
 TEST_CASE("each field sits where wh-sim's offsets put it, at its width", "[settings_block]") {
     const std::vector<std::uint8_t> bytes = distinct_bytes();
     const auto block = std::make_unique<SettingsBlock>(
-        settings_block_of(std::span<const std::uint8_t>(bytes).first<sizeof(SettingsBlock)>()));
+        settings_block_of(std::span<const std::uint8_t>(bytes).first<sizeof(WaSettingsBlock)>()));
     CHECK(std::ranges::equal(bytes_of(*block), bytes));
     const Settings settings = settings_of(*block);
     CHECK(settings == settings_at_offsets(bytes));

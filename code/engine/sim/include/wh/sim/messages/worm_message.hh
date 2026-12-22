@@ -13,7 +13,7 @@ namespace wh::sim {
 template <MessageId Id>
 struct WormMessage {
     static constexpr MessageId ID = Id;
-    std::int32_t team = 0;  // [0] 1..6
+    std::int32_t team = 0;  // [0] from 1
     std::int32_t worm = 0;  // [1] 1..8
     friend bool operator==(const WormMessage&, const WormMessage&) = default;
 };

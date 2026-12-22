@@ -10,6 +10,7 @@
 // recording set up alike: mission_of takes it from the settings a mission's
 // own setup left.
 #pragma once
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/alliance_row.hh>
 #include <wh/sim/state/mission_script.hh>
 #include <wh/sim/state/settings.hh>
@@ -59,8 +60,8 @@ struct MissionChoice {
     // participant count; nothing else of a participant is set.
     std::vector<std::vector<std::uint8_t>> participant_names;
     // Per roster record, its byte 4 and its eight worms.
-    std::array<std::uint8_t, 6> team_bytes{};
-    std::array<std::array<MissionWormChoice, 8>, 6> worms{};
+    std::array<std::uint8_t, ids::WA_TEAMS> team_bytes{};
+    std::array<std::array<MissionWormChoice, ids::TEAM_WORMS>, ids::WA_TEAMS> worms{};
     std::int8_t first_alliance = 0;
     // One per alliance in use: the opening team, the ammunition and the
     // delays.

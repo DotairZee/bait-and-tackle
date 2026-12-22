@@ -7,6 +7,7 @@
 // stream.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/random.hh>
 #include <wh/sim/command.hh>
@@ -53,7 +54,7 @@ struct StandingsList {
     std::int32_t count = 0;
     // The entries: an alliance's place in Standings::alliances, or a team
     // number. Entries from `count` on are 0.
-    std::array<std::int32_t, 6> entries{};
+    std::array<std::int32_t, ids::MOST_TEAMS> entries{};
     std::int32_t swap_index = -1;    // the upper entry of the swap, -1 for none
     std::int32_t swap_progress = 0;  // 16.16, 0xF5C a frame
     DropState drop_state = DropState::NONE;
@@ -73,8 +74,8 @@ struct Standings {
     StandingsList alliances;
     // Per alliance in the order the roster first names them: the alliance
     // and its teams.
-    std::array<std::int32_t, 6> alliance_of{};
-    std::array<StandingsList, 6> teams{};
+    std::array<std::int32_t, ids::MOST_TEAMS> alliance_of{};
+    std::array<StandingsList, ids::MOST_TEAMS> teams{};
 
     friend bool operator==(const Standings&, const Standings&) = default;
 };
@@ -218,7 +219,7 @@ struct PlayerPresence {
     // Before container format 17 a played recording's engine may keep a
     // team's quit (command 43) for later: the teams waiting, then the last
     // team queued (the queue is played up to it before the next command).
-    std::array<std::uint8_t, 6> quit_waiting{};
+    std::array<std::uint8_t, ids::MOST_TEAMS> quit_waiting{};
     std::int8_t quit_queue_end = 0;
     // Whether the engine assumes the host left and the match is ending;
     // then the players' presence before the assumption, restored when it

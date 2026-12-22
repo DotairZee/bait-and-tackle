@@ -312,6 +312,7 @@ add_library(wh-sim STATIC
     src/state/setup_fields.cc
     src/state/state_stream.cc
     src/state/transient_image.cc
+    src/state/wa_teams.hh
     src/teams/cursor_view.cc
     src/teams/team.cc
     src/teams/team_construct.cc

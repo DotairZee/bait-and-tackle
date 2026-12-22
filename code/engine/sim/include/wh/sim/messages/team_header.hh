@@ -12,7 +12,7 @@
 namespace wh::sim {
 
 struct TeamHeader {
-    std::int32_t team = 0;  // [0] 1..6
+    std::int32_t team = 0;  // [0] from 1
     friend bool operator==(const TeamHeader&, const TeamHeader&) = default;
 };
 

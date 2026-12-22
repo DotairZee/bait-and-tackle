@@ -16,7 +16,7 @@ namespace wh::sim {
 template <MessageId Id>
 struct WeaponChoice {
     static constexpr MessageId ID = Id;
-    std::int32_t team = 0;      // [0] 1..6
+    std::int32_t team = 0;      // [0] from 1
     std::int32_t worm = 0;      // [1] 1..8: the worm that takes it, and keeps a kept weapon
     ids::Weapon weapon = ids::Weapon::NONE;  // [2] range-checked where it is read
     std::int32_t announce = 0;  // [3] nonzero for a player's choice: the key counts, the status line

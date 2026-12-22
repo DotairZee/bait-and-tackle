@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/sim/state/settings_block.hh>
 
+#include <state/wa_teams.hh>
+
 #include <algorithm>
 #include <bit>
 #include <cstddef>
-#include <cstring>
+#include <memory>
+#include <span>
 
 namespace wh::sim {
 
@@ -156,17 +159,20 @@ void read_turns(const SettingsBlock& block, Settings& settings) {
 
 }  // namespace
 
-SettingsBlock settings_block_of(std::span<const std::uint8_t, sizeof(SettingsBlock)> bytes) {
-    // One copy straight into the result: the block is 56 KB, and a second
-    // buffer for std::bit_cast would double what this takes of the caller's
-    // stack, which the engine step's caller may already use a lot of.
-    SettingsBlock block;
-    std::memcpy(&block, bytes.data(), sizeof(SettingsBlock));
-    return block;
+SettingsBlock settings_block_of(std::span<const std::uint8_t, sizeof(WaSettingsBlock)> bytes) {
+    // The block is 56 KB, which the engine step's caller may not have room for
+    // twice on its stack.
+    const auto block = std::make_unique<WaSettingsBlock>();
+    std::ranges::copy(std::as_bytes(bytes), std::as_writable_bytes(std::span(block.get(), 1)).begin());
+    SettingsBlock settings;
+    copy_with_teams(settings, *block);
+    return settings;
 }
 
-std::array<std::uint8_t, sizeof(SettingsBlock)> bytes_of(const SettingsBlock& block) {
-    return std::bit_cast<std::array<std::uint8_t, sizeof(SettingsBlock)>>(block);
+std::array<std::uint8_t, sizeof(WaSettingsBlock)> bytes_of(const SettingsBlock& block) {
+    const auto own = std::make_unique<WaSettingsBlock>();
+    copy_with_teams(*own, block);
+    return std::bit_cast<std::array<std::uint8_t, sizeof(WaSettingsBlock)>>(*own);
 }
 
 Settings settings_of(const SettingsBlock& block) {

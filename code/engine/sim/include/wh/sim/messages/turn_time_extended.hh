@@ -13,7 +13,7 @@ namespace wh::sim {
 
 struct TurnTimeExtended {
     static constexpr MessageId ID = MessageId::TURN_TIME_EXTENDED;
-    std::int32_t team = 0;  // [0] 1..6
+    std::int32_t team = 0;  // [0] from 1
     std::int32_t amount = 0;  // [1] the doublings added; negative: endless
     std::int32_t doublings = 0;  // [2] the turn's doublings with them
     friend bool operator==(const TurnTimeExtended&, const TurnTimeExtended&) = default;

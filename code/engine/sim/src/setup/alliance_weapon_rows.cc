@@ -209,7 +209,7 @@ void rebuild_alliance_weapon_rows(const MatchRequest& request, PreMatch& match) 
     // The teams in roster order.
     const std::int8_t carry = settings.teams_stock_alliance;
     const std::uint8_t stock_mode = match.scheme[STOCKPILING];
-    std::array<std::int32_t, 6> teams_seen{};
+    std::array<std::int32_t, ids::MOST_TEAMS> teams_seen{};
     const Rules rules{settings.logic_version};
 
     for (std::size_t team = 0; team < settings.team_count; ++team) {

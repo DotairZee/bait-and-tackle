@@ -24,7 +24,7 @@ inline constexpr std::int32_t BOUNCE_TOGGLE = -1;
 template <MessageId Id>
 struct WeaponSetting {
     static constexpr MessageId ID = Id;
-    std::int32_t team = 0;   // [0] 1..6
+    std::int32_t team = 0;   // [0] from 1
     std::int32_t worm = 0;   // [1] 1..8
     std::int32_t value = 0;  // [2] the fuse (seconds less one), the count or the bounce
     friend bool operator==(const WeaponSetting&, const WeaponSetting&) = default;

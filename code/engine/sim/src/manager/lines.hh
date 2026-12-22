@@ -9,6 +9,7 @@
 
 #include <match/handlers.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/messages/status_line.hh>
 
 #include <array>
@@ -31,11 +32,15 @@ void tick_lines(Manager& manager, MatchState& match);
 [[nodiscard]] bool no_lines_queued(const MatchState& match);
 
 // A line's kind (StatusLine word 4): the match's own lines', or a team's
-// speech bank's, past it from 17.
+// speech bank's, past it from 17, an added colour's from FIRST_ADDED_TEAM_LINE.
 inline constexpr std::int32_t MATCH_LINE = 23;
 inline constexpr std::int32_t FIRST_TEAM_LINE = 17;
 
-[[nodiscard]] inline std::int32_t team_line_kind(std::int32_t speech_bank) { return speech_bank + FIRST_TEAM_LINE; }
+[[nodiscard]] inline std::int32_t team_line_kind(std::int32_t speech_bank) {
+    constexpr auto WA_BANKS = static_cast<std::int32_t>(ids::WA_TEAM_COLOURS);
+    return ids::added_colour(speech_bank) ? speech_bank - WA_BANKS + FIRST_ADDED_TEAM_LINE
+                                          : speech_bank + FIRST_TEAM_LINE;
+}
 
 // A line of `kind` said to the manager, its words
 // given as keys.

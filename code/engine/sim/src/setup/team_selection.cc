@@ -169,7 +169,7 @@ void copy_palette(std::span<std::uint8_t> to, const std::array<std::uint8_t, 0x4
 std::uint8_t alliances_in_use(const MatchRequest& request) {
     std::uint8_t count = 0;
 
-    for (std::int8_t alliance = 0; alliance < 6; ++alliance) {
+    for (std::int8_t alliance = 0; std::cmp_less(alliance, ids::TEAM_COLOURS); ++alliance) {
         if (std::ranges::any_of(request.teams, [&](const auto& team) { return team && team->alliance == alliance; })) {
             ++count;
         }
@@ -255,10 +255,18 @@ std::optional<VersionRecord> parse_version_record(std::span<const std::uint8_t> 
 std::expected<void, SetupStop> build_teams_and_scheme(const MatchRequest& request, PreMatch& match) {
     SettingsBlock& settings = match.settings;
 
+    const auto teams = static_cast<std::size_t>(
+        std::ranges::count_if(request.teams, [](const auto& team) { return team.has_value(); }));
+    if (ids::wide_match(teams) && !request.bt.on) {
+        return std::unexpected(SetupStop{SetupBlocker::REFUSED_BY_WA, "more than six teams outside a B&T match"});
+    }
+
     // WA.exe indexes its six alliances, its players and a team's eight worms
     // with the team's numbers unchecked; past them it reads what follows.
+    // A Bait & Tackle match has colours of its own past WA's, an alliance each.
+    const std::size_t colours = request.bt.on ? ids::TEAM_COLOURS : ids::WA_TEAM_COLOURS;
     for (const auto& team : request.teams) {
-        if (team && (team->alliance < 0 || std::cmp_greater_equal(team->alliance, settings.alliances.size()) ||
+        if (team && (team->alliance < 0 || std::cmp_greater_equal(team->alliance, colours) ||
                      std::cmp_greater_equal(team->player, request.players.size()) || team->worm_count < 0 ||
                      std::cmp_greater(team->worm_count, team->worm_names.size()))) {
             return std::unexpected(
@@ -321,7 +329,8 @@ std::expected<void, SetupStop> build_teams_and_scheme(const MatchRequest& reques
         settings.local_participant = 0;
     }
 
-    std::array<std::int8_t, 6> alliance_number{-1, -1, -1, -1, -1, -1};
+    std::array<std::int8_t, ids::MOST_TEAMS> alliance_number{};
+    alliance_number.fill(-1);
     std::int8_t alliances_seen = 0;
     std::size_t roster_index = 0;
 

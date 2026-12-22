@@ -139,7 +139,7 @@ std::int32_t team_alive_score(const MatchState& match, std::uint32_t team) {
 // The alliances standing besides team index `quitter`'s, counted up to two
 // as count them.
 std::int32_t other_alliances(const MatchState& match, std::uint32_t quitter) {
-    std::array<std::uint8_t, 6> seen{};
+    std::array<std::uint8_t, ids::MOST_TEAMS> seen{};
     std::int32_t standing = 0;
     for (std::uint32_t team = 0; team < match.settings.team_count && standing < 2; ++team) {
         if (team == quitter || team_alive_score(match, team + 1) <= 0) {

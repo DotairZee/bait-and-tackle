@@ -82,7 +82,8 @@ constexpr std::int32_t DRIFT_DIVISOR = 15;
 // byte of the first record's team selector, which is never negative.
 [[nodiscard]] bool next_team_has_player(const MatchState& match, std::int32_t team) {
     const auto next = static_cast<std::size_t>(team);
-    return next >= match.settings.roster.size() || match.settings.roster[next].player >= 0;
+    return next >= ids::team_slots(match.settings.team_count) || next >= match.settings.roster.size() ||
+           match.settings.roster[next].player >= 0;
 }
 
 }  // namespace

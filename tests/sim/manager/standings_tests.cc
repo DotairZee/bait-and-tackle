@@ -62,10 +62,10 @@ TEST_CASE("the panel lists the alliances as the roster first names them, each wi
     build_standings(state);
     const Standings& panel = state.transient.standings;
     CHECK(panel.alliances.count == 3);
-    CHECK(panel.alliances.entries == std::array<std::int32_t, 6>{0, 1, 2, 0, 0, 0});
-    CHECK(panel.alliance_of == std::array<std::int32_t, 6>{2, 0, 1, 0, 0, 0});
+    CHECK(panel.alliances.entries == std::array<std::int32_t, wh::ids::MOST_TEAMS>{0, 1, 2, 0, 0, 0});
+    CHECK(panel.alliance_of == std::array<std::int32_t, wh::ids::MOST_TEAMS>{2, 0, 1, 0, 0, 0});
     CHECK(panel.teams[0].count == 2);
-    CHECK(panel.teams[0].entries == std::array<std::int32_t, 6>{1, 3, 0, 0, 0, 0});
+    CHECK(panel.teams[0].entries == std::array<std::int32_t, wh::ids::MOST_TEAMS>{1, 3, 0, 0, 0, 0});
     CHECK(panel.teams[1].count == 1);
     CHECK(panel.teams[1].entries[0] == 2);
     CHECK(panel.teams[2].count == 1);
@@ -93,17 +93,17 @@ TEST_CASE("the panel lists the alliances as the roster first names them, each wi
     CHECK(random.health_bar_target[4] == 0);
 }
 
-TEST_CASE("a roster of more than six teams builds a panel of six, and a rebuild starts afresh", "[panel]") {
+TEST_CASE("a roster past the match's teams builds a panel of them all, and a rebuild starts afresh", "[panel]") {
     MatchState state{};
-    state.settings.team_count = 9;
+    state.settings.team_count = 12;
     state.transient.standings.alliances.swap_index = 0;
     state.transient.standings.teams[0].drop_state = DropState::BOUNCING;
     build_standings(state);
     const Standings& panel = state.transient.standings;
     CHECK(panel.alliances.count == 1);
     CHECK(panel.alliances.swap_index == -1);
-    CHECK(panel.teams[0].count == 6);
-    CHECK(panel.teams[0].entries == std::array<std::int32_t, 6>{1, 2, 3, 4, 5, 6});
+    CHECK(panel.teams[0].count == 10);
+    CHECK(panel.teams[0].entries == std::array<std::int32_t, wh::ids::MOST_TEAMS>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
     CHECK(panel.teams[0].drop_state == DropState::NONE);
 }
 
@@ -313,14 +313,14 @@ TEST_CASE("an entry leaving the list closes the gap; an index outside the list r
     };
     land(0);
     CHECK(teams.count == 2);
-    CHECK(teams.entries == std::array<std::int32_t, 6>{2, 3, 0, 0, 0, 0});
+    CHECK(teams.entries == std::array<std::int32_t, wh::ids::MOST_TEAMS>{2, 3, 0, 0, 0, 0});
     CHECK(teams.drop_state == DropState::NONE);
     land(5);
     CHECK(teams.count == 2);
     CHECK(teams.drop_state == DropState::NONE);
     land(-1);
     CHECK(teams.count == 2);
-    CHECK(teams.entries == std::array<std::int32_t, 6>{2, 3, 0, 0, 0, 0});
+    CHECK(teams.entries == std::array<std::int32_t, wh::ids::MOST_TEAMS>{2, 3, 0, 0, 0, 0});
 }
 
 TEST_CASE("an alliance whose teams have all left falls from the alliance list, with no reaction", "[panel]") {

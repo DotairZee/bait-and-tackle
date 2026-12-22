@@ -335,7 +335,7 @@ bool begin_drop(MatchState& match, StandingsList& list, Level level) {
 // The children's commit, shared by both constructors.
 void commit(StandingsList& list, std::int32_t count) {
     list = StandingsList{};
-    // The constructors count at most the six teams.
+    // The constructors count at most a match's teams.
     assert(count <= static_cast<std::int32_t>(list.entries.size()));
     list.count = count;
     list.skip_bounce = 1;
@@ -347,7 +347,7 @@ void build_standings(MatchState& match) {
     Standings& standings = match.transient.standings;
     standings = Standings{};
     const auto team_count = std::min<std::size_t>(match.settings.team_count, match.settings.roster.size());
-    std::array<std::int32_t, 6> alliances{};
+    std::array<std::int32_t, ids::MOST_TEAMS> alliances{};
     std::int32_t alliance_count = 0;
     for (std::size_t team = 0; team < team_count; ++team) {
         const std::int32_t alliance = match.settings.roster[team].alliance;
@@ -360,7 +360,7 @@ void build_standings(MatchState& match) {
     for (std::int32_t slot = 0; slot < alliance_count; ++slot) {
         const std::int32_t alliance = alliances[static_cast<std::size_t>(slot)];
         standings.alliance_of[static_cast<std::size_t>(slot)] = alliance;
-        std::array<std::int32_t, 6> teams{};
+        std::array<std::int32_t, ids::MOST_TEAMS> teams{};
         std::int32_t count = 0;
 
         for (std::size_t team = 0; team < team_count; ++team) {

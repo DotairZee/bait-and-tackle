@@ -39,8 +39,6 @@ constexpr std::int32_t SHORTEST_HOLD = 10;       // pixels, from logic version 3
 constexpr std::int32_t SWING_PUSH = 0x1999;      // a walking key's push
 constexpr std::int32_t WIND_STEP = 0x40000;      // the up and down keys, 4 pixels
 constexpr std::int32_t HANGING_BOOST_ANGLE = 15073;
-// The worm's lines about its ropes (texts 0x6B3..0x6B5), in its team's voice.
-constexpr std::int32_t ROPE_LINE_BANK = 17;
 
 // The aim facing the worm's way, halved into the rope's angle.
 std::int32_t rope_angle_from_aim(const WormBlock& block) {
@@ -252,7 +250,7 @@ void enter_rope(Worm& worm, MatchDelivery& delivery) {
     // the queue unless the plural lines are on.
     const std::int32_t left = worm.block.ropes_left;
     const bool clear = left <= 1 || match.setup.plural_speech == 0;
-    say(delivery, wrapping_add(worm.block.speech_bank, ROPE_LINE_BANK), clear ? 1 : 0,
+    say(delivery, team_line_kind(worm.block.speech_bank), clear ? 1 : 0,
         count_left_text(left, match.setup.plural_speech != 0));
 }
 

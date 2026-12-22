@@ -10,7 +10,7 @@ namespace wh::sim {
 
 namespace {
 
-using Block = SettingsBlock;
+using Block = WaSettingsBlock;
 
 consteval SettingsField field(std::size_t offset, std::size_t size, std::string_view name) {
     return {.offset = offset, .size = size, .name = name, .count = 1, .stride = 0, .mask = false, .writer = {}};
@@ -37,7 +37,7 @@ consteval std::size_t worm_member(std::size_t index, std::size_t member) {
 consteval std::size_t worm(std::size_t index) { return worm_member(index, offsetof(RosterWorm, must_survive)); }
 
 constexpr std::size_t PARTICIPANT_RECORDS = 13;
-constexpr std::size_t TEAM_RECORDS = 6;
+constexpr std::size_t TEAM_RECORDS = ids::WA_TEAMS;
 
 constexpr std::array FIELDS{
     field(offsetof(Block, participant_count), sizeof(Block::participant_count), "participant count"),

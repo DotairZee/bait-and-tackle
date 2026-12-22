@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <teams/team_records.hh>
 
+#include <state/wa_teams.hh>
+
+#include <wh/ids/teams.hh>
+
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstring>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace wh::sim {
 
@@ -15,7 +20,9 @@ namespace {
 // Where the bags (RandomBlock) and the team region start, counted from the
 // bags' start: the team region follows the bags directly.
 constexpr std::int64_t BAGS_AT = 0;
-constexpr std::int64_t TEAMS_AT = BAGS_AT + std::int64_t{sizeof(RandomBlock)};
+
+template <std::size_t TEAMS>
+constexpr std::int64_t TEAMS_AT = BAGS_AT + std::int64_t{sizeof(RandomBlockOf<TEAMS>)};
 
 // The dword `at` bytes from the bags' start, if `bytes` (from `from` on)
 // hold it.
@@ -28,6 +35,20 @@ std::optional<std::uint32_t> word_in(std::span<const std::byte> bytes, std::int6
     std::uint32_t word = 0;
     std::memcpy(&word, bytes.subspan(static_cast<std::size_t>(offset)).data(), sizeof word);
     return word;
+}
+
+// The dword of a worm's record in blocks of `TEAMS` teams, whatever the
+// numbers of the team and the worm: what the bags and the region hold there.
+template <std::size_t TEAMS>
+std::optional<std::uint32_t> word_of(const RandomBlockOf<TEAMS>& bags, const TeamRegionOf<TEAMS>& region,
+                                     std::uint32_t team, std::int32_t worm, std::size_t field) {
+    constexpr std::int64_t REGION_AT = TEAMS_AT<TEAMS>;
+    const std::int64_t at =
+        REGION_AT + std::int64_t{offsetof(TeamRegionOf<TEAMS>, teams)} +
+        std::int64_t{sizeof(TeamRecord)} * (std::int64_t{team} - 1) + std::int64_t{offsetof(TeamRecord, worms)} +
+        std::int64_t{sizeof(WormRecord)} * (std::int64_t{worm} - 1) + static_cast<std::int64_t>(field);
+    return at >= REGION_AT ? word_in(std::as_bytes(std::span(&region, 1)), REGION_AT, at)
+                           : word_in(std::as_bytes(std::span(&bags, 1)), BAGS_AT, at);
 }
 
 }  // namespace
@@ -96,12 +117,14 @@ WormRecord& worm_record(MatchState& match, std::uint32_t team, std::uint32_t wor
 }
 
 std::uint32_t worm_record_word(MatchState& match, std::uint32_t team, std::int32_t worm, std::size_t field) {
-    const std::int64_t at =
-        TEAMS_AT + std::int64_t{offsetof(TeamRegion, teams)} +
-        std::int64_t{sizeof(TeamRecord)} * (std::int64_t{team} - 1) + std::int64_t{offsetof(TeamRecord, worms)} +
-        std::int64_t{sizeof(WormRecord)} * (std::int64_t{worm} - 1) + static_cast<std::int64_t>(field);
-    const auto word = at >= TEAMS_AT ? word_in(std::as_bytes(std::span(&match.data.teams, 1)), TEAMS_AT, at)
-                                     : word_in(std::as_bytes(std::span(&match.data.random, 1)), BAGS_AT, at);
+    // A match of WA's teams reads WA.exe's blocks where the numbers are past a
+    // team's worms, or past its teams; a worm's own record is the same in both.
+    const bool own_record =
+        ids::team_slot(team, match.settings.team_count) && worm >= 1 && std::cmp_less_equal(worm, ids::TEAM_WORMS);
+    const auto word =
+        own_record || ids::wide_match(match.settings.team_count)
+            ? word_of(match.data.random, match.data.teams, team, worm, field)
+            : word_of(with_teams<ids::WA_TEAMS>(match.data.random), wa_block(match.data.teams), team, worm, field);
     if (!word) {
         match.unported.note("a worm record read outside the bags and the team records");
         return 0;

@@ -15,6 +15,10 @@
 
 namespace wh::sim {
 
+// The first kind of a line in an added team colour's voice, past the 29 WA.exe
+// has fonts for.
+inline constexpr std::int32_t FIRST_ADDED_TEAM_LINE = 29;
+
 struct StatusLine {
     static constexpr MessageId ID = MessageId::STATUS_LINE;
     std::int32_t team = 0;         // [0] the worm's team for a weapon status, else 0

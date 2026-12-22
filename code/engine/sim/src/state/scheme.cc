@@ -8,11 +8,11 @@
 
 namespace wh::sim {
 
-static_assert(SCHEME_SIZE == sizeof(SettingsBlock));
+static_assert(SCHEME_SIZE == sizeof(WaSettingsBlock));
 
 Settings settings_from_scheme(std::span<const std::uint8_t> scheme_bytes) {
     assert(scheme_bytes.size() >= SCHEME_SIZE);
-    return settings_of(settings_block_of(scheme_bytes.first<sizeof(SettingsBlock)>()));
+    return settings_of(settings_block_of(scheme_bytes.first<sizeof(WaSettingsBlock)>()));
 }
 
 void read_setup_fields(MatchSetup& setup, std::span<const std::uint8_t> field_bytes) {

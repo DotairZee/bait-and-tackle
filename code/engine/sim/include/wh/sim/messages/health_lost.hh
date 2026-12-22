@@ -13,7 +13,7 @@ namespace wh::sim {
 
 struct HealthLost {
     static constexpr MessageId ID = MessageId::HEALTH_LOST;
-    std::int32_t team = 0;    // [0] the worm's team, 1..6
+    std::int32_t team = 0;    // [0] the worm's team, from 1
     std::int32_t worm = 0;    // [1] its slot, 1..8
     std::int32_t amount = 0;  // [2] the health it lost
     std::int32_t counts = 0;  // [3] nonzero: a loss that leaves it at 0 counts as a kill (0 for poison)

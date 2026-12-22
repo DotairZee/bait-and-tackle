@@ -114,7 +114,9 @@ TEST_CASE("the sixth team's alliance goes into the dword after the records", "[t
     settings->roster[5].alliance = 4;
     const auto match = std::make_unique<MatchState>();
     build_team_roster(*settings, *match);
-    CHECK(match->data.teams.last_team_alliance_group == 4);
+    CHECK(match->data.teams.teams[6].previous_alliance_group == 4);
+    // Which the state's stream writes after WA.exe's six records.
+    CHECK(match->data.teams.last_team_alliance_group == 0);
 }
 
 TEST_CASE("the alliances' inventories take the rows, a weapon without ammunition losing its delay below 406",

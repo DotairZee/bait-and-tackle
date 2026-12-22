@@ -144,7 +144,7 @@ TEST_CASE("a mission's choice keeps to the settings' room, and so does the choic
     // Counts past the room in the settings read as the room.
     auto copy = std::make_unique<SettingsBlock>(settings);
     copy->participant_count = 20;
-    copy->alliance_count = 9;
+    copy->alliance_count = 12;
     copy->event_queue_count = 200;
     copy->setup_queue_count = 200;
     const MissionChoice past = mission_of(*copy);

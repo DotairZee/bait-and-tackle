@@ -48,7 +48,10 @@ std::int32_t standing_health(const MatchState& match, std::uint32_t team) {
     return record.eliminated != 0 ? 0 : team_health(record);
 }
 
-std::uint32_t team_count(const MatchState& match) { return std::min<std::uint32_t>(match.data.teams.team_count, 6); }
+std::uint32_t team_count(const MatchState& match) {
+    return static_cast<std::uint32_t>(
+        std::min<std::size_t>(match.data.teams.team_count, ids::team_slots(match.settings.team_count)));
+}
 
 // The alliances with a team still in play that `accept` takes.
 using Accept = bool (*)(const RosterTeam& roster);
@@ -68,7 +71,8 @@ std::int32_t count_alliances(const MatchState& match, Accept accept) {
         }
     }
 
-    return static_cast<std::int32_t>(std::ranges::count(std::span(seen).first(6), true));
+    return static_cast<std::int32_t>(
+        std::ranges::count(std::span(seen).first(ids::team_slots(match.settings.team_count)), true));
 }
 
 // A team still in play whose health outlasts its pending damage
@@ -289,7 +293,8 @@ void show_damage(Manager& manager, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
     send_manager(delivery, ShowDamage{});
 
-    for (std::int32_t team = 1; team <= manager.frame.team_count && team <= 6; ++team) {
+    for (std::int32_t team = 1; team <= manager.frame.team_count && ids::team_slot(team, match.settings.team_count);
+         ++team) {
         TeamRecord& record = team_record(match, static_cast<std::uint32_t>(team));
         const auto count = std::clamp(record.worm_count, 0, static_cast<std::int32_t>(record.worms.size()));
         for (std::int32_t worm = 0; worm < count; ++worm) {
@@ -308,7 +313,8 @@ void blow_up_dead_worm(Manager& manager, MatchDelivery& delivery) {
     std::int32_t best_x = 0;
     bool found = false;
 
-    for (std::int32_t team = 1; team <= manager.frame.team_count && team <= 6; ++team) {
+    for (std::int32_t team = 1; team <= manager.frame.team_count && ids::team_slot(team, match.settings.team_count);
+         ++team) {
         const TeamRecord& record = team_record(match, static_cast<std::uint32_t>(team));
         const auto count = std::clamp(record.worm_count, 0, static_cast<std::int32_t>(record.worms.size()));
         for (std::int32_t worm = 1; worm <= count; ++worm) {

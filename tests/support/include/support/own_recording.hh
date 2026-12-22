@@ -95,10 +95,8 @@ inline sim::recording::Recording recording_from(const sim::MatchState& start, co
                                                 std::uint32_t start_checksum) {
     sim::recording::Recording recording;
     recording.origin.name = "own";
-    const auto block = std::as_bytes(std::span(&settings, 1));
-    recording.scheme.resize(block.size());
-    std::ranges::transform(block, recording.scheme.begin(),
-                           [](std::byte byte) { return std::to_integer<std::uint8_t>(byte); });
+    const auto block = sim::bytes_of(settings);
+    recording.scheme.assign(block.begin(), block.end());
     recording.setup_fields = setup_field_bytes(start.setup);
     recording.glyphs = start.setup.glyphs;
     recording.shapes = start.setup.shapes;

@@ -5,6 +5,7 @@
 // and its checksum covers this too (bt_checksum()).
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/weapon_def.hh>
 
 #include <array>
@@ -16,11 +17,11 @@ namespace wh::sim {
 using ids::ALL_WEAPON_COUNT;
 using ids::BT_WEAPON_COUNT;
 
-// The alliances a match keeps inventories for, as WA's TeamRegion does.
-inline constexpr std::size_t BT_ALLIANCES = 6;
+// The alliances a match keeps inventories for, as its TeamRegion does.
+inline constexpr std::size_t BT_ALLIANCES = ids::MOST_TEAMS;
 // The teams of a match and the worms of a team.
-inline constexpr std::size_t BT_TEAMS = 6;
-inline constexpr std::size_t BT_WORMS = 8;
+inline constexpr std::size_t BT_TEAMS = ids::MOST_TEAMS;
+inline constexpr std::size_t BT_WORMS = ids::TEAM_WORMS;
 
 // A Bait & Tackle kind's ammunition and delay as the match starts, the same
 // for every alliance; as in WA's rows, a negative count is endless. Its

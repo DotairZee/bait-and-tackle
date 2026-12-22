@@ -6,6 +6,7 @@
 // is unknown_<n>, and still travels through the stream byte for byte.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/checksum/stream_block.hh>
 #include <wh/sim/state/worm_state.hh>
 
@@ -76,8 +77,9 @@ enum class GameState : std::uint32_t {
 };
 
 // The crate and weapon bags, the wind and the two random generators the
-// checksum covers (0x101C bytes).
-struct RandomBlock {
+// checksum covers (0x101C bytes for WA's six teams).
+template <std::size_t TEAMS>
+struct RandomBlockOf {
     std::array<ShuffleBag, 10> bags;
     std::int32_t excluded_drop_kind_shift;  // moves the weapon-drop picker's excluded kind from 25 to 24
     std::int32_t score_spending_blocked;  // the worm's score event runs only while 0
@@ -88,13 +90,17 @@ struct RandomBlock {
     std::uint32_t event_this_turn;  // cleared at the start of each turn
     std::uint32_t match_random;  // the match's random step's state
     std::uint32_t secondary_random;  // the plain generator effects draw from
-    std::array<std::int32_t, 6> health_bar_shown;  // 16.16 of the panel's width, per team
-    std::array<std::int32_t, 6> health_bar_target;
+    std::array<std::int32_t, TEAMS> health_bar_shown;  // 16.16 of the panel's width, per team
+    std::array<std::int32_t, TEAMS> health_bar_target;
     GameState game_state;
 };
 
-static_assert(sizeof(RandomBlock) == 0x101C);
-static_assert(offsetof(RandomBlock, match_random) == 0xFE0);
+// The block a match keeps, and WA.exe's.
+using RandomBlock = RandomBlockOf<ids::MOST_TEAMS>;
+using WaRandomBlock = RandomBlockOf<ids::WA_TEAMS>;
+
+static_assert(sizeof(WaRandomBlock) == 0x101C);
+static_assert(offsetof(WaRandomBlock, match_random) == 0xFE0);
 
 // One worm's record in its team (the worm control, 0x9C bytes).
 struct WormRecord {
@@ -164,23 +170,31 @@ struct AllianceInventory {
 
 static_assert(sizeof(AllianceInventory) == 0x238);
 
-// The teams and their worms (0x2C10 bytes).
-struct TeamRegion {
+// The teams and their worms (0x2C10 bytes for WA's six teams).
+template <std::size_t TEAMS>
+struct TeamRegionOf {
     // The turn's kills; with the turn's damage (the first team record's
     // previous_alliance_group) they decide the instant replay.
     std::uint32_t turn_kills;
-    std::array<TeamRecord, 6> teams;
-    std::int32_t last_team_alliance_group;  // the sixth team's shifted alliance slot
+    std::array<TeamRecord, TEAMS> teams;
+    std::int32_t last_team_alliance_group;  // the last team's shifted alliance slot
     std::uint32_t team_count;
-    std::array<AllianceInventory, 6> inventories;
+    std::array<AllianceInventory, TEAMS> inventories;
     std::uint32_t alliance_group_count;
     std::uint32_t unknown_1;
     std::uint32_t worm_awaiting_spawn;  // cleared when the turn scheduler re-seeds
 };
 
-static_assert(sizeof(TeamRegion) == 0x2C10);
+// The region a match keeps, and WA.exe's.
+using TeamRegion = TeamRegionOf<ids::MOST_TEAMS>;
+using WaTeamRegion = TeamRegionOf<ids::WA_TEAMS>;
 
-// Everything the match's data holds that the stream carries.
+static_assert(sizeof(WaTeamRegion) == 0x2C10);
+
+// Everything the match's data holds that the stream carries, with room for
+// the teams of a wide match (ids::wide_match). The stream carries WA.exe's own
+// blocks for a match of six teams or fewer, whose slots past the sixth stay
+// clear, and these whole for a wide one (wa_teams.hh).
 struct MatchData {
     FrameBlock frame;
     HandleRegistry handles;
@@ -190,7 +204,7 @@ struct MatchData {
     // delays count down once it passes 1. Written after the team region
     // from logic version 301 when SettingsBlock::weapon_drop_flags_hidden is
     // clear.
-    std::array<std::int32_t, 6> alliance_turns;
+    std::array<std::int32_t, ids::MOST_TEAMS> alliance_turns;
 };
 
 }  // namespace wh::sim

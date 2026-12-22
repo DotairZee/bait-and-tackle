@@ -4,6 +4,7 @@
 // live match. Every pre-match function reads its part of it.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/setup/alliance_choice.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/host_switches.hh>
@@ -60,7 +61,9 @@ struct MatchRequest {
     std::vector<std::uint8_t> local_name;
     std::uint8_t local_slot = 0;            // its low byte only
     std::array<std::optional<PlayerChoice>, 13> players{};
-    std::array<std::optional<TeamChoice>, 6> teams{};
+    // WA.exe's six team selectors, then a wide match's (ids::wide_match),
+    // which is a Bait & Tackle match's.
+    std::array<std::optional<TeamChoice>, ids::MOST_TEAMS> teams{};
     AllianceChoice alliances;
     std::uint32_t rolling_seed = 0;  // as the header stores it
     MapRequest map;

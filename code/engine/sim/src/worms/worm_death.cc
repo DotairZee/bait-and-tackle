@@ -144,7 +144,9 @@ bool leave_weapons_crate(Worm& worm, MatchDelivery& delivery) {
         if (rules.surrender_crate_only_shared_weapons()) {
             bool shared = false;
 
-            for (std::int32_t other = 0; other < match.settings.alliance_count && other < 6; ++other) {
+            for (std::int32_t other = 0;
+                 other < match.settings.alliance_count && ids::team_slot(other + 1, match.settings.team_count);
+                 ++other) {
                 if (other != own && match.data.teams.inventories[static_cast<std::size_t>(other)]
                                             .counts[static_cast<std::size_t>(weapon)] >= 0) {
                     shared = true;

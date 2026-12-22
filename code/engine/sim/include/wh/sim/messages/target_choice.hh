@@ -14,7 +14,7 @@ namespace wh::sim {
 template <MessageId Id>
 struct TargetChoice {
     static constexpr MessageId ID = Id;
-    std::int32_t team = 0;       // [0] 1..6
+    std::int32_t team = 0;       // [0] from 1
     std::int32_t worm = 0;       // [1] 1..8
     std::int16_t target_x = 0;   // [2] low half: pixels (WA.exe reads it signed)
     std::int16_t target_y = 0;   // [2] high half

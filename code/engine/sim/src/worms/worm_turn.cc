@@ -289,7 +289,7 @@ void poisoned(Worm& worm, const Message& message, MatchDelivery& delivery) {
         // previous teams' alliances.
         const auto& records = match.data.teams.teams;
 
-        if (source < 1 || source > 6) {
+        if (!ids::team_slot(source, match.settings.team_count)) {
             match.unported.note("message POISONED from a team past the roster");
             return;
         }
@@ -332,9 +332,9 @@ void begin_turn(WormBlock& block) {
     block.poison_applied = 0;
 }
 
-// Whether team `team` (1..6) is in the alliance of the worm's team.
+// Whether team `team`, from 1, is in the alliance of the worm's team.
 bool allied(const MatchState& match, std::int32_t team, std::uint32_t worm_team) {
-    return team >= 1 && team <= 6 &&
+    return ids::team_slot(team, match.settings.team_count) &&
            match.settings.roster[static_cast<std::size_t>(team - 1)].alliance ==
                match.settings.roster[worm_team - 1].alliance;
 }

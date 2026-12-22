@@ -6,6 +6,7 @@
 // game's steps do.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/settings_block.hh>
 
 #include <array>
@@ -25,7 +26,7 @@ struct PreMatch {
     std::uint32_t earlier_games = 0;
     // Per alliance, the weapons stockpiling carries over (zero in a
     // fresh process, the header's when it has them).
-    std::array<std::array<std::uint8_t, STOCKED_WEAPONS_SIZE>, 6> stocked_weapons{};
+    std::array<std::array<std::uint8_t, STOCKED_WEAPONS_SIZE>, ids::MOST_TEAMS> stocked_weapons{};
 
     friend bool operator==(const PreMatch&, const PreMatch&) = default;
 };

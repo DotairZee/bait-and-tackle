@@ -146,8 +146,8 @@ std::vector<std::string> differences_at_tree(const recording::Recording& match) 
         return found;
     }
 
-    auto const settings =
-        std::make_unique<SettingsBlock>(settings_block_of(std::span(settings2->bytes).first<sizeof(SettingsBlock)>()));
+    auto const settings = std::make_unique<SettingsBlock>(
+        settings_block_of(std::span(settings2->bytes).first<sizeof(WaSettingsBlock)>()));
     auto const state = std::make_unique<MatchState>();
     read_setup_fields(state->setup, fields2->bytes);
     MatchSetup at_tree;
@@ -180,7 +180,7 @@ std::vector<std::string> differences_at_tree(const recording::Recording& match) 
         found.push_back(*different);
     }
 
-    const auto state3 = value_at<std::uint32_t>(random3->bytes, offsetof(RandomBlock, game_state));
+    const auto state3 = value_at<std::uint32_t>(random3->bytes, offsetof(WaRandomBlock, game_state));
     if (std::to_underlying(state->data.random.game_state) != state3) {
         found.push_back(
             std::format("game state: {}, WA.exe's {}", std::to_underlying(state->data.random.game_state), state3));
@@ -625,9 +625,11 @@ TEST_CASE("the built table stays the same over fixed random setups", "[setup][we
         auto settings = std::make_unique<SettingsBlock>();
         auto match = std::make_unique<MatchState>();
         const bool sparse = random() % 4 == 0;
-        for (std::byte& byte : std::as_writable_bytes(std::span(settings.get(), 1))) {
-            byte = static_cast<std::byte>(sparse ? (random() % 3 == 0 ? random() : 0) : random());
+        std::vector<std::uint8_t> filled(sizeof(WaSettingsBlock));
+        for (std::uint8_t& byte : filled) {
+            byte = static_cast<std::uint8_t>(sparse ? (random() % 3 == 0 ? random() : 0) : random());
         }
+        *settings = settings_block_of(std::span<const std::uint8_t>(filled).first<sizeof(WaSettingsBlock)>());
         settings->logic_version = LOGIC.at(random() % LOGIC.size());
         settings->alliance_count = static_cast<std::uint8_t>(random() % 7);
         match->setup.map_width = static_cast<std::int32_t>(random() % 6000);
@@ -638,7 +640,8 @@ TEST_CASE("the built table stays the same over fixed random setups", "[setup][we
         REQUIRE(build_weapon_table(*settings, *match));
         hash_bytes(hash, std::as_bytes(std::span(match->setup.weapons)));
         hash_bytes(hash, std::as_bytes(std::span(match->setup.sheep_copy)));
-        hash_bytes(hash, std::as_bytes(std::span(settings.get(), 1)));
+        const auto written = bytes_of(*settings);
+        hash_bytes(hash, std::as_bytes(std::span(written)));
         const auto state = std::to_underlying(match->data.random.game_state);
         hash_bytes(hash, std::as_bytes(std::span(&state, 1)));
     }

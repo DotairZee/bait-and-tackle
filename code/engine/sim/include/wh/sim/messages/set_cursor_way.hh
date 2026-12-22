@@ -13,7 +13,7 @@ namespace wh::sim {
 
 struct SetCursorWay {
     static constexpr MessageId ID = MessageId::SET_CURSOR_WAY;
-    std::int32_t team = 0;  // [0] 1..6
+    std::int32_t team = 0;  // [0] from 1
     std::int32_t direction = 0;  // [1] -1 or 1
     friend bool operator==(const SetCursorWay&, const SetCursorWay&) = default;
 };

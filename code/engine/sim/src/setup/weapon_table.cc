@@ -4,9 +4,11 @@
 #include <setup/bt_versions.hh>
 #include <setup/bt_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
+#include <state/wa_teams.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/projectile.hh>
 
 #include <array>
@@ -15,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <span>
 
 namespace wh::sim::setup {
@@ -31,8 +34,9 @@ constexpr std::array<std::size_t, 2> DIVISOR_PARAMETERS{
     offsetof(WeaponParameters, petrol_bomb) + offsetof(PetrolBombParameters, flame_spread_divisor)};
 // The crate's sheep's first shot hits these layers.
 constexpr std::uint32_t SHEEP_COPY_LAYERS = 126;
-// The alliance rows the availability sweep clears (a fixed six).
-constexpr std::size_t SWEPT_ALLIANCE_ROWS = 6;
+// The alliance rows the availability sweep clears (WA.exe's fixed six, and a
+// wide match's; a row past the match's alliances is never read).
+constexpr std::size_t SWEPT_ALLIANCE_ROWS = ids::MOST_TEAMS;
 
 // The guns' range: a fixed cap from logic 50, the map's width below.
 std::int32_t gun_range(const Rules& rules, const MatchSetup& setup) {
@@ -88,14 +92,16 @@ void retarget_sheep_copy(MatchSetup& setup) {
 // An alliance's ammunition of a kind, by its place in the block: the rows
 // past the sixth are written where the game writes them, over the bytes
 // after the six rows.
+template <typename Block>
 std::size_t ammo_offset(std::size_t row, Weapon weapon) {
-    return offsetof(SettingsBlock, alliances) + sizeof(AllianceRow) * row + offsetof(AllianceRow, ammo) +
+    return offsetof(Block, alliances) + sizeof(AllianceRow) * row + offsetof(AllianceRow, ammo) +
            sizeof(std::int16_t) * weapon_index(weapon);
 }
 
 class BlockWords {
 public:
-    explicit BlockWords(SettingsBlock& settings) : bytes_(std::as_writable_bytes(std::span(&settings, 1))) {}
+    template <std::size_t TEAMS>
+    explicit BlockWords(SettingsBlockOf<TEAMS>& settings) : bytes_(std::as_writable_bytes(std::span(&settings, 1))) {}
 
     [[nodiscard]] std::int16_t at(std::size_t offset) const {
         std::int16_t value = 0;
@@ -114,12 +120,14 @@ private:
 // With SettingsBlock::withholds_super_sheep the Super Sheep's ammunition goes
 // to the Aqua Sheep, assigned below logic 10 and added (a 16-bit sum) from 10;
 // without it the Aqua Sheep's is cleared.
-void move_super_sheep_ammo(SettingsBlock& settings) {
+template <std::size_t TEAMS>
+void move_super_sheep_ammo(SettingsBlockOf<TEAMS>& settings) {
+    using Block = SettingsBlockOf<TEAMS>;
     BlockWords words(settings);
     const std::size_t rows = settings.alliance_count;
     for (std::size_t row = 0; row < rows; ++row) {
-        const std::size_t super_sheep = ammo_offset(row, Weapon::SUPER_SHEEP);
-        const std::size_t aqua_sheep = ammo_offset(row, Weapon::AQUA_SHEEP);
+        const std::size_t super_sheep = ammo_offset<Block>(row, Weapon::SUPER_SHEEP);
+        const std::size_t aqua_sheep = ammo_offset<Block>(row, Weapon::AQUA_SHEEP);
 
         if (settings.withholds_super_sheep == 0) {
             words.set(aqua_sheep, 0);
@@ -139,7 +147,8 @@ void move_super_sheep_ammo(SettingsBlock& settings) {
 // The rows the move writes all lie in the block for up to ten alliances.
 bool alliance_rows_fit(const SettingsBlock& settings) {
     const std::size_t rows = settings.alliance_count;
-    return rows == 0 || ammo_offset(rows - 1, Weapon::AQUA_SHEEP) + sizeof(std::int16_t) <= sizeof(SettingsBlock);
+    return rows == 0 ||
+           ammo_offset<WaSettingsBlock>(rows - 1, Weapon::AQUA_SHEEP) + sizeof(std::int16_t) <= sizeof(WaSettingsBlock);
 }
 
 // What does with each kind the match does not make available.
@@ -233,7 +242,16 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
         }
     }
 
-    move_super_sheep_ammo(settings);
+    // In WA.exe's block for a match of its teams, whose rows past the sixth
+    // are over what follows them there.
+    if (ids::wide_match(settings.team_count)) {
+        move_super_sheep_ammo(settings);
+    } else {
+        const auto own = std::make_unique<WaSettingsBlock>();
+        copy_with_teams(*own, settings);
+        move_super_sheep_ammo(*own);
+        copy_with_teams(settings, *own);
+    }
 
     if (settings.shots_keep_turn != 0 && settings.round_ends_with_turn != 0) {
         weapon_def(setup, Weapon::SHOTGUN).shot_limit = 1;

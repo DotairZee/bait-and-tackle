@@ -82,13 +82,13 @@ std::optional<BuiltMatch> at_finalize(const recording::Recording& match) {
     const recording::Checkpoint& before = *match.before_finalize;
     const auto* settings = region_named(before, recording::regions::SETTINGS);
     const auto* fields = region_named(before, recording::regions::SETUP_FIELDS);
-    if (settings == nullptr || fields == nullptr || settings->bytes.size() != sizeof(SettingsBlock) ||
+    if (settings == nullptr || fields == nullptr || settings->bytes.size() != sizeof(WaSettingsBlock) ||
         !before.landscape) {
         return std::nullopt;
     }
 
     BuiltMatch built;
-    built.settings = settings_block_of(std::span(settings->bytes).first<sizeof(SettingsBlock)>());
+    built.settings = settings_block_of(std::span(settings->bytes).first<sizeof(WaSettingsBlock)>());
     built.state.settings = settings_of(built.settings);
     read_setup_fields(built.state.setup, fields->bytes);
     built.state.setup.glyphs = match.glyphs;
@@ -399,4 +399,17 @@ TEST_CASE("the worms are placed as the scheme says, on the spawn keys when a tea
     built->settings.roster[1].player = -1;
     finalize_match_data(*built);
     CHECK(built->state.setup.worm_placement == PlacementRule::SPAWN_KEYS_ONLY);
+}
+
+TEST_CASE("a wide match's worms past the spawn keys are not left to the players", "[setup][finalize][teams]") {
+    const auto placed = [](std::uint8_t teams, std::uint8_t by_hand) {
+        const auto built = small_match(500);
+        built->settings.worm_placement = by_hand;
+        built->settings.team_count = teams;
+        finalize_match_data(*built);
+        return built->state.setup.worm_placement;
+    };
+    CHECK(placed(6, 0) == PlacementRule::SPAWN_KEYS);
+    CHECK(placed(7, 0) == PlacementRule::SPAWN_KEYS_ONLY);
+    CHECK(placed(7, 1) == PlacementRule::BY_HAND);
 }

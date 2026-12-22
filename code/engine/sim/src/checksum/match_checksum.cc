@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/sim/checksum/match_checksum.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/checksum/sync_hash.hh>
 #include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/match_state.hh>
@@ -56,7 +57,9 @@ std::uint32_t bt_checksum(const MatchState& state) {
     };
 
     constexpr std::size_t FIRST_KINDS = 8;
-    for (const BtInventory& inventory : state.bt.inventories) {
+    // WA's six alliances' whatever the match's teams, and a wide match's.
+    for (const BtInventory& inventory :
+         std::span(state.bt.inventories).first(ids::team_slots(state.settings.team_count))) {
         std::ranges::for_each(std::span(inventory.counts).first(FIRST_KINDS), add);
         std::ranges::for_each(std::span(inventory.delays).first(FIRST_KINDS), add);
     }
