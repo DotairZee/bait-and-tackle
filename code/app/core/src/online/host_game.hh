@@ -80,8 +80,12 @@ public:
     // into the lobby, as WA.exe's host brings a team of its own: the place
     // it takes on the lobby's Teams panel. None while the lobby isn't open,
     // when it is full or holds a team of the name, and for a computer team.
+    // It is a side of its own, where WA.exe's host's second team is the
+    // first one's ally (step_to_own_side).
     [[nodiscard]] std::optional<std::size_t> bring_team(std::size_t place, const assets::Team& team,
                                                         rmlui::UI& ui) override;
+    [[nodiscard]] bool holds_team(const assets::Team& team) const override;
+    void drop_team(rmlui::UI& ui) override;
     // The lobby's team in slot `slot` pressed: its colour, worms and handicap
     // show under the teams, or go when they showed. The id of the control to
     // light then, when another: the open team's Colour. Nothing once the game

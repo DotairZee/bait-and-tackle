@@ -7,6 +7,7 @@
 #include <pages/scheme_texts.hh>
 #include <pages/team_steps.hh>
 #include <pages/team_texts.hh>
+#include <screens/menu_screen.hh>
 
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/schemes/match_scheme.hh>
@@ -92,6 +93,8 @@ constexpr std::array<std::string_view, 5> BOT_PERSONALITIES{"Balanced", "Reckles
 // What a press on a team of the player's own in a game joined asks for:
 // the team in a slot taken back.
 constexpr std::string_view TAKE_BACK_ACTION = "lobby:take-back:";
+constexpr std::string_view MORE_OWN_TEAMS_ACTION = "lobby:own-teams:up";
+constexpr std::string_view FEWER_OWN_TEAMS_ACTION = "lobby:own-teams:down";
 // The ready switch under the players' list, where Down goes from its last
 // row, or between rounds the host's START.
 constexpr std::string_view READY_SWITCH = "#lobby-ready";
@@ -124,11 +127,20 @@ std::vector<wormnet::LobbyPlayer> players_in(const LobbyShown& shown) {
     return {{.nick = std::string(shown.host), .host = true, .ready = false}};
 }
 
-// The place of the team whose controls show: the host's alone, and none
-// between rounds.
+// The place of the team whose controls show: none between rounds.
 std::optional<std::size_t> open_team(const LobbyShown& shown) {
+    return shown.rounds ? std::nullopt : std::visit([](const auto& side) { return side.open_team; }, shown.side);
+}
+
+// Whether the lobby takes the player's teams: the host's while it is open or
+// back from a match, a joined game's while the player is in it.
+bool takes_own_teams(const LobbyShown& shown) {
+    if (shown.rounds) {
+        return false;
+    }
+
     const LobbyHosting* hosting = host_side(shown);
-    return hosting == nullptr || shown.rounds ? std::nullopt : hosting->open_team;
+    return hosting != nullptr ? takes_changes(*hosting) : std::get<LobbyJoin>(shown.side).step == Step::LOBBY;
 }
 
 // Whether the player may bring a team: never between rounds.
@@ -287,7 +299,11 @@ std::string_view place_about(const LobbyShown& shown, bool add, bool taken_back)
         return ROUND_TEAM_ABOUT;
     }
 
-    return taken_back ? "own-team" : "team";
+    if (!taken_back) {
+        return "team";
+    }
+
+    return std::get<LobbyJoin>(shown.side).own_colours ? "own-team-open" : "own-team";
 }
 
 // The place `place` of the panel, team `team`'s or a free one, Add your
@@ -298,13 +314,13 @@ rmlui::PageFields team_place(std::size_t place, const wormnet::LobbyTeamRow* tea
     const bool add = can_add(shown) && place == shown.teams.size();
     std::string action(add ? ADD_TEAM_ACTION : "");
     // The host's controls of a team, while the lobby takes changes; in a
-    // game joined, a team of the player's own taken back while it is in the
-    // lobby.
+    // game joined, those of a team of the player's own while it is in the
+    // lobby, or under a WA.exe host the team taken back.
     const LobbyHosting* hosting = host_side(shown);
     const auto* join = std::get_if<LobbyJoin>(&shown.side);
     const bool taken_back =
         team != nullptr && join != nullptr && team->owner == join->nick && join->step == Step::LOBBY;
-    if (team != nullptr && hosting != nullptr && takes_changes(*hosting)) {
+    if ((team != nullptr && hosting != nullptr && takes_changes(*hosting)) || (taken_back && join->own_colours)) {
         action = std::format("{}{}", LOBBY_ACTION, team_open_action(team->slot));
     } else if (taken_back) {
         action = std::format("{}{}", TAKE_BACK_ACTION, team->slot);
@@ -545,13 +561,23 @@ rmlui::PageValues open_team_values(const LobbyShown& shown) {
         {"fewest_worms", open->worms <= 1},
         {"most_worms", open->worms >= game::MOST_WORMS},
         {"open_handicap", std::string(handicap_text(open->handicap))},
-        {"open_own", open->owner == shown.host},
+        {"open_own", host_side(shown) != nullptr && open->owner == shown.host},
         {"open_player", std::string(bot ? BOT_PLAYER : OWN_PLAYER)},
         {"open_bot", bot.has_value()},
         {"open_difficulty", std::string(bot ? BOT_LEVELS.at(static_cast<std::size_t>(bot->level)) : "")},
         {"easiest_level", bot && bot->level == game::BotLevel::EASY},
         {"hardest_level", bot && bot->level == game::BotLevel::EXPERT},
         {"open_personality", std::string(bot ? BOT_PERSONALITIES.at(static_cast<std::size_t>(bot->personality)) : "")}};
+}
+
+// The stepper of how many teams the player plays.
+rmlui::PageValues own_teams_values(const LobbyShown& shown) {
+    const auto* join = std::get_if<LobbyJoin>(&shown.side);
+    return {{"own_teams_shown", takes_own_teams(shown)},
+            {"own_teams", std::to_string(shown.own_teams)},
+            {"fewest_own", shown.own_teams == 0},
+            {"most_own", shown.teams.size() + shown.teams_coming >= protocol::lobby::TEAM_SLOTS},
+            {"own_sides", join == nullptr || join->own_colours}};
 }
 
 // The players not ready, the host's row as "you".
@@ -770,6 +796,25 @@ std::string lobby_team_id(std::size_t place) { return std::format("{}{}", TEAM_I
 
 bool open_team_control(std::string_view id) { return std::ranges::contains(OPEN_TEAM_CONTROLS, id); }
 
+void light_place_left(rmlui::UI& ui, std::size_t place, std::size_t rows) {
+    if (rows == 0 || !open_team_control(MenuScreen::focused(ui))) {
+        return;
+    }
+
+    ui.refresh();
+    if (!MenuScreen::focus(ui, lobby_team_id(std::min(place, rows - 1)))) {
+        spdlog::warn("the lobby's row of a team gone takes no focus");
+    }
+}
+
+std::optional<match_setup::StepWay> own_teams_step(std::string_view action) {
+    if (action == MORE_OWN_TEAMS_ACTION) {
+        return match_setup::StepWay::UP;
+    }
+
+    return action == FEWER_OWN_TEAMS_ACTION ? std::optional(match_setup::StepWay::DOWN) : std::nullopt;
+}
+
 std::string hosted_error_text(wormnet::HostedError error, std::string_view server_message) {
     switch (error) {
     case wormnet::HostedError::NONE:
@@ -829,6 +874,7 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
     values.merge(
         std::visit([&shown, &players](const auto& side) { return side_values(shown, side, players); }, shown.side));
     values.merge(open_team_values(shown));
+    values.merge(own_teams_values(shown));
     values.merge(rounds_values(shown));
     values.merge(shown.scheme ? scheme_values(game::MatchScheme(shown.scheme->builtin, shown.scheme->modified,
                                                                 shown.scheme->body))

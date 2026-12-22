@@ -2,6 +2,7 @@
 #include <online/joined_game.hh>
 
 #include <online/join_end_text.hh>
+#include <online/own_teams.hh>
 #include <pages/lobby_page.hh>
 #include <pages/match_setup_page.hh>
 
@@ -69,6 +70,8 @@ std::optional<Toast::Words> JoinedGame::join(const wormnet::ListedGame& game, st
     end_told_ = false;
     refused_.reset();
     brought_.clear();
+    waiting_.clear();
+    open_team_.reset();
     line_.clear();
     password_.clear();
     shown_.clear();
@@ -118,12 +121,7 @@ std::optional<Toast::Words> JoinedGame::follow(rmlui::UI& ui, bool kept, std::ui
         spdlog::info("in the game {} of {}", game_.name, game_.host);
     }
 
-    if (!brought_.empty() && !lobby_->team_on_its_way()) {
-        if (lobby_->team_refused()) {
-            spdlog::info("the game {} didn't take the team {}", game_.name, brought_);
-        }
-        brought_.clear();
-    }
+    follow_teams();
 
     // A start the player is in is no end: the round plays.
     if (lobby_->step() != Step::ENDED || lobby_->end() == protocol::lobby::End::STARTED ||
@@ -159,22 +157,127 @@ std::optional<Toast::Words> JoinedGame::round_refused(std::string&& reason, rmlu
 }
 
 std::optional<std::size_t> JoinedGame::bring_team(std::size_t place, const assets::Team& team, rmlui::UI& ui) {
-    // The first free place: the host puts the team after those in.
-    const std::size_t free_place = teams().size();
     if (game::computer_team(team)) {
         spdlog::debug("the game {} takes no computer team from place {} of the team file", game_.name, place);
         return std::nullopt;
     }
 
-    if (!lobby_ || !lobby_->bring_team(place, assets::loaded_team(team))) {
+    // The first free place: the host puts the team after those in.
+    const std::size_t free_place = teams().size() + teams_coming();
+    const bool taken =
+        lobby_ && lobby_->step() == Step::LOBBY && free_place < protocol::lobby::TEAM_SLOTS && !holds_team(team);
+    const SavedTeam saved{.place = place, .team = team};
+    if (taken && lobby_->team_on_its_way()) {
+        waiting_.push_back(saved);
+    } else if (!taken || !send_team(saved)) {
         spdlog::debug("the game {} takes no team from place {} of the team file now", game_.name, place);
         return std::nullopt;
     }
 
-    brought_ = team_name(team);
-    spdlog::info("the team {} goes to the game {}", brought_, game_.name);
     show(ui);
     return free_place;
+}
+
+bool JoinedGame::send_team(const SavedTeam& team) {
+    if (!lobby_->bring_team(team.place, assets::loaded_team(team.team))) {
+        return false;
+    }
+
+    brought_ = team_name(team.team);
+    spdlog::info("the team {} goes to the game {}", brought_, game_.name);
+    return true;
+}
+
+bool JoinedGame::holds_team(const assets::Team& team) const {
+    const std::string name = team_name(team);
+    return brought_ == name || std::ranges::contains(teams(), name, &wormnet::LobbyTeamRow::name) ||
+           std::ranges::any_of(waiting_, [&name](const SavedTeam& next) { return team_name(next.team) == name; });
+}
+
+std::size_t JoinedGame::teams_coming() const { return waiting_.size() + (brought_.empty() ? 0 : 1); }
+
+void JoinedGame::follow_teams() {
+    // Out of the lobby, nothing more goes.
+    if (lobby_->step() != Step::LOBBY) {
+        waiting_.clear();
+    }
+
+    if (lobby_->team_on_its_way()) {
+        return;
+    }
+
+    if (const std::string in = std::exchange(brought_, {}); !in.empty()) {
+        const std::vector<wormnet::LobbyTeamRow> teams = lobby_->teams();
+        const auto team = std::ranges::find(teams, in, &wormnet::LobbyTeamRow::name);
+        if (lobby_->team_refused()) {
+            spdlog::info("the game {} didn't take the team {}", game_.name, in);
+        } else if (const auto step = step_to_own_side(teams, in); step && team->owner == nick_) {
+            // WA.exe's host isn't asked: it sets the colours alone.
+            lobby_->step_colour(team->slot, *step);
+        }
+    }
+
+    while (!waiting_.empty() && brought_.empty()) {
+        const SavedTeam next = waiting_.front();
+        waiting_.erase(waiting_.begin());
+        if (!send_team(next)) {
+            spdlog::info("the game {} takes no team {} now", game_.name, team_name(next.team));
+        }
+    }
+}
+
+void JoinedGame::drop_team(rmlui::UI& ui) {
+    if (!waiting_.empty()) {
+        waiting_.pop_back();
+        show(ui);
+        return;
+    }
+
+    if (const auto last = last_own_team(teams(), nick_)) {
+        take_back_team(last->slot, ui);
+    }
+}
+
+std::optional<wormnet::LobbyTeamRow> JoinedGame::opened_team() const {
+    if (!open_team_ || !lobby_ || lobby_->step() != Step::LOBBY) {
+        return std::nullopt;
+    }
+
+    const std::vector<wormnet::LobbyTeamRow> teams = this->teams();
+    const auto open = std::ranges::find(teams, *open_team_, &wormnet::LobbyTeamRow::name);
+    return open == teams.end() || open->owner != nick_ ? std::nullopt : std::optional(*open);
+}
+
+std::optional<std::string> JoinedGame::open_team(std::size_t slot, rmlui::UI& ui) {
+    const std::vector<wormnet::LobbyTeamRow> teams = this->teams();
+    const auto pressed = std::ranges::find(teams, slot, &wormnet::LobbyTeamRow::slot);
+    if (pressed == teams.end() || pressed->owner != nick_ || !lobby_->host_takes_colours() ||
+        lobby_->step() != Step::LOBBY) {
+        return std::nullopt;
+    }
+
+    // A press on the open team's row puts its controls away.
+    const bool was_open = open_team_ == pressed->name;
+    open_team_ = was_open ? std::nullopt : std::optional(pressed->name);
+    show(ui);
+    return was_open ? std::nullopt : std::optional(std::string(OPEN_TEAM_COLOUR_ID));
+}
+
+void JoinedGame::step_colour(std::int32_t step, rmlui::UI& ui) {
+    if (const auto open = opened_team(); open && lobby_->step_colour(open->slot, step)) {
+        show(ui);
+    }
+}
+
+std::optional<std::string> JoinedGame::take_out_team(rmlui::UI& ui) {
+    const auto open = opened_team();
+    if (!open) {
+        return std::nullopt;
+    }
+
+    open_team_.reset();
+    take_back_team(open->slot, ui);
+    return lobby_team_id(open_place_);
 }
 
 void JoinedGame::take_back_team(std::size_t slot, rmlui::UI& ui) {
@@ -256,30 +359,46 @@ void JoinedGame::show(rmlui::UI& ui) {
                              .can_start = false};
     }
 
-    show_lobby(ui,
-               {.name = game_.name,
-                .room = game_.channel.empty() ? std::nullopt : std::optional<std::string_view>(game_.channel),
-                .host = game_.host,
-                .players = players,
-                .teams = teams,
-                .can_add = lobby_->step() == Step::LOBBY && teams.size() < protocol::lobby::TEAM_SLOTS,
-                .chat = chat,
-                .scheme = lobby_->scheme(),
-                .map = map,
-                .bt_weapons = lobby_->bt_rules(),
-                .side = LobbyJoin{.step = lobby_->step(),
-                                  .end = lobby_->end(),
-                                  .nick = nick_,
-                                  .typed = line_,
-                                  .ready_takes = lobby_->ready_takes(),
-                                  .start_pending = lobby_->start_pending(),
-                                  .password_asked = lobby_->password_asked(),
-                                  .password = password_,
-                                  .password_left_ms = password_left_ms(),
-                                  .password_sent = lobby_->password_sent(),
-                                  .country = game_.country},
-                .rounds = rounds},
-               shown_);
+    // The open team gone from the lobby shows its colour no more.
+    const auto open = opened_team();
+    const bool open_team_left = open_team_.has_value() && !open;
+    if (open) {
+        open_place_ = static_cast<std::size_t>(std::ranges::find(teams, *open) - teams.begin());
+    } else {
+        open_team_.reset();
+    }
+
+    const LobbyShown shown{
+        .name = game_.name,
+        .room = game_.channel.empty() ? std::nullopt : std::optional<std::string_view>(game_.channel),
+        .host = game_.host,
+        .players = players,
+        .teams = teams,
+        .can_add = lobby_->step() == Step::LOBBY && teams.size() < protocol::lobby::TEAM_SLOTS,
+        .own_teams = count_own_teams(teams, nick_) + teams_coming(),
+        .teams_coming = teams_coming(),
+        .chat = chat,
+        .scheme = lobby_->scheme(),
+        .map = map,
+        .bt_weapons = lobby_->bt_rules(),
+        .side = LobbyJoin{.step = lobby_->step(),
+                          .end = lobby_->end(),
+                          .nick = nick_,
+                          .typed = line_,
+                          .ready_takes = lobby_->ready_takes(),
+                          .start_pending = lobby_->start_pending(),
+                          .password_asked = lobby_->password_asked(),
+                          .password = password_,
+                          .password_left_ms = password_left_ms(),
+                          .password_sent = lobby_->password_sent(),
+                          .country = game_.country,
+                          .own_colours = lobby_->host_takes_colours(),
+                          .open_team = open ? std::optional(open_place_) : std::nullopt},
+        .rounds = rounds};
+    show_lobby(ui, shown, shown_);
+    if (open_team_left) {
+        light_place_left(ui, open_place_, lobby_team_rows(shown));
+    }
 }
 
 bool JoinedGame::between_rounds() const {

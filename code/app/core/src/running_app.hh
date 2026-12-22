@@ -453,6 +453,10 @@ private:
     // toast that says why not.
     void save_team();
     void delete_team();
+    // The player plays one team more in the lobby, or one fewer: the next of
+    // its saved teams goes in, made new when none is left, or the last one it
+    // brought comes out.
+    void step_own_teams(match_setup::StepWay way);
     // The saved team at `place`, chosen on Add a team over the lobby, brought
     // into the lobby of the game hosted, which then shows again.
     void bring_team(MenuScreen& menu, std::size_t place);

@@ -71,14 +71,28 @@ public:
 
     // The player brings the team saved at `place` of its team file into the
     // game, as WA.exe's player does: the place it takes once the host takes
-    // it, the first free one. None when it can't go now (not in the lobby, a
-    // team on its way, the lobby full, a team of its name there), and for a
-    // computer team (game::computer_team), which an online game doesn't
-    // take yet, as the host's own lobby takes none.
+    // it, the first free one. One goes at a time, and those after it wait
+    // for the host's word of it. None when it can't go (not in the lobby,
+    // the lobby full, a team of its name there), and for a computer team
+    // (game::computer_team), which an online game doesn't take yet, as the
+    // host's own lobby takes none. Under a B&T host it is a side of its own
+    // once in; WA.exe's makes a player's teams allies (step_to_own_side).
     [[nodiscard]] std::optional<std::size_t> bring_team(std::size_t place, const assets::Team& team,
                                                         rmlui::UI& ui) override;
+    [[nodiscard]] bool holds_team(const assets::Team& team) const override;
     // The player takes its team in slot `slot` back out of the game.
     void take_back_team(std::size_t slot, rmlui::UI& ui);
+    // The last team still waiting to go, or else the last in, taken back.
+    void drop_team(rmlui::UI& ui) override;
+
+    // The player's own team in slot `slot` pressed, under a B&T host: its
+    // Colour and Take out show under the teams, or go when they showed. The
+    // id of the control to light then, when another. Then its colour a step
+    // up (1) or down (-1), round at either end, and the team out of the
+    // game, with the id of the place it leaves.
+    [[nodiscard]] std::optional<std::string> open_team(std::size_t slot, rmlui::UI& ui);
+    void step_colour(std::int32_t step, rmlui::UI& ui);
+    [[nodiscard]] std::optional<std::string> take_out_team(rmlui::UI& ui);
     // The teams in the game, in the lobby's order; none without a game.
     [[nodiscard]] std::vector<wormnet::LobbyTeamRow> teams() const override;
 
@@ -112,7 +126,22 @@ public:
     [[nodiscard]] bool connected() const { return lobby_ != nullptr || !leaving_.empty(); }
 
 private:
+    // A saved team, and its place in the team file.
+    struct SavedTeam {
+        std::size_t place = 0;
+        assets::Team team;
+    };
+
     void show(rmlui::UI& ui);
+    // `team` sent to the host now: whether it went.
+    bool send_team(const SavedTeam& team);
+    // The team that was on its way is in, or not: its side set, and the next
+    // one sent.
+    void follow_teams();
+    // The teams of the player's not in the lobby yet.
+    [[nodiscard]] std::size_t teams_coming() const;
+    // The player's team whose controls show, while it is in the lobby.
+    [[nodiscard]] std::optional<wormnet::LobbyTeamRow> opened_team() const;
     void leave();
     // The milliseconds left to give the password asked, while they count
     // down.
@@ -137,6 +166,12 @@ private:
     std::uint64_t now_ms_ = 0;
     // The name of the team brought, while the host hasn't taken it.
     std::string brought_;
+    // The teams brought after it, which go one by one.
+    std::vector<SavedTeam> waiting_;
+    // The player's team whose colour shows, by its name, and the place it
+    // was in last.
+    std::optional<std::string> open_team_;
+    std::size_t open_place_ = 0;
     // What Say holds and the player didn't send, and what the password box
     // holds, in UTF-8.
     std::string line_;

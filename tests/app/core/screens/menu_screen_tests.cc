@@ -6061,6 +6061,13 @@ TEST_CASE("the lobby's four panels show at once on any window, and Left and Righ
     CHECK(boxes[0].left + boxes[0].width <= boxes[1].left);
     CHECK(boxes[1].left + boxes[1].width <= boxes[2].left);
     CHECK(boxes[2].left + boxes[2].width <= boxes[3].left);
+    // How many teams the player plays is over them, within their columns.
+    const wh::rmlui::PageBox own = ui.box("menu", "lobby-own-teams").value();
+    CHECK(own.width >= 60);
+    CHECK(own.height > 0);
+    CHECK(own.left >= boxes[1].left);
+    CHECK(own.left + own.width <= boxes[2].left + boxes[2].width);
+    CHECK(own.top + own.height <= ui.box("menu", "team-0").value().top);
     // Under the ready switch and START, the players' list keeps its first
     // row whole in sight.
     const wh::rmlui::PageBox list = ui.box("menu", "lobby-player-list").value();
@@ -6092,8 +6099,13 @@ TEST_CASE("the lobby's four panels show at once on any window, and Left and Righ
     CHECK(press(Key::LEFT) == "team-0");
     CHECK(press(Key::LEFT) == "player-0");
     CHECK(press(Key::UP) == "tab-game");
+    // Over either column's first team, how many teams the player plays.
     REQUIRE(MenuScreen::focus(ui, "team-3"));
+    CHECK(press(Key::UP) == "lobby-own-teams");
     CHECK(press(Key::UP) == "tab-game");
+    REQUIRE(MenuScreen::focus(ui, "team-0"));
+    CHECK(press(Key::UP) == "lobby-own-teams");
+    CHECK(press(Key::DOWN) == "team-0");
     REQUIRE(MenuScreen::focus(ui, "match-scheme"));
     CHECK(press(Key::UP) == "tab-game");
 
@@ -6150,7 +6162,12 @@ TEST_CASE("the lobby's footer tells about the lit row, and about the game again 
     CHECK_FALSE(shows(ui, "lobby-wormnet-help"));
     CHECK(pressed(ui, Key::RIGHT) == "team-0");
     CHECK_FALSE(shows(ui, "lobby-wormnet-help"));
+    CHECK(pressed(ui, Key::UP) == "lobby-own-teams");
+    CHECK(shows(ui, "lobby-own-teams-help"));
+    CHECK_FALSE(shows(ui, "lobby-own-teams-allies-help"));
+    CHECK_FALSE(shows(ui, "lobby-wormnet-help"));
     CHECK(pressed(ui, Key::UP) == "tab-game");
+    CHECK_FALSE(shows(ui, "lobby-own-teams-help"));
     CHECK(shows(ui, "lobby-wormnet-help"));
 
     // Hosted directly, it says players connect straight to this computer;
@@ -6763,6 +6780,7 @@ TEST_CASE("Y or F5 on the lobby goes to Say, Enter sends its line, and Back goes
     CHECK(screen.take_sounds() == std::vector<Sound>{Sound::HOVER});
     CHECK(screen.page() == MenuPage::LOBBY);
     footer_on_say(false);
+    CHECK(pressed(ui, Key::UP) == "lobby-own-teams");
     CHECK(pressed(ui, Key::UP) == "tab-game");
     CHECK(key(Key::F5) == "lobby-say");
     CHECK(back(ActionChanged{.action = UIAction::BACK, .down = true},

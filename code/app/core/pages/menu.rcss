@@ -3636,6 +3636,40 @@ body {
     gap: 16dp;
 }
 
+/* How many teams the player plays, on the Teams panel's title line, which
+   it makes no taller. */
+.own-teams-set {
+    flex: 0 0 auto;
+    gap: 6dp;
+    margin-left: 14dp;
+    padding: 0 8dp;
+}
+
+.own-teams-set .setting-text {
+    flex: 0 0 auto;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.on-lobby .own-teams-set .stepper {
+    flex: 0 0 72dp;
+    width: 72dp;
+    padding: 0;
+}
+
+.on-lobby .own-teams-set .step-value {
+    flex: 1 1 0;
+}
+
+.lobby-middle.own-teams .lobby-place.first .team-row {
+    nav-up: #lobby-own-teams;
+}
+
+#lobby-own-teams {
+    nav-up: #tab-game;
+    nav-down: #team-0;
+}
+
 /* The Teams panel as tall as its places, and Chat the rest. */
 .window-drop.lobby-teams-drop {
     flex: 0 0 auto;
@@ -4580,6 +4614,23 @@ body {
         padding: 4dp 6dp;
     }
 
+    /* How many teams the player plays names the panel. */
+    .lobby-middle.own-teams .lobby-teams-drop .window-title {
+        display: none;
+    }
+
+    .own-teams-set {
+        gap: 4dp;
+        margin-left: 0;
+        padding: 0 4dp;
+        font-size: 13dp;
+    }
+
+    .on-lobby .own-teams-set .stepper {
+        flex: 0 0 60dp;
+        width: 60dp;
+    }
+
     .lobby-place .team-name {
         font-size: 13dp;
     }
@@ -4746,6 +4797,10 @@ body {
 
     .lobby-middle.team-open .lobby-teams-drop .window-head {
         display: none;
+    }
+
+    .lobby-middle.team-open.own-teams .lobby-teams-drop .window-head {
+        display: flex;
     }
 
     .lobby-middle.team-open .lobby-place {

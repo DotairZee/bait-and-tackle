@@ -32,15 +32,20 @@ so, and a press starts the game here too, as in WA.exe.
 Teams shows its six places, three on the left and three on the right
 (`left_places`, `right_places`), each team with its colour, its owner and
 its worms, and its handicap at the end of that line; an empty place keeps
-its room. While the host can bring a team, the first free place is Add
+its room. Over them, while the lobby takes changes (`own_teams_shown`),
+Teams you play steps how many teams the player brings, `own_teams`: one more
+is the next of its saved teams, made new when none is left, and one fewer
+takes its last one out. So people who share a computer play a team each, in
+turn, with players elsewhere. While the host can bring a team, the first free place is Add
 your team, which opens the host's saved teams (Add a team), and the lobby
 shows again with the team brought in it. A press on a team shows its
 colour, worms and handicap under the places, as Match setup's Teams window
 does, or puts them away: the host sets them for every team, as in WA.exe,
 and takes any team out. In a game joined, the player brings its own teams
-the same way, one at a time, each in once the host takes it, and a press
-on one of its own takes it back out, as a click on it does in WA.exe; the
-others only show. A place's `about` is what the footer tells of it as it
+the same way, each in once the host takes it, and a press on one of its
+own shows its Colour and Take out alone, as a B&T host takes the colour from
+its player; under a WA.exe host, which doesn't, the press takes the team
+back out, as a click on it does in WA.exe. The others only show. A place's `about` is what the footer tells of it as it
 is lit. Chat shows the lines the players said, the newest at the bottom
 (`chat_lines`), an action in the words of its sender, a line to the player
 marked so, and the player's own to one other marked with whom it went to;
@@ -139,10 +144,19 @@ a lock line under the map says when they open again (`lock_line`).
 <div id="lobby-back" class="face back-face" data-if="back_shows" data-class-off="!back_on" action="lobby:back-to-lobby" data-attr-sound="back_on ? 'click' : 'refused'" focus-shows="lobby.about=back-to-lobby" blur-shows="lobby.about=">Back to the lobby</div>
 </div>
 </div>
-<div class="lobby-middle" data-class-team-open="team_open">
+<div class="lobby-middle" data-class-team-open="team_open" data-class-own-teams="own_teams_shown">
 <div class="window-drop lobby-teams-drop">
 <div class="window-face">
-<div class="window-head"><div class="window-title">Teams</div><div class="note">{{ team_note }}</div></div>
+<div class="window-head"><div class="window-title">Teams</div>
+<div class="setting own-teams-set" focus-lights="" data-if="own_teams_shown">
+<div class="setting-text">Teams you play</div>
+<div id="lobby-own-teams" class="face stepper" focus-shows="lobby.about=own-teams" blur-shows="lobby.about=" data-attr-action="most_own ? '' : 'lobby:own-teams:up'" data-attr-step-left="fewest_own ? '' : 'lobby:own-teams:down'" data-attr-step-right="most_own ? '' : 'lobby:own-teams:up'">
+<div class="step-arrow" data-class-end="fewest_own" data-attr-action="fewest_own ? '' : 'lobby:own-teams:down'" data-attr-sound="fewest_own ? 'refused' : 'click'">‹</div>
+<div class="step-value">{{ own_teams }}</div>
+<div class="step-arrow" data-class-end="most_own" data-attr-action="most_own ? '' : 'lobby:own-teams:up'" data-attr-sound="most_own ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="note">{{ team_note }}</div></div>
 <div class="round-banner" data-if="between" data-class-won="banner_won">
 <div data-attr-class="'banner-swatch ' + (banner_colour == '' ? 'no-winner' : banner_colour)"/>
 <div class="banner-text"><div id="lobby-banner-title" class="banner-title">{{ banner_title }}</div><div class="banner-line">{{ banner_line }}</div></div>
@@ -183,7 +197,7 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="step-arrow" action="lobby:team:colour:up">›</div>
 </div>
 </div>
-<div class="setting" focus-lights="">
+<div class="setting" focus-lights="" data-if="hosting">
 <div class="setting-text">Worms</div>
 <div id="lobby-team-worms" class="face stepper" focus-shows="lobby.about=team-worms" blur-shows="lobby.about=" data-attr-action="most_worms ? '' : 'lobby:team:worms:up'" data-attr-step-left="fewest_worms ? '' : 'lobby:team:worms:down'" data-attr-step-right="most_worms ? '' : 'lobby:team:worms:up'">
 <div class="step-arrow" data-class-end="fewest_worms" data-attr-action="fewest_worms ? '' : 'lobby:team:worms:down'" data-attr-sound="fewest_worms ? 'refused' : 'click'">‹</div>
@@ -191,7 +205,7 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="step-arrow" data-class-end="most_worms" data-attr-action="most_worms ? '' : 'lobby:team:worms:up'" data-attr-sound="most_worms ? 'refused' : 'click'">›</div>
 </div>
 </div>
-<div class="setting" focus-lights="">
+<div class="setting" focus-lights="" data-if="hosting">
 <div class="setting-text">Handicap</div>
 <div id="lobby-team-handicap" class="face stepper" focus-shows="lobby.about=team-handicap" blur-shows="lobby.about=" action="lobby:team:handicap:up" step-left="lobby:team:handicap:down" step-right="lobby:team:handicap:up">
 <div class="step-arrow" action="lobby:team:handicap:down">‹</div>
@@ -366,6 +380,9 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="help" data-if="about == 'team-personality'">What its worms care about most. Vengeful: whoever hurt them last.</div>
 <div class="help" data-if="about == 'team-remove'">The team leaves the game, and stays in its player's saved teams.</div>
 <div class="help" data-if="about == 'add-team'">Bring one of your saved teams into the game.</div>
+<div id="lobby-own-teams-help" class="help" data-if="about == 'own-teams' &amp;&amp; own_sides">How many teams you play: one for each person at this computer. Each is its own side until two share a colour.</div>
+<div id="lobby-own-teams-allies-help" class="help" data-if="about == 'own-teams' &amp;&amp; !own_sides">How many teams you play: one for each person at this computer. They are allies until the host changes a colour.</div>
+<div id="lobby-own-team-open-help" class="help" data-if="about == 'own-team-open'">Your team in the game. A press shows its colour, and takes it back out.</div>
 <div id="lobby-own-team-help" class="help" data-if="about == 'own-team'">Your team in the game. A press takes it back out; it stays in your saved teams.</div>
 <div class="help" data-if="about == 'scheme'">The scheme the game plays by.</div>
 <div class="help" data-if="about == 'bt-weapons' &amp;&amp; bt_action != ''">Bait &amp; Tackle's own weapons, as Match setup's Weapons page has them. Every player needs this version of Bait &amp; Tackle to start.</div>

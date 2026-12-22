@@ -317,6 +317,28 @@ std::optional<std::string> change_team(HostGame& game, const TeamStep& step, rml
     return std::nullopt;
 }
 
+// The same on the game joined, whose player steps only its own teams' colours
+// and takes them out.
+std::optional<std::string> change_team(JoinedGame& game, const TeamStep& step, rmlui::UI& ui) {
+    switch (step.change) {
+    case TeamChange::OPEN:
+        return game.open_team(step.team, ui);
+    case TeamChange::COLOUR:
+        game.step_colour(step.way == match_setup::StepWay::UP ? 1 : -1, ui);
+        break;
+    case TeamChange::REMOVE:
+        return game.take_out_team(ui);
+    case TeamChange::WORMS:
+    case TeamChange::HANDICAP:
+    case TeamChange::PLAYER:
+    case TeamChange::DIFFICULTY:
+    case TeamChange::PERSONALITY:
+        break;
+    }
+
+    return std::nullopt;
+}
+
 // Whether it is 25 December by the local clock, when WA.exe's new random
 // map takes the snow theme.
 bool christmas_today() {
@@ -2629,7 +2651,8 @@ void RunningApp::handle_ui_requests() {
         }
 
         if (const auto step = lobby_team_step(action)) {
-            if (const auto lit = change_team(host_game_, *step, ui_)) {
+            if (const auto lit = joined_game_.joined() ? change_team(joined_game_, *step, ui_)
+                                                       : change_team(host_game_, *step, ui_)) {
                 ui_.refresh();
                 if (!MenuScreen::focus(ui_, *lit)) {
                     spdlog::warn("the lobby's {} takes no focus", *lit);
@@ -2641,6 +2664,11 @@ void RunningApp::handle_ui_requests() {
 
         if (const auto slot = team_taken_back(action)) {
             joined_game_.take_back_team(*slot, ui_);
+            continue;
+        }
+
+        if (const auto way = own_teams_step(action)) {
+            step_own_teams(*way);
             continue;
         }
 
@@ -3266,6 +3294,56 @@ void RunningApp::delete_team() {
     spdlog::info("deleted the team {}", name);
     const game::TeamStore& store = team_store_.value();
     menu->team_deleted(store.teams(), store.slots(), ui_);
+}
+
+void RunningApp::step_own_teams(match_setup::StepWay way) {
+    if (way == match_setup::StepWay::DOWN) {
+        lobby_game().drop_team(ui_);
+        return;
+    }
+
+    // The first saved team of the player's own not in the lobby yet, or with
+    // every one in, or none, a new one: a person who shares the computer
+    // needs no team of their own to play.
+    std::size_t slot = 0;
+    assets::Team team;
+    const auto found = with_team_store([&](game::TeamStore& store) -> std::expected<void, std::string> {
+        if (!store.found()) {
+            return std::unexpected("Worms Armageddon makes its team file the first time it starts");
+        }
+
+        const auto free_team = [&] {
+            return std::ranges::find_if(store.teams(), [&](const assets::Team& saved) {
+                return !game::computer_team(saved) && !lobby_game().holds_team(saved);
+            });
+        };
+        if (free_team() == store.teams().end()) {
+            const assets::Team made =
+                game::named_team(filesystem::GameFolder(game_folder_), store.teams(), sdl::random_bits());
+            if (auto added = store.add(made); !added) {
+                return added;
+            }
+
+            spdlog::info("made the team {}", assets::team_text(made.name));
+        }
+
+        const auto next = free_team();
+        if (next == store.teams().end()) {
+            return std::unexpected("no saved team is left");
+        }
+
+        team = *next;
+        slot = static_cast<std::size_t>(store.slots().slot(static_cast<std::size_t>(next - store.teams().begin())));
+        return {};
+    });
+    if (!found) {
+        spdlog::warn("no more teams to play: {}", found.error());
+        toast_.show(ui_, {.heading = "You have no other team", .name = "", .reason = sentence(found.error())});
+        read_changed_teams();
+        return;
+    }
+
+    std::ignore = lobby_game().bring_team(slot, team, ui_);
 }
 
 void RunningApp::bring_team(MenuScreen& menu, std::size_t place) {

@@ -875,11 +875,17 @@ TEST_CASE("the host brings its saved teams into the lobby, as WA.exe's host does
     hosting.ui.update({.width = WIDE, .height = TALL});
     CHECK(hosting.shows("team-1"));
 
-    // A second team of the host's takes its colour. One of a name in the
-    // lobby, the player's too, stays out, and a computer team, as WA.exe's
-    // host keeps them out.
+    // A second team of the host's is a side of its own, where WA.exe's would
+    // take the first one's colour, and the player sees it so. One of a name
+    // in the lobby, the player's too, stays out, and a computer team, as
+    // WA.exe's host keeps them out.
+    CHECK_FALSE(game.holds_team(saved("Krety", 0)));
     CHECK(game.bring_team(4, saved("Krety", 0), hosting.ui) == std::size_t{2});
-    CHECK(game.teams()[2].colour == 1);
+    CHECK(game.holds_team(saved("Krety", 0)));
+    CHECK(game.holds_team(saved("Glisty", 0)));
+    CHECK(game.teams()[2].colour == 2);
+    REQUIRE(hosting.run(game, [&] { return ewa.client().teams().size() == 3; }));
+    CHECK(ewa.client().teams()[2].data[lobby::team::COLOUR] == 2);
     CHECK_FALSE(game.bring_team(5, saved("Glisty", 0), hosting.ui).has_value());
     CHECK_FALSE(game.bring_team(6, saved("CPU 1", 2), hosting.ui).has_value());
     // A place no team file has.
@@ -898,6 +904,15 @@ TEST_CASE("the host brings its saved teams into the lobby, as WA.exe's host does
     }
     CHECK_FALSE(game.bring_team(9, saved("Osy", 0), hosting.ui).has_value());
     CHECK(game.teams().size() == 6);
+
+    // One team fewer is the last the host brought, never the player's.
+    game.drop_team(hosting.ui);
+    CHECK_FALSE(game.holds_team(saved("Zuki", 0)));
+    CHECK(game.teams().size() == 5);
+    for (int fewer = 0; fewer < 6; ++fewer) {
+        game.drop_team(hosting.ui);
+    }
+    CHECK(game.teams().empty());
     CHECK(hosting.logs.warnings().empty());
 }
 

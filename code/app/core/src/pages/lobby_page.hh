@@ -4,6 +4,7 @@
 #include <match/bot_teams.hh>
 #include <pages/team_steps.hh>
 
+#include <wh/match_setup/quick_options.hh>
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/lobby/host.hh>
 #include <wh/rmlui/page_values.hh>
@@ -115,6 +116,12 @@ struct LobbyJoin {
     // The host's country in two letters, as the game's list named it; empty
     // when it named none.
     std::string_view country;
+    // Whether the host's game takes the colours the player gives its own
+    // teams, as a B&T host does and WA.exe's doesn't: a press on a team of
+    // the player's shows its colour then, in place of taking it back.
+    bool own_colours = false;
+    // The place of the player's team whose colour shows.
+    std::optional<std::size_t> open_team = std::nullopt;
 };
 
 // Between the rounds of a match: the end screen, from which the next round
@@ -160,6 +167,11 @@ struct LobbyShown {
     // your team takes the first free place, so none shows once six teams
     // fill them.
     bool can_add = false;
+    // How many of the lobby's teams the player brought, with those on their
+    // way there.
+    std::size_t own_teams = 0;
+    // And how many are on their way.
+    std::size_t teams_coming = 0;
     std::span<const wormnet::LobbyChatLine> chat;
     // The scheme the game plays by, as its lobby holds it: none in a game
     // joined until the player is in, and the Match panel's values are empty
@@ -179,12 +191,23 @@ struct LobbyShown {
 // team ("team-3" for the right column's first).
 [[nodiscard]] std::string lobby_team_id(std::size_t place);
 
+// The player's stepper of how many teams it plays in the game.
+inline constexpr std::string_view OWN_TEAMS_ID = "lobby-own-teams";
+
+// Which way a press steps how many teams the player plays, from its action:
+// "lobby:own-teams:up" or ":down". None for another action.
+[[nodiscard]] std::optional<match_setup::StepWay> own_teams_step(std::string_view action);
+
 // The Teams panel's rows, which the keys go between: its teams, and Add your
 // team after them while the host can add one and a place is free.
 [[nodiscard]] std::size_t lobby_team_rows(const LobbyShown& shown);
 
 // Whether `id` names one of the open team's controls, under the places.
 [[nodiscard]] bool open_team_control(std::string_view id);
+
+// The team whose controls showed left the lobby from `place`: when one of
+// those was lit, that place's row takes the focus, or the last of `rows`.
+void light_place_left(rmlui::UI& ui, std::size_t place, std::size_t rows);
 
 // Why a game didn't open, as the lobby page and the toast tell it.
 [[nodiscard]] std::string hosted_error_text(wormnet::HostedError error, std::string_view server_message);
@@ -238,7 +261,12 @@ struct LobbyShown {
 // `fewest_worms` and `most_worms`, and `open_handicap`; and for a team of the
 // host's own, `open_own`: `open_player`, "You" or "B&T bot", and for the
 // bot's, `open_bot`, its level `open_difficulty`, with `easiest_level` and
-// `hardest_level`, and its `open_personality`.
+// `hardest_level`, and its `open_personality`. In a game joined, only a
+// team of the player's own opens, and only its Colour and Take out show.
+// Over the places, while the lobby takes changes (`own_teams_shown`), the
+// stepper of how many teams the player plays, `own_teams` ("2"), with
+// `fewest_own` and `most_own` at its ends, and `own_sides`, whether each
+// starts as a side of its own.
 // The Chat panel's: `chat_lines`, the oldest first, each with its `kind`,
 // "everyone", "action", "private", to the host, or "sent-private", the
 // host's to one player, the `from` it names, none for an action, whose text

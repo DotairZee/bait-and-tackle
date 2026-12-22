@@ -6930,18 +6930,7 @@ TEST_CASE(
     REQUIRE(hosting.page() == MenuPage::LOBBY);
     CHECK(logged(hosting.logs, "the team 2-UP goes to the game Garden") == 1);
 
-    // The place lit is the first free one, Add your team while 2-UP is on
-    // its way: 1-UP, lit as Add a team opens, doesn't go, and Add a team
-    // stays.
-    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
-    REQUIRE(hosting.page() == MenuPage::ADD_TEAM);
-    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
-    CHECK(hosting.page() == MenuPage::ADD_TEAM);
-    CHECK(logged(hosting.logs, "the game Garden takes no team from place 0 of the team file now") == 1);
-
     // The host takes 2-UP in as the player's, at the place lit.
-    hosting.keys({{SDL_SCANCODE_ESCAPE, SDLK_ESCAPE}});
-    REQUIRE(hosting.page() == MenuPage::LOBBY);
     hosting.games.push_back(&garden.hosted);
     REQUIRE(hosting.run([&] { return garden.hosted.teams().size() == 2; }));
     CHECK(garden.hosted.teams()[1].name == "2-UP");
@@ -6965,6 +6954,65 @@ TEST_CASE(
     CHECK(std::ranges::all_of(hosting.logs.warnings(), [](const wh::testing::Logged& warning) {
         return warning.text.starts_with("no menu sounds");
     }));
+}
+
+TEST_CASE(
+    "Teams you play brings the player's saved teams one by one, makes one more once they are all in, "
+    "and takes the last back out",
+    "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const GameWithRecordings game;
+    save_teams(game, {"1-UP", "2-UP"});
+    HostingApp hosting(std::nullopt, game.settings());
+    OthersGame garden(hosting);
+    REQUIRE(garden.hosted.bring_team(0, stored_team("Robaki")));
+    hosting.wormnet.game_lists["AnythingGoes"] = garden.listed("3410");
+    hosting.light_the_game();
+    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    REQUIRE(hosting.run([&] { return garden.hosted.players().size() == 2; }));
+    REQUIRE(hosting.run([&] { return logged(hosting.logs, "in the game Garden of Ewa") == 1; }));
+    for (int frame = 0; frame < 20; ++frame) {
+        hosting.frame();
+    }
+
+    // Three people at this computer: from the host's row to its team, Up to
+    // Teams you play, and Right three times.
+    hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN},
+                  {SDL_SCANCODE_RIGHT, SDLK_RIGHT},
+                  {SDL_SCANCODE_UP, SDLK_UP},
+                  {SDL_SCANCODE_RIGHT, SDLK_RIGHT},
+                  {SDL_SCANCODE_RIGHT, SDLK_RIGHT},
+                  {SDL_SCANCODE_RIGHT, SDLK_RIGHT}});
+    const auto names = [&garden] {
+        std::vector<std::string> in;
+        for (const auto& team : garden.hosted.teams()) {
+            in.push_back(team.name);
+        }
+
+        return in;
+    };
+    REQUIRE(hosting.run([&] { return names() == std::vector<std::string>{"Robaki", "1-UP", "2-UP", "Team 2"}; }));
+    CHECK(garden.hosted.teams()[3].owner == "Ola");
+    CHECK(logged(hosting.logs, "made the team Team 2") == 1);
+    CHECK(hosting.page() == MenuPage::LOBBY);
+    for (int frame = 0; frame < 20; ++frame) {
+        hosting.frame();
+    }
+
+    // The one made stays among the saved teams, so it comes back at the next
+    // step up.
+    hosting.keys({{SDL_SCANCODE_LEFT, SDLK_LEFT}});
+    REQUIRE(hosting.run([&] { return garden.hosted.teams().size() == 3; }));
+    for (int frame = 0; frame < 20; ++frame) {
+        hosting.frame();
+    }
+    hosting.keys({{SDL_SCANCODE_RIGHT, SDLK_RIGHT}});
+    REQUIRE(hosting.run([&] { return garden.hosted.teams().size() == 4; }));
+    CHECK(garden.hosted.teams()[3].name == "Team 2");
+    CHECK(logged(hosting.logs, "made the team Team 2") == 1);
 }
 
 TEST_CASE("in a game joined, F5 and Enter say the player's line, /afk readies it with the host, and F6 turns it over",

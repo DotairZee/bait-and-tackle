@@ -33,6 +33,12 @@ public:
     // when it can't go now.
     [[nodiscard]] virtual std::optional<std::size_t> bring_team(std::size_t place, const assets::Team& team,
                                                                 rmlui::UI& ui) = 0;
+    // Whether the lobby has a team of the saved team's name, or one of the
+    // player's is on its way there.
+    [[nodiscard]] virtual bool holds_team(const assets::Team& team) const = 0;
+    // The last team the player brought, out of the lobby again. Nothing
+    // without one, or once the lobby takes no changes.
+    virtual void drop_team(rmlui::UI& ui) = 0;
 
     // What the lobby's Say says as it is typed in, and the line Enter sends
     // from it, which the lobby's chat box says.

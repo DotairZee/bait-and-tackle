@@ -51,6 +51,8 @@ add_library(wh-app-core STATIC
     src/online/lobby_game.hh
     src/online/lobby_start.cc
     src/online/lobby_start.hh
+    src/online/own_teams.cc
+    src/online/own_teams.hh
     src/online/online_match.cc
     src/online/online_match.hh
     src/online/password_window.hh

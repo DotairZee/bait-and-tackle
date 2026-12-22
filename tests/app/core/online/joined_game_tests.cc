@@ -20,6 +20,7 @@
 #include <wh/app/settings.hh>
 #include <wh/assets/game_files/team.hh>
 #include <wh/game/schemes/match_scheme.hh>
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/menu/menu_page.hh>
 #include <wh/network/endpoint.hh>
 #include <wh/protocol/framing.hh>
@@ -45,6 +46,7 @@
 #include <support/waiting.hh>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -66,6 +68,7 @@ using wh::wormnet::HostedLobby;
 using wh::wormnet::HostedLobbyOptions;
 using wh::wormnet::ListedGame;
 using wh::wormnet::LobbyPlayer;
+using wh::wormnet::LobbyTeamRow;
 
 namespace {
 
@@ -389,10 +392,12 @@ TEST_CASE("the player brings its saved teams into a game joined, and takes back 
     // Each takes the first free place.
     CHECK(joined.bring_team(3, saved("Krety"), joining.ui) == std::size_t{0});
     CHECK(logged(joining.logs, "the team Krety goes to the game Garden") == 1);
-    // One at a time.
-    CHECK_FALSE(joined.bring_team(4, saved("Mrowki"), joining.ui));
-    REQUIRE(joining.run({&hosted}, joined, [&] { return joined.teams().size() == 1; }));
+    // One goes at a time: the next waits for it, and each only once.
     CHECK(joined.bring_team(4, saved("Mrowki"), joining.ui) == std::size_t{1});
+    CHECK(joined.holds_team(saved("Krety")));
+    CHECK(joined.holds_team(saved("Mrowki")));
+    CHECK_FALSE(joined.bring_team(4, saved("Mrowki"), joining.ui));
+    CHECK(logged(joining.logs, "the team Mrowki goes to the game Garden") == 0);
     REQUIRE(joining.run({&hosted}, joined, [&] { return hosted.teams().size() == 2; }));
     REQUIRE(joining.run({&hosted}, joined, [&] { return joined.teams() == hosted.teams(); }));
     CHECK(hosted.teams()[0].owner == "Ewa");
@@ -410,6 +415,109 @@ TEST_CASE("the player brings its saved teams into a game joined, and takes back 
     REQUIRE(joining.run({&hosted}, joined,
                         [&] { return logged(joining.logs, "the game Garden didn't take the team Zuki") == 1; }));
     CHECK(joining.logs.warnings().empty());
+}
+
+TEST_CASE("under a B&T host a player's teams are a side each, whose colours the player steps", "[app]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    // A WA.exe host's game knows none of B&T's rules.
+    const bool bt = GENERATE(true, false);
+    CAPTURE(bt);
+    Joining joining;
+    const wh::app::MenuScreen menu = joining.lobby_page();
+    HostedLobbyOptions options = joining.local_game("Garden");
+    options.lobby.version.bt_rules = bt ? wh::match_setup::BT_RULES_VERSION : std::uint8_t{0};
+    HostedLobby hosted(HostedLobbyOptions(options), joining.schemes, 0);
+    JoinedGame joined;
+    const auto saved = [](std::string_view name) {
+        wh::assets::Team team;
+        team.name = wh::assets::make_team_name(name);
+        return team;
+    };
+    REQUIRE_FALSE(joined.join(Joining::listed(options, std::nullopt), "Ewa", joining.builtins, ANY_SEED, joining.ui));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return logged(joining.logs, "in the game Garden of Ola") == 1; }));
+    CHECK(joining.shows("lobby-own-teams"));
+
+    // Three people at this computer: their teams go one after the other.
+    for (const std::string_view name : {"Krety", "Mrowki", "Zuki"}) {
+        REQUIRE(joined.bring_team(1, saved(name), joining.ui));
+    }
+    const auto colours = [&hosted] {
+        std::vector<int> in;
+        for (const LobbyTeamRow& team : hosted.teams()) {
+            in.push_back(team.colour);
+        }
+
+        return in;
+    };
+    const std::vector<int> sides = bt ? std::vector{0, 1, 2} : std::vector{0, 0, 0};
+    REQUIRE(joining.run({&hosted}, joined, [&] { return colours() == sides && joined.teams() == hosted.teams(); }));
+
+    // The player opens a team of its own, and makes it the first one's ally:
+    // WA.exe's host alone does.
+    const std::size_t second = joined.teams()[1].slot;
+    const auto lit = joined.open_team(second, joining.ui);
+    CHECK(lit.has_value() == bt);
+    CHECK(joining.shows("lobby-team-colour") == bt);
+    // The worms and the handicap stay the host's.
+    CHECK_FALSE(joining.shows("lobby-team-worms"));
+    CHECK_FALSE(joining.shows("lobby-team-handicap"));
+    joined.step_colour(-1, joining.ui);
+    if (!bt) {
+        CHECK_FALSE(joined.take_out_team(joining.ui).has_value());
+        return;
+    }
+    REQUIRE(joining.run({&hosted}, joined, [&] { return colours() == std::vector{0, 0, 2}; }));
+
+    // Not the host's own team, nor once it is out.
+    REQUIRE(hosted.bring_team(1, wh::assets::loaded_team(saved("Robaki"))));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return joined.teams().size() == 4; }));
+    CHECK_FALSE(joined.open_team(joined.teams()[3].slot, joining.ui).has_value());
+    CHECK(joined.take_out_team(joining.ui) == wh::app::lobby_team_id(1));
+    CHECK_FALSE(joining.shows("lobby-team-colour"));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return joined.teams().size() == 3; }));
+    CHECK_FALSE(joined.take_out_team(joining.ui).has_value());
+
+    // One fewer is the last the player brought, not the host's after it.
+    joined.drop_team(joining.ui);
+    REQUIRE(joining.run({&hosted}, joined, [&] { return joined.teams().size() == 2; }));
+    CHECK(joined.teams()[0].name == "Krety");
+    CHECK(joined.teams()[1].name == "Robaki");
+    CHECK(joining.logs.warnings().empty());
+}
+
+TEST_CASE("a team still waiting to go into a game joined is the first dropped, and the lobby's six places count it",
+          "[app]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Joining joining;
+    const HostedLobbyOptions options = joining.local_game("Garden");
+    HostedLobby hosted(HostedLobbyOptions(options), joining.schemes, 0);
+    JoinedGame joined;
+    const auto saved = [](std::size_t number) {
+        wh::assets::Team team;
+        team.name = wh::assets::make_team_name(std::format("Team {}", number));
+        return team;
+    };
+    // Out of the lobby there is nothing to drop.
+    joined.drop_team(joining.ui);
+    REQUIRE_FALSE(joined.join(Joining::listed(options, std::nullopt), "Ewa", joining.builtins, ANY_SEED, joining.ui));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return logged(joining.logs, "in the game Garden of Ola") == 1; }));
+    for (std::size_t team = 0; team < wh::protocol::lobby::TEAM_SLOTS; ++team) {
+        CHECK(joined.bring_team(team, saved(team), joining.ui) == team);
+    }
+    CHECK_FALSE(joined.bring_team(6, saved(6), joining.ui));
+    joined.drop_team(joining.ui);
+    CHECK_FALSE(joined.holds_team(saved(5)));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return hosted.teams().size() == 5; }));
+    for (int more = 0; more < 5; ++more) {
+        std::ignore = joining.frame({&hosted}, joined);
+    }
+    CHECK(hosted.teams().size() == 5);
 }
 
 TEST_CASE("a game joined while the player is in another leaves the one before", "[app]") {

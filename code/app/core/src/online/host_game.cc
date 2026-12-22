@@ -2,9 +2,11 @@
 #include <online/host_game.hh>
 
 #include <online/lobby_start.hh>
+#include <online/own_teams.hh>
 #include <online/refusal_text.hh>
 #include <pages/host_game_page.hh>
 #include <pages/lobby_page.hh>
+#include <pages/match_setup_page.hh>
 #include <screens/menu_screen.hh>
 
 #include <wh/assets/game_files/team.hh>
@@ -180,9 +182,33 @@ std::optional<std::size_t> HostGame::bring_team(std::size_t place, const assets:
         return std::nullopt;
     }
 
+    const std::vector<wormnet::LobbyTeamRow> teams = lobby_->teams();
+    const wormnet::LobbyTeamRow& in = teams.at(*brought);
+    if (const auto step = step_to_own_side(teams, in.name)) {
+        lobby_->step_colour(in.slot, *step);
+    }
+
     show(ui);
-    spdlog::info("the team {} goes into the game {}", lobby_->teams().at(*brought).name, name_);
+    spdlog::info("the team {} goes into the game {}", in.name, name_);
     return brought;
+}
+
+bool HostGame::holds_team(const assets::Team& team) const {
+    return std::ranges::contains(teams(), team_name(team), &wormnet::LobbyTeamRow::name);
+}
+
+void HostGame::drop_team(rmlui::UI& ui) {
+    if (!teams_change(lobby_.get())) {
+        return;
+    }
+
+    const auto last = last_own_team(lobby_->teams(), host_nick());
+    if (!last || !lobby_->take_out_team(last->slot)) {
+        return;
+    }
+
+    spdlog::info("the team {} leaves the game {}", last->name, name_);
+    show(ui);
 }
 
 std::optional<std::string> HostGame::open_team(std::size_t slot, rmlui::UI& ui) {
@@ -602,6 +628,7 @@ void HostGame::show(rmlui::UI& ui) {
                            .players = players,
                            .teams = teams,
                            .can_add = can_add,
+                           .own_teams = count_own_teams(teams, host),
                            .chat = chat,
                            .scheme = lobby_->scheme(),
                            .map = map,
@@ -631,12 +658,8 @@ void HostGame::show(rmlui::UI& ui) {
 
     // Its player took it back, or left, while one of its controls was lit:
     // the place it left takes the focus, or the last row.
-    const std::size_t rows = lobby_team_rows(shown);
-    if (open_team_left && rows > 0 && open_team_control(MenuScreen::focused(ui))) {
-        ui.refresh();
-        if (!MenuScreen::focus(ui, lobby_team_id(std::min(open_place_, rows - 1)))) {
-            spdlog::warn("the lobby's row of a team gone takes no focus");
-        }
+    if (open_team_left) {
+        light_place_left(ui, open_place_, lobby_team_rows(shown));
     }
 }
 

@@ -421,6 +421,43 @@ TEST_CASE("a team of the host's own shows who plays it, and a bot's its level an
     CHECK_FALSE(flag(lobby_values(lobby), "open_bot"));
 }
 
+TEST_CASE("Teams you play counts the player's own teams, up to the lobby's six, while the lobby takes changes",
+          "[app]") {
+    LobbyShown lobby = shown(HostedStatus::OPEN);
+    lobby.own_teams = 0;
+    PageValues values = wh::app::lobby_values(lobby);
+    CHECK(values.at("own_teams_shown") == PageValue(true));
+    CHECK(values.at("own_teams") == PageValue(std::string("0")));
+    CHECK(values.at("fewest_own") == PageValue(true));
+    CHECK(values.at("most_own") == PageValue(false));
+    CHECK(values.at("own_sides") == PageValue(true));
+
+    // Those on their way fill the lobby too.
+    lobby.teams = std::span(TEAMS).first(2);
+    lobby.own_teams = 5;
+    lobby.teams_coming = 4;
+    values = wh::app::lobby_values(lobby);
+    CHECK(values.at("own_teams") == PageValue(std::string("5")));
+    CHECK(values.at("fewest_own") == PageValue(false));
+    CHECK(values.at("most_own") == PageValue(true));
+
+    // Not once the game started, nor on the way into one joined.
+    hosting(lobby).stage = HostStage::PLAYING;
+    CHECK(wh::app::lobby_values(lobby).at("own_teams_shown") == PageValue(false));
+    lobby.side = joined_at(Step::JOINING);
+    CHECK(wh::app::lobby_values(lobby).at("own_teams_shown") == PageValue(false));
+    lobby.side = joined_at(Step::LOBBY);
+    values = wh::app::lobby_values(lobby);
+    CHECK(values.at("own_teams_shown") == PageValue(true));
+    // Under a WA.exe host the player's teams start as allies.
+    CHECK(values.at("own_sides") == PageValue(false));
+
+    CHECK(wh::app::own_teams_step("lobby:own-teams:up") == wh::match_setup::StepWay::UP);
+    CHECK(wh::app::own_teams_step("lobby:own-teams:down") == wh::match_setup::StepWay::DOWN);
+    CHECK_FALSE(wh::app::own_teams_step("lobby:own-teams"));
+    CHECK_FALSE(wh::app::own_teams_step("lobby:ready"));
+}
+
 TEST_CASE("the lobby's Teams controls ask for Match setup's steps, a team by its slot", "[app]") {
     using wh::app::lobby_team_step;
     using wh::app::TeamChange;
