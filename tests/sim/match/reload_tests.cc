@@ -47,6 +47,22 @@ TEST_CASE("a reload puts the stream's state back and keeps the rest of the match
     CHECK(match.state.deviations.taken == std::vector{Deviation::STRIKE_NEVER_FALLS});
 }
 
+TEST_CASE("a reload puts a Bait & Tackle match's own weapons and its count of turns back", "[reload]") {
+    TestMatch match({1, 1});
+    match.state.setup.bt.on = true;
+    match.state.bt.inventories[1].counts[3] = 2;
+    match.state.bt.inventories[1].delays[3] = 1;
+    match.state.bt.sudden_death = {.worms = 2, .teams = 2, .turns = 5, .alive = 2, .quiet_turns = 3, .dry_turns = 1};
+    const BtState kept = match.state.bt;
+    const StateImage snapshot = write_state(match.state);
+
+    match.state.bt.inventories[1].counts[3] = 1;
+    match.state.bt.sudden_death.turns = 6;
+    REQUIRE_FALSE(reload(match.state, snapshot).has_value());
+    CHECK(match.state.bt == kept);
+    CHECK(match.state.setup.bt.on);
+}
+
 TEST_CASE("a reload counts the teams with a worm in play again and looks at the camera's level 14", "[reload]") {
     TestMatch match({1, 1, 1, 1});
     match.state.setup.local_player = 0;

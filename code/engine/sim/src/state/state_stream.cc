@@ -918,10 +918,19 @@ private:
 
 }  // namespace
 
-StateImage write_state(const MatchState& state, StateLayout* layout) { return Writer(state, layout).run(); }
+StateImage write_state(const MatchState& state, StateLayout* layout) {
+    StateImage image = Writer(state, layout).run();
+    image.bt = state.bt;
+    return image;
+}
 
 std::expected<MatchState, StateLoadError> read_state(const StateImage& image, const Settings& settings) {
-    return Reader(image, settings).run();
+    auto state = Reader(image, settings).run();
+    if (state) {
+        state->bt = image.bt;
+    }
+
+    return state;
 }
 
 }  // namespace wh::sim

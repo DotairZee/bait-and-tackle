@@ -24,6 +24,9 @@ namespace wh::sim {
 struct StateImage {
     std::vector<std::uint8_t> hashed;    // record 0
     std::vector<std::uint8_t> unhashed;  // record 1
+    // What a Bait & Tackle match keeps beside WA's records, so an instant
+    // replay puts it back too. Empty in a WA match, whose two records are all.
+    BtState bt{};
 
     friend bool operator==(const StateImage&, const StateImage&) = default;
 };
