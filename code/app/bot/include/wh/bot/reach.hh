@@ -11,6 +11,7 @@
 
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rules.hh>
 
 #include <cstddef>
 #include <cstdint>
@@ -59,6 +60,11 @@ struct ReachOptions {
     // Told the frames rehearsed so far: whether to stop there.
     std::function<bool(std::int64_t frames)> enough;
     std::size_t workers = 1;
+    // The rules the turn keeps to, where the moment has a record
+    // (Moment::record): a place whose way there breaks one is none. While
+    // they ask for a crate, the places nearest one are moved on from first,
+    // and a place reached with it taken is not the same as the place without.
+    RuleSet rules = {};
 };
 
 struct Reach {

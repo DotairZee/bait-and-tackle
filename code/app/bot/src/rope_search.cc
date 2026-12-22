@@ -6,7 +6,12 @@
 #include <wh/bot/hands.hh>
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/match_facts.hh>
+#include <wh/bot/reach.hh>
+#include <wh/bot/rules.hh>
+#include <wh/bot/turn_record.hh>
+#include <wh/bot/way_field.hh>
 #include <wh/sim/state/manager.hh>
+#include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <algorithm>
@@ -17,6 +22,7 @@
 #include <cstdlib>
 #include <format>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -96,6 +102,16 @@ constexpr std::int64_t SPEED_UNIT = 64;
 // of this many pixels on a rope as long and as steep: the beam keeps ways
 // that differ.
 constexpr std::int32_t SQUARE = 12;
+// Under rules that ask for a crate: what a part with it taken counts for
+// above those still on their way; how far ahead along its swing a part is
+// looked at, in frames, to see how fast it nears where it goes; how far one
+// with no way there counts as; and the frames a worm let go of the rope
+// flies before it throws it again, besides ROPE_FLIGHTS: a crate may lie at
+// a long flight's end.
+constexpr std::int64_t CRATE_TAKEN = 2000;
+constexpr std::int32_t LOOK_AHEAD = 8;
+constexpr std::int32_t NO_WAY_PIXELS = 4000;
+constexpr std::int32_t LONG_FLIGHT = 20;
 // The rope's angles counted the same, of a turn of 0x10000.
 constexpr std::int32_t ANGLE_SPAN = 0x800;
 
@@ -125,7 +141,51 @@ struct Part {
     std::vector<std::string> moves;
     std::int32_t frames = 0;
     std::int64_t value = 0;
+    bool landed = false;  // let go once already for the crate it has taken
 };
+
+// A weapon fired from the rope: how it leaves the worm, by the item of
+// ROPE_SHOTS that leaves as it does, and its name in a plan's words.
+struct RopeShot {
+    Weapon weapon = Weapon::NONE;
+    Weapon like = Weapon::NONE;
+    std::string_view name;
+};
+
+// The weapons fired from the rope: those of ROPE_SHOTS, or under rules, for
+// which `from` has a record, all of the match's that can be used there.
+std::vector<RopeShot> shots_of(const Moment& from) {
+    const sim::MatchState& state = from.state;
+    std::vector<RopeShot> shots;
+    shots.reserve(ROPE_SHOTS.size());
+    for (const auto& [weapon, name] : ROPE_SHOTS) {
+        shots.push_back({.weapon = weapon, .like = weapon, .name = name});
+    }
+
+    if (from.record == nullptr) {
+        return shots;
+    }
+
+    for (std::size_t kind = 1; kind < sim::kind_count(state.setup); ++kind) {
+        const Weapon weapon = sim::weapon_kind(kind);
+        if (std::ranges::contains(shots, weapon, &RopeShot::weapon) || !is_attack(weapon) ||
+            !usable_hanging(state, weapon)) {
+            continue;
+        }
+
+        const Use use = use_of(state, weapon);
+        if (use == Use::PLACED) {
+            shots.push_back({.weapon = weapon, .like = Weapon::MINE, .name = "set down"});
+        } else if (use == Use::CHARGED) {
+            const bool thrown = sim::aimed_type(sim::weapon_def(state.setup, weapon)) == sim::AimedType::THROWN;
+            shots.push_back({.weapon = weapon,
+                             .like = thrown ? Weapon::GRENADE : Weapon::BAZOOKA,
+                             .name = thrown ? "thrown bomb" : "launcher"});
+        }
+    }
+
+    return shots;
+}
 
 class RopeSearch {
 public:
@@ -142,13 +202,25 @@ public:
             from.state.objects.get<sim::Manager>(from.state.objects.root()).turn.turn_time_left_ms;
         most_frames_ = std::min(ROPE_MOST_FRAMES, (time_ms / static_cast<std::int32_t>(FRAME_MS)) - END_MARGIN);
         unlimited_ = time_ms > UNLIMITED_MS;
+        shots_ = shots_of(from);
+        if (from.record == nullptr) {
+            return;
+        }
+
+        fair_ = fair_targets(options.rules, *from.record, from.state);
+        to_enemy_.emplace(from.state, fair_places(options.rules, *from.record, from.state));
+        if (owes_crate(options.rules, *from.record)) {
+            to_crate_.emplace(from.state, crates_asked_for(from.state, options.rules.crate));
+        }
     }
 
     [[nodiscard]] bool spent() const { return left_ <= 0 || (options_.stop != nullptr && options_.stop->load()); }
 
     RopeTurns run() {
         std::vector<Part> beam;
-        for (const RopeAim at : rope_aims()) {
+        const std::vector<RopeAim> aims = rope_aims();
+        for (std::size_t index = options_.throws_from; index < aims.size(); index += options_.throws_of) {
+            const RopeAim at = aims[index];
             if (spent()) {
                 break;
             }
@@ -163,7 +235,7 @@ public:
             }
         }
 
-        const std::vector<Plan> moves = rope_moves();
+        const std::vector<Plan> moves = every_move();
         while (!beam.empty()) {
             beam = kept(std::move(beam), ROPE_FLOWN);
             for (Part& part : beam) {
@@ -175,10 +247,10 @@ public:
             beam = kept(std::move(beam), ROPE_BEAM);
             std::size_t shots = 0;
             for (const Part& part : beam) {
-                for (const auto& [weapon, name] : ROPE_SHOTS) {
-                    if (shots < SHOTS_EACH_MOVE && !spent() && worth_a_shot(part.copy->state(), weapon)) {
+                for (const RopeShot& shot : shots_) {
+                    if (shots < SHOTS_EACH_MOVE && !spent() && worth_a_shot(part, shot)) {
                         ++shots;
-                        shoot(part, weapon, name);
+                        shoot(part, shot);
                     }
                 }
             }
@@ -198,7 +270,8 @@ public:
                             .steps = part.steps,
                             .moves = part.moves,
                             .frames = part.frames,
-                            .value = 0};
+                            .value = 0,
+                            .landed = part.landed};
                     if (play(on, move.steps)) {
                         on.steps.insert(on.steps.end(), move.steps.begin(), move.steps.end());
                         on.moves.push_back(move.words);
@@ -210,7 +283,7 @@ public:
             beam = std::move(next);
         }
 
-        RopeTurns turns{.plans = {}, .tried = tried_, .frames = frames_};
+        RopeTurns turns{.plans = {}, .tried = tried_, .frames = frames_, .taken = std::move(taken_)};
         for (auto& [value, plan] : best_) {
             turns.plans.push_back(std::move(plan));
         }
@@ -219,6 +292,34 @@ public:
     }
 
 private:
+    // The moves tried from each part: rope_moves(), and with a crate to take
+    // the long flights too.
+    [[nodiscard]] std::vector<Plan> every_move() const {
+        std::vector<Plan> moves = rope_moves();
+        if (to_crate_) {
+            for (const std::int32_t way : {ARROW_LEFT, ARROW_RIGHT}) {
+                moves.push_back({.steps = {tap(Key::SPACE), keys(way, LONG_FLIGHT), tap(Key::SPACE),
+                                           wait_for(WormState::NINJA_ROPE, ROPE_CATCH_MOST)},
+                                 .words = std::format("rope again {} after {}", way == ARROW_LEFT ? "left" : "right",
+                                                      LONG_FLIGHT)});
+            }
+        }
+
+        return moves;
+    }
+
+    // The way to the crates while the worm of `copy` still has to take one,
+    // else none.
+    [[nodiscard]] const WayField* sought(const Rehearsal& copy) const {
+        return to_crate_ && owes_crate(options_.rules, *copy.record()) ? &*to_crate_ : nullptr;
+    }
+
+    // Whether a turn may be fought against `team`: any other, or those the
+    // rules name.
+    [[nodiscard]] bool fights(std::uint32_t team) const {
+        return team != turn_.team && (from_.record == nullptr || std::ranges::contains(fair_, team));
+    }
+
     // `steps` played on in `part`'s copy until the hands rest; whether the
     // worm still hangs on the rope in its own turn, counted.
     bool play(Part& part, const std::vector<Step>& steps) {
@@ -242,8 +343,59 @@ private:
             return false;
         }
 
-        part.value = value_of(state);
+        part.value = value_of(*part.copy);
         return true;
+    }
+
+    // `part`, its crate taken, let go: until the worm stands in its own
+    // turn, a place to go on from; and played to its end, a turn that takes a
+    // crate.
+    void land(Part& part) {
+        part.landed = true;
+        end(part);
+        Rehearsal copy(part.copy->moment());
+        const std::vector<Step> let_go{tap(Key::SPACE)};
+        Hands hands({.steps = let_go, .words = {}}, turn_);
+        Hands rest({}, turn_);
+        std::int32_t frames = 0;
+        std::int32_t waited = 0;
+        const auto on = [&] { return copy.playing() && playing_team(copy.state()) == turn_.team; };
+        for (; on() && !hands.idle(); ++frames) {
+            copy.frame(hands);
+        }
+
+        for (; on() && waited < LANDING_MOST && state_of(copy.state(), turn_.team, turn_.worm) != WormState::IDLE;
+             ++waited) {
+            copy.frame(rest);
+        }
+
+        frames_ += frames + waited;
+        left_ -= frames + waited;
+        const sim::Worm* const worm = worm_of(copy.state(), turn_.team, turn_.worm);
+        if (!on() || worm == nullptr || state_of(copy.state(), turn_.team, turn_.worm) != WormState::IDLE ||
+            taken_.size() >= ROPE_TAKEN) {
+            return;
+        }
+
+        const Place at = place_of(*worm);
+        if (std::ranges::any_of(taken_, [at](const Spot& spot) { return distance(spot.at, at) < SPOT_SQUARE; })) {
+            return;
+        }
+
+        Spot spot{.at = at,
+                  .steps = part.steps,
+                  .words = words_of(part.moves) + ", let go",
+                  .frames = part.frames + frames + waited,
+                  .cost = 0,
+                  .beside = false,
+                  .copy = std::make_shared<const Rehearsal>(copy.moment())};
+        spot.steps.push_back(let_go.front());
+        // A wait of n frames lets the next step act on the frame after n + 1.
+        if (waited > 0) {
+            spot.steps.push_back(wait(waited - 1));
+        }
+
+        taken_.push_back(std::move(spot));
     }
 
     // `part` let go in a copy and watched until the worm is out of the air:
@@ -251,6 +403,13 @@ private:
     // is let go and judged; how near the flight passes an enemy counts
     // toward the part.
     void fly(Part& part) {
+        const WayField* const to_crate = sought(*part.copy);
+        if (to_crate_ && to_crate == nullptr && !part.landed) {
+            land(part);
+        }
+
+        const std::int32_t far = to_crate != nullptr ? way(*to_crate, part.copy->state()) : 0;
+        std::int32_t least = far;
         Rehearsal copy(part.copy->moment());
         Hands hands({.steps = {tap(Key::SPACE)}, .words = {}}, turn_);
         const std::int32_t hanging = nearest_enemy(copy.state());
@@ -268,6 +427,14 @@ private:
             }
 
             closest = std::min(closest, nearest_enemy(copy.state()));
+            least = to_crate != nullptr ? std::min(least, way(*to_crate, copy.state())) : least;
+            if (to_crate != nullptr && sought(copy) == nullptr) {
+                // The flight takes the crate.
+                part.value += CRATE_TAKEN / 2;
+                land(part);
+                break;
+            }
+
             if (!knocked && knocked_enemy(copy.state())) {
                 knocked = true;
                 knocked_at = frames;
@@ -280,18 +447,28 @@ private:
 
         frames_ += frames;
         left_ -= frames;
-        part.value += (hanging - closest) / NEAR_DIVISOR;
+        part.value += (to_crate != nullptr ? far - least : hanging - closest) / NEAR_DIVISOR;
         if (sent >= STRONG_KNOCK) {
             part.value += FLIGHT_KNOCK + (KNOCK_POINT * std::min(sent, KNOCK_MOST));
             end(part);
         }
     }
 
-    // Whether `weapon` fired from the rope where `state` leaves the worm
-    // could reach an enemy (ROPE_SHOTS).
-    [[nodiscard]] bool worth_a_shot(const sim::MatchState& state, Weapon weapon) const {
+    // How far the turn's worm is from where `field` leads, NO_WAY_PIXELS at
+    // most.
+    [[nodiscard]] std::int32_t way(const WayField& field, const sim::MatchState& state) const {
         const sim::Worm* const worm = worm_of(state, turn_.team, turn_.worm);
-        if (worm == nullptr || !can_choose(state, turn_.team, weapon)) {
+        return worm == nullptr ? NO_WAY_PIXELS : std::min(field.from(place_of(*worm)), NO_WAY_PIXELS);
+    }
+
+    // Whether `shot` fired from the rope where `part` leaves the worm could
+    // reach an enemy (ROPE_SHOTS), and the rules let it.
+    [[nodiscard]] bool worth_a_shot(const Part& part, const RopeShot& shot) const {
+        const sim::MatchState& state = part.copy->state();
+        const sim::Worm* const worm = worm_of(state, turn_.team, turn_.worm);
+        const TurnRecord* const record = part.copy->record();
+        if (worm == nullptr || !can_choose(state, turn_.team, shot.weapon) ||
+            (record != nullptr && !may_attack(options_.rules, *record, state, shot.weapon, true))) {
             return false;
         }
 
@@ -301,14 +478,14 @@ private:
         const std::int64_t speed_squared = (speed_x * speed_x) + (speed_y * speed_y);
         return std::ranges::any_of(worms_, [&](const WormAt& other) {
             const sim::Worm* const now = worm_of(state, other.team, other.slot);
-            if (other.team == turn_.team || now == nullptr || health_of(state, other.team, other.slot) <= 0) {
+            if (!fights(other.team) || now == nullptr || health_of(state, other.team, other.slot) <= 0) {
                 return false;
             }
 
             const Place there = place_of(*now);
             const std::int32_t across = there.x - at.x;
             const std::int32_t down = there.y - at.y;
-            switch (weapon) {
+            switch (shot.like) {
             case Weapon::MINE:
                 return std::abs(across) <= MINE_ACROSS && down > 0 && down <= MINE_BELOW;
             case Weapon::GRENADE:
@@ -326,16 +503,12 @@ private:
         });
     }
 
-    // `weapon` chosen and fired from where `part` hangs, the swing's keys
+    // `shot`'s weapon chosen and fired from where `part` hangs, the swing's keys
     // held: its group key tapped until it is in hand, then the fire key at
     // once or a few frames on; the worm hangs still after, and the turn is
     // played to its end and judged.
-    void shoot(const Part& part, Weapon weapon, std::string_view name) {
-        const TurnRecord* const record = part.copy->record();
-        if (record != nullptr && !may_attack(options_.rules, *record, part.copy->state(), weapon, true)) {
-            return;
-        }
-
+    void shoot(const Part& part, const RopeShot& shot) {
+        const Weapon weapon = shot.weapon;
         const std::int32_t arrows = !part.steps.empty() && part.steps.back().what == Do::KEYS ? part.steps.back().b : 0;
         const std::int32_t group = hotkey_group(from_.state, weapon);
         if (!grouped(weapon, group)) {
@@ -376,7 +549,7 @@ private:
             // A mine or a grenade goes off below: the worm climbs its rope
             // away from it, as players do.
             fire.insert(fire.end(), {keys(arrows, 2, Key::RETURN),
-                                     keys(weapon == Weapon::BAZOOKA ? 0 : ARROW_UP, CLIMB_FRAMES), keys(0, 1)});
+                                     keys(shot.like == Weapon::BAZOOKA ? 0 : ARROW_UP, CLIMB_FRAMES), keys(0, 1)});
             const Rehearsed done = rehearse(chosen.moment(), {.steps = fire, .words = {}}, turn_);
             ++tried_;
             frames_ += done.frames;
@@ -388,7 +561,7 @@ private:
             Plan plan{.steps = part.steps, .words = words_of(part.moves)};
             plan.steps.insert(plan.steps.end(), choose.begin(), choose.end());
             plan.steps.insert(plan.steps.end(), fire.begin(), fire.end());
-            plan.words += later > 0 ? std::format(", {} after {}", name, later) : std::format(", {}", name);
+            plan.words += later > 0 ? std::format(", {} after {}", shot.name, later) : std::format(", {}", shot.name);
             keep(judge_turn(weapon, before_, done.rehearsal->state(), turn_, options_.taste), std::move(plan));
         }
     }
@@ -399,7 +572,7 @@ private:
         std::int32_t nearest = FAR_AWAY;
         for (const WormAt& other : worms_) {
             const sim::Worm* const now = worm_of(state, other.team, other.slot);
-            if (worm != nullptr && other.team != turn_.team && now != nullptr &&
+            if (worm != nullptr && fights(other.team) && now != nullptr &&
                 health_of(state, other.team, other.slot) > 0) {
                 nearest = std::min(nearest, distance(place_of(*worm), place_of(*now)));
             }
@@ -435,7 +608,8 @@ private:
     }
 
     // How a part played counts, before its end.
-    [[nodiscard]] std::int64_t value_of(const sim::MatchState& state) const {
+    [[nodiscard]] std::int64_t value_of(const Rehearsal& copy) const {
+        const sim::MatchState& state = copy.state();
         std::int64_t value = 0;
         const std::vector<std::int32_t> health = healths(state);
         const std::vector<std::int32_t> alive = alive_worms(state);
@@ -452,6 +626,22 @@ private:
         }
 
         const Place at = place_of(*worm);
+        // Under rules the way goes round the land: to a crate, and with it
+        // taken to a worm they let the turn hurt.
+        if (to_enemy_) {
+            const WayField* const to_crate = sought(copy);
+            const WayField& field = to_crate != nullptr ? *to_crate : *to_enemy_;
+            const std::int32_t far = way(field, state);
+            const Place ahead{.x = at.x + static_cast<std::int32_t>(std::int64_t{worm->entity.block.speed_x.raw()} *
+                                                                    LOOK_AHEAD / math::Fixed::ONE_RAW),
+                              .y = at.y + static_cast<std::int32_t>(std::int64_t{worm->entity.block.speed_y.raw()} *
+                                                                    LOOK_AHEAD / math::Fixed::ONE_RAW)};
+            const std::int32_t gained = far - std::min(field.from(ahead), NO_WAY_PIXELS);
+            return value + (to_crate_ && to_crate == nullptr ? CRATE_TAKEN : 0) +
+                   (SPEED_POINT * std::clamp(gained, -LOOK_AHEAD * LOOK_AHEAD, LOOK_AHEAD * LOOK_AHEAD) / LOOK_AHEAD) -
+                   (far / NEAR_DIVISOR);
+        }
+
         std::int32_t nearest_away = 0;
         Place nearest_at = at;
         for (const WormAt& other : worms_) {
@@ -574,6 +764,14 @@ private:
     std::size_t tried_ = 0;
     std::int64_t frames_ = 0;
     std::vector<std::pair<std::int64_t, Plan>> best_;
+    std::vector<RopeShot> shots_;
+    // Under rules: the teams they let the turn hurt, the way to those, the
+    // way to the crates they ask for while the turn owes one, and the places
+    // stood at with one taken.
+    std::vector<std::uint32_t> fair_;
+    std::optional<WayField> to_enemy_;
+    std::optional<WayField> to_crate_;
+    std::vector<Spot> taken_;
 };
 
 }  // namespace
@@ -653,14 +851,22 @@ RopeEnd rope_end(const Moment& from, Turn turn) {
 
 RopeTurns rope_turns(const Moment& from, Turn turn, const RopeOptions& options) {
     // A rope turn pays by what it fires: without a weapon fired from the
-    // rope, none is tried.
-    if (!can_choose(from.state, turn.team, Weapon::NINJA_ROPE) ||
-        std::ranges::none_of(
-            ROPE_SHOTS, [&from, turn](const auto& shot) { return can_choose(from.state, turn.team, shot.first); })) {
+    // rope, none is tried. A crate the rules ask for is worth one too, and
+    // may give the weapon.
+    if (!can_choose(from.state, turn.team, Weapon::NINJA_ROPE)) {
         return {};
     }
 
-    return RopeSearch(from, turn, options).run();
+    if (from.record != nullptr && owes_crate(options.rules, *from.record)) {
+        return crates_asked_for(from.state, options.rules.crate).empty() ? RopeTurns{}
+                                                                         : RopeSearch(from, turn, options).run();
+    }
+
+    const std::vector<RopeShot> shots = shots_of(from);
+    return std::ranges::any_of(
+               shots, [&from, turn](const RopeShot& shot) { return can_choose(from.state, turn.team, shot.weapon); })
+               ? RopeSearch(from, turn, options).run()
+               : RopeTurns{};
 }
 
 }  // namespace wh::bot

@@ -15,6 +15,7 @@
 #include <wh/bot/rope_search.hh>
 #include <wh/bot/rules.hh>
 #include <wh/bot/turn_record.hh>
+#include <wh/bot/way_field.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
@@ -67,6 +68,9 @@ constexpr std::int32_t AIM_ROUNDS = 8;
 constexpr std::int32_t ON_TARGET = 10;
 constexpr std::size_t AIM_PLAYED = 8;
 constexpr std::int32_t NEAR_SHOT = 120;
+// Under rules as many times the flights are refined and played: the nearest
+// may be shots they refuse, straight ones or bombs that come to rest.
+constexpr std::size_t RULED_FLIGHTS = 4;
 // Where the luck is guessed (Moment::luck), each finalist is played with
 // this many lucks at most, and judged by their mean.
 constexpr std::uint32_t LUCK_GUESSES = 3;
@@ -128,6 +132,29 @@ constexpr std::int32_t LONGEST_RETREAT = 500;
 // turn after turn.
 constexpr std::int32_t STUCK_PIXELS = 100;
 constexpr std::int64_t STUCK_VALUE = 300;
+
+// Where the rules ask for a crate first (search_crate_first), the stages
+// again: the places the worm can get to, until CRATE_REACH_UNTIL; the rope's
+// share of what is left then, one in this many; and from there on, each by the
+// hundredths it takes: the turns that only move, with a way to a crate found
+// or none; the blows from the places with a crate taken, and the shots, with
+// a rope to attack from or none. The rope's turns from those places take
+// CRATE_SWINGS_SHARE hundredths of what is left after them.
+constexpr std::int64_t CRATE_REACH_UNTIL = 25;
+constexpr std::int64_t CRATE_ROPE_SHARE = 3;
+constexpr std::int64_t CRATE_FOUND_MOVES = 5;
+constexpr std::int64_t CRATE_MOVES = 15;
+constexpr std::int64_t CRATE_BLOWS = 10;
+constexpr std::int64_t CRATE_SHOTS_ROPING = 3;
+constexpr std::int64_t CRATE_SHOTS = 25;
+constexpr std::int64_t CRATE_SWINGS_SHARE = 70;
+// The rope's searches run beside each other at least, and the places with a
+// crate taken they start from at most.
+constexpr std::size_t ROPE_SEARCHES = 6;
+constexpr std::size_t ROPE_PLACES = 4;
+// The time a turn keeps for its attack once the crate is taken: an attack
+// from the rope is quicker than one aimed.
+constexpr std::int32_t CRATE_ATTACK_FRAMES = 200;
 
 struct Candidate {
     Plan plan;  // from `at` where it is given, else from where the worm stands
@@ -497,6 +524,9 @@ public:
 
     [[nodiscard]] bool spent() const { return frames_left() <= 0 || (stop_ != nullptr && stop_->load()); }
 
+    // Whether the turn keeps to rules besides the match's.
+    [[nodiscard]] bool ruled() const { return rules_.any(); }
+
     // The frames the search may still rehearse: its own, and with a clock
     // no more than the time it has left holds at its pace so far.
     [[nodiscard]] std::int64_t frames_left() const { return std::min(frames_left_, frames_in_time(kept_ms_)); }
@@ -861,8 +891,9 @@ void aim_shots(const sim::MatchState& state, Turn turn, std::vector<std::vector<
     }
 
     std::ranges::stable_sort(flown, {}, &Flown::closest);
+    const std::size_t times = search.ruled() ? RULED_FLIGHTS : 1;
     std::vector<Flown> refined;
-    for (std::size_t index = 0; index < flown.size() && index < AIM_REFINED; ++index) {
+    for (std::size_t index = 0; index < flown.size() && index < AIM_REFINED * times; ++index) {
         Flown best = flown[index];
         for (std::int32_t round = 0; round < AIM_ROUNDS && best.closest > ON_TARGET && !spent(); ++round) {
             std::optional<Flown> nearer;
@@ -891,12 +922,12 @@ void aim_shots(const sim::MatchState& state, Turn turn, std::vector<std::vector<
     }
 
     std::vector<Candidate> played;
-    played.reserve(refined.size() + AIM_PLAYED);
+    played.reserve(refined.size() + (AIM_PLAYED * times));
     for (Flown& shot : refined) {
         played.push_back(std::move(shot.candidate));
     }
 
-    for (std::size_t index = 0; index < flown.size() && index < AIM_PLAYED && flown[index].closest <= NEAR_SHOT;
+    for (std::size_t index = 0; index < flown.size() && index < AIM_PLAYED * times && flown[index].closest <= NEAR_SHOT;
          ++index) {
         played.push_back(std::move(flown[index].candidate));
     }
@@ -1177,6 +1208,12 @@ std::vector<Judged> rescued(const Moment& from, Turn turn, const ThinkOptions& o
     return std::max(crates_taken(state) - crates_taken(from), 0);
 }
 
+// Whether the way to `spot` takes the crate `rules` ask for.
+[[nodiscard]] bool has_crate(const Spot& spot, const RuleSet& rules) {
+    const TurnRecord* const record = spot.copy->record();
+    return rules.crate != CrateFirst::NOT_ASKED && record != nullptr && !owes_crate(rules, *record);
+}
+
 // The best `most` of `spots` by `worth`, no two nearer than `spacing`, but
 // for one beside an enemy worm.
 template <typename Worth>
@@ -1252,6 +1289,28 @@ std::vector<Place> in_sight(const sim::MatchState& state, Turn turn, Place at) {
     return seen;
 }
 
+// Those of the worms in clear sight of `place` (in_sight()) that the rules
+// let the turn hurt.
+std::vector<Place> fair_in_sight(const Spot& place, Turn turn, const RuleSet& rules) {
+    const sim::MatchState& state = place.copy->state();
+    std::vector<Place> seen = in_sight(state, turn, place.at);
+    if (const TurnRecord* const record = place.copy->record(); record != nullptr) {
+        const std::vector<Place> fair = fair_places(rules, *record, state);
+        std::erase_if(seen, [&fair](Place at) {
+            return std::ranges::none_of(fair, [at](Place one) { return one.x == at.x && one.y == at.y; });
+        });
+    }
+
+    return seen;
+}
+
+// Whether the rules let the worm attack with `weapon` from `place`, where it
+// stands.
+bool may_attack_from(const Spot& place, const RuleSet& rules, Weapon weapon) {
+    const TurnRecord* const record = place.copy->record();
+    return record == nullptr || may_attack(rules, *record, place.copy->state(), weapon, false);
+}
+
 // Whether `plan` walks before it fires: a place reached needs no walk more.
 bool walks_first(const Plan& plan) {
     for (const Step& step : plan.steps) {
@@ -1291,15 +1350,19 @@ std::vector<Weapon> flown_kinds(const sim::MatchState& state, Turn turn) {
 // The attacks from `place` (picked_spots()): the shots to aim on flights,
 // each toward the enemy, into `shots`; and into `blows` the guns at the
 // nearest worms in sight, and beside an enemy worm the weapons used where
-// the worm stands or set down there.
-void attacks_from(const std::shared_ptr<const Spot>& place, Turn turn, std::vector<std::vector<Candidate>>& shots,
-                  std::vector<std::vector<Candidate>>& blows) {
+// the worm stands or set down there; none the rules forbid from there.
+void attacks_from(const std::shared_ptr<const Spot>& place, Turn turn, const RuleSet& rules,
+                  std::vector<std::vector<Candidate>>& shots, std::vector<std::vector<Candidate>>& blows) {
     const sim::MatchState& state = place->copy->state();
     const std::int32_t toward = way_to_fight(state, turn);
     const auto candidate = [&place](Plan&& plan, Weapon weapon, Use use) {
         return Candidate{.plan = std::move(plan), .weapon = weapon, .use = use, .at = place, .cost = place->cost};
     };
     for (const Weapon weapon : flown_kinds(state, turn)) {
+        if (!may_attack_from(*place, rules, weapon)) {
+            continue;
+        }
+
         std::vector<Candidate>& flown = shots.emplace_back();
         for (Plan& plan : coarse_plans(weapon, Use::CHARGED, state, turn)) {
             if (way_of(plan) == toward) {
@@ -1308,10 +1371,10 @@ void attacks_from(const std::shared_ptr<const Spot>& place, Turn turn, std::vect
         }
     }
 
-    const std::vector<Place> seen = in_sight(state, turn, place->at);
+    const std::vector<Place> seen = fair_in_sight(*place, turn, rules);
     for (std::size_t kind = 1; kind < sim::kind_count(state.setup); ++kind) {
         const Weapon weapon = sim::weapon_kind(kind);
-        if (!attacks_with(weapon) || !can_choose(state, turn.team, weapon)) {
+        if (!attacks_with(weapon) || !can_choose(state, turn.team, weapon) || !may_attack_from(*place, rules, weapon)) {
             continue;
         }
 
@@ -1382,12 +1445,12 @@ std::vector<Candidate> other_kinds(const sim::MatchState& state, Turn turn, cons
 // The turns that go to a place and stay there: for cover, for a shot next
 // turn, for a crate or nearer the fight. Staying where the worm stands is
 // none of them.
-std::vector<Candidate> place_moves(const sim::MatchState& from, Turn turn, const Reach& found) {
+std::vector<Candidate> place_moves(const sim::MatchState& from, Turn turn, const RuleSet& rules, const Reach& found) {
     std::vector<Candidate> moves;
     for (const Spot* const spot :
-         picked_spots(elsewhere(found), MOST_PLACES, PLACE_SPACING, [&from, turn](const Spot& at) {
+         picked_spots(elsewhere(found), MOST_PLACES, PLACE_SPACING, [&from, &rules, turn](const Spot& at) {
              return position_value(at.copy->state(), turn) + (CRATE_VALUE * crates_since(from, at.copy->state())) -
-                    at.cost;
+                    at.cost + (has_crate(at, rules) ? CRATE_VALUE : 0);
          })) {
         moves.push_back({.plan = skip_after(from, turn, {.steps = {}, .words = "stay there"}),
                          .weapon = Weapon::SKIP_GO,
@@ -1404,7 +1467,8 @@ std::vector<Candidate> place_moves(const sim::MatchState& from, Turn turn, const
 // hands at rest, the places it can walk or jump to in the time it has left,
 // and the attack judged with a retreat to the best covered few of them.
 // `done` holds the attacks played on already, which it leaves alone.
-void retreat(const Moment& from, Turn turn, Search& search, std::size_t workers, std::set<std::string>& done) {
+void retreat(const Moment& from, Turn turn, Search& search, std::size_t workers, const RuleSet& rules,
+             std::set<std::string>& done) {
     std::vector<Judged> attacks = search.finalists();
     std::erase_if(attacks, [&done](const Judged& one) {
         return one.candidate.moves || done.contains(key_of(one.candidate.plan));
@@ -1436,7 +1500,8 @@ void retreat(const Moment& from, Turn turn, Search& search, std::size_t workers,
                   {.longest = LONGEST_RETREAT,
                    .travels = false,
                    .enough = [&search, until](std::int64_t more) { return search.progress(more) >= until; },
-                   .workers = workers});
+                   .workers = workers,
+                   .rules = rules});
         search.took(found.tried, found.frames);
         if (found.spots.size() < 2) {
             continue;
@@ -1559,6 +1624,31 @@ void tune(Search& search, const std::function<bool()>& enough) {
     }
 }
 
+// What the search ends with, `rough` its rough plans: the best attacks
+// tuned, and a retreat for the best; then whatever is left.
+void finish(const Moment& from, Turn turn, Search& search, const ThinkOptions& options,
+            const std::vector<Candidate>& rough) {
+    const auto until = [&search](std::int64_t hundredths) {
+        return [&search, hundredths] { return search.spent() || search.progress() >= hundredths; };
+    };
+    tune(search, until(TUNE_UNTIL));
+    std::set<std::string> retreated;
+    retreat(from, turn, search, options.workers, options.rules, retreated);
+    // What is left goes to the rough plans not reached, and to tuning the
+    // better ones among them and finding those their retreats.
+    while (!until(LEFTOVER_UNTIL)()) {
+        const std::size_t tried = search.tried();
+        tune(search, until(LEFTOVER_UNTIL));
+        search.judge_all(std::vector(rough), until(std::min(search.progress() + LEFTOVER_STEP, LEFTOVER_UNTIL)));
+        if (search.tried() == tried) {
+            break;
+        }
+    }
+
+    retreat(from, turn, search, options.workers, options.rules, retreated);
+    tune(search, until(HUNDREDTHS));
+}
+
 // The plans tried within the search's frames: where the worm can get to, the
 // shots from where it stands, every other item, those that may hurt someone
 // first, the shots and blows from the best places it can get to, the best of
@@ -1580,12 +1670,13 @@ void search_turn(const Moment& from, Turn turn, Search& search, const ThinkOptio
                                        return (options.stop != nullptr && options.stop->load()) ||
                                               search.progress(more) >= (travels ? REACH_TRAVELS_UNTIL : REACH_UNTIL);
                                    },
-                               .workers = options.workers});
+                               .workers = options.workers,
+                               .rules = options.rules});
     search.took(found.tried, found.frames);
 
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
     aim_shots(from.state, turn, items, search, until(AIM_UNTIL));
-    items.push_back(place_moves(from.state, turn, found));
+    items.push_back(place_moves(from.state, turn, options.rules, found));
     std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
     const std::vector<Candidate> rough = likely_first(from.state, turn, std::move(items));
     search.judge_all(std::vector(rough), until(ROUGH_UNTIL));
@@ -1596,29 +1687,154 @@ void search_turn(const Moment& from, Turn turn, Search& search, const ThinkOptio
     for (const Spot* const spot :
          picked_spots(elsewhere(found), MOST_PLACES, PLACE_SPACING,
                       [&from, turn](const Spot& at) { return attack_worth(from.state, at, turn); })) {
-        attacks_from(std::make_shared<const Spot>(*spot), turn, shots, blows);
+        attacks_from(std::make_shared<const Spot>(*spot), turn, options.rules, shots, blows);
     }
 
     search.judge_all(interleaved(std::move(blows)), until((ROUGH_UNTIL + PLACES_AIM_UNTIL) / 2));
     aim_shots(from.state, turn, shots, search, until(PLACES_AIM_UNTIL));
     search.judge_all(other_kinds(from.state, turn, search), until(PLACES_UNTIL));
 
-    tune(search, until(TUNE_UNTIL));
-    std::set<std::string> retreated;
-    retreat(from, turn, search, options.workers, retreated);
-    // What is left goes to the rough plans not reached, and to tuning the
-    // better ones among them and finding those their retreats.
-    while (!until(LEFTOVER_UNTIL)()) {
-        const std::size_t tried = search.tried();
-        tune(search, until(LEFTOVER_UNTIL));
-        search.judge_all(std::vector(rough), until(std::min(search.progress() + LEFTOVER_STEP, LEFTOVER_UNTIL)));
-        if (search.tried() == tried) {
-            break;
+    finish(from, turn, search, options, rough);
+}
+
+// The rope's turns from each of `places`, or from where the worm stands with
+// none, within `most_frames` for all of them: each place's throws shared out
+// between a few searches, so that the workers have their hands full. The
+// plans they find are judged, and the places they stand the worm at with its
+// crate taken given back.
+std::vector<std::shared_ptr<const Spot>> rope_from(const Moment& from, Turn turn, Search& search,
+                                                   const ThinkOptions& options,
+                                                   const std::vector<std::shared_ptr<const Spot>>& places,
+                                                   std::int64_t most_frames) {
+    if (most_frames <= 0) {
+        return {};
+    }
+
+    const std::size_t starts = std::max<std::size_t>(places.size(), 1);
+    const std::size_t shares = std::max<std::size_t>(ROPE_SEARCHES / starts, 1);
+    const std::size_t count = starts * shares;
+    const auto place_of_search = [&places, shares](std::size_t index) {
+        return places.empty() ? nullptr : places[index / shares];
+    };
+    std::vector<RopeTurns> found = in_parallel<RopeTurns>(count, options.workers, [&](std::size_t index) {
+        const std::shared_ptr<const Spot> place = place_of_search(index);
+        return rope_turns(place == nullptr ? from : place->copy->moment(), turn,
+                          {.most_frames = most_frames / static_cast<std::int64_t>(count),
+                           .stop = options.stop,
+                           .taste = options.taste,
+                           .rules = options.rules,
+                           .throws_from = index % shares,
+                           .throws_of = shares});
+    });
+    std::vector<Candidate> roped;
+    std::vector<std::shared_ptr<const Spot>> taken;
+    for (std::size_t index = 0; index < count; ++index) {
+        RopeTurns& ropes = found[index];
+        const std::shared_ptr<const Spot> place = place_of_search(index);
+        search.took(ropes.tried, ropes.frames);
+        for (Plan& plan : ropes.plans) {
+            roped.push_back({.plan = std::move(plan),
+                             .weapon = Weapon::NINJA_ROPE,
+                             .use = Use::ROPE,
+                             .moves = true,
+                             .at = place,
+                             .cost = place == nullptr ? 0 : place->cost});
+        }
+
+        for (Spot& spot : ropes.taken) {
+            // The whole way there, from where the worm stands.
+            if (place != nullptr) {
+                spot.steps.insert(spot.steps.begin(), place->steps.begin(), place->steps.end());
+                spot.words = std::format("{}; {}", place->words, spot.words);
+                spot.frames += place->frames;
+                spot.cost += place->cost;
+            }
+
+            taken.push_back(std::make_shared<const Spot>(std::move(spot)));
         }
     }
 
-    retreat(from, turn, search, options.workers, retreated);
-    tune(search, until(HUNDREDTHS));
+    search.judge_all(std::move(roped));
+    return taken;
+}
+
+// The plans tried where the rules ask for a crate first: where the worm can
+// get to, on its feet or by rope, and which of those ways take a crate; the
+// turns that only move, those for a crate among them; and then, from the best
+// places with the crate taken, the shots and blows and the rope's turns.
+void search_crate_first(const Moment& from, Turn turn, Search& search, const ThinkOptions& options) {
+    // The next `hundredths` of the search.
+    const auto next = [&search](std::int64_t hundredths) {
+        const std::int64_t until = search.progress() + hundredths;
+        return [&search, until] { return search.spent() || search.progress() >= until; };
+    };
+    const std::int32_t time = from.state.objects.get<sim::Manager>(from.state.objects.root()).turn.turn_time_left_ms /
+                              static_cast<std::int32_t>(FRAME_MS);
+    Reach found = reach(from, turn,
+                        {.longest = std::clamp(time - CRATE_ATTACK_FRAMES, 0, LONGEST_WAY),
+                         .travels = true,
+                         .enough =
+                             [&search, &options](std::int64_t more) {
+                                 return (options.stop != nullptr && options.stop->load()) ||
+                                        search.progress(more) >= CRATE_REACH_UNTIL;
+                             },
+                         .workers = options.workers,
+                         .rules = options.rules});
+    search.took(found.tried, found.frames);
+    // Staying where the worm stands is no way to a crate.
+    std::vector<std::shared_ptr<const Spot>> taken;
+    if (options.rope) {
+        taken = rope_from(from, turn, search, options, {}, search.frames_left() / CRATE_ROPE_SHARE);
+    }
+
+    const bool on_foot =
+        std::ranges::any_of(found.spots, [&options](const Spot& spot) { return has_crate(spot, options.rules); });
+    std::vector<std::vector<Candidate>> items;
+    items.push_back(place_moves(from.state, turn, options.rules, found));
+    std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
+    std::erase_if(items, [](const std::vector<Candidate>& moves) { return moves.empty(); });
+    const std::vector<Candidate> rough = likely_first(from.state, turn, std::move(items));
+    search.judge_all(std::vector(rough), next(on_foot || !taken.empty() ? CRATE_FOUND_MOVES : CRATE_MOVES));
+
+    // With no way to a crate yet, the rope is thrown from the places nearest
+    // one.
+    if (options.rope && taken.empty() && !on_foot) {
+        const WayField to_crate(from.state, crates_asked_for(from.state, options.rules.crate));
+        std::vector<std::shared_ptr<const Spot>> nearest_ones;
+        for (const Spot* const spot :
+             picked_spots(elsewhere(found), ROPE_PLACES, PLACE_SPACING,
+                          [&to_crate](const Spot& at) { return -std::int64_t{to_crate.from(at.at)}; })) {
+            nearest_ones.push_back(std::make_shared<const Spot>(*spot));
+        }
+
+        if (!nearest_ones.empty()) {
+            taken = rope_from(from, turn, search, options, nearest_ones, search.frames_left() / 2);
+        }
+    }
+
+    for (const std::shared_ptr<const Spot>& spot : taken) {
+        found.spots.push_back(*spot);
+    }
+
+    std::erase_if(found.spots, [&options](const Spot& spot) { return !has_crate(spot, options.rules); });
+    std::vector<std::shared_ptr<const Spot>> places;
+    std::vector<std::vector<Candidate>> shots;
+    std::vector<std::vector<Candidate>> blows;
+    for (const Spot* const spot :
+         picked_spots(std::span<const Spot>(found.spots), MOST_PLACES, PLACE_SPACING,
+                      [&from, turn](const Spot& at) { return attack_worth(from.state, at, turn); })) {
+        places.push_back(std::make_shared<const Spot>(*spot));
+        attacks_from(places.back(), turn, options.rules, shots, blows);
+    }
+
+    search.judge_all(interleaved(std::move(blows)), next(CRATE_BLOWS));
+    aim_shots(from.state, turn, shots, search, next(options.rope ? CRATE_SHOTS_ROPING : CRATE_SHOTS));
+    if (options.rope && !places.empty()) {
+        places.resize(std::min(places.size(), ROPE_PLACES));
+        rope_from(from, turn, search, options, places, search.frames_left() * CRATE_SWINGS_SHARE / HUNDREDTHS);
+    }
+
+    finish(from, turn, search, options, rough);
 }
 
 // The turn think() chooses, its keys as quick as the hands go.
@@ -1630,11 +1846,20 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     searching.most_frames = easy ? options.most_frames / EASY_FRAMES : searching.most_frames;
     // With a clock, the search leaves the rope's share of the time and the
     // end's.
-    const bool ropes_too = options.rope && !easy;
+    // Where the rules ask for a crate first, the rope is how the worm gets to
+    // one and, by most, how it attacks: its turns are part of the search, on
+    // Easy too, and have their share of the frames there.
+    const bool crate_first = from.record != nullptr && owes_crate(options.rules, *from.record);
+    const bool ropes_too = options.rope && !easy && !crate_first;
+    searching.most_frames += crate_first && options.rope ? searching.most_frames / ROPE_SHARE : 0;
     const std::int64_t had_ms = options.clock == nullptr ? 0 : options.clock->ms_left();
     const std::int64_t end_ms = had_ms / END_SHARE;
     Search search(from, turn, searching, end_ms + (ropes_too ? had_ms / ROPE_SHARE : 0));
-    search_turn(from, turn, search, options);
+    if (crate_first) {
+        search_crate_first(from, turn, search, options);
+    } else {
+        search_turn(from, turn, search, options);
+    }
 
     // The rope's turns last, with frames of their own: a thought stopped
     // before its end loses them rather than the weapons' plans. The best

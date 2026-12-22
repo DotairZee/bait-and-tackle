@@ -18,6 +18,7 @@ add_executable(wh-app-bot-tests
     rope_search_tests.cc
     rules_tests.cc
     turn_record_tests.cc
+    way_field_tests.cc
 )
 # The sim's own headers: a test sets a crate down as the match does.
 target_include_directories(wh-app-bot-tests PRIVATE

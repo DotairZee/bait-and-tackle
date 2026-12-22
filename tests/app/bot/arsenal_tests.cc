@@ -3,6 +3,7 @@
 // its budget, the same each time, that leaves the match its rehearsal said;
 // the items it attacks with; and a turn judged by what it did to each side.
 #include <bot_match.hh>
+#include <crate_drop.hh>
 
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/choice.hh>
@@ -524,4 +525,33 @@ TEST_CASE("the turn thought through by the BnG's or the Fort's rules breaks none
             CHECK(lawful(rules, rehearse(from, thought.plan, match.turn)));
         }
     }
+}
+
+TEST_CASE("with the crate its rules ask for in reach, the planner takes it, and attacks only after", "[arsenal]") {
+    const testing::BotMatch match;
+    const auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    const wh::sim::Worm* const worm = worm_of(*state, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    constexpr std::int32_t STEPS_AWAY = 40;
+    const Place stands = place_of(*worm);
+    testing::drop_crate(*state, {.x = stands.x - STEPS_AWAY, .y = stands.y}, wh::sim::CrateKind::WEAPON);
+    const Moment live = match.moment();
+    const Moment from{.state = *state, .input = live.input, .devices = live.devices, .now_ms = live.now_ms};
+    // The crate alone, with attacks from anywhere: the test match's worm is
+    // near no ledge to rope from.
+    const RuleSet rules{.crate = CrateFirst::WEAPON};
+    for (const bool rope : {false, true}) {
+        const Thought thought =
+            think(from, match.turn, {.most_frames = 4 * TEST_BUDGET, .rope = rope, .workers = 2, .rules = rules});
+        const TurnRecord record = played(from, thought, match.turn);
+        INFO(thought.plan.words << ", value " << thought.value << ", " << thought.plans_tried << " plans, "
+                                << thought.frames);
+        CHECK_FALSE(owes_crate(rules, record));
+        CHECK(attacked(record));
+        CHECK(rehearse(from, thought.plan, match.turn).after == thought.after);
+    }
+
+    const Thought shopping =
+        think(from, match.turn, {.most_frames = TEST_BUDGET, .rope = true, .rules = rules_of(SchemeRules::SHOPPER)});
+    CHECK_FALSE(owes_crate(rules, played(from, shopping, match.turn)));
 }

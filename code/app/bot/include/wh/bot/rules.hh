@@ -131,4 +131,8 @@ inline constexpr std::int32_t CLOSE_TELEPORT = 60;
 [[nodiscard]] std::vector<std::uint32_t> fair_targets(const RuleSet& rules, const TurnRecord& record,
                                                       const sim::MatchState& state);
 
+// Where the living worms of those teams are.
+[[nodiscard]] std::vector<Place> fair_places(const RuleSet& rules, const TurnRecord& record,
+                                             const sim::MatchState& state);
+
 }  // namespace wh::bot

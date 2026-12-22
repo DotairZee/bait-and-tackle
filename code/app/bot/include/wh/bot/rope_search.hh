@@ -12,6 +12,7 @@
 
 #include <wh/bot/judge.hh>
 #include <wh/bot/plan.hh>
+#include <wh/bot/reach.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/bot/rules.hh>
 #include <wh/sim/state/match_state.hh>
@@ -41,6 +42,8 @@ inline constexpr std::size_t ROPE_BEAM = 4;
 inline constexpr std::size_t ROPE_FLOWN = 8;
 // The best judged rope turns the search gives back.
 inline constexpr std::size_t ROPE_BEST = 2;
+// The places a search stands the worm at with its crate taken, at most.
+inline constexpr std::size_t ROPE_TAKEN = 4;
 
 // The moves a rope turn is built of: a swing either way, winding in or
 // letting out with it or alone, and hanging still, each ROPE_MOVE_FRAMES
@@ -70,14 +73,24 @@ struct RopeOptions {
     const std::atomic<bool>* stop = nullptr;
     Taste taste = {};
     // A turn that breaks one of these is left out, where the moment the
-    // search starts from has a record (Moment::record).
+    // search starts from has a record (Moment::record). While they ask for a
+    // crate the worm swings to the nearest, round the land in between, and
+    // only then at an enemy worm; and where they ask for attacks from the
+    // rope, all the weapons that can be used there are.
     RuleSet rules = {};
+    // The throws to begin with: one in `throws_of`, from `throws_from` on,
+    // so that a few searches may share them out.
+    std::size_t throws_from = 0;
+    std::size_t throws_of = 1;
 };
 
 struct RopeTurns {
     std::vector<Plan> plans;  // the best judged first
     std::size_t tried = 0;    // the throws, moves and ends rehearsed
     std::int64_t frames = 0;
+    // Where the worm came to stand in its own turn with the crate the rules
+    // ask for taken, the best few.
+    std::vector<Spot> taken;
 };
 
 // The best rope turns for `turn`'s worm from `from`, within `options`: none

@@ -8,6 +8,9 @@
 #include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/rope_search.hh>
+#include <wh/bot/rules.hh>
+#include <wh/bot/turn_record.hh>
+#include <wh/bot/way_field.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <algorithm>
@@ -15,6 +18,7 @@
 #include <format>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <set>
 #include <span>
 #include <tuple>
@@ -41,6 +45,10 @@ constexpr std::int32_t ROPE_SWINGS = 10;
 constexpr std::int32_t ROPE_LOOK = 2;
 // Far, for the distance to no enemy worm.
 constexpr std::int32_t FAR = std::numeric_limits<std::int32_t>::max();
+// With a crate to take first, the places moved on from together for being
+// nearest it, and as many with it taken for being nearest an enemy worm; the
+// rest of the round is spread as ever.
+constexpr std::size_t SEEKING = 4;
 
 // What one move from a place found: the places, and the frames it took.
 struct Found {
@@ -82,6 +90,12 @@ public:
         }
 
         health_ = health_of(from.state, turn_.team, turn_.worm);
+        if (from.record != nullptr && owes_crate(options_.rules, *from.record)) {
+            if (const std::vector<Place> sought = crates_asked_for(from.state, options_.rules.crate); !sought.empty()) {
+                to_crate_.emplace(from.state, sought);
+            }
+        }
+
         Rehearsal copy(from);
         Found stood = rested(copy, start, {}, {}, 0);
         count(stood);
@@ -118,9 +132,19 @@ private:
 
     // `spot` among the places, unless one like it is there.
     void take(Spot&& spot) {
-        if (squares_.insert({spot.at.x / SPOT_SQUARE, spot.at.y / SPOT_SQUARE, spot.beside}).second) {
+        const TurnRecord* const record = spot.copy->record();
+        if (record != nullptr && breach(options_.rules, *record, spot.copy->state()).has_value()) {
+            return;
+        }
+
+        if (squares_.insert({spot.at.x / SPOT_SQUARE, spot.at.y / SPOT_SQUARE, spot.beside, seeks(spot)}).second) {
             reach_.spots.push_back(std::move(spot));
         }
+    }
+
+    // Whether the worm still has to take a crate at `spot`, and there is one.
+    [[nodiscard]] bool seeks(const Spot& spot) const {
+        return to_crate_.has_value() && owes_crate(options_.rules, *spot.copy->record());
     }
 
     // `moves` played, a batch at a time, and what they find
@@ -161,6 +185,25 @@ private:
             return nearest(spot.at, enemies(spot.copy->state(), turn_.team));
         };
         std::vector<std::size_t> round;
+        // The nearest few by `far` of those that seek the crate, or have it.
+        const auto lead = [this, &open, &round](bool seeking, const auto& far) {
+            for (std::size_t taken = 0; taken < SEEKING; ++taken) {
+                const auto best = std::ranges::min_element(open, {}, [&](std::size_t index) {
+                    return seeks(reach_.spots[index]) == seeking ? far(index) : FAR;
+                });
+                if (best == open.end() || seeks(reach_.spots[*best]) != seeking) {
+                    break;
+                }
+
+                round.push_back(*best);
+                open.erase(best);
+            }
+        };
+        if (to_crate_) {
+            lead(true, [this](std::size_t index) { return to_crate_->from(reach_.spots[index].at); });
+            lead(false, away);
+        }
+
         while (round.size() < REACH_ROUND && !open.empty()) {
             const auto apart = [this, &round](std::size_t index) {
                 std::int32_t least = FAR;
@@ -452,7 +495,8 @@ private:
     Turn turn_;
     ReachOptions options_;
     std::int32_t health_ = 0;
-    std::set<std::tuple<std::int32_t, std::int32_t, bool>> squares_;
+    std::set<std::tuple<std::int32_t, std::int32_t, bool, bool>> squares_;
+    std::optional<WayField> to_crate_;  // the ways to the crates sought, while any is
     Reach reach_;
 };
 

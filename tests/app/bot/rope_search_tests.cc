@@ -3,6 +3,7 @@
 // them a move at a time, in the test match with a ledge put above the worm
 // for the rope to catch on.
 #include <bot_match.hh>
+#include <crate_drop.hh>
 
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/choice.hh>
@@ -10,6 +11,8 @@
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/rope_search.hh>
+#include <wh/bot/rules.hh>
+#include <wh/bot/turn_record.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/state/worm.hh>
 
@@ -263,6 +266,72 @@ TEST_CASE(
     const Rehearsed again = rehearse(from, thought.plan, ledge.match.turn);
     CHECK(again.checksum == thought.checksum);
     CHECK(again.after == thought.after);
+}
+
+TEST_CASE("asked for a crate first, the rope's search takes one before it fires, and gives the places it stands at",
+          "[rope]") {
+    const LedgeMatch ledge;
+    const Turn turn = ledge.match.turn;
+    const RuleSet roper = rules_of(SchemeRules::ROPER);
+    const Moment live = ledge.moment();
+    const auto from_of = [&live](const sim::MatchState& state, const TurnRecord& record) {
+        return Moment{.state = state,
+                      .input = live.input,
+                      .devices = live.devices,
+                      .now_ms = live.now_ms,
+                      .timing = live.timing,
+                      .online = live.online,
+                      .record = &record};
+    };
+
+    // With none on the map there is nothing to rope for.
+    const TurnRecord without = record_of(*ledge.state, turn);
+    CHECK(rope_turns(from_of(*ledge.state, without), turn, {.most_frames = TEST_BUDGET, .rules = roper}).tried == 0);
+
+    const auto state = std::make_unique<sim::MatchState>(*ledge.state);
+    const sim::Worm* const worm = worm_of(*state, turn.team, turn.worm);
+    REQUIRE(worm != nullptr);
+    constexpr std::int32_t SWING_AWAY = 60;
+    const Place stands = place_of(*worm);
+    testing::drop_crate(*state, {.x = stands.x - SWING_AWAY, .y = stands.y}, sim::CrateKind::HEALTH);
+    const TurnRecord begun = record_of(*state, turn);
+    const Moment from = from_of(*state, begun);
+    const RopeTurns turns = rope_turns(from, turn, {.most_frames = TEST_BUDGET, .rules = roper});
+    REQUIRE_FALSE(turns.plans.empty());
+    for (const Plan& plan : turns.plans) {
+        INFO(plan.words);
+        const Rehearsed done = rehearse(from, plan, turn);
+        CHECK_FALSE(done.stopped);
+        CHECK(lawful(roper, done));
+    }
+
+    CHECK(std::ranges::any_of(turns.plans, [&](const Plan& plan) {
+        const Rehearsed done = rehearse(from, plan, turn);
+        return !owes_crate(roper, *done.rehearsal->record());
+    }));
+    CHECK(turns.taken.size() <= ROPE_TAKEN);
+    for (const Spot& spot : turns.taken) {
+        INFO(spot.words);
+        CHECK_FALSE(owes_crate(roper, *spot.copy->record()));
+        CHECK(playing_team(spot.copy->state()) == turn.team);
+    }
+}
+
+TEST_CASE("a few searches share out the rope's throws", "[rope]") {
+    const LedgeMatch ledge;
+    const Moment from = ledge.moment();
+    constexpr std::size_t SHARES = 3;
+    std::set<std::string> first;
+    for (std::size_t share = 0; share < SHARES; ++share) {
+        const RopeTurns turns =
+            rope_turns(from, ledge.match.turn,
+                       {.most_frames = TEST_BUDGET / ROPE_SHARE, .throws_from = share, .throws_of = SHARES});
+        for (const Plan& plan : turns.plans) {
+            first.insert(plan.words.substr(0, plan.words.find(',')));
+        }
+    }
+
+    CHECK(first.size() > 1);
 }
 
 }  // namespace wh::bot

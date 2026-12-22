@@ -256,6 +256,20 @@ std::vector<std::uint32_t> fair_targets(const RuleSet& rules, const TurnRecord& 
     return fair;
 }
 
+std::vector<Place> fair_places(const RuleSet& rules, const TurnRecord& record, const sim::MatchState& state) {
+    std::vector<Place> places;
+    for (const std::uint32_t team : fair_targets(rules, record, state)) {
+        for (std::uint32_t slot = 1; slot <= MOST_WORMS; ++slot) {
+            const sim::Worm* const worm = worm_of(state, team, slot);
+            if (worm != nullptr && health_of(state, team, slot) > 0) {
+                places.push_back(place_of(*worm));
+            }
+        }
+    }
+
+    return places;
+}
+
 std::optional<Breach> breach(const RuleSet& rules, const TurnRecord& record, const sim::MatchState& after) {
     const std::vector<std::int32_t> lost = lost_since(record, after);
     bool hurt = false;
