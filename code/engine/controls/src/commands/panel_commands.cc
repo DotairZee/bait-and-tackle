@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 namespace wh::controls {
@@ -40,25 +41,22 @@ public:
     [[nodiscard]] bool can_activate() override { return true; }
 
     [[nodiscard]] bool has_no_weapons() override {
+        // The panel leads to the crafting bench even so.
+        if (context_.panel.crafting()) {
+            return false;
+        }
+
         for (std::int32_t kind = FIRST_KIND; kind <= LAST_KIND; ++kind) {
             if (available_ammo(context_.match, team_.block.team, sim::weapon_kind(kind)) != 0) {
                 return false;
             }
         }
 
-        if (!context_.match.setup.bt.on) {
-            return true;
-        }
-
         // Bait & Tackle's own kinds, which only its matches hold.
-        for (std::size_t index = 0; index < ids::BT_WEAPON_COUNT; ++index) {
-            const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
-            if (available_ammo(context_.match, team_.block.team, weapon) != 0) {
-                return false;
-            }
-        }
-
-        return true;
+        return !context_.match.setup.bt.on ||
+               std::ranges::none_of(std::views::iota(ids::WEAPON_COUNT, ids::ALL_WEAPON_COUNT), [this](auto kind) {
+                   return available_ammo(context_.match, team_.block.team, sim::weapon_kind(kind)) != 0;
+               });
     }
 
     [[nodiscard]] bool activation_blocked() override {
@@ -94,6 +92,10 @@ public:
 
     // No alliance has any.
     [[nodiscard]] bool has_no_weapons() override {
+        if (context_.panel.crafting()) {
+            return false;
+        }
+
         const sim::MatchState& match = context_.match;
         const auto& inventories = match.data.teams.inventories;
         const std::size_t alliances = std::min<std::size_t>(match.settings.alliance_count, inventories.size());
@@ -133,8 +135,12 @@ void keep_panel_context(ActionReader& reader, const WeaponPanel& panel, bool own
 
     if (panel.open()) {
         contexts.push(Context::PANEL, Capture::BOUND);
+        if (panel.crafting()) {
+            contexts.push(Context::CRAFTING, Capture::BOUND);
+        }
     } else {
         contexts.pop(Context::PANEL);
+        contexts.pop(Context::CRAFTING);
     }
 }
 
@@ -211,6 +217,12 @@ std::optional<sim::Weapon> process_panel(ProduceContext& context, PanelSource& s
             panel.step(columns, rows);
         }
 
+        if (panel.crafting() && context.pressed(Action::PANEL_CRAFTING)) {
+            context.cues.push_back(PanelCue::TAKEN);
+            panel.ask_bench();
+            return std::nullopt;
+        }
+
         const bool asked = panel.take_pick();
         const bool key = context.pressed(Action::PANEL_PICK);
         picked = picked || asked || key;
@@ -231,6 +243,13 @@ std::optional<sim::Weapon> process_panel(ProduceContext& context, PanelSource& s
 
         context.cues.push_back(PanelCue::TAKEN);
         panel.choose_alliance(alliance);
+        return std::nullopt;
+    }
+
+    // The bench opens in anyone's turn.
+    if (panel.on_bench()) {
+        context.cues.push_back(PanelCue::TAKEN);
+        panel.ask_bench();
         return std::nullopt;
     }
 

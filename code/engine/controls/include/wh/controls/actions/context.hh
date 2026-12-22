@@ -22,9 +22,10 @@ enum class Context : std::uint8_t {
     CHAT,    // the chat line and its scroll-back
     MENU,    // the pause menu and the window
     POINTER, // controls standing in for the pointer's buttons
+    CRAFTING, // the weapon panel's way to the bench, in a match with crafting on
 };
 
-inline constexpr std::size_t CONTEXT_COUNT = 10;
+inline constexpr std::size_t CONTEXT_COUNT = 11;
 
 // The context's name in a bindings file: its enumerator in lower case.
 [[nodiscard]] std::string_view context_name(Context context);

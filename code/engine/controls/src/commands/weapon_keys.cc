@@ -58,7 +58,7 @@ constexpr std::int32_t KEPT_ZERO_FUSE = 0xFF;
     // A Bait & Tackle kind comes after WA's in the group of the weapon it
     // grew from.
     if (match.setup.bt.on) {
-        for (std::size_t index = 0; index < ids::BT_WEAPON_COUNT; ++index) {
+        for (std::size_t index = 0; index < ids::BT_KIND_COUNT; ++index) {
             const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
             if (available_ammo(match, team, weapon) != 0 &&
                 sim::weapon_def(match.setup, weapon).hotkey_group == group) {

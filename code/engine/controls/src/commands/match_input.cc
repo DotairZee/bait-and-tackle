@@ -111,6 +111,7 @@ void MatchInput::set_own_panel(bool own) {
     } else {
         // The full stack again: every context live, none capturing.
         reader_.contexts().push(Context::PANEL);
+        reader_.contexts().push(Context::CRAFTING);
     }
 }
 

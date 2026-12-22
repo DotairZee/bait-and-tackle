@@ -675,3 +675,45 @@ TEST_CASE("in a Bait & Tackle match its own kinds alone open the panel, for the 
     static_cast<void>(click(between, MouseButton::RIGHT));
     CHECK(between.input.panel().open());
 }
+
+TEST_CASE("with crafting on, the panel's crafting key or a pick of the bench's cell asks for the bench", "[crafting]") {
+    InputMatch match = choosing();
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.crafting.on = true;
+    // The panel reads the match's setup as the match starts.
+    match.input.panel().start(match.state, 0, false, 10);
+    match.input.set_bindings(panel_keys());
+    match.input.set_own_panel(true);
+    static_cast<void>(click(match, MouseButton::RIGHT));
+    REQUIRE(match.input.panel().open());
+    static_cast<void>(match.input.take_cues());
+    CHECK(stroke(match, Key::C).empty());
+    CHECK(match.input.panel().take_bench());
+    CHECK(match.input.panel().open());
+    CHECK(match.input.take_cues() == std::vector{PanelCue::TAKEN});
+
+    REQUIRE(match.input.panel().grid().bench);
+    match.input.panel().point_at(match.input.panel().grid().bench.value());
+    CHECK(stroke(match, Key::RETURN).empty());
+    CHECK(match.input.panel().take_bench());
+}
+
+TEST_CASE("with crafting on, the panel opens for a team with no weapons at all", "[crafting]") {
+    for (const bool crafting : {false, true}) {
+        CAPTURE(crafting);
+        InputMatch match;
+        match.state.data.teams.teams[0].active_worm = 1;
+        match.state.setup.bt.on = true;
+        match.state.setup.bt.crafting.on = crafting;
+        match.input.panel().start(match.state, 0, false, 10);
+        match.start_turn();
+        static_cast<void>(click(match, MouseButton::RIGHT));
+        CHECK(match.input.panel().open() == crafting);
+    }
+}
+
+TEST_CASE("with crafting off, the panel's crafting key does nothing", "[crafting]") {
+    InputMatch match = own_panel_open();
+    CHECK(stroke(match, Key::C).empty());
+    CHECK_FALSE(match.input.panel().take_bench());
+}

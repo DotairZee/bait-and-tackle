@@ -53,6 +53,7 @@ void WeaponPanel::start(const sim::MatchState& match, std::int32_t player, bool 
     *this = WeaponPanel{};
     line_height_ = line_height;
     stale_ = true;
+    crafting_ = !playback && match.setup.bt.on && match.setup.bt.crafting.on;
     const sim::Settings& settings = match.settings;
     std::array<bool, MAX_ALLIANCES> shown{};
     const auto alliances = std::min<std::int32_t>(settings.alliance_count, static_cast<std::int32_t>(MAX_ALLIANCES));
@@ -178,7 +179,7 @@ bool WeaponPanel::unusable(const sim::MatchState& match, sim::Weapon weapon) con
         return true;
     }
 
-    if (weapon != sim::Weapon::TELEPORT) {
+    if (ids::crafted_from(weapon) != sim::Weapon::TELEPORT) {
         const std::uint32_t worm = record.active_worm;
         if (worm == 0 || record.worms[worm - 1].control_state == sim::WormState::AWAITING_SPAWN) {
             return true;
@@ -325,8 +326,9 @@ void WeaponPanel::step(std::int32_t columns, std::int32_t rows) {
         }
 
         const auto& cells = grid_.cells[static_cast<std::size_t>(row)];
-        return static_cast<std::int32_t>(
-            std::ranges::count_if(cells, [](sim::Weapon kind) { return kind != sim::Weapon::NONE; }));
+        const std::int32_t bench = grid_.bench && grid_.bench->row == row ? 1 : 0;
+        return bench + static_cast<std::int32_t>(
+                           std::ranges::count_if(cells, [](sim::Weapon kind) { return kind != sim::Weapon::NONE; }));
     };
 
     if (order.empty()) {
@@ -353,6 +355,8 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
     grid_ = WeaponGrid{};
     std::int32_t rows = 0;
     std::int32_t columns = WeaponGrid::COLUMNS;
+    // The alliances' row, or the edge.
+    const std::int32_t below = multiple_alliances_ ? 27 : 6;
     const sim::Settings& settings = match.settings;
 
     if ((playback && player == sim::SPECTATOR_PLAYER) || player_in_alliance(match, player, shown)) {
@@ -374,10 +378,19 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
             }
         }
 
-        // A Bait & Tackle match's own kinds, in kind order below WA's.
+        // A Bait & Tackle match's own kinds, in kind order below WA's, after
+        // the bench's cell, while the picture has room for another row; the
+        // function keys reach any past it.
+        const std::int32_t room = std::min((BUFFER_HEIGHT - grid_y_ - line_height_ - below) / CELL_SIZE,
+                                           static_cast<std::int32_t>(WeaponGrid::MAX_ROWS));
         std::vector<sim::Weapon> own;
+        if (crafting_) {
+            grid_.bench = PanelCell{.column = 0, .row = rows};
+            own.push_back(sim::Weapon::NONE);
+        }
+
         if (match.setup.bt.on) {
-            for (std::size_t index = 0; index < ids::BT_WEAPON_COUNT; ++index) {
+            for (std::size_t index = 0; index < ids::BT_KIND_COUNT; ++index) {
                 const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
                 const auto at = static_cast<std::size_t>(shown);
                 if (sim::stock_count(match, at, weapon) != 0 &&
@@ -394,6 +407,10 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
         for (std::size_t index = 0; index < own.size(); ++index) {
             const std::size_t column = index % static_cast<std::size_t>(columns);
             if (column == 0) {
+                if (rows == room) {
+                    break;
+                }
+
                 grid_.row_groups[static_cast<std::size_t>(rows++)] = WeaponGrid::BT_GROUP;
             }
 
@@ -403,7 +420,6 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
 
     grid_.row_count = rows;
     grid_.column_count = columns;
-    const std::int32_t below = multiple_alliances_ ? 27 : 6;
     width_ = std::min(grid_x_ + (CELL_SIZE * columns) - 1, BUFFER_WIDTH);
     height_ = std::min(grid_y_ + line_height_ + CELL_SIZE * rows + below, BUFFER_HEIGHT);
 

@@ -57,6 +57,9 @@ BindingSet default_bindings() {
     add({Action::PANEL_DOWN}, {GamepadButton::DPAD_DOWN, stick_down});
     add({Action::PANEL_PICK}, {GamepadButton::SOUTH});
     add({Action::PANEL_CLOSE}, {GamepadButton::EAST});
+    // From the panel to the crafting bench, as W.M.D's right shoulder button
+    // changes the panel's tab.
+    add({Action::PANEL_CRAFTING}, {Key::C, GamepadButton::RIGHT_SHOULDER});
     // A front end's own view: the triggers zoom, the right stick moves the
     // pointer.
     add({Action::ZOOM_IN}, {Control::axis(GamepadAxis::RIGHT_TRIGGER, true)});

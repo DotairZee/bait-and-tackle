@@ -164,9 +164,12 @@ enum class Action : std::uint8_t {
     ZOOM_IN,
     ZOOM_OUT,
     MOVE_VIEW,
+    // A front end's own way from the open weapon panel to the crafting bench,
+    // read only in a match with crafting on.
+    PANEL_CRAFTING,
 };
 
-inline constexpr std::size_t ACTION_COUNT = static_cast<std::size_t>(Action::MOVE_VIEW) + 1;
+inline constexpr std::size_t ACTION_COUNT = static_cast<std::size_t>(Action::PANEL_CRAFTING) + 1;
 
 // A front end's own weapon panel's actions, which Context::PANEL holds.
 inline constexpr std::array PANEL_ACTIONS{Action::PANEL_LEFT, Action::PANEL_RIGHT, Action::PANEL_UP,

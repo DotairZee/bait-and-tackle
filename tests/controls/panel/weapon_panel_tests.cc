@@ -672,3 +672,49 @@ TEST_CASE("a Bait & Tackle kind waiting out its delay cannot be chosen", "[bt we
     match.state.bt.inventories[0].delays[wh::ids::bt_weapon_index(sim::Weapon::SENTRY_GUN)] = 2;
     CHECK(panel.unusable(match.state, sim::Weapon::SENTRY_GUN));
 }
+
+TEST_CASE("a match with crafting on has the bench's cell first below WA's rows, in anyone's turn", "[crafting]") {
+    InputMatch match;
+    stock(match, BAZOOKA, 1);
+    match.state.setup.bt.on = true;
+    CHECK_FALSE(built(match).grid().bench);
+    CHECK_FALSE(built(match).crafting());
+    match.state.setup.bt.crafting.on = true;
+    match.state.bt.inventories[0].counts[wh::ids::bt_weapon_index(sim::Weapon::MEGA_PUNCH)] = 1;
+    WeaponPanel panel = built(match);
+    CHECK(panel.crafting());
+    REQUIRE(panel.grid().row_count == 2);
+    CHECK(panel.grid().bench == PanelCell{.column = 0, .row = 1});
+    CHECK(panel.grid().cells[1][0] == sim::Weapon::NONE);
+    CHECK(panel.grid().cells[1][1] == sim::Weapon::MEGA_PUNCH);
+    // The cursor steps onto it, and past it to the weapon made.
+    panel.point_at({.column = 0, .row = 0});
+    CHECK_FALSE(panel.on_bench());
+    panel.step(0, 1);
+    CHECK(panel.on_bench());
+    panel.step(1, 0);
+    CHECK_FALSE(panel.on_bench());
+    CHECK(panel.hovered_weapon() == sim::Weapon::MEGA_PUNCH);
+    panel.step(0, -1);
+    CHECK(panel.hovered_weapon() == sim::Weapon::BAZOOKA);
+    CHECK_FALSE(panel.take_bench());
+    panel.ask_bench();
+    CHECK(panel.take_bench());
+    CHECK_FALSE(panel.take_bench());
+}
+
+TEST_CASE("the panel stops at the rows its picture has room for", "[crafting]") {
+    InputMatch match;
+    for (std::int32_t kind = 1; kind <= 65; ++kind) {
+        stock(match, sim::weapon_kind(kind), kind % static_cast<std::int32_t>(WeaponGrid::WA_ROWS));
+    }
+
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.crafting.on = true;
+    match.state.bt.inventories[0].counts.fill(1);
+    const WeaponPanel panel = built(match);
+    // Seven wide, the bench's cell and twenty-seven kinds.
+    CHECK(panel.grid().row_count == static_cast<std::int32_t>(WeaponGrid::MAX_ROWS));
+    CHECK(panel.grid().cells.back().back() == sim::weapon_kind(wh::ids::WEAPON_COUNT + 26));
+    CHECK(panel.height() == LINE_HEIGHT + panel.grid().row_count * WeaponPanel::CELL_SIZE + 6);
+}

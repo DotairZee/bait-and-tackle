@@ -202,7 +202,7 @@ void produce_cursor(ProduceContext& context, const sim::Team& team, TeamInput& i
         return;
     }
 
-    if (block.weapon == sim::Weapon::TELEPORT) {
+    if (ids::crafted_from(block.weapon) == sim::Weapon::TELEPORT) {
         // The game moves the cursor to where the worm fits; from logic version
         // 2 the target goes where the cursor is whether it fits or not.
         const sim::PlacementProbe probe{.worm = find_worm_id(match, block.team, block.worm),

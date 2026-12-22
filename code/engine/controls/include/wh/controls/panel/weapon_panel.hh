@@ -20,11 +20,19 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <variant>
 #include <vector>
 
 namespace wh::controls {
+
+// A cell of the grid, or of the alliances' row (row 16).
+struct PanelCell {
+    std::int32_t column = 0;
+    std::int32_t row = 0;
+    friend bool operator==(const PanelCell&, const PanelCell&) = default;
+};
 
 struct WeaponGrid {
     // WA's columns, and those of a Bait & Tackle match whose own kinds would
@@ -32,7 +40,8 @@ struct WeaponGrid {
     static constexpr std::int32_t COLUMNS = 5;
     static constexpr std::int32_t MOST_COLUMNS = 7;
     // WA's thirteen rows, one a function-key group, and in a Bait & Tackle
-    // match up to four more for its own kinds.
+    // match up to four more for its own kinds, as many as the panel's picture
+    // has room for.
     static constexpr std::size_t WA_ROWS = 13;
     static constexpr std::size_t BT_ROWS = 4;
     static constexpr std::size_t MAX_ROWS = WA_ROWS + BT_ROWS;
@@ -46,15 +55,11 @@ struct WeaponGrid {
     std::array<std::array<sim::Weapon, MOST_COLUMNS>, MAX_ROWS> cells{};
     // Each row's function-key group.
     std::array<std::int32_t, MAX_ROWS> row_groups{};
+    // The crafting bench's cell, the first below WA's rows, in a match with
+    // crafting on that this machine plays; its kind is NONE.
+    std::optional<PanelCell> bench{};
 
     friend bool operator==(const WeaponGrid&, const WeaponGrid&) = default;
-};
-
-// A cell of the grid, or of the alliances' row (row 16).
-struct PanelCell {
-    std::int32_t column = 0;
-    std::int32_t row = 0;
-    friend bool operator==(const PanelCell&, const PanelCell&) = default;
 };
 
 // What WA.exe redraws of the panel's picture as the panel is used, for the
@@ -165,6 +170,14 @@ public:
     [[nodiscard]] Hovered hovered() const;
     // Its team may choose, from its own alliance's weapons.
     [[nodiscard]] bool matches_own_alliance(const sim::MatchState& match) const;
+
+    // Whether the match has crafting on and this machine plays it, so the
+    // panel leads to the bench too.
+    [[nodiscard]] bool crafting() const { return crafting_; }
+
+    // The cursor is on the crafting bench's cell.
+    [[nodiscard]] bool on_bench() const { return grid_.bench && hovered_cell_ == *grid_.bench; }
+
     // The weapon under the cursor cannot be chosen.
     [[nodiscard]] bool unusable(const sim::MatchState& match, sim::Weapon weapon) const;
 
@@ -211,6 +224,11 @@ public:
 
     [[nodiscard]] bool take_pick() { return std::exchange(pick_asked_, false); }
 
+    // The crafting bench picked, for the front end to show; taken once.
+    void ask_bench() { bench_asked_ = true; }
+
+    [[nodiscard]] bool take_bench() { return std::exchange(bench_asked_, false); }
+
     // The panel shut at its next turn, as the pointer's second button would:
     // a click off a front end's own panel. Taken and dropped as ask_pick.
     void ask_close() { close_asked_ = true; }
@@ -253,6 +271,8 @@ private:
     std::vector<PanelRedraw> redraws_;
     bool pick_asked_ = false;
     bool close_asked_ = false;
+    bool crafting_ = false;
+    bool bench_asked_ = false;
 };
 
 }  // namespace wh::controls

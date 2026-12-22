@@ -8,8 +8,8 @@ namespace wh::controls {
 
 namespace {
 
-constexpr std::array<std::string_view, CONTEXT_COUNT> NAMES{"game", "match",  "cursor", "panel", "camera",
-                                                            "hud",  "replay", "chat",   "menu",  "pointer"};
+constexpr std::array<std::string_view, CONTEXT_COUNT> NAMES{"game",   "match", "cursor", "panel",   "camera",  "hud",
+                                                            "replay", "chat",  "menu",   "pointer", "crafting"};
 
 }  // namespace
 

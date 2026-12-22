@@ -20,8 +20,8 @@ using wh::controls::testing::InputMatch;
 
 namespace {
 
-// The key each walking and aiming action has after WA.exe's; none for any
-// other action.
+// The key each walking and aiming action has after WA.exe's, and the one of
+// the panel's bench, which WA.exe hasn't; none for any other action.
 std::vector<Trigger> added_keys(Action action) {
     switch (action) {
     case Action::WALK_LEFT:
@@ -38,6 +38,8 @@ std::vector<Trigger> added_keys(Action action) {
         return {{Key::S}};
     case Action::AIM_HOLD:
         return {{Key::W}, {Key::S}};
+    case Action::PANEL_CRAFTING:
+        return {{Key::C}};
     default:
         return {};
     }
@@ -56,7 +58,7 @@ TEST_CASE("the defaults keep WA.exe's keys first, in its order, for every action
         REQUIRE(all.size() >= keys.size());
         CHECK(std::ranges::equal(all.first(keys.size()), keys));
 
-        // What follows is W, A, S and D, then the mouse's and the gamepad's.
+        // What follows is W, A, S and D and the bench's key, then the mouse's and the gamepad's.
         std::vector<Trigger> added_keys_found;
         std::ranges::copy_if(all.subspan(keys.size()), std::back_inserter(added_keys_found),
                              [](const Trigger& trigger) { return trigger.control.is_key(); });
