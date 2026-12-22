@@ -205,7 +205,8 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();
     const std::int64_t standing = position_value(state, match.turn);
-    // Hard halves what standing is worth, but not the pull toward the fight.
+    // Hard halves what standing is worth after an attack that hurt the enemy,
+    // but not the pull toward the fight.
     const std::int64_t approach = approach_value(state, match.turn);
     const std::int64_t hard_standing = ((standing - approach) / 2) + approach + danger_value(state, match.turn.team);
     const std::uint32_t enemy = match.turn.team == 1 ? 2 : 1;
@@ -241,7 +242,7 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     Before own = before_of(state, Weapon::SKIP_GO);
     own.worm_health[own_first] += 5;
     CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, {.difficulty = Difficulty::HARD}) ==
-          hard_standing - (FINISH_VALUE * 5 / (own_health + 5)));
+          standing + danger_value(state, match.turn.team) - (FINISH_VALUE * 5 / (own_health + 5)));
     CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn) == standing);
     Before traded = killed;
     traded.health[match.turn.team - 1] += 10;

@@ -228,11 +228,11 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
     // sees it least. One that did not wants a shot next turn, and so does one
     // that hurt nobody once the team's turns get nowhere.
     const bool wants_shot = !hurt && (taste.lull.turns > 1 || !attacks_with(weapon));
-    // Hard cares half as much where its worm stands, but not less about
-    // getting within reach of the enemy.
+    // Hard cares half as much where its worm stands after a turn that hurt the
+    // enemy, but not less about getting within reach of it.
     const std::int64_t weighed =
         (shelter_value(after, turn) + (wants_shot ? setup_value(after, turn) : 0)) * weights.standing / HUNDREDTHS;
-    value += hard ? weighed / 2 : weighed;
+    value += hard && hurt ? weighed / 2 : weighed;
     value += hurt ? distance_value(after, turn) : way_value(after, turn, taste.lull);
     value -= attacks_with(weapon) && !hurt ? WASTED_VALUE : 0;
     return value;
