@@ -4,6 +4,7 @@
 #include <files/file_bytes.hh>
 
 #include <wh/match_setup/replay_request.hh>
+#include <wh/match_setup/wide_teams.hh>
 #include <wh/protocol/commands.hh>
 #include <wh/protocol/wagame.hh>
 #include <wh/protocol/wagame_header.hh>
@@ -72,7 +73,7 @@ std::span<const std::uint8_t> name_bytes(const wagame::CountedString<MAX>& name)
 
 std::vector<ReplayTeam> teams_of(const wagame::Header& header) {
     std::vector<ReplayTeam> teams;
-    for (const auto& slot : header.teams) {
+    for (const auto& slot : match_setup::teams_of(header)) {
         if (!slot) {
             continue;
         }

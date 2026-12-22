@@ -41,6 +41,12 @@ bool MatchTeams::has(std::int8_t store_index) const {
     return std::ranges::contains(teams_, store_index, &match_setup::LiveTeam::store_index);
 }
 
+bool MatchTeams::past_wa() const {
+    return ids::wide_match(teams_.size()) || std::ranges::any_of(teams_, [](const match_setup::LiveTeam& team) {
+               return ids::added_colour(team.alliance);
+           });
+}
+
 bool computer_team(const assets::Team& team) { return team.lobby_player() < 0; }
 
 bool MatchTeams::add(const assets::Team& team, std::int8_t store_index) {
@@ -48,7 +54,7 @@ bool MatchTeams::add(const assets::Team& team, std::int8_t store_index) {
         return false;
     }
 
-    // Six colours and at most five teams in.
+    // More colours than teams in.
     std::array<bool, TEAM_COLOURS> used{};
     for (const match_setup::LiveTeam& in : teams_) {
         used.at(static_cast<std::size_t>(in.alliance)) = true;
@@ -209,9 +215,10 @@ void MatchTeams::saved_again(std::int8_t store_index, const assets::Team& team) 
     }
 }
 
-void MatchTeams::step_colour(std::size_t team, match_setup::StepWay way) {
+void MatchTeams::step_colour(std::size_t team, match_setup::StepWay way, bool bt) {
     std::int8_t& colour = teams_.at(team).alliance;
-    colour = stepped(colour, way, 0, TEAM_COLOURS - 1, true);
+    const std::size_t colours = bt || past_wa() ? TEAM_COLOURS : WA_TEAM_COLOURS;
+    colour = stepped(colour, way, 0, static_cast<std::int8_t>(colours - 1), true);
 }
 
 void MatchTeams::step_worms(std::size_t team, match_setup::StepWay way) {

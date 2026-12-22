@@ -6,6 +6,7 @@
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
 #include <wh/game/schemes/bt_weapons.hh>
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/renderer/art/hud_art.hh>
 #include <wh/renderer/list/image_id.hh>
@@ -134,7 +135,7 @@ match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::Match
     for (std::size_t team = 0; team < teams; ++team) {
         const auto alliance = static_cast<std::size_t>(static_cast<std::uint8_t>(settings.roster.at(team).alliance));
         if (alliance < alliance_colours_.size()) {
-            alliance_colours_.at(alliance) = settings.roster.at(team).speech_bank;
+            alliance_colours_.at(alliance) = ids::colour_entry(settings.roster.at(team).speech_bank);
         }
     }
 
@@ -171,6 +172,7 @@ match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::Match
             .multiple_alliances = panel.multiple_alliances(),
             .shown_alliance = panel.alliance_index(),
             .alliance_colours = std::span(active_colours_).first(active),
+            .tab_pitch = panel.tab_pitch(),
             .own_alliance = own,
             .unusable = unusable_,
             .name_line_open = own};

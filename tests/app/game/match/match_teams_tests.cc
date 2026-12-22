@@ -106,7 +106,7 @@ TEST_CASE("a computer team is one WA's lobby takes as a computer player, and WA'
     CHECK(live[1].team.cpu_level == 0);
 }
 
-TEST_CASE("a team put in keeps its colour, worms and handicap, and six fill the match", "[match-teams]") {
+TEST_CASE("a team put in keeps its colour, worms and handicap, and ten fill the match", "[match-teams]") {
     MatchTeams teams;
     Team computer = named("Computer");
     computer.cpu_level = 4;
@@ -119,7 +119,7 @@ TEST_CASE("a team put in keeps its colour, worms and handicap, and six fill the 
     CHECK(teams.played_by_computer(0));
     CHECK(teams.cpu_level(0) == 4);
 
-    for (int added = 1; added < 6; ++added) {
+    for (int added = 1; added < 10; ++added) {
         CHECK(teams.put({.team = named("Player"),
                          .store_index = 0,
                          .alliance = 0,
@@ -129,7 +129,7 @@ TEST_CASE("a team put in keeps its colour, worms and handicap, and six fill the 
     }
 
     CHECK(teams.full());
-    CHECK_FALSE(teams.put({.team = named("Seventh"),
+    CHECK_FALSE(teams.put({.team = named("Eleventh"),
                            .store_index = 1,
                            .alliance = 0,
                            .worm_count = 2,
@@ -137,33 +137,63 @@ TEST_CASE("a team put in keeps its colour, worms and handicap, and six fill the 
                            .player = std::nullopt}));
 }
 
-TEST_CASE("a saved team goes in once, and six teams fill the match", "[match-teams]") {
+TEST_CASE("a saved team goes in once, and ten teams fill the match", "[match-teams]") {
     MatchTeams teams;
     CHECK(teams.add(named("1-UP"), 0));
     CHECK(teams.has(0));
     CHECK_FALSE(teams.has(1));
     CHECK_FALSE(teams.add(named("1-UP"), 0));
 
-    for (std::int8_t place = 1; place < 6; ++place) {
+    for (std::int8_t place = 1; place < 10; ++place) {
         CHECK_FALSE(teams.full());
         CHECK(teams.add(named(std::format("{}-UP", place + 1)), place));
     }
 
     CHECK(teams.full());
-    CHECK_FALSE(teams.add(named("7-UP"), 6));
-    CHECK(colours(teams) == std::vector{0, 1, 2, 3, 4, 5});
+    CHECK_FALSE(teams.add(named("11-UP"), 10));
+    CHECK(colours(teams) == std::vector{0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
     CHECK(teams.teams().size() == wh::match_setup::LIVE_TEAM_SLOTS);
 
     // A team past the last is no team to take out.
+    teams.remove(10);
+    CHECK(teams.teams().size() == 10);
+}
+
+TEST_CASE("a match is past WA with a seventh team or a colour WA has not, and then steps round all ten colours",
+          "[match-teams]") {
+    MatchTeams teams;
+    for (std::int8_t place = 0; place < 6; ++place) {
+        REQUIRE(teams.add(named("Team"), place));
+    }
+
+    CHECK_FALSE(teams.past_wa());
+    teams.step_colour(5, StepWay::UP, false);
+    CHECK(teams.teams()[5].alliance == 0);
+    REQUIRE(teams.add(named("Seventh"), 6));
+    CHECK(teams.past_wa());
+    teams.step_colour(4, StepWay::DOWN, false);
+    teams.step_colour(5, StepWay::DOWN, false);
+    CHECK(teams.teams()[5].alliance == 9);
+
+    // The seventh gone, the colour alone keeps the match Bait & Tackle's, until
+    // it is WA's again.
     teams.remove(6);
-    CHECK(teams.teams().size() == 6);
+    CHECK(teams.past_wa());
+    teams.step_colour(5, StepWay::UP, false);
+    CHECK_FALSE(teams.past_wa());
+    teams.step_colour(5, StepWay::DOWN, false);
+    CHECK(teams.teams()[5].alliance == 5);
+
+    // In a Bait & Tackle match the colours are there with fewer teams.
+    teams.step_colour(5, StepWay::UP, true);
+    CHECK(teams.teams()[5].alliance == 6);
 }
 
 TEST_CASE("a saved team saved again is the match's as it is now, in its colour, worms and handicap", "[match-teams]") {
     MatchTeams teams;
     REQUIRE(teams.add(named("1-UP"), 0));
     REQUIRE(teams.add(named("2-UP"), 4));
-    teams.step_colour(1, StepWay::UP);
+    teams.step_colour(1, StepWay::UP, false);
     teams.saved_again(4, named("Robots"));
     teams.saved_again(7, named("Nobody"));
     REQUIRE(teams.teams().size() == 2);
@@ -177,10 +207,10 @@ TEST_CASE("a team's colour and handicap go round, and its worms stop at 1 and 8"
     CHECK(teams.add(named("1-UP"), 0));
     const auto team = [&teams] { return teams.teams().front(); };
 
-    teams.step_colour(0, StepWay::DOWN);
+    teams.step_colour(0, StepWay::DOWN, false);
     CHECK(team().alliance == 5);
-    teams.step_colour(0, StepWay::UP);
-    teams.step_colour(0, StepWay::UP);
+    teams.step_colour(0, StepWay::UP, false);
+    teams.step_colour(0, StepWay::UP, false);
     CHECK(team().alliance == 1);
 
     teams.step_handicap(0, StepWay::UP);

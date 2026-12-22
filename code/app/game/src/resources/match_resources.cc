@@ -13,6 +13,7 @@
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/art/hud_art.hh>
@@ -218,10 +219,13 @@ std::expected<std::unique_ptr<MatchResources>, std::string> MatchResources::load
     const auto teams = team_pictures(settings);
     renderer::MatchArtFiles art_files = files->files(teams);
     art_files.bt = bt;
+    const auto roster = std::span(settings.roster).first(std::min<std::size_t>(settings.team_count, ids::MOST_TEAMS));
     auto art = renderer::build_match_art(
         art_files,
         {.logic_version = settings.logic_version,
-         .local_build_560_to_1130 = sim::setup::version_compat_flags(settings).local_build_560_to_1130},
+         .local_build_560_to_1130 = sim::setup::version_compat_flags(settings).local_build_560_to_1130,
+         .added_team_colours = std::ranges::any_of(
+             roster, [](const sim::RosterRecord& team) { return ids::added_colour(team.speech_bank); })},
         step);
     if (!art) {
         return std::unexpected(std::format("the match's art doesn't build: {}",

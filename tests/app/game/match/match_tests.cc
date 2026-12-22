@@ -26,6 +26,7 @@
 #include <wh/game/match/match.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/game/replays/replay_facts.hh>
 #include <wh/game/replays/replay_list.hh>
 #include <wh/ids/sound_ids.hh>
 #include <wh/match_engine/replay_steps.hh>
@@ -1430,6 +1431,48 @@ TEST_CASE("a match the bot plays a team in is saved with the bot's mark after th
         saved_as->value().first_round_name.value_or("").contains("[Offline Round 1] Team 0, Team 1 (B&T bot).WAgame"));
 }
 
+TEST_CASE("a match of ten teams of eight is recorded as a Bait & Tackle match, which plays back as it was played",
+          "[game][teams]") {
+    SyntheticGame game;
+    wh::testing::install_match_files(game);
+    LocalChoices chosen = ending_soon();
+    for (std::int8_t team = 2; team < 10; ++team) {
+        wh::assets::Team saved;
+        saved.name = wh::assets::make_team_name(std::format("Team {}", team));
+        REQUIRE(chosen.teams.add(saved, team));
+    }
+
+    for (std::size_t team = 0; team < chosen.teams.teams().size(); ++team) {
+        while (chosen.teams.teams()[team].worm_count < 8) {
+            chosen.teams.step_worms(team, StepWay::UP);
+        }
+    }
+
+    chosen.teams.step_player(9, StepWay::UP);
+
+    auto match = Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                              wh::controls::default_bindings())
+                     .value();
+    CHECK(match.state().data.teams.team_count == 10);
+    CHECK(match.state().data.teams.teams[9].worm_count == 8);
+    CHECK(match.state().setup.bt.on);
+    REQUIRE(match.load_art(640).has_value());
+    CHECK(match.show(640, 480, {}).has_value());
+    REQUIRE(play_to_end(match).has_value());
+    REQUIRE(match.save_recording().has_value());
+
+    const auto saved = recordings(game);
+    REQUIRE(saved.size() == 1);
+    CHECK(saved[0].file.extension() == ".BTgame");
+    CHECK(saved[0].title == "Team 0, Team 1, Team 2, Team 3, 6 more teams (B&T bot)");
+    CHECK(saved[0].bot);
+    CHECK(played_back(game, saved[0]) == match.steps());
+    const auto facts = wh::game::read_replay_facts(saved[0].file);
+    REQUIRE(facts.has_value());
+    REQUIRE(facts->teams.size() == 10);
+    CHECK(facts->teams[9] == wh::game::ReplayTeam{.name = "Team 9", .alliance = 9, .worms = 8});
+}
+
 TEST_CASE("a match played here is saved as WA saves its round's recording, which plays back as it was played",
           "[game]") {
     SyntheticGame game;
@@ -1523,8 +1566,8 @@ TEST_CASE("an offline round's win is its winner's colour, not the number of its 
     wh::testing::install_match_files(game);
     LocalChoices chosen = ending_soon();
     for (const std::size_t team : {std::size_t{1}, std::size_t{0}}) {
-        chosen.teams.step_colour(team, StepWay::UP);
-        chosen.teams.step_colour(team, StepWay::UP);
+        chosen.teams.step_colour(team, StepWay::UP, false);
+        chosen.teams.step_colour(team, StepWay::UP, false);
     }
 
     REQUIRE(chosen.teams.teams()[0].alliance == GREEN);

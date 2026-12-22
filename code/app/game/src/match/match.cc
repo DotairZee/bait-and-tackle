@@ -53,6 +53,7 @@
 #include <wh/match_setup/mission_request.hh>
 #include <wh/match_setup/replay_map.hh>
 #include <wh/match_setup/replay_request.hh>
+#include <wh/match_setup/wide_teams.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
 #include <wh/protocol/wagame.hh>
@@ -170,7 +171,7 @@ std::shared_ptr<sound::MatchSound> sound_loaded(const sim::setup::MatchRequest& 
 
 std::string team_names(const wagame::Header& header) {
     std::string names;
-    for (const auto& team : header.teams) {
+    for (const auto& team : match_setup::teams_of(header)) {
         if (!team) {
             continue;
         }

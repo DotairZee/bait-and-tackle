@@ -4,6 +4,7 @@
 #include <files/write_failure.hh>
 
 #include <wh/game/rounds/recording_name.hh>
+#include <wh/ids/teams.hh>
 #include <wh/match_engine/recording.hh>
 #include <wh/match_setup/replay_request.hh>
 #include <wh/sim/setup/team_choice.hh>
@@ -17,6 +18,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -44,6 +46,27 @@ void add_bot_mark(std::vector<std::uint8_t>& name) {
     }
 }
 
+// The teams a wide match's recording names: every team's name, each with the
+// bot's mark, can be longer than a file's name may be.
+constexpr std::size_t MOST_TEAMS_NAMED = 4;
+
+// More than WA.exe's six teams, the first few and how many more, with the
+// bot's mark when the bot played one of those.
+void shorten(std::vector<std::vector<std::uint8_t>>& names, std::span<const std::size_t> bot_teams) {
+    if (!ids::wide_match(names.size())) {
+        return;
+    }
+
+    const std::string more = std::format("{} more teams", names.size() - MOST_TEAMS_NAMED);
+    std::vector<std::uint8_t> rest(more.begin(), more.end());
+    if (std::ranges::any_of(bot_teams, [](std::size_t team) { return team >= MOST_TEAMS_NAMED; })) {
+        add_bot_mark(rest);
+    }
+
+    names.resize(MOST_TEAMS_NAMED);
+    names.push_back(std::move(rest));
+}
+
 }  // namespace
 
 std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
@@ -61,6 +84,7 @@ std::vector<std::vector<std::uint8_t>> RoundLog::participants() const {
             }
         }
 
+        shorten(names, round_.bot_teams);
         return names;
     }
 

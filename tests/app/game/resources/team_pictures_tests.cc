@@ -45,7 +45,7 @@ TEST_CASE("each team's flag and gravestone are read from its record in the setti
 
 TEST_CASE("no more teams have pictures than a match can have", "[game]") {
     const auto settings = std::make_unique<SettingsBlock>();
-    settings->team_count = 9;
+    settings->team_count = 11;
     CHECK(team_pictures(*settings).size() == wh::renderer::MAX_TEAMS);
 
     settings->team_count = 0;

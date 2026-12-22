@@ -40,7 +40,7 @@ constexpr std::size_t UI_BACKDROP = 8;
 constexpr std::size_t UI_OPEN = 7;
 constexpr std::size_t UI_FRAME = 9;
 constexpr std::size_t FIRST_SQUARE_COLOUR = 1;
-constexpr std::size_t SQUARE_COLOURS = 9;
+constexpr std::size_t SQUARE_COLOURS = renderer::UI_PALETTE_SIZE - FIRST_SQUARE_COLOUR;
 // The orders the sidebar reads from: F9's entry.
 constexpr std::size_t FIRST_EXTRA_SLOT = 8;
 // GAME 1721: what a group's line this machine may not read shows.

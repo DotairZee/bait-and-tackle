@@ -47,7 +47,8 @@ public:
 
 private:
     // Who the name lists: offline the teams, in the order they play, each
-    // the bot plays with BOT_MARK after it; online the players, in the
+    // the bot plays with BOT_MARK after it, past WA.exe's six teams the first
+    // four and how many more; online the players, in the
     // lobby's order, this machine's with "@" before it, and BOT_MARK after
     // it when the bot plays any of its teams.
     [[nodiscard]] std::vector<std::vector<std::uint8_t>> participants() const;

@@ -3,6 +3,7 @@
 
 #include <wh/assets/game_files/team.hh>
 #include <wh/game/match/bot_rules.hh>
+#include <wh/ids/teams.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/quick_options.hh>
 
@@ -17,10 +18,11 @@
 
 namespace wh::game {
 
-// The teams' colours, which are their alliances: red, blue, green, yellow,
-// magenta and cyan.
-inline constexpr std::int8_t TEAM_COLOURS = 6;
-inline constexpr std::int8_t MOST_WORMS = 8;
+// The teams' colours, which are their alliances: WA's red, blue, green, yellow,
+// magenta and cyan, and a Bait & Tackle match's orange, teal, brown and violet.
+inline constexpr auto TEAM_COLOURS = static_cast<std::int8_t>(ids::TEAM_COLOURS);
+inline constexpr auto WA_TEAM_COLOURS = static_cast<std::int8_t>(ids::WA_TEAM_COLOURS);
+inline constexpr auto MOST_WORMS = static_cast<std::int8_t>(ids::TEAM_WORMS);
 
 // How lethal the app's bot plays a team (wh::bot::Difficulty): its worms go
 // for damage and miss often, go for damage and miss now and then, go for the
@@ -67,7 +69,7 @@ inline constexpr std::int8_t FIRST_CPU_LEVEL = 3;
 [[nodiscard]] bool computer_team(const assets::Team& team);
 
 // The teams Match setup puts in the match, from the saved teams, as WA's
-// lobby holds them: six at most, each saved team once, and no computer team.
+// lobby holds them: ten at most, each saved team once, and no computer team.
 // WA's Deathmatch screen puts its own computer teams beside the player's
 // (put).
 class MatchTeams {
@@ -75,6 +77,10 @@ public:
     [[nodiscard]] std::span<const match_setup::LiveTeam> teams() const { return teams_; }
 
     [[nodiscard]] bool full() const { return teams_.size() >= match_setup::LIVE_TEAM_SLOTS; }
+
+    // Whether the match is past what WA can play: more than six teams, or one
+    // of a colour WA has not. Such a match is a Bait & Tackle match.
+    [[nodiscard]] bool past_wa() const;
 
     // Whether the saved team at `store_index` is in.
     [[nodiscard]] bool has(std::int8_t store_index) const;
@@ -95,7 +101,9 @@ public:
 
     // The team's colour and handicap go round at either end, as the lobby's
     // buttons do; its worms stop at 1 and at 8.
-    void step_colour(std::size_t team, match_setup::StepWay way);
+    // The colours past WA's six are there in a match that is Bait & Tackle's
+    // (`bt`) or that its teams make so (past_wa).
+    void step_colour(std::size_t team, match_setup::StepWay way, bool bt);
     void step_worms(std::size_t team, match_setup::StepWay way);
     void step_handicap(std::size_t team, match_setup::StepWay way);
 
