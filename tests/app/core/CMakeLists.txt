@@ -27,10 +27,13 @@ add_executable(wh-app-core-tests
     online/online_match_tests.cc
     online/refusal_text_tests.cc
     online/steam_invites_tests.cc
+    overlays/crafting_bench_tests.cc
     overlays/match_mark_tests.cc
     overlays/toast_tests.cc
     pages/add_team_page_tests.cc
     pages/controls_page_tests.cc
+    pages/crafting_options_tests.cc
+    pages/crafting_page_tests.cc
     pages/crash_report_page_tests.cc
     pages/field_text_tests.cc
     pages/game_page_tests.cc

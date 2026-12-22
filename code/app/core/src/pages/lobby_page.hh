@@ -11,6 +11,7 @@
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/steam/friends.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
@@ -92,6 +93,8 @@ inline constexpr std::string_view LOBBY_SCHEME_UP_ACTION = "lobby:scheme:up";
 
 // The host's B&T weapons row turned on or off.
 inline constexpr std::string_view LOBBY_BT_WEAPONS_ACTION = "lobby:bt-weapons";
+// And its Crafting row: the match has crafting, or no longer.
+inline constexpr std::string_view LOBBY_CRAFTING_ACTION = "lobby:crafting";
 
 // What only the host of a game has on the lobby page: how the game stands
 // on WormNET, the open team's controls, Say and START.
@@ -218,6 +221,8 @@ struct LobbyShown {
     bool bt_weapons = false;
     // What starts its sudden death.
     sim::SuddenDeathRule sudden_death{};
+    // Whether it has crafting, and the parts it gives.
+    sim::CraftingSetup crafting{};
     // The player's side of the game: the host's, or the join's.
     std::variant<LobbyHosting, LobbyJoin> side;
     // Between the rounds of a match, which the page shows in place of the
@@ -317,9 +322,10 @@ void light_place_left(rmlui::UI& ui, std::size_t place, std::size_t rows);
 // (scheme_values), `scheme_action`, `scheme_down` and `scheme_up`, what a press
 // of its row, Left and Right ask for, the host's alone, `bt_weapons`, "On" or
 // "Off", `bt_action`, what a press of that row asks for, the host's alone,
-// `sudden_death` with what its window's rows show (sudden_death_values) and
-// `sudden_death_action`, `map_name`, and `match_left`, where
-// Left goes from its rows.
+// `crafting`, "On" or "Off", its `crafting_action`, and `crafting_parts`, the
+// parts it gives in words, `sudden_death` with what its window's rows show
+// (sudden_death_values) and `sudden_death_action`, `map_name`, and
+// `match_left`, where Left goes from its rows.
 // Under the players: the player's ready switch, `ready_on` while its row is
 // ready, `ready_takes` while a press turns it over, `ready_flash` while the
 // host started and waits for it, in a game joined, and `ready_up`, where Up

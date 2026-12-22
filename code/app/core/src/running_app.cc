@@ -40,6 +40,7 @@
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/landgen/land_builder.hh>
 #include <wh/assets/program/program_version.hh>
+#include <wh/controls/actions/action.hh>
 #include <wh/controls/actions/binding_set.hh>
 #include <wh/controls/devices/devices.hh>
 #include <wh/controls/profile/default_bindings.hh>
@@ -129,6 +130,7 @@ constexpr std::array FONT_FILES = {"fonts/Nunito-Bold.ttf", "fonts/LilitaOne-Reg
 // Next to the executable, as the menu's pages are.
 constexpr const char* TOAST_PAGE = "pages/toast.rml";
 constexpr const char* MATCH_MARK_PAGE = "pages/match-mark.rml";
+constexpr const char* CRAFTING_PAGE = "pages/crafting.rml";
 constexpr const char* PLEASE_WAIT_PAGE = "pages/please-wait.rml";
 constexpr const char* LOADING_SPINNER_PAGE = "pages/loading-spinner.rml";
 // A match on this machine needs two teams, as the Game page says.
@@ -383,6 +385,7 @@ RunningApp::RunningApp(sdl::Video&& video, sdl::Gamepads&& gamepads, sdl::Window
     , pages_folder_(pages_folder)
     , toast_(pages_folder / TOAST_PAGE)
     , match_mark_(pages_folder / MATCH_MARK_PAGE)
+    , crafting_bench_(pages_folder / CRAFTING_PAGE)
     , please_wait_("please-wait", pages_folder / PLEASE_WAIT_PAGE, rmlui::PageLayer::DIALOG)
     , loading_spinner_("loading-spinner", pages_folder / LOADING_SPINNER_PAGE, rmlui::PageLayer::OVERLAY)
     , sound_(std::move(sound)) {
@@ -550,6 +553,10 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     }
 
     if (const auto model = add_lobby_model(*ui); !model) {
+        return std::unexpected(model.error());
+    }
+
+    if (const auto model = CraftingBench::add_model(*ui); !model) {
         return std::unexpected(model.error());
     }
 
@@ -1034,8 +1041,9 @@ void RunningApp::follow_match_window() {
 
     // A match holds the mouse whether it is played or a recording is
     // watched, as the game's window does: the mouse moves the camera in both.
-    // The devices let go of the cursor while the window is minimized.
-    const bool hold = match != nullptr && game_input_.devices().window().captured;
+    // The devices let go of the cursor while the window is minimized. The
+    // crafting page over the match has the mouse for its own.
+    const bool hold = match != nullptr && game_input_.devices().window().captured && !crafting_bench_.shown();
     if (hold == mouse_held_) {
         return;
     }
@@ -2228,6 +2236,7 @@ void RunningApp::advance(std::uint64_t now_ms) {
     // Each round's match starts the bot again.
     if (!std::holds_alternative<MatchScreen>(screen_)) {
         bot_.stop();
+        crafting_bench_.follow(ui_, nullptr);
     }
 
     if (auto* match = std::get_if<MatchScreen>(&screen_)) {
@@ -2238,6 +2247,7 @@ void RunningApp::advance(std::uint64_t now_ms) {
         match->scroll(game_input_.devices(), now_ms);
         match->advance(now_ms, keys);
         follow_escape_menu(*match);
+        crafting_bench_.follow(ui_, &match->match());
     } else if (auto* shown = std::get_if<MenuScreen>(&screen_)) {
         shown->advance(now_ms);
         if (const auto sample = shown->take_sample_due()) {
@@ -2442,7 +2452,29 @@ void RunningApp::handle(const sdl::ScreensChanged& /*changed*/) {
 // the mouse's too, and none to the interface or the game; what is let go
 // reaches them as ever, a screen row's lone modifier answering first.
 
+// On another's turn the player looks at their weapons with their own pointer
+// while the match reads the bot's keys: the player's control for the bench
+// is read here.
+bool RunningApp::asks_bench(const std::optional<controls::Control>& pressed) {
+    auto* match = std::get_if<MatchScreen>(&screen_);
+    if (match == nullptr || !pressed || ui_.holds_input() || !match->match().looks_at_weapons()) {
+        return false;
+    }
+
+    const auto& triggers = settings_.controls.bindings.triggers(controls::Action::PANEL_CRAFTING);
+    if (std::ranges::none_of(triggers, [&pressed](const auto& trigger) { return trigger.control == *pressed; })) {
+        return false;
+    }
+
+    match->match().ask_bench();
+    return true;
+}
+
 void RunningApp::handle(const sdl::KeyChanged& changed) {
+    if (changed.down && !changed.repeat && !control_question_.asked()) {
+        std::ignore = asks_bench(game::GameInput::pressed(changed));
+    }
+
     if (control_question_.asked() && changed.down) {
         answer_control(game::GameInput::pressed(changed));
         return;
@@ -2506,6 +2538,10 @@ void RunningApp::handle(const sdl::GamepadConnected& connected) {
 }
 
 void RunningApp::handle(const sdl::GamepadButtonChanged& changed) {
+    if (changed.down && !control_question_.asked()) {
+        std::ignore = asks_bench(game::GameInput::pressed(changed));
+    }
+
     if (control_question_.asked() && changed.down) {
         answer_control(game::GameInput::pressed(changed));
         return;
@@ -2645,6 +2681,11 @@ void RunningApp::handle_ui_requests() {
     const std::vector<std::string> actions = ui_.take_actions();
     bool replay_played = false;
     for (const std::string& action : actions) {
+        if (auto* match = std::get_if<MatchScreen>(&screen_);
+            match != nullptr && crafting_bench_.apply_action(action, match->match(), ui_)) {
+            continue;
+        }
+
         if (const auto chosen = volume_chosen(action)) {
             set_volume(chosen->which, chosen->volume);
             continue;
@@ -2861,6 +2902,14 @@ void RunningApp::handle_ui_requests() {
         if (action == LOBBY_BT_WEAPONS_ACTION) {
             if (const auto* menu = std::get_if<MenuScreen>(&screen_)) {
                 host_game_.switch_bt_weapons(menu->choices().bt_choice(), ui_);
+            }
+
+            continue;
+        }
+
+        if (action == LOBBY_CRAFTING_ACTION) {
+            if (const auto* menu = std::get_if<MenuScreen>(&screen_)) {
+                host_game_.switch_crafting(menu->choices().crafting, ui_);
             }
 
             continue;
@@ -3892,8 +3941,10 @@ bool RunningApp::to_interface(const Happened& happened) {
             use_pad(*pad);
         }
 
-        // The screen hears its own keys and buttons before the pages.
+        // The screen hears its own keys and buttons before the pages, and the
+        // crafting page over it before the screen.
         const bool used =
+            crafting_bench_.apply_input(event, ui_) ||
             std::visit([this, &event](auto& screen) { return screen.apply_input(event, ui_); }, screen_) ||
             ui_.apply(event);
         taken = used || taken;

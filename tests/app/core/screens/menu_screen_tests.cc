@@ -71,6 +71,7 @@
 #include <wh/sdl/window/window.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/steam/friends.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
@@ -768,7 +769,7 @@ TEST_CASE("the Controls card says what the row asking takes: a key, a button, or
     // The rows' Fire, the view's, and the screen's Detail level.
     constexpr std::size_t FIRE = 6;
     constexpr std::size_t MOVE_VIEW = 18;
-    constexpr std::size_t DETAIL_LEVEL = 25;
+    constexpr std::size_t DETAIL_LEVEL = 26;
 
     const HiddenWindow window = hidden_window();
     UI ui = must(UI::create(window.device, window.swapchain));
@@ -5184,12 +5185,12 @@ TEST_CASE("Weapons opens the scheme's weapons, whose tiles step their values and
     ui.update({.width = WIDE, .height = TALL});
 
     // The arrows go through the tiles; up from the first row are the two rows
-    // of the games, up from them the switches, up from them Show, and up from
-    // it the Game tab.
+    // of the games, up from them Crafting, up from it the switches, up from
+    // them Show, and up from it the Game tab.
     CHECK(key(Key::RIGHT).empty());
     CHECK(MenuScreen::focused(ui) == "weapon-1");
     CHECK(key(Key::LEFT).empty());
-    for (const char* up : {"game-5", "game-0", "team-weapons", "weapon-show", "tab-game"}) {
+    for (const char* up : {"game-5", "game-0", "crafting", "team-weapons", "weapon-show", "tab-game"}) {
         CHECK(key(Key::UP).empty());
         CHECK(MenuScreen::focused(ui) == up);
     }
@@ -6112,10 +6113,10 @@ TEST_CASE("the Weapons page draws WA.exe's icons on its tiles, and none once the
     };
     CHECK(std::ranges::count(draw().pixels, ICON_COLOUR) == 0);
 
-    // Each tile of the five rows the list shows at this size draws its
+    // Each tile of the four rows the list shows whole at this size draws its
     // weapon's icon whole, at its size, six to a row.
     constexpr std::size_t TILES_IN_A_ROW = 6;
-    constexpr std::size_t ROWS_IN_VIEW = 5;
+    constexpr std::size_t ROWS_IN_VIEW = 4;
     wh::app::show_weapon_icons(ui, wh::assets::test::weapon_icons_program());
     ui.update({.width = WIDE, .height = TALL});
     const std::map<std::uint32_t, std::size_t> rows = whole_icons(draw());
@@ -8804,4 +8805,40 @@ TEST_CASE("the match's teams dropped for another game folder's end an offline ma
     MenuScreen screen = between_rounds(ui, first_round_won());
     screen.drop_teams();
     CHECK_FALSE(screen.rounds().has_value());
+}
+
+TEST_CASE("the scheme's Weapons page turns crafting on and chooses its parts, which stepping the scheme keeps",
+          "[app][crafting]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    MenuScreen screen = must(menu_screen(ui, must(base_folder())));
+    CHECK(screen.apply_action("game:play", ui) == ScreenRequest::NONE);
+    CHECK_FALSE(screen.choices().crafting.on);
+    CHECK_FALSE(screen.choices().bt_choice().on);
+
+    // Crafting alone is Bait & Tackle's rules without its weapons.
+    CHECK(screen.apply_action("match:crafting", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("match:starting-parts", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("match:part-crates", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("match:part-crates", ui) == ScreenRequest::NONE);
+    const wh::sim::CraftingSetup chosen{
+        .on = true, .starting_parts = wh::sim::PartSupply::LOTS, .part_crates = wh::sim::PartSupply::NONE};
+    CHECK(screen.choices().crafting == chosen);
+    CHECK(screen.choices().bt_choice().on);
+    CHECK_FALSE(screen.choices().bt_choice().weapons);
+    CHECK(screen.choices().bt_choice().crafting == chosen);
+
+    CHECK(screen.apply_action("match:bt-weapons", ui) == ScreenRequest::NONE);
+    CHECK(screen.choices().bt_choice().weapons);
+    CHECK(screen.apply_action("scheme:pick:down", ui) == ScreenRequest::STEP_SCHEME);
+    CHECK(screen.step_scheme(wh::assets::test::made_builtin_schemes(), {}, ui).empty());
+    CHECK(screen.choices().crafting == chosen);
+
+    CHECK(screen.apply_action("match:crafting", ui) == ScreenRequest::NONE);
+    CHECK_FALSE(screen.choices().bt_choice().crafting.on);
 }

@@ -12,6 +12,7 @@
 #include <wh/rmlui/picture.hh>
 #include <wh/rmlui/ui.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/crafting.hh>
 
 #include <array>
 #include <cstddef>
@@ -93,14 +94,18 @@ void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows, const sim
 // chosen changes nothing.
 bool change_weapon_games(game::WeaponGames& games, std::string_view action);
 
+// The page shows the match's crafting (crafting_option_values).
+void show_crafting_options(rmlui::UI& ui, const sim::CraftingSetup& crafting);
+
 // The weapon whose version switch an action presses, by its place in
 // sim::VERSIONED_WEAPONS, and the versions with it turned.
 [[nodiscard]] std::optional<std::size_t> bt_version_chosen(std::string_view action);
 void turn_bt_version(sim::BtVersions& versions, std::size_t weapon);
 
 // The page's card and footer tell about `lit`, as `about`, `lit_off`, `lit_only`,
-// `lit_bt`, whether it is a Bait & Tackle weapon's tile, and `lit_version`,
-// whether it is a version switch.
+// `lit_bt`, whether it is a Bait & Tackle weapon's tile, `lit_version`,
+// whether it is a version switch, and `lit_crafting`, whether it is one of
+// crafting's three.
 void show_lit_weapon(rmlui::UI& ui, const game::MatchScheme& scheme, const game::WeaponGames& games,
                      std::string_view lit);
 

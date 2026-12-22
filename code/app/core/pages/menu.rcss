@@ -5013,8 +5013,15 @@ body {
     }
 
     .lobby-match-drop .setting {
+        padding-top: 0dp;
+        padding-bottom: 0dp;
         line-height: 16dp;
         border-width: 1dp;
+    }
+
+    .lobby-match-drop .well {
+        padding-top: 1dp;
+        padding-bottom: 1dp;
     }
 
     .lobby-match-drop .lock-line {

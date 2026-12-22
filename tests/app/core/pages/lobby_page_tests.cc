@@ -9,6 +9,7 @@
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/lobby/host.hh>
 #include <wh/rmlui/page_values.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/steam/friends.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
@@ -699,6 +700,23 @@ TEST_CASE("the Sudden death row says what starts it, and takes the host's press 
     CHECK(text(lobby_values(lobby), "sudden_death_action").empty());
     lobby.scheme = {};
     CHECK(text(lobby_values(lobby), "sudden_death").empty());
+}
+
+TEST_CASE("the Crafting row says whether the game has it and how many parts, and takes the host's press alone",
+          "[app][crafting]") {
+    LobbyShown lobby = shown(HostedStatus::OPEN);
+    CHECK(text(lobby_values(lobby), "crafting") == "Off");
+    CHECK(text(lobby_values(lobby), "crafting_action") == "lobby:crafting");
+    lobby.crafting = {.on = true, .part_crates = wh::sim::PartSupply::FEW};
+    CHECK(text(lobby_values(lobby), "crafting") == "On");
+    CHECK(text(lobby_values(lobby), "crafting_parts") == "Starting parts: Some. Part crates: Few.");
+    CHECK(text(lobby_values(shown(HostedStatus::LISTING)), "crafting_action").empty());
+
+    lobby.side = joined_at(Step::LOBBY);
+    CHECK(text(lobby_values(lobby), "crafting") == "On");
+    CHECK(text(lobby_values(lobby), "crafting_action").empty());
+    lobby.scheme = {};
+    CHECK(text(lobby_values(lobby), "crafting").empty());
 }
 
 TEST_CASE("the host's Map row names its own map file so, and a joined player's leaves it blank, as WA.exe's does",

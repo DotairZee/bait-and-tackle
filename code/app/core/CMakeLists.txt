@@ -62,6 +62,8 @@ add_library(wh-app-core STATIC
     src/online/refusal_text.hh
     src/online/steam_invites.cc
     src/online/steam_invites.hh
+    src/overlays/crafting_bench.cc
+    src/overlays/crafting_bench.hh
     src/overlays/match_mark.cc
     src/overlays/match_mark.hh
     src/overlays/shown_page.cc
@@ -72,6 +74,10 @@ add_library(wh-app-core STATIC
     src/pages/add_team_page.hh
     src/pages/controls_page.cc
     src/pages/controls_page.hh
+    src/pages/crafting_options.cc
+    src/pages/crafting_options.hh
+    src/pages/crafting_page.cc
+    src/pages/crafting_page.hh
     src/pages/crash_report_page.cc
     src/pages/crash_report_page.hh
     src/pages/field_text.cc
@@ -173,8 +179,8 @@ target_link_libraries(wh-app-core
     PUBLIC wh-app-game wh-app-network wh-app-sdl wh-app-sound wh-app-updates wh-app-wormnet wh-assets wh-controls
            wh-protocol
     PRIVATE wh-app-bot wh-app-crash wh-app-menu wh-app-gpu wh-app-rmlui wh-app-steam wh-app-ui wh-app-utils wh-audio
-            wh-filesystem wh-match-setup wh-renderer wh-renderer-gpu wh-sim cxxopts::cxxopts spdlog::spdlog
-            tomlplusplus::tomlplusplus)
+            wh-filesystem wh-ids wh-match-setup wh-renderer wh-renderer-gpu wh-renderer-match-view wh-sim
+            cxxopts::cxxopts spdlog::spdlog tomlplusplus::tomlplusplus)
 wh_warnings(wh-app-core)
 wh_source_groups(wh-app-core)
 # build_version(), written on every build. It is added after
@@ -204,7 +210,7 @@ function(wh_app_files target)
                    ${folder}/pages/scheme-weapons.rml ${folder}/pages/join-game.rml
                    ${folder}/pages/host-game.rml ${folder}/pages/lobby.rml ${folder}/pages/training.rml
                    ${folder}/pages/missions.rml ${folder}/pages/single-player.rml
-                   ${folder}/pages/deathmatch.rml)
+                   ${folder}/pages/deathmatch.rml ${folder}/pages/crafting.rml ${folder}/pages/crafting.rcss)
     wh_rmlui_copy(${target} art ${folder}/art/bt.dir)
 endfunction()
 

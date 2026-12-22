@@ -17,6 +17,7 @@
 #include <online/lobby_landscape.hh>
 #include <online/online_match.hh>
 #include <online/steam_invites.hh>
+#include <overlays/crafting_bench.hh>
 #include <overlays/match_mark.hh>
 #include <overlays/shown_page.hh>
 #include <overlays/toast.hh>
@@ -179,6 +180,7 @@ private:
     void handle(const sdl::WindowFocusLost& lost);
     void handle(const sdl::ScreensChanged& changed);
     void handle(const sdl::KeyChanged& changed);
+    [[nodiscard]] bool asks_bench(const std::optional<controls::Control>& pressed);
     void handle(const sdl::TextTyped& typed);
     void handle(const sdl::MouseButtonChanged& changed);
     void handle(const sdl::MouseMoved& moved);
@@ -713,6 +715,8 @@ private:
     Toast toast_;
     // Names this build over a match that SDL draws.
     MatchMark match_mark_;
+    // The crafting page over a match with crafting on.
+    CraftingBench crafting_bench_;
     // Over the menu while a match loading makes its land.
     ShownPage please_wait_;
     // In the corner of the menu while a match loads in the modern way.

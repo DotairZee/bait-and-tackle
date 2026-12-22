@@ -284,6 +284,10 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="setting-text">B&amp;T weapons</div>
 <div id="match-bt-weapons" class="face stepper" data-style-nav-left="match_left" data-attr-action="bt_action" data-attr-sound="bt_action == '' ? 'refused' : 'click'" focus-shows="lobby.about=bt-weapons" blur-shows="lobby.about="><div class="step-value">{{ bt_weapons }}</div></div>
 </div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Crafting</div>
+<div id="match-crafting" class="face stepper" data-style-nav-left="match_left" data-attr-action="crafting_action" data-attr-sound="crafting_action == '' ? 'refused' : 'click'" focus-shows="lobby.about=crafting" blur-shows="lobby.about="><div class="step-value">{{ crafting }}</div></div>
+</div>
 </div>
 <div class="well">
 <div class="setting" focus-lights="">
@@ -455,6 +459,8 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="help" data-if="about == 'scheme' &amp;&amp; scheme_action != ''">The scheme the game plays by. A press takes Match setup's, with its rules and weapons as you changed them there.</div>
 <div class="help" data-if="about == 'bt-weapons' &amp;&amp; bt_action != ''">Bait &amp; Tackle's own weapons, as Match setup's Weapons page has them. Every player needs this version of Bait &amp; Tackle to start.</div>
 <div class="help" data-if="about == 'bt-weapons' &amp;&amp; bt_action == ''">Whether the game has Bait &amp; Tackle's own weapons.</div>
+<div class="help" data-if="about == 'crafting' &amp;&amp; crafting_action != ''">Weapons break down for parts, and parts make weapons. {{ crafting_parts }} Match setup's Weapons page sets the parts, and every player needs this version of Bait &amp; Tackle to start.</div>
+<div class="help" data-if="about == 'crafting' &amp;&amp; crafting_action == ''">Whether weapons break down for parts, and parts make weapons. {{ crafting_parts }}</div>
 <!-- The quick options' lines, Turn time to Placing worms, are Match setup's (match-setup.rml) word for word: keep the two alike. -->
 <div class="help" data-if="about == 'turn-time'">How long each turn lasts.</div>
 <div class="help" data-if="about == 'round-time'">How long the match plays before sudden death starts.</div>
@@ -489,7 +495,7 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="hint" data-if="about == 'team-colour' || about == 'team-worms' || about == 'team-handicap' || about == 'team-player' || about == 'team-difficulty' || about == 'team-personality'"><div class="glyph">‹ ›</div><div>Change</div></div>
 <div class="hint" data-if="about == 'scheme' &amp;&amp; scheme_action != ''"><div class="glyph">‹ ›</div><div>Change</div></div>
 <div class="hint" data-if="about == 'scheme' &amp;&amp; scheme_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Match setup's</div></div>
-<div class="hint" data-if="about == 'bt-weapons' &amp;&amp; bt_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
+<div class="hint" data-if="(about == 'bt-weapons' &amp;&amp; bt_action != '') || (about == 'crafting' &amp;&amp; crafting_action != '')"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div id="lobby-map-hint" class="hint" data-if="about == 'map' &amp;&amp; map_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change the map</div></div>
 <div id="lobby-sudden-death-hint" class="hint" data-if="about == 'sudden-death' &amp;&amp; sudden_death_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change it</div></div>
 <div id="lobby-sudden-death-window-hint" class="hint" data-if="sudden_death_window"><div class="glyph">‹ ›</div><div>Change</div></div>

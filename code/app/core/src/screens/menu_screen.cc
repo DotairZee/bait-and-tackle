@@ -2,6 +2,7 @@
 #include <screens/menu_screen.hh>
 
 #include <pages/add_team_page.hh>
+#include <pages/crafting_options.hh>
 #include <pages/lobby_page.hh>
 #include <pages/map_editor_page.hh>
 #include <pages/map_files_page.hh>
@@ -274,7 +275,8 @@ SetupWindow window_of(std::string_view control) {
 // or its map, or opens a page that does.
 bool changes_match(std::string_view action) {
     if (scheme_step(action) || team_step(action) || scheme_window_action(action) || action == NEW_MAP_ACTION ||
-        action == BT_WEAPONS_ACTION || bt_version_chosen(action)) {
+        action == BT_WEAPONS_ACTION || bt_version_chosen(action) || action == CRAFTING_ACTION ||
+        action == STARTING_PARTS_ACTION || action == PART_CRATES_ACTION) {
         return true;
     }
 
@@ -424,12 +426,13 @@ std::optional<game::TeamSample> sample_stepped(const assets::Team& before, const
 game::MatchScheme MatchChoices::match_scheme() const { return game::scheme_of_games(scheme, games); }
 
 sim::setup::BtChoice MatchChoices::bt_choice() const {
-    return {.on = bt_weapons || sudden_death != sim::SuddenDeathRule{},
+    return {.on = bt_weapons || crafting.on || sudden_death != sim::SuddenDeathRule{},
             .rows = game::bt_rows_of_games(bt_rows, games),
             .versions = bt_versions,
             .counts = bt_counts,
             .weapons = bt_weapons,
-            .sudden_death = sudden_death};
+            .sudden_death = sudden_death,
+            .crafting = crafting};
 }
 
 void MatchChoices::turn_bt_weapons(bool on) {
@@ -796,6 +799,11 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
         choices_.bt_weapons = !choices_.bt_weapons;
         choices_.bt_before_mode.reset();
         show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
+        return ScreenRequest::NONE;
+    }
+
+    if (change_crafting(choices_.crafting, action)) {
+        show_crafting_options(ui, choices_.crafting);
         return ScreenRequest::NONE;
     }
 
@@ -2465,6 +2473,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
     if (page == menu::MenuPage::SCHEME_WEAPONS) {
         show_scheme_weapons(ui, choices_.scheme, choices_.games, weapon_value_, weapon_lit_);
         show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
+        show_crafting_options(ui, choices_.crafting);
     }
 
     // The page opens on the scheme.

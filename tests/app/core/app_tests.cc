@@ -7435,7 +7435,7 @@ namespace {
 // On the 1280 by 720 window, the lobby's Map row, and the Map window's New
 // random map and Map editor.
 constexpr float LOBBY_MAP_ROW_X = 1072.0F;
-constexpr float LOBBY_MAP_ROW_Y = 491.0F;
+constexpr float LOBBY_MAP_ROW_Y = 524.0F;
 constexpr float MAP_WINDOW_ROW_X = 640.0F;
 constexpr float NEW_RANDOM_MAP_Y = 311.0F;
 constexpr float MAP_EDITOR_Y = 395.0F;
@@ -8645,10 +8645,10 @@ TEST_CASE("a screen row of Settings > Controls takes a key with Shift held, and 
     using wh::controls::Modifier;
     using wh::controls::Trigger;
     // From Match setup two tabs along is Settings, whose fifth section is
-    // Controls; the screen's first row, Detail level, is 22 rows down, past
+    // Controls; the screen's first row, Detail level, is 23 rows down, past
     // the keys no press changes.
     constexpr int SECTIONS_TO_CONTROLS = 4;
-    constexpr int ROWS_TO_SCREEN = 22;
+    constexpr int ROWS_TO_SCREEN = 23;
     App app = hidden_app();
     app.handle_events();
     REQUIRE(app.draw().has_value());

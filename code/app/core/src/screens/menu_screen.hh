@@ -41,6 +41,7 @@
 #include <wh/sdl/gpu/gpu.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
@@ -83,6 +84,8 @@ struct MatchChoices {
     // What starts sudden death: WA's rule leaves the match WA's, and any other
     // makes it Bait & Tackle's.
     sim::SuddenDeathRule sudden_death{};
+    // Whether the match has crafting, and the parts it gives.
+    sim::CraftingSetup crafting{};
     // How often some of WA's weapons fire, as a Worms 2 mode has them: a
     // scheme past the modes takes WA's again.
     sim::BtCounts bt_counts{};

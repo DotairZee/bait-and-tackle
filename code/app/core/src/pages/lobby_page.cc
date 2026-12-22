@@ -2,6 +2,7 @@
 #include <pages/lobby_page.hh>
 
 #include <online/join_end_text.hh>
+#include <pages/crafting_options.hh>
 #include <pages/field_text.hh>
 #include <pages/lobby_rounds.hh>
 #include <pages/scheme_texts.hh>
@@ -16,6 +17,7 @@
 #include <wh/protocol/lobby/chat_box.hh>
 #include <wh/protocol/lobby/messages.hh>
 #include <wh/protocol/wormnet/host_address.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/steam/friends.hh>
 
 #include <spdlog/spdlog.h>
@@ -614,6 +616,13 @@ std::vector<std::string> not_ready(std::span<const wormnet::LobbyPlayer> players
     return names;
 }
 
+// The parts a match with crafting gives, in the footer's words.
+std::string crafting_parts(const sim::CraftingSetup& crafting) {
+    return crafting.on ? std::format("Starting parts: {}. Part crates: {}.", part_supply_name(crafting.starting_parts),
+                                     part_supply_name(crafting.part_crates))
+                       : std::string();
+}
+
 std::string unplayable_text(const wormnet::UnplayablePlayer& player) {
     std::vector<std::string> what;
     if (player.map) {
@@ -742,6 +751,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyHosting& hosti
         {"scheme_up", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_SCHEME_UP_ACTION : "")},
         {"bt_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_BT_WEAPONS_ACTION : "")},
         {"sudden_death_action", std::string(takes_changes(hosting) && !shown.rounds ? SUDDEN_DEATH_WINDOW_ACTION : "")},
+        {"crafting_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_CRAFTING_ACTION : "")},
         {"start_shows", start_shows(shown.rounds)},
         {"typed", std::string(hosting.typed)},
         {"ready_on", !players.empty() && players.front().host && players.front().ready},
@@ -805,6 +815,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyJoin& join,
         {"scheme_up", std::string()},
         {"bt_action", std::string()},
         {"sudden_death_action", std::string()},
+        {"crafting_action", std::string()},
         {"start_shows", false},
         {"typed", std::string(join.typed)},
         {"ready_on", own != players.end() && own->ready},
@@ -899,6 +910,8 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
         {"map_name", map_name(shown)},
         {"bt_weapons", std::string(shown.scheme ? (shown.bt_weapons ? "On" : "Off") : "")},
         {"sudden_death", shown.scheme ? sudden_death_text(shown.sudden_death) : std::string()},
+        {"crafting", std::string(shown.scheme ? (shown.crafting.on ? "On" : "Off") : "")},
+        {"crafting_parts", crafting_parts(shown.crafting)},
         {"match_left", match_left(lobby_team_rows(shown), players.size())},
         {"ready_up", invites(shown) ? std::format("#{}", INVITE_ID) : ready_up(players.size())},
         {"invite_up", ready_up(players.size())},

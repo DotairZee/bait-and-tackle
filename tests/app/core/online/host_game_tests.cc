@@ -49,6 +49,7 @@
 #include <wh/sdl/window/video.hh>
 #include <wh/sdl/window/window.hh>
 #include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/game_list.hh>
@@ -62,6 +63,7 @@
 #include <support/lobby_player.hh>
 #include <support/looked_up.hh>
 #include <support/loopback_ports.hh>
+#include <support/shown_words.hh>
 #include <support/temp_folder.hh>
 #include <support/waiting.hh>
 
@@ -1440,6 +1442,47 @@ TEST_CASE("the host's sudden death steps in the lobby, and stays as the B&T weap
     CHECK(logged(hosting.logs, "the game Ola's game plays without Bait & Tackle's weapons") == 1);
     step(SuddenDeathRow::TURNS, StepWay::UP);
     CHECK(logged(hosting.logs, "the game Ola's game starts sudden death by: 5 turns a worm") == 1);
+    CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("the host's Crafting row and B&T weapons row each leave the other as it is", "[app][crafting]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    const wh::sim::setup::BtChoice weapons{.on = true, .rows = wh::sim::setup::bt_starting_rows()};
+    const wh::sim::CraftingSetup crafting{.on = true, .starting_parts = wh::sim::PartSupply::LOTS};
+    // With no game, there is nothing to turn.
+    game.switch_crafting(crafting, hosting.ui);
+    CHECK(logged(hosting.logs, "the game  plays with crafting") == 0);
+
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    hosting.run_on(game);
+    // What the two rows show: the B&T weapons, then crafting.
+    const auto rows = [&hosting] {
+        hosting.ui.refresh();
+        return std::pair(wh::rmlui::test::shown_words(hosting.ui, "menu", "match-bt-weapons").value_or(""),
+                         wh::rmlui::test::shown_words(hosting.ui, "menu", "match-crafting").value_or(""));
+    };
+    using Rows = std::pair<std::string, std::string>;
+    CHECK(rows() == Rows("Off", "Off"));
+
+    // Crafting by itself: Bait & Tackle's rules without its weapons.
+    game.switch_crafting(crafting, hosting.ui);
+    CHECK(rows() == Rows("Off", "On"));
+    game.switch_bt_weapons(weapons, hosting.ui);
+    CHECK(rows() == Rows("On", "On"));
+    game.switch_crafting(crafting, hosting.ui);
+    CHECK(rows() == Rows("On", "Off"));
+    game.switch_bt_weapons(weapons, hosting.ui);
+    CHECK(rows() == Rows("Off", "Off"));
+    CHECK(logged(hosting.logs, "the game Ola's game plays with crafting") == 1);
+    CHECK(logged(hosting.logs, "the game Ola's game plays without crafting") == 1);
     CHECK(hosting.logs.warnings().empty());
 }
 

@@ -1,0 +1,271 @@
+/* The crafting page's look (pages/crafting.rml), in the menu's colours
+   (menu.rcss): a window over the match, which shows round it, darkened. */
+
+.craft-veil {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: #120A2480;
+}
+
+.craft-drop {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 5%;
+    bottom: 5%;
+    max-width: 1180dp;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 8dp;
+    border-radius: 18dp;
+    background-color: #1E1420;
+}
+
+.craft-face {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8dp;
+    padding: 12dp 14dp;
+    border-radius: 18dp;
+    border: 2dp #4A3A75;
+    background-color: #2E1F55;
+}
+
+/* The title, and the parts the team has. */
+.craft-head {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 14dp;
+}
+
+.part-have {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5dp;
+}
+
+.part-icon {
+    flex: 0 0 auto;
+    width: 24dp;
+    height: 24dp;
+}
+
+.part-name {
+    font-size: 11dp;
+    line-height: 12dp;
+    color: #BDB0D6;
+    white-space: nowrap;
+}
+
+.part-count {
+    font-family: "JetBrains Mono";
+    font-size: 15dp;
+    line-height: 17dp;
+}
+
+.craft-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: row;
+    gap: 12dp;
+}
+
+.craft-list {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* Five tiles to a row, and three on a narrow window. */
+.craft-cell {
+    display: inline-block;
+    vertical-align: top;
+    box-sizing: border-box;
+    width: 20%;
+    padding: 0 6dp 6dp 0;
+}
+
+.craft-tile {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5dp;
+    height: 34dp;
+    padding: 2dp 5dp;
+    border-radius: 9dp;
+    border: 2dp #00000000;
+    background-color: #2E1F55;
+}
+
+/* The bench could make it now. */
+.craft-tile.ready {
+    background-color: #35603F;
+}
+
+.craft-tile.ready .tile-name {
+    color: #FFF4DF;
+}
+
+.craft-tile.off {
+    opacity: 0.5;
+}
+
+.craft-tile:focus {
+    border-color: #FFC531;
+    opacity: 1;
+}
+
+.tile-have {
+    flex: 0 0 auto;
+    font-family: "JetBrains Mono";
+    font-size: 13dp;
+    color: #FFC531;
+}
+
+/* The lit tile's card. */
+.craft-card {
+    flex: 0 0 auto;
+    width: 230dp;
+    display: flex;
+    flex-direction: column;
+    gap: 5dp;
+}
+
+.card-head {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8dp;
+}
+
+.card-icon {
+    flex: 0 0 auto;
+    width: 32dp;
+    height: 32dp;
+}
+
+.card-name {
+    font-size: 17dp;
+    line-height: 19dp;
+    font-family: "Lilita One";
+    font-weight: normal;
+}
+
+.card-about {
+    font-size: 13dp;
+    line-height: 16dp;
+}
+
+.card-label {
+    margin-top: 4dp;
+    font-family: "JetBrains Mono";
+    font-size: 11dp;
+    letter-spacing: 1dp;
+    text-transform: uppercase;
+    color: #BDB0D6;
+}
+
+.card-parts {
+    display: flex;
+    flex-direction: row;
+    gap: 10dp;
+    height: 24dp;
+}
+
+.card-part {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 3dp;
+}
+
+/* The team has fewer of the part than it takes. */
+.card-part.short .part-count {
+    color: #FF8A5F;
+}
+
+.craft-button {
+    height: 30dp;
+    line-height: 26dp;
+    box-sizing: border-box;
+    border-radius: 10dp;
+    border: 2dp #1E1420;
+    background-color: #FFF4DF;
+    font-family: "Lilita One";
+    font-weight: normal;
+    font-size: 18dp;
+    text-align: center;
+    color: #1E1420;
+}
+
+.craft-button:focus {
+    background-color: #FFC531;
+}
+
+.craft-button.off {
+    opacity: 0.45;
+}
+
+.craft-note {
+    height: 14dp;
+}
+
+.craft-foot {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 16dp;
+    font-size: 12dp;
+}
+
+.craft-status {
+    flex: 1;
+    font-size: 13dp;
+    color: #FFC531;
+}
+
+@media (max-width: 1100dp) {
+    .craft-cell {
+        width: 25%;
+    }
+}
+
+@media (max-width: 900dp) {
+    .craft-drop {
+        left: 10dp;
+        right: 10dp;
+        top: 8dp;
+        bottom: 8dp;
+    }
+
+    .craft-cell {
+        width: 33.333%;
+        padding-right: 3dp;
+    }
+
+    /* The longest one-word name, Wormageddon, on one line. */
+    .craft-tile {
+        gap: 2dp;
+        padding: 2dp;
+    }
+
+    .craft-tile .tile-name {
+        font-size: 11dp;
+    }
+
+    .craft-card {
+        width: 184dp;
+    }
+
+    .craft-head {
+        gap: 10dp;
+    }
+}

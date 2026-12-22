@@ -17,7 +17,10 @@ on it, or X (F6) on the lit tile, takes one away, going round at the ends.
 The team weapons' tiles are off while Team weapons is off, and Y, X and the
 footer's More and Less go while one is lit. The two switches turn the team
 weapons and the super weapons on and off, and the third Bait & Tackle's own
-weapons, for the match rather than the scheme. While it is on, `bt_on`, the
+weapons, for the match rather than the scheme. Under them Crafting is the
+match's too, and while it is on, `crafting_on`, the parts each team starts
+with and how often crates of parts fall; `lit_crafting` says one of the three
+is lit. While the Bait & Tackle weapons are on, `bt_on`, the
 Bait & Tackle weapons' tiles show after the super weapons' (ids "bt-0" to
 "bt-23", their icons while `bt_icons` says the app has them): their Ammo and
 Delay and Crates are the match's and step as the others do, and Power, which
@@ -57,6 +60,11 @@ page opens on the first tile.
 <div id="team-weapons" class="face switch-face" action="weapons:team"><div class="switch-name">Team weapons</div><div class="switch-value">{{ team_weapons }}</div></div>
 <div id="super-weapons" class="face switch-face" action="weapons:super"><div class="switch-name">Super weapons</div><div class="switch-value">{{ super_weapons }}</div></div>
 <div id="bt-weapons" class="face switch-face" action="match:bt-weapons"><div class="switch-name">B&amp;T weapons</div><div class="switch-value">{{ bt_weapons }}</div></div>
+</div>
+<div class="weapon-switches">
+<div id="crafting" class="face switch-face" action="match:crafting"><div class="switch-name">Crafting</div><div class="switch-value">{{ crafting }}</div></div>
+<div id="starting-parts" class="face switch-face" action="match:starting-parts" data-if="crafting_on"><div class="switch-name">Starting parts</div><div class="switch-value">{{ starting_parts }}</div></div>
+<div id="part-crates" class="face switch-face" action="match:part-crates" data-if="crafting_on"><div class="switch-name">Part crates</div><div class="switch-value">{{ part_crates }}</div></div>
 </div>
 <div class="tiles-title">Weapons from</div>
 <div class="weapon-switches version-switches">
@@ -127,30 +135,34 @@ page opens on the first tile.
 </div>
 <div class="note">{{ g.about }}</div>
 </div>
-<div data-if="about == 'team-weapons' || about == 'super-weapons' || about == 'bt-weapons' || about == 'weapon-show' || about == ''">
+<div data-if="about == 'team-weapons' || about == 'super-weapons' || about == 'bt-weapons' || lit_crafting || about == 'weapon-show' || about == ''">
 <div class="window-head"><div class="window-title">Weapons</div></div>
 <div class="note">Light a weapon to see all four of its values.</div>
 </div>
 </div>
 </div>
 <div class="page-foot" data-model="weapons">
-<div class="help" data-if="shown == 'ammo' &amp;&amp; lit_off == '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == ''">How many of the weapon each team starts with.</div>
-<div class="help" data-if="shown == 'power' &amp;&amp; lit_off == '' &amp;&amp; !lit_bt &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == ''">How strong the weapon is, from 1 to 5; 3 is as the game made it.</div>
-<div class="help" data-if="shown == 'delay' &amp;&amp; lit_off == '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == ''">How many turns pass before the weapon can be used.</div>
-<div class="help" data-if="shown == 'crates' &amp;&amp; lit_off == '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == ''">How often the weapon comes in a weapon crate, from 0 to 5.</div>
+<div class="help" data-if="shown == 'ammo' &amp;&amp; lit_off == '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == '' &amp;&amp; !lit_crafting">How many of the weapon each team starts with.</div>
+<div class="help" data-if="shown == 'power' &amp;&amp; lit_off == '' &amp;&amp; !lit_bt &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == '' &amp;&amp; !lit_crafting">How strong the weapon is, from 1 to 5; 3 is as the game made it.</div>
+<div class="help" data-if="shown == 'delay' &amp;&amp; lit_off == '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == '' &amp;&amp; !lit_crafting">How many turns pass before the weapon can be used.</div>
+<div class="help" data-if="shown == 'crates' &amp;&amp; lit_off == '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == '' &amp;&amp; !lit_crafting">How often the weapon comes in a weapon crate, from 0 to 5.</div>
 <div class="help" data-if="lit_bt &amp;&amp; shown == 'power'">Power doesn't apply to Bait &amp; Tackle's own weapons.</div>
 <div class="help" data-if="lit_off != ''">{{ lit_off }}</div>
 <div class="help" data-if="lit_only != ''">Whether the game's weapons are in the match. The scheme says how many of each. One game at least stays on.</div>
 <div class="help" data-if="about == 'team-weapons'">Turns each team's own special weapon, the one its team file names, on or off.</div>
 <div class="help" data-if="about == 'super-weapons'">Turns the super weapons on or off.</div>
 <div class="help" data-if="about == 'bt-weapons'">Adds 24 weapons from the other Worms games, in rows of their own on the weapon panel. Settings, Match can turn them on for every new game. The match's recordings are .BTgame files, which only Bait &amp; Tackle plays.</div>
+<div class="help" data-if="about == 'crafting'">Teams break weapons down for parts and make others from them: C on the weapon panel.</div>
+<div class="help" data-if="about == 'starting-parts'">How many parts each team starts with.</div>
+<div class="help" data-if="about == 'part-crates'">How often a crate of parts falls after a turn, besides the scheme's own crates.</div>
 <div class="help" data-if="lit_version">Whether the weapon plays as WA's or as Worms 2's in this match.</div>
 <div class="help" data-if="about == 'weapon-show'">Which of the four values the tiles show, and a press or More and Less on a tile change.</div>
-<div class="hint pressable" extra="" action="weapons:more" sound="click" data-if="lit_off == '' &amp;&amp; !(lit_bt &amp;&amp; shown == 'power') &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == ''"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>More</div></div>
-<div class="hint pressable" alternate="" action="weapons:less" sound="click" data-if="lit_off == '' &amp;&amp; !(lit_bt &amp;&amp; shown == 'power') &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == ''"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Less</div></div>
-<div class="hint" data-if="about == 'team-weapons' || about == 'super-weapons' || about == 'bt-weapons'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
+<div class="hint pressable" extra="" action="weapons:more" sound="click" data-if="lit_off == '' &amp;&amp; !(lit_bt &amp;&amp; shown == 'power') &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == '' &amp;&amp; !lit_crafting"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>More</div></div>
+<div class="hint pressable" alternate="" action="weapons:less" sound="click" data-if="lit_off == '' &amp;&amp; !(lit_bt &amp;&amp; shown == 'power') &amp;&amp; about != '' &amp;&amp; about != 'team-weapons' &amp;&amp; about != 'super-weapons' &amp;&amp; about != 'bt-weapons' &amp;&amp; about != 'weapon-show' &amp;&amp; !lit_version &amp;&amp; lit_only == '' &amp;&amp; !lit_crafting"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Less</div></div>
+<div class="hint" data-if="about == 'team-weapons' || about == 'super-weapons' || about == 'bt-weapons' || about == 'crafting'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div class="hint" data-if="lit_only != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div class="hint pressable" alternate="" data-attr-action="lit_only" sound="click" data-if="lit_only != ''"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Only this game</div></div>
+<div class="hint" data-if="about == 'starting-parts' || about == 'part-crates'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change</div></div>
 <div class="hint" data-if="lit_version"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>WA or Worms 2</div></div>
 <div class="hint" data-if="about == 'weapon-show'"><div class="glyph">‹ ›</div><div>Value</div></div>
 <div class="hint pad-only" data-if="about != 'weapon-show'"><div class="glyph">RS</div><div>Value</div></div>

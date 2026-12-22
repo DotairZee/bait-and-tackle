@@ -61,6 +61,7 @@ constexpr std::array PANEL_UP{Action::PANEL_UP};
 constexpr std::array PANEL_DOWN{Action::PANEL_DOWN};
 constexpr std::array PANEL_PICK{Action::PANEL_PICK};
 constexpr std::array PANEL_CLOSE{Action::PANEL_CLOSE};
+constexpr std::array PANEL_CRAFTING{Action::PANEL_CRAFTING};
 constexpr std::array DETAIL_LEVEL{Action::CYCLE_BACKGROUND};
 constexpr std::array WORM_TAGS{Action::CYCLE_WORM_LABELS};
 constexpr std::array SEE_THROUGH_TAGS{Action::TOGGLE_TRANSPARENT_LABELS};
@@ -114,6 +115,8 @@ constexpr std::array ROWS{
     ControlRow{.name = "Weapon panel down", .keys = PANEL_DOWN, .pad = PANEL_DOWN, .part = ControlPart::PANEL},
     ControlRow{.name = "Weapon panel pick", .keys = PANEL_PICK, .pad = PANEL_PICK, .part = ControlPart::PANEL},
     ControlRow{.name = "Weapon panel close", .keys = PANEL_CLOSE, .pad = PANEL_CLOSE, .part = ControlPart::PANEL},
+    ControlRow{
+        .name = "Weapon panel crafting", .keys = PANEL_CRAFTING, .pad = PANEL_CRAFTING, .part = ControlPart::PANEL},
     ControlRow{.name = "Detail level", .keys = DETAIL_LEVEL, .pad = DETAIL_LEVEL, .screen = true},
     ControlRow{.name = "Worm tags", .keys = WORM_TAGS, .pad = WORM_TAGS, .screen = true},
     ControlRow{.name = "See-through tags", .keys = SEE_THROUGH_TAGS, .pad = SEE_THROUGH_TAGS, .screen = true},

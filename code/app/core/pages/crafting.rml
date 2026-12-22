@@ -1,0 +1,63 @@
+<rml>
+<head>
+<title>Crafting</title>
+<link type="text/rcss" href="base.rcss"/>
+<link type="text/rcss" href="menu.rcss"/>
+<link type="text/rcss" href="crafting.rcss"/>
+</head>
+<!--
+The crafting bench over a match this machine plays, from the data model
+"crafting" (pages/crafting_page.cc), opened from the weapon panel
+(overlays/crafting_bench.cc). Along the top the parts the team has; on the
+left a tile for everything its bench makes or dismantles, with how many the
+team has, bright where the bench could make it now and dim where it could do
+nothing with it; on the right the lit tile's card: what it takes, what it
+breaks down to, and the two buttons, which a press of a tile goes on to, so
+nothing is made by one press alone. Under them what the bench is doing. The
+match plays on under the page.
+-->
+<body class="crafting-page">
+<div class="craft-veil"/>
+<div class="craft-drop" data-model="crafting">
+<div class="craft-face">
+<div class="craft-head">
+<div class="window-title">Crafting</div>
+<div class="part-have" data-for="p : parts"><img class="part-icon" data-attr-src="p.icon" width="24" height="24"/><div class="part-words"><div class="part-name">{{ p.name }}</div><div class="part-count">{{ p.have }}</div></div></div>
+</div>
+<div class="craft-body">
+<div class="well weapon-scroll craft-list">
+<div class="tiles-title">Only from the bench</div>
+<div class="weapon-tiles">
+<div class="craft-cell" data-for="w : crafted"><div class="face craft-tile" sound="click" data-attr-id="w.id" data-attr-action="w.id" data-class-ready="w.ready" data-class-off="w.off"><img class="tile-icon" data-attr-src="w.icon" width="32" height="32"/><div class="tile-name">{{ w.name }}</div><div class="tile-have">{{ w.have }}</div></div></div>
+</div>
+<div class="tiles-title">Weapons</div>
+<div class="weapon-tiles">
+<div class="craft-cell" data-for="w : weapons"><div class="face craft-tile" sound="click" data-attr-id="w.id" data-attr-action="w.id" data-class-ready="w.ready" data-class-off="w.off"><img class="tile-icon" data-attr-src="w.icon" width="32" height="32"/><div class="tile-name">{{ w.name }}</div><div class="tile-have">{{ w.have }}</div></div></div>
+</div>
+<div class="tiles-title">Utilities</div>
+<div class="weapon-tiles">
+<div class="craft-cell" data-for="w : utilities"><div class="face craft-tile" sound="click" data-attr-id="w.id" data-attr-action="w.id" data-class-ready="w.ready" data-class-off="w.off"><img class="tile-icon" data-attr-src="w.icon" width="32" height="32"/><div class="tile-name">{{ w.name }}</div><div class="tile-have">{{ w.have }}</div></div></div>
+</div>
+</div>
+<div class="craft-card">
+<div class="card-head"><img class="card-icon" data-attr-src="lit_icon" width="32" height="32"/><div><div class="card-name">{{ lit_name }}</div><div class="note">{{ lit_have }}</div></div></div>
+<div class="card-about" data-if="lit_about != ''">{{ lit_about }}</div>
+<div class="card-label">Takes</div>
+<div class="card-parts"><div class="card-part" data-for="p : needs" data-class-short="p.short"><img class="part-icon" data-attr-src="p.icon" width="24" height="24"/><div class="part-count">{{ p.count }}</div></div></div>
+<div id="craft-make" class="face craft-button" action="craft-make" data-attr-sound="can_craft ? 'click' : 'refused'" data-class-off="!can_craft" data-style-nav-left="back_to">CRAFT</div>
+<div class="note craft-note">{{ craft_note }}</div>
+<div class="card-label">Breaks down to</div>
+<div class="card-parts"><div class="card-part" data-for="p : gives"><img class="part-icon" data-attr-src="p.icon" width="24" height="24"/><div class="part-count">{{ p.count }}</div></div></div>
+<div id="craft-dismantle" class="face craft-button" action="craft-dismantle" data-attr-sound="can_dismantle ? 'click' : 'refused'" data-class-off="!can_dismantle" data-style-nav-left="back_to">DISMANTLE</div>
+<div class="note craft-note">{{ dismantle_note }}</div>
+</div>
+</div>
+<div class="craft-foot">
+<div id="craft-status" class="craft-status">{{ status }}</div>
+<div class="hint"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
+<div class="hint pressable" action="crafting:close" sound="click"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to the match</div></div>
+</div>
+</div>
+</div>
+</body>
+</rml>

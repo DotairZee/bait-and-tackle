@@ -24,6 +24,7 @@
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
 #include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/wormnet/lobby/hosted_lobby.hh>
 #include <wh/wormnet/lobby/lobby_round.hh>
 
@@ -149,6 +150,9 @@ public:
     // game to the same players as Bait & Tackle's weapons do. Nothing outside
     // the lobby.
     void step_sudden_death(const SuddenDeathStep& step, rmlui::UI& ui);
+    // And its Crafting row: crafting on with the parts `crafting` has for an
+    // offline match, or off again, for the same players.
+    void switch_crafting(const sim::CraftingSetup& crafting, rmlui::UI& ui);
 
     // The game opened last plays with them from the start, as `choice` has
     // them: they come on as soon as its lobby opens, which on WormNET is once
@@ -239,7 +243,7 @@ private:
     // The game shown on the lobby page, and the values it shows.
     void show(rmlui::UI& ui);
     // The lobby plays by `rules`: WA's where they have none of Bait & Tackle's
-    // weapons and WA's sudden death.
+    // weapons, no crafting and WA's sudden death.
     void play_by(const sim::setup::BtChoice& rules, rmlui::UI& ui);
 
     // The open team's name, its slot and its place on the Teams panel, while

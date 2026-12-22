@@ -44,8 +44,8 @@ constexpr std::size_t FIRE = 6;
 constexpr std::size_t PICK = 9;
 constexpr std::size_t MOVE_VIEW = 18;
 // The screen's Detail level and Energy bars.
-constexpr std::size_t DETAIL_LEVEL = 25;
-constexpr std::size_t ENERGY_BARS = 28;
+constexpr std::size_t DETAIL_LEVEL = 26;
+constexpr std::size_t ENERGY_BARS = 29;
 
 ControlQuestion asking(ControlDevice device) {
     ControlQuestion question;

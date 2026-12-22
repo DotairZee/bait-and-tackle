@@ -29,6 +29,7 @@
 #include <wh/sdl/random.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/crafting.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -409,7 +410,7 @@ void HostGame::send_scheme() {
 
 void HostGame::set_bt_choice(sim::setup::BtChoice choice) {
     // WA's rules are no bytes.
-    choice.on = choice.weapons || choice.sudden_death != sim::SuddenDeathRule{};
+    choice.on = choice.weapons || choice.crafting.on || choice.sudden_death != sim::SuddenDeathRule{};
     lobby_->set_bt_rules(choice.on ? match_setup::bt_rules_bytes(choice) : std::vector<std::uint8_t>{});
 }
 
@@ -422,7 +423,8 @@ std::vector<std::string> HostGame::step_scheme(const assets::BuiltinSchemes& bui
 
     std::vector<std::string> passed = scheme_.step(builtins, way, files);
     send_scheme();
-    // What starts sudden death is the lobby's own, whatever the scheme.
+    // What starts sudden death is the lobby's own, whatever the scheme, and
+    // so is crafting.
     const sim::setup::BtChoice now = lobby_->bt_choice();
     if (scheme_.worms2_mode()) {
         if (!bt_before_mode_) {
@@ -431,11 +433,13 @@ std::vector<std::string> HostGame::step_scheme(const assets::BuiltinSchemes& bui
 
         sim::setup::BtChoice choice = game::worms2_mode_bt_choice(*scheme_.worms2_mode());
         choice.sudden_death = now.sudden_death;
+        choice.crafting = now.crafting;
         set_bt_choice(choice);
     } else if (const auto on = std::exchange(bt_before_mode_, std::nullopt)) {
         sim::setup::BtChoice choice = *on ? own : sim::setup::BtChoice{};
         choice.weapons = *on;
         choice.sudden_death = now.sudden_death;
+        choice.crafting = now.crafting;
         set_bt_choice(choice);
     }
 
@@ -470,6 +474,7 @@ void HostGame::switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& 
                                                          : choice;
     rules.weapons = on;
     rules.sudden_death = now.sudden_death;
+    rules.crafting = now.crafting;
     spdlog::info("the game {} plays {} Bait & Tackle's weapons", name_, on ? "with" : "without");
     play_by(rules, ui);
 }
@@ -489,6 +494,21 @@ void HostGame::step_sudden_death(const SuddenDeathStep& step, rmlui::UI& ui) {
 void HostGame::play_by(const sim::setup::BtChoice& rules, rmlui::UI& ui) {
     set_bt_choice(rules);
     show(ui);
+}
+
+void HostGame::switch_crafting(const sim::CraftingSetup& crafting, rmlui::UI& ui) {
+    if (!teams_change(lobby_.get())) {
+        return;
+    }
+
+    sim::setup::BtChoice rules = lobby_->bt_choice();
+    // WA's rules have none of Bait & Tackle's weapons.
+    rules.weapons = rules.on && rules.weapons;
+    const bool on = !rules.crafting.on;
+    rules.crafting = on ? crafting : sim::CraftingSetup{};
+    rules.crafting.on = on;
+    spdlog::info("the game {} plays {} crafting", name_, on ? "with" : "without");
+    play_by(rules, ui);
 }
 
 void HostGame::choose_own_map(const game::MapFile& map, std::optional<std::uint32_t> rolling_seed, rmlui::UI& ui) {
@@ -745,6 +765,7 @@ void HostGame::show(rmlui::UI& ui) {
                            .map = map,
                            .bt_weapons = bt.on && bt.weapons,
                            .sudden_death = bt.sudden_death,
+                           .crafting = bt.crafting,
                            .side = LobbyHosting{.status = game.status(),
                                                 .error = game.error(),
                                                 .server_message = game.server_message(),

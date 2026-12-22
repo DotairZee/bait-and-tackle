@@ -36,7 +36,7 @@ std::string text(const PageField& field) { return std::get<std::string>(field); 
 
 constexpr std::size_t FIRE = 6;
 constexpr std::size_t MOVE_VIEW = 18;
-constexpr std::size_t DETAIL_LEVEL = 25;
+constexpr std::size_t DETAIL_LEVEL = 26;
 
 }  // namespace
 

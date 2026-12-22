@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <pages/scheme_weapons_page.hh>
 
+#include <pages/crafting_options.hh>
 #include <pages/weapon_names.hh>
 
 #include <wh/assets/game_files/scheme.hh>
@@ -16,6 +17,7 @@
 #include <wh/rmlui/picture.hh>
 #include <wh/rmlui/ui.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/crafting.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -389,7 +391,9 @@ std::expected<void, std::string> add_scheme_weapons_model(rmlui::UI& ui) {
     values.emplace(std::string(BT_ICONS), false);
     values.emplace("lit_bt", false);
     values.emplace("lit_version", false);
+    values.emplace("lit_crafting", false);
     values.merge(bt_weapons_values(false, BtWeaponRows{}, {}, game::WeaponGames()));
+    values.merge(crafting_option_values({}));
     return ui.add_model(SCHEME_WEAPONS_MODEL, values);
 }
 
@@ -420,6 +424,14 @@ void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows, const sim
     }
 }
 
+void show_crafting_options(rmlui::UI& ui, const sim::CraftingSetup& crafting) {
+    for (const auto& [name, value] : crafting_option_values(crafting)) {
+        if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, name, value); !set) {
+            spdlog::error("the scheme's weapons can't show {}: {}", name, set.error());
+        }
+    }
+}
+
 void show_scheme_weapons(rmlui::UI& ui, const game::MatchScheme& scheme, const game::WeaponGames& games,
                          WeaponValue shown, std::string_view lit) {
     for (const auto& [name, value] : scheme_weapons_values(scheme, games, shown, lit)) {
@@ -435,7 +447,8 @@ void show_lit_weapon(rmlui::UI& ui, const game::MatchScheme& scheme, const game:
                                    {"lit_off", std::string(lit_off(scheme, games, lit))},
                                    {"lit_only", lit_only(lit)},
                                    {"lit_bt", bt_tile_named(lit).has_value()},
-                                   {"lit_version", version_named(lit).has_value()}};
+                                   {"lit_version", version_named(lit).has_value()},
+                                   {"lit_crafting", is_crafting_option(lit)}};
     for (const auto& [name, value] : values) {
         if (const auto set = ui.set_value(SCHEME_WEAPONS_MODEL, name, value); !set) {
             spdlog::error("the scheme's weapons can't light {}: {}", name, set.error());
@@ -522,7 +535,7 @@ std::string lit_weapon(std::string_view focused, std::string_view before) {
 
     const bool own = tile_named(focused) || bt_tile_named(focused) || version_named(focused) ||
                      game_named(focused, GAME_ID) || focused == TEAM_WEAPONS_ID || focused == SUPER_WEAPONS_ID ||
-                     focused == BT_WEAPONS_ID || focused == SHOW_ID;
+                     focused == BT_WEAPONS_ID || focused == SHOW_ID || is_crafting_option(focused);
     return own ? std::string(focused) : std::string();
 }
 
