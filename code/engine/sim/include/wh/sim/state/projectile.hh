@@ -124,27 +124,116 @@ enum class Flight : std::int32_t {
     LIGHTNING = 27,
     // ...Marked for Death's mark...
     MARK = 28,
-    // ...and the thief's hand.
+    // ...and the thief's hand...
     STEAL = 29,
+    // ...the Teleswap's, which takes the cursor's worm to its own worm's place
+    // and its own to the other's...
+    SWAP = 30,
+    // ...the Teleshield's, which closes round the cursor's worm...
+    SHIELD = 31,
+    // ...Boggy B on his swing, dig_time counting his frames and dig_frames those
+    // left until his grenade lands, once he has thrown it
+    // (weapons/sky_drops.hh)...
+    SWINGER = 32,
+    // ...the Winged Monkey, dig_time counting its frames...
+    MONKEY = 33,
+    // ...the Crate Strike, crates from its first frame on...
+    CRATE_DROP = 34,
+    // ...and what flies across for the Bovine Blitz: each press of its worm's
+    // fire key drops a cow, dig_frames counting those left, surfaced the frames
+    // until the next may go.
+    COW_PLANE = 35,
+    // One of its cows, which the wind carries, dig_time counting its frames,
+    // until it stops gliding and falls.
+    COW = 36,
+    // Bait & Tackle's own, never in a WA match: a piece of the Mole Grenade,
+    // which flies as a ballistic shot and burrows on where it touches land
+    // (BURROWING).
+    MOLE_BIT = 37,
+    // Bait & Tackle's own, never in a WA match: the Whoopsie Cushion, which
+    // bounces about, letting out gas, until it lies still
+    // (weapons/whoopsie.hh).
+    WHOOPSIE = 38,
+    // Bait & Tackle's own, never in a WA match: the Dice Bomb, thrown...
+    DICE = 39,
+    // ...and lying with a face up, its block's surfaced, for a moment before it
+    // goes off (weapons/dice_bomb.hh).
+    DICE_LYING = 40,
+    // Bait & Tackle's own, never in a WA match: a Worm Charm, on its way
+    // down...
+    CHARM = 41,
+    // ...and at work, its block's direction 1 for luck and -1 for none, heading
+    // the turn it last worked for and its fuse its health
+    // (weapons/worm_charm.hh).
+    CHARM_STANDING = 42,
+    // Bait & Tackle's own, never in a WA match: the Flare, set down...
+    FLARE = 43,
+    // ...and burning, for the crates to find, from the turn in heading on
+    // (weapons/flare.hh).
+    FLARE_BURNING = 44,
+    // Bait & Tackle's own, never in a WA match: the Voodoo Doll, thrown...
+    VOODOO = 45,
+    // ...and standing, its fuse its health (weapons/voodoo_doll.hh).
+    VOODOO_STANDING = 46,
+    // Bait & Tackle's own, never in a WA match: Hailey's Comet's beacon, which
+    // calls the comet where it comes to rest...
+    BEACON = 47,
+    // ...and the comet, on its way down to the beacon's place
+    // (weapons/comet.hh).
+    COMET = 48,
+    // Bait & Tackle's own, never in a WA match: the Teleport Gun's bolt, which
+    // flies straight and takes its worm to the last place on its way where it
+    // fits, dig_x and dig_y (weapons/teleport_bolt.hh).
+    TELEPORT_BOLT = 49,
+    // Bait & Tackle's own, never in a WA match: the Drone, which the fire key
+    // lifts and the turn keys push along (weapons/drone.hh).
+    DRONE = 50,
+    // Bait & Tackle's own, never in a WA match: the Sheep on a Rope in the air,
+    // on its rope or off it, dig_frames the throws left; on the land it walks as
+    // the Sheep does (weapons/rope_sheep.hh).
+    ROPE_SHEEP = 51,
+    // Bait & Tackle's own, never in a WA match: the Tasty Worm Lick's tongue or
+    // the Worm Stinger's tail, lashing out to dig_x and dig_y
+    // (weapons/lash.hh).
+    LASH = 52,
+    // One of the tail's stingers, which sticks in the land it falls on...
+    STINGER = 53,
+    // ...and stings each worm that comes near it once, dig_speed_x and
+    // dig_speed_y the worms it has stung.
+    STINGER_SET = 54,
+    // Bait & Tackle's own, never in a WA match: the W1 Rocket, waiting for its
+    // turn, its block's heading (weapons/sky_drops.hh).
+    ROCKET_WAITING = 55,
+    // Bait & Tackle's own, never in a WA match: a Sentry Gun or an Electromagnet
+    // an E.M.P. Grenade put out, dig_frames what it was (weapons/emp.hh).
+    SWITCHED_OFF = 56,
+    // Bait & Tackle's own, never in a WA match: a picture shown for a moment,
+    // dig_time counting its frames: a beam from where it is to its target, or
+    // a ring (weapons/shown.hh).
+    SHOWN = 57,
 };
 
 // One of Bait & Tackle's weapons set down for turns, or its battery, on its way
 // to where it comes to rest.
 [[nodiscard]] constexpr bool comes_to_rest(Flight flight) {
     return flight == Flight::TOTEM || flight == Flight::MAGNET || flight == Flight::BATTERY ||
-           flight == Flight::PRESENT;
+           flight == Flight::PRESENT || flight == Flight::DICE || flight == Flight::CHARM || flight == Flight::FLARE ||
+           flight == Flight::VOODOO || flight == Flight::BEACON || flight == Flight::STINGER;
 }
 
 // One of them where it stands, for the turns it lasts.
 [[nodiscard]] constexpr bool stands_for_turns(Flight flight) {
-    return flight == Flight::TOTEM_STANDING || flight == Flight::MAGNET_STANDING || flight == Flight::PRESENT_WAITING;
+    return flight == Flight::TOTEM_STANDING || flight == Flight::MAGNET_STANDING || flight == Flight::PRESENT_WAITING ||
+           flight == Flight::CHARM_STANDING || flight == Flight::FLARE_BURNING || flight == Flight::VOODOO_STANDING ||
+           flight == Flight::STINGER_SET || flight == Flight::ROCKET_WAITING || flight == Flight::SWITCHED_OFF;
 }
 
 // A shot that flies, bounces and rolls, as WA's grenades do.
 [[nodiscard]] constexpr bool flies_ballistic(Flight flight) {
     return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY ||
            flight == Flight::BOOMERANG || flight == Flight::BLACK_HOLE || flight == Flight::SENTRY ||
-           flight == Flight::BUNKER_BUSTER || flight == Flight::TERMITE || comes_to_rest(flight);
+           flight == Flight::BUNKER_BUSTER || flight == Flight::TERMITE || flight == Flight::WHOOPSIE ||
+           flight == Flight::DICE_LYING || flight == Flight::COW || flight == Flight::DRONE || comes_to_rest(flight);
 }
 
 // The Boomerang, on its way out or back.
@@ -164,6 +253,10 @@ enum class Detonation : std::int32_t {
     // Bait & Tackle's own, never in a WA match: the Super Bunker Buster's
     // blasts start, once it drills.
     SPREADS = 4,
+    // Bait & Tackle's own, never in a WA match: the shot does what it can do:
+    // Boggy B throws, the Bovine Blitz drops its next cow, the Drone rises, and
+    // the Sheep on a Rope throws its rope or lets go of it.
+    ACTS = 5,
 };
 
 // What a shot leaves when it explodes (the first of the seven words
@@ -180,10 +273,15 @@ enum class Fragments : std::int32_t {
     GAS = 5,
     // ...the Ferrets and Termites come in packs: each lets go the next...
     PACK = 6,
-    // ...and of the crafted kinds, some leave the Petrol Bomb's fire and
-    // clouds of gas with it, and one the match's own mines.
+    // ...of the crafted kinds some leave the Petrol Bomb's fire and clouds of
+    // gas with it, and one the match's own mines, as W.M.D's Holy Mine Grenade
+    // does...
     FIRE_AND_GAS = 7,
     MINES = 8,
+    // ...the E.M.P. Grenade puts out what runs on current...
+    PULSE = 9,
+    // ...and W.M.D's Electric Sheep shocks the worms near it.
+    SHOCKS = 10,
 };
 
 // One of a weapon's two shots (0xA8 bytes each, in its definition): how its

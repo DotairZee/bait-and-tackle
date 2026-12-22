@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -95,7 +96,7 @@ struct Fixture {
     std::vector<std::uint8_t> hovered = std::vector<std::uint8_t>(ICON_BYTES, HOVERED_INK);
     std::vector<WeaponIcons> icons = std::vector<WeaponIcons>(KINDS);
     std::array<bool, KINDS> unusable{};
-    std::array<std::array<Weapon, 7>, 2> cells{
+    std::array<std::array<Weapon, 13>, 2> cells{
         {{Weapon::BAZOOKA, Weapon::EARTH_QUAKE, Weapon::NONE, Weapon::JET_PACK, Weapon::SELECT_WORM},
          {Weapon::MORTAR, Weapon::NONE, Weapon::NONE, Weapon::NONE, Weapon::NONE}}};
     std::array<std::int32_t, 2> groups{1, 2};
@@ -506,6 +507,37 @@ TEST_CASE("a grid with fewer cells than its counts draws only what it has", "[we
     wide.scene.hovered_row = 0;
     REQUIRE(wide.draw());
     CHECK(wide.text.drawn.size() == 7);
+    // Nor past the most columns a grid has room for.
+    const auto past = static_cast<std::int32_t>(wide.cells.front().size());
+    wide.text.drawn.clear();
+    wide.scene.column_count = past + 1;
+    wide.scene.hovered_column = past;
+    REQUIRE(wide.draw());
+    CHECK(wide.text.drawn.size() == 7);
+}
+
+TEST_CASE("the columns beside WA's rows stand off from them, and light no row's label", "[weapon-panel]") {
+    Fixture panel;
+    REQUIRE(panel.draw());
+    // The line before the fourth column, 33 + 3 * 29 - 3 across, one pixel wide.
+    constexpr std::int32_t LINE = 117;
+    constexpr std::int32_t DOWN = 40;
+    CHECK(panel.at(LINE, DOWN) == GRID_COLOUR);
+    CHECK(panel.at(LINE - 1, DOWN) == BACKDROP);
+    CHECK(panel.at(LINE + 1, DOWN) == BACKDROP);
+
+    panel.scene.own_column = 3;
+    panel.scene.hovered_column = 3;
+    panel.scene.hovered_row = 0;
+    panel.text.drawn.clear();
+    REQUIRE(panel.draw());
+    CHECK(panel.at(LINE, DOWN) == GRID_COLOUR);
+    CHECK(panel.at(LINE - 1, DOWN) == GRID_COLOUR);
+    CHECK(panel.at(LINE + 1, DOWN) == GRID_COLOUR);
+    CHECK(std::ranges::none_of(panel.text.drawn, [](const Call& call) { return call.font == 7; }));
+    panel.scene.hovered_column = 0;
+    REQUIRE(panel.draw());
+    CHECK(std::ranges::any_of(panel.text.drawn, [](const Call& call) { return call.font == 7; }));
 }
 
 TEST_CASE("the crafting bench's cell shows its icon and its name, never greyed out", "[weapon-panel][crafting]") {

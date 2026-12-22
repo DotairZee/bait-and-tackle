@@ -70,12 +70,7 @@ void strike(const Projectile& projectile, const Beam& beam, MatchDelivery& deliv
     }
 
     for (const ObjectId id : struck) {
-        const EntityBase* const entity = entity_of(match, id);
-        if (entity == nullptr) {
-            continue;
-        }
-
-        const Fixed x = entity->block.x;
+        const Fixed x = entity_of(match, id)->block.x;
         send_to(delivery, id,
                 Push{.kind = PushKind::DRAGON_BALL,
                      .x = x,

@@ -21,6 +21,7 @@
 #include <array>
 #include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <tuple>
@@ -305,6 +306,141 @@ TEST_CASE("the Emergency Teleport is used where its worm stands", "[setup][bt we
     CHECK(weapon.aim_style == AimStyle::IN_PLACE);
     CHECK(weapon.type == std::to_underlying(InPlaceType::EMERGENCY_TELEPORT));
     CHECK(weapon_traits(weapon).aims_at_point == 0);
+}
+
+TEST_CASE("each weapon launched from the hand has its own shot, blast and turn", "[setup][bt weapons]") {
+    struct Launched {
+        Weapon weapon;
+        Weapon like;  // WA's weapon it is made from
+        Flight flight;
+        std::int32_t blast;
+        std::int32_t ends_turn;
+    };
+
+    constexpr std::array EACH{
+        Launched{.weapon = Weapon::SHEEP_ON_A_ROPE,
+                 .like = Weapon::SHEEP,
+                 .flight = Flight::WALKING,
+                 .blast = 65,
+                 .ends_turn = 1},
+        Launched{.weapon = Weapon::WHOOPSIE_CUSHION,
+                 .like = Weapon::GRENADE,
+                 .flight = Flight::WHOOPSIE,
+                 .blast = 20,
+                 .ends_turn = 1},
+        Launched{.weapon = Weapon::TELEPORT_GUN,
+                 .like = Weapon::BAZOOKA,
+                 .flight = Flight::TELEPORT_BOLT,
+                 .blast = 0,
+                 .ends_turn = 0},
+        Launched{.weapon = Weapon::WORM_CHARM,
+                 .like = Weapon::DYNAMITE,
+                 .flight = Flight::CHARM,
+                 .blast = 0,
+                 .ends_turn = 0},
+        Launched{
+            .weapon = Weapon::DRONE, .like = Weapon::DYNAMITE, .flight = Flight::DRONE, .blast = 0, .ends_turn = 0},
+        Launched{.weapon = Weapon::TASTY_WORM_LICK,
+                 .like = Weapon::BAZOOKA,
+                 .flight = Flight::LASH,
+                 .blast = 0,
+                 .ends_turn = 1},
+        Launched{.weapon = Weapon::WORM_STINGER,
+                 .like = Weapon::BAZOOKA,
+                 .flight = Flight::LASH,
+                 .blast = 0,
+                 .ends_turn = 1},
+        Launched{.weapon = Weapon::CANNED_HEAT,
+                 .like = Weapon::GRENADE,
+                 .flight = Flight::BALLISTIC,
+                 .blast = 30,
+                 .ends_turn = 1},
+        Launched{.weapon = Weapon::HAILEYS_COMET,
+                 .like = Weapon::GRENADE,
+                 .flight = Flight::BEACON,
+                 .blast = 60,
+                 .ends_turn = 1},
+        Launched{
+            .weapon = Weapon::DICE_BOMB, .like = Weapon::GRENADE, .flight = Flight::DICE, .blast = 0, .ends_turn = 1},
+        Launched{.weapon = Weapon::VOODOO_DOLL,
+                 .like = Weapon::GRENADE,
+                 .flight = Flight::VOODOO,
+                 .blast = 0,
+                 .ends_turn = 1},
+        Launched{
+            .weapon = Weapon::FLARE, .like = Weapon::DYNAMITE, .flight = Flight::FLARE, .blast = 0, .ends_turn = 0},
+        Launched{.weapon = Weapon::EMP_GRENADE,
+                 .like = Weapon::GRENADE,
+                 .flight = Flight::BALLISTIC,
+                 .blast = 0,
+                 .ends_turn = 1},
+    };
+    const Tables tables;
+    for (const Launched& each : EACH) {
+        CAPTURE(each.weapon);
+        const WeaponDef& weapon = tables.bt_weapon(each.weapon);
+        const WeaponDef& like = tables.wa_weapon(each.like);
+        CHECK(weapon.aim_style == like.aim_style);
+        CHECK(aim_glyph(weapon) == aim_glyph(like));
+        CHECK(shots_of(weapon).first_shot.flight == each.flight);
+        CHECK(shots_of(weapon).first_shot.explosion_size == each.blast);
+        CHECK(weapon.ends_turn == each.ends_turn);
+        CHECK(weapon.starts_retreat == each.ends_turn);
+    }
+}
+
+TEST_CASE("the weapons aimed with the cursor each act once at the point", "[setup][bt weapons]") {
+    const Tables tables;
+    for (const auto& [kind, flight] :
+         {std::pair{Weapon::WINGED_MONKEY, Flight::MONKEY}, std::pair{Weapon::BOGGY_B, Flight::SWINGER},
+          std::pair{Weapon::BOVINE_BLITZ, Flight::COW_PLANE}, std::pair{Weapon::TELESWAP, Flight::SWAP},
+          std::pair{Weapon::TELESHIELD, Flight::SHIELD}, std::pair{Weapon::CRATE_STRIKE, Flight::CRATE_DROP},
+          std::pair{Weapon::W1_ROCKET, Flight::ROCKET_WAITING}}) {
+        CAPTURE(kind);
+        const WeaponDef& weapon = tables.bt_weapon(kind);
+        CHECK(weapon.aim_style == AimStyle::TARGETED);
+        CHECK(strike_settings(weapon).drops == 1);
+        CHECK(drop_shots(strike_settings(weapon)).first_shot.flight == flight);
+        CHECK(weapon_traits(weapon).aims_at_point == 1);
+        // Only the W1 Rocket has a setting: the turns it waits.
+        CHECK(weapon_traits(weapon).shows_fuse == (kind == Weapon::W1_ROCKET ? 1 : 0));
+        CHECK(weapon_traits(weapon).shows_bounce == 0);
+    }
+}
+
+TEST_CASE("the weapons of close combat are the Prod with another blow", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& prod = tables.wa_weapon(Weapon::PROD);
+    CHECK(weapon_settings<ProdSettings>(prod).blow == CloseBlow::NONE);
+    for (const auto& [kind, blow] :
+         {std::pair{Weapon::KNOCK_OUT, CloseBlow::KNOCK_OUT}, std::pair{Weapon::EQUALISER, CloseBlow::SHARE_HEALTH},
+          std::pair{Weapon::GRAVEDIGGER, CloseBlow::DIG_GRAVE}, std::pair{Weapon::NORAS_VIRUS, CloseBlow::SNEEZE},
+          std::pair{Weapon::CRACKER_JACK, CloseBlow::SNAP}}) {
+        CAPTURE(kind);
+        const WeaponDef& weapon = tables.bt_weapon(kind);
+        CHECK(weapon.aim_style == prod.aim_style);
+        CHECK(weapon.type == prod.type);
+        CHECK(weapon_settings<ProdSettings>(weapon).blow == blow);
+    }
+}
+
+TEST_CASE("the Mole Grenade, the Mega Mortar and the Chainsaw change a few of a WA weapon's numbers",
+          "[setup][bt weapons]") {
+    const Tables tables;
+    const ShotSet moles = shots_of(tables.bt_weapon(Weapon::MOLE_GRENADE));
+    CHECK(moles.fragments[fragment::COUNT] == 5);
+    CHECK(moles.second_shot.flight == Flight::MOLE_BIT);
+    CHECK(moles.second_shot.explosion_size == 30);
+    CHECK(moles.second_shot.fuse_ms == 3000);
+
+    const WeaponDef& mega = tables.bt_weapon(Weapon::MEGA_MORTAR);
+    CHECK(mega.shot_limit == 3);
+    CHECK(shots_of(mega).fragments[fragment::COUNT] == 3);
+    CHECK(shots_of(mega).first_shot.explosion_size == 20);
+    CHECK(shots_of(mega).second_shot.explosion_size == 20);
+
+    CHECK(tables.bt_weapon(Weapon::CHAINSAW).options == (45 | FLAT_DAMAGE));
+    CHECK(tables.bt_weapon(Weapon::CHAINSAW).aim_style == tables.wa_weapon(Weapon::AXE).aim_style);
 }
 
 TEST_CASE("a worm holds each weapon of Bait & Tackle's own art as the weapon it grew from", "[setup][bt weapons]") {

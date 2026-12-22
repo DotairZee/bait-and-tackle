@@ -247,15 +247,15 @@ std::optional<std::size_t> version_named(std::string_view id) {
     return index && *index < sim::VERSIONED_WEAPONS.size() ? index : std::nullopt;
 }
 
-// A weapon Worms 2 had in another version: its bar in the scheme, which names
-// it, and how the two differ.
-struct VersionedWeapon {
+// A weapon another game had in another version: its bar in the scheme, which
+// names it, none for a Bait & Tackle kind, and how the two differ.
+struct VersionRow {
     ids::Weapon weapon;
-    SchemeWeaponTile named;
+    std::optional<SchemeWeaponTile> named;
     std::string_view about;
 };
 
-constexpr std::array<VersionedWeapon, sim::VERSIONED_WEAPONS.size()> VERSIONS{{
+constexpr std::array<VersionRow, sim::VERSIONED_WEAPONS.size()> VERSIONS{{
     {.weapon = ids::Weapon::MORTAR,
      .named = assets::SchemeWeapon::MORTAR,
      .about = "Worms 2's Mortar hits harder, 20 a blast to WA's 15, and pushes what it hits."},
@@ -277,11 +277,29 @@ constexpr std::array<VersionedWeapon, sim::VERSIONED_WEAPONS.size()> VERSIONS{{
     {.weapon = ids::Weapon::NUCLEAR_BOMB,
      .named = assets::SchemeSuperWeapon::INDIAN_NUCLEAR_TEST,
      .about = "Worms 2's nuclear test raises the water and poisons nobody."},
+    {.weapon = ids::Weapon::UZI,
+     .named = assets::SchemeWeapon::UZI,
+     .about = "W.M.D's Luzi never wobbles, and its bullets bounce off the land. They push nobody."},
+    {.weapon = ids::Weapon::HOLY_GRENADE,
+     .named = assets::SchemeWeapon::HOLY_GRENADE,
+     .about = "W.M.D's Holy Mine Grenade throws out three mines as it goes off."},
+    {.weapon = ids::Weapon::HOMING_MISSILE,
+     .named = assets::SchemeWeapon::HOMING_MISSILE,
+     .about = "W.M.D's Homing Clustile is a little weaker, and bursts into four bomblets."},
+    {.weapon = ids::Weapon::SHEEP,
+     .named = assets::SchemeWeapon::SHEEP,
+     .about = "W.M.D's Electric Sheep is a little weaker, and shocks the three worms nearest it."},
+    {.weapon = ids::Weapon::DYNAMITE,
+     .named = assets::SchemeWeapon::DYNAMITE,
+     .about = "W.M.D's Poisoned Dynamite is a little weaker, and lets out a cloud of poison gas."},
+    {.weapon = ids::Weapon::BUNKER_BUSTER,
+     .named = std::nullopt,
+     .about = "W.M.D's Triple Bunker Buster drops three side by side, each a little stronger."},
 }};
 
 consteval bool in_versioned_order() {
     for (std::size_t index = 0; index < VERSIONS.size(); ++index) {
-        if (VERSIONS.at(index).weapon != sim::VERSIONED_WEAPONS.at(index)) {
+        if (VERSIONS.at(index).weapon != sim::VERSIONED_WEAPONS.at(index).weapon) {
             return false;
         }
     }
@@ -291,15 +309,26 @@ consteval bool in_versioned_order() {
 
 static_assert(in_versioned_order());
 
+std::string_view version_name(const VersionRow& row) {
+    if (!row.named) {
+        return game::bt_weapon_name(row.weapon);
+    }
+
+    const auto* super = std::get_if<assets::SchemeSuperWeapon>(&*row.named);
+    return super != nullptr ? super_weapon_name(*super)
+                            : scheme_weapon_name(std::get<assets::SchemeWeapon>(*row.named));
+}
+
 rmlui::PageFields version_row(std::size_t index, sim::WeaponVersion version) {
-    const VersionedWeapon& weapon = VERSIONS.at(index);
-    const auto* super = std::get_if<assets::SchemeSuperWeapon>(&weapon.named);
-    const std::string_view name =
-        super != nullptr ? super_weapon_name(*super) : scheme_weapon_name(std::get<assets::SchemeWeapon>(weapon.named));
+    const VersionRow& weapon = VERSIONS.at(index);
+    const std::string_view other =
+        sim::VERSIONED_WEAPONS.at(index).other == sim::WeaponVersion::WMD ? "W.M.D" : "Worms 2";
+    // A Bait & Tackle kind's own version is that of the game it is from.
+    const std::string_view own = weapon.named ? "WA" : "Reloaded";
     return {
         {"id", std::format("{}{}", VERSION_ID, index)},
-        {"name", std::string(name)},
-        {"value", std::string(version == sim::WeaponVersion::WORMS2 ? "Worms 2" : "WA")},
+        {"name", std::string(version_name(weapon))},
+        {"value", std::string(version == sim::WeaponVersion::ARMAGEDDON ? own : other)},
         {"action", std::format("{}{}", BT_VERSION_ACTION, index)},
         {"about", std::string(weapon.about)},
     };
@@ -656,7 +685,8 @@ std::optional<std::size_t> bt_version_chosen(std::string_view action) {
 
 void turn_bt_version(sim::BtVersions& versions, std::size_t weapon) {
     sim::WeaponVersion& version = versions.at(weapon);
-    version = version == sim::WeaponVersion::WORMS2 ? sim::WeaponVersion::ARMAGEDDON : sim::WeaponVersion::WORMS2;
+    version = version == sim::WeaponVersion::ARMAGEDDON ? sim::VERSIONED_WEAPONS.at(weapon).other
+                                                        : sim::WeaponVersion::ARMAGEDDON;
 }
 
 std::optional<WeaponValue> weapon_value_chosen(std::string_view action, WeaponValue shown) {

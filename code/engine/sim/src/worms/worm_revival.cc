@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <type_traits>
 #include <variant>
 
@@ -29,10 +30,8 @@ namespace {
 
 using math::Fixed;
 
-// A worm's shape, which needs more room than its gravestone's: it stands up to
-// this many pixels above where the gravestone was.
+// A worm's shape, which needs more room than its gravestone's.
 constexpr std::uint32_t WORM_SHAPE = 3;
-constexpr std::int32_t MOST_ROOM = 48;
 
 struct Buried {
     std::uint32_t team = 0;
@@ -56,18 +55,18 @@ bool any_left(const TeamRecord& team) {
     return std::ranges::any_of(team.worms, [](const WormRecord& worm) { return worm.health > 0; });
 }
 
-// The lowest place at the gravestone where a worm fits.
-WormPlacement standing_room(MatchState& match, ObjectId gravestone) {
+// The lowest place at the gravestone or over it where a worm fits; none when
+// the land over it reaches the map's top.
+std::optional<WormPlacement> standing_room(MatchState& match, ObjectId gravestone) {
     const EntityBlock& at = entity_of(match, gravestone)->block;
     const Fixed x = at.x;
-    const Fixed y = at.y;
-    std::int32_t up = 0;
-    while (up < MOST_ROOM && find_collision(match, gravestone, x, y - Fixed::from_int(up), WORM_SHAPE,
-                                            layer_bit(Layer::LANDSCAPE)) != NO_OBJECT) {
-        ++up;
+    for (Fixed y = at.y; y > Fixed{}; y -= Fixed::from_int(1)) {
+        if (probe_shape(match, WORM_SHAPE, x, y, layer_bit(Layer::LANDSCAPE)) == NO_OBJECT) {
+            return WormPlacement{.x = x, .y = y};
+        }
     }
 
-    return {.x = x, .y = y - Fixed::from_int(up)};
+    return std::nullopt;
 }
 
 // What the match keeps of the worm's and its team's roster records.
@@ -101,8 +100,12 @@ void revive_worm(MatchDelivery& delivery, ObjectId gravestone, std::int32_t heal
         return;
     }
 
+    const std::optional<WormPlacement> placement = standing_room(match, gravestone);
+    if (!placement) {
+        return;
+    }
+
     match.bt.graves.at(who.team - 1).at(who.slot - 1) = 0;
-    const WormPlacement placement = standing_room(match, gravestone);
     swallow_gravestone(delivery, gravestone);
 
     const RosterRecord roster = roster_of(match, who, health);
@@ -110,7 +113,7 @@ void revive_worm(MatchDelivery& delivery, ObjectId gravestone, std::int32_t heal
     const auto team = static_cast<std::int32_t>(who.team);
     const auto slot = static_cast<std::int32_t>(who.slot);
     const ObjectId team_object = find_team(match.objects, team);
-    const ObjectId id = build_worm(match, team_object, roster, roster.worms.at(who.slot - 1), team, slot, placement);
+    const ObjectId id = build_worm(match, team_object, roster, roster.worms.at(who.slot - 1), team, slot, *placement);
     delivery.call(id, [](auto& object, MatchDelivery& own) {
         if constexpr (std::is_same_v<std::remove_cvref_t<decltype(object)>, Worm>) {
             set_state(object, WormState::IDLE, own);

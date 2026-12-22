@@ -2,6 +2,7 @@
 // wh::renderer::match_view's projectile binding: what the shot's drawing and
 // its off-map pointer read from a wh-sim match and the place it is drawn at.
 #include <wh/renderer/match_view/weapons/projectile_binding.hh>
+#include <wh/sim/state/bt_shot_poses.hh>
 #include <wh/sim/state/shot_looks.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -154,6 +155,49 @@ TEST_CASE("a projectile's scene reads its shot, its block and where it is drawn"
         wh::renderer::match_view::projectile_scene(*match, shot(), drawn, look(), {.tags_left_off = 3, .precise = true})
             .fuse_labels);
     CHECK_FALSE(wh::renderer::match_view::projectile_scene(*match, shot(), drawn, look(), {}).fuse_labels);
+}
+
+TEST_CASE("a scene shows a phone battery's shock for its first frames", "[projectile-binding][bt art]") {
+    const auto match = std::make_unique<sim::MatchState>();
+    constexpr std::int32_t SHOCK_FRAMES = 25;
+    sim::Projectile battery = shot();
+    battery.block.shot.flight = sim::Flight::BATTERY_LIVE;
+    const auto shocking = [&](std::int32_t shocks, std::int32_t frames_left) {
+        battery.block.surfaced = shocks;
+        battery.block.dig_frames = frames_left;
+        return wh::renderer::match_view::projectile_scene(*match, battery, battery.entity.block, look(), {}).shocking;
+    };
+    CHECK(shocking(1, SHOCK_FRAMES));
+    CHECK_FALSE(shocking(0, SHOCK_FRAMES));
+    CHECK_FALSE(shocking(1, 0));
+}
+
+TEST_CASE("a scene tells where a Bait & Tackle shot is in what it does", "[projectile-binding][bt art]") {
+    const auto match = std::make_unique<sim::MatchState>();
+    sim::Projectile acting = shot();
+    acting.block.dig_time = 7;
+    acting.block.dig_frames = 9;
+    acting.block.surfaced = 4;
+    acting.block.dig_x = Fixed::from_int(50);
+    acting.block.dig_y = Fixed::from_int(60);
+    const auto scene_of = [&](sim::Flight flight) {
+        acting.block.shot.flight = flight;
+        return wh::renderer::match_view::projectile_scene(*match, acting, acting.entity.block, look(), {}).bt;
+    };
+    const wh::renderer::match_view::BtShotScene plain = scene_of(sim::Flight::BALLISTIC);
+    CHECK(plain.age == 7);
+    CHECK(plain.left == 9);
+    CHECK(plain.face == 4);
+    CHECK(plain.end_x == Fixed::from_int(50));
+    CHECK(plain.end_y == Fixed::from_int(60));
+    CHECK(plain.lashed == 0);
+    CHECK(plain.sway == 0);
+    CHECK(plain.turns == 0);
+    CHECK(scene_of(sim::Flight::LASH).lashed == sim::lash_out(acting.block));
+    CHECK(scene_of(sim::Flight::LASH).tail == sim::is_tail(acting.block));
+    CHECK(scene_of(sim::Flight::SWINGER).sway == sim::boggy_sway(acting.block));
+    match->objects.add_root(sim::Manager{});
+    CHECK(scene_of(sim::Flight::ROCKET_WAITING).turns == sim::rocket_turns_left(*match, acting.block));
 }
 
 TEST_CASE("the pointer runs until the shot's drowning is handled, marked with its team's colour",

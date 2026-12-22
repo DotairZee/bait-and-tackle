@@ -13,6 +13,7 @@
 #include <wh/sim/messages/weapon_put_away.hh>
 #include <wh/sim/messages/weapon_used.hh>
 
+#include <support/bt_field.hh>
 #include <support/match_checks.hh>
 #include <support/test_world.hh>
 
@@ -623,6 +624,7 @@ TEST_CASE("without a target from rules 385, the Teleport and the Girder refuse; 
     for (const Case& test : {Case{AimStyle::IN_PLACE, std::to_underlying(InPlaceType::TELEPORT), 0, false},
                              Case{AimStyle::IN_PLACE, std::to_underlying(InPlaceType::GIRDER), 0, false},
                              Case{AimStyle::IN_PLACE, std::to_underlying(InPlaceType::UTILITY), 0, true},
+                             Case{AimStyle::IN_PLACE, std::to_underlying(InPlaceType::EMERGENCY_TELEPORT), 0, true},
                              Case{AimStyle::PLACED, 0, 1, true}, Case{AimStyle::NONE, 0, 0, false}}) {
         CAPTURE(test.aim_style, test.type, test.options);
         TestWorld match = roper(385);
@@ -630,6 +632,21 @@ TEST_CASE("without a target from rules 385, the Teleport and the Girder refuse; 
         fire_key_in(match, WormState::NINJA_ROPE);
         CHECK(match.state.transient.sync.ready == (test.used ? 1U : 0U));
     }
+}
+
+TEST_CASE("from the rope too, a weapon that needs a worm at its target does nothing where there is none",
+          "[rope][bt weapons]") {
+    TestWorld match = roper(500);
+    match.state.setup.bt.on = true;
+    WormBlock& block = match.worm(1, 1).block;
+    hold(match, AimStyle::TARGETED);
+    weapon_def(match.state.setup, Weapon::MARKED_FOR_DEATH) = testing::weapon_of(Weapon::MARKED_FOR_DEATH);
+    block.weapon = static_cast<std::uint32_t>(Weapon::MARKED_FOR_DEATH);
+    block.target_direction = 1;
+    block.target_x = px(5000).raw();
+    block.target_y = px(5000).raw();
+    fire_key_in(match, WormState::NINJA_ROPE);
+    CHECK(match.state.transient.sync.ready == 0);
 }
 
 TEST_CASE("a homing shot charged or dropped needs a target; others aimed or placed do not", "[rope]") {

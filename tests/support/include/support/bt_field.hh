@@ -17,6 +17,7 @@
 #include <wh/math/fixed.hh>
 #include <wh/sim/events/explosion_effects.hh>
 #include <wh/sim/events/sound.hh>
+#include <wh/sim/messages/push.hh>
 #include <wh/sim/state/gas_cloud.hh>
 #include <wh/sim/state/projectile.hh>
 
@@ -31,6 +32,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <memory>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -119,9 +121,16 @@ public:
 
     bool gone(ObjectId id) { return state.objects.at(id).removed; }
 
-    // One frame of it, the match's number moved on.
+    // One frame of it, the match's number moved on. A worm may be struck once
+    // more in each.
     void frame(ObjectId id) {
         ++state.data.frame.frame;
+        for (auto& node : state.objects) {
+            if (auto* const struck = std::get_if<Worm>(&node.kind)) {
+                struck->block.struck_this_frame = 0;
+            }
+        }
+
         deliver(id, Message{.id = MessageId::FRAME});
     }
 
@@ -183,6 +192,52 @@ public:
     }
 
     return across;
+}
+
+inline void next_turn(Field& field, std::uint32_t team) {
+    ++field.manager().turn.turn_number;
+    field.manager().turn.team = team;
+}
+
+inline void end_turn(Field& field) { field.manager().turn.team = 0; }
+
+// The first turn, team 1's.
+[[nodiscard]] inline Field in_play() {
+    Field field;
+    next_turn(field, 1);
+    return field;
+}
+
+// A weapon's shot at rest on the land at (x, GROUND - 1), its next frame's
+// setting up done.
+inline ObjectId left_at(Field& field, Weapon kind, std::int32_t x, std::int32_t fuse_ms = 3000,
+                        std::int32_t bounce = 30, std::int32_t team = 1) {
+    LaunchParams launch = Field::launch_at(x, GROUND - 1);
+    launch.fuse_ms = fuse_ms;
+    launch.bounce = bounce;
+    launch.team = team;
+    const ObjectId id = field.drop(weapon_settings<LaunchSettings>(weapon_of(kind)).shots, launch);
+    if (id == NO_OBJECT) {
+        return id;
+    }
+
+    EntityBlock& entity = field.projectile(id).entity.block;
+    entity.speed_x = {};
+    entity.speed_y = {};
+    set_shot_state(entity, ProjectileState::EXPLODING);
+    field.frame(id);
+    return id;
+}
+
+// The strike of one drop at (x, y) called by team 1's worm.
+inline ObjectId pointed_at(Field& field, Weapon kind, std::int32_t x, std::int32_t y) {
+    return field.drop(dropped(kind), Field::launch_at(x, y));
+}
+
+inline void push(Field& field, ObjectId id, std::int32_t damage) {
+    field.deliver(id, Message{.id = MessageId::PUSH,
+                              .payload = payload_of({std::to_underlying(PushKind::DRAGON_BALL), 0, 0, 0, 0, damage, 2}),
+                              .size = PAYLOAD_SIZE});
 }
 
 }  // namespace wh::sim::testing

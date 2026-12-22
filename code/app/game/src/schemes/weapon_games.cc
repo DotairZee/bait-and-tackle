@@ -26,8 +26,11 @@ using ids::Weapon;
 constexpr std::size_t WEAPON_SIZE = 4;
 
 constexpr std::array<std::string_view, WORMS_GAME_COUNT> NAMES{
-    "Worms (1995)",   "Worms: Director's Cut", "Worms 2", "Worms Armageddon", "Open Warfare 2",
-    "Worms Reloaded", "Worms Revolution",      "Worms 3", "Worms Clan Wars",  "Worms W.M.D",
+    "Worms (1995)",     "Worms: Director's Cut", "Worms 2",
+    "Worms Armageddon", "Worms World Party",     "Open Warfare 2",
+    "Worms Reloaded",   "Battle Islands",        "Worms Revolution",
+    "Worms 3",          "Worms Clan Wars",       "Worms 4",
+    "Worms W.M.D",
 };
 
 using WeaponSet = std::array<bool, ids::WEAPON_COUNT + ids::BT_WEAPON_COUNT>;
@@ -49,19 +52,22 @@ constexpr WeaponSet with(WeaponSet set, std::initializer_list<Weapon> weapons) {
     return set;
 }
 
-// With the Banana Bomb, Minigun and Sheep, which it had in crates alone.
+// With the Banana Bomb, Minigun and Sheep, which it had in crates alone, and
+// the Mole Bomb of its Reinforcements, a grenade that has only its name in
+// common with WA's.
 constexpr WeaponSet WORMS_SET = set_of({
-    Weapon::BAZOOKA,     Weapon::HOMING_MISSILE,
-    Weapon::GRENADE,     Weapon::CLUSTER_BOMB,
-    Weapon::BANANA_BOMB, Weapon::SHOTGUN,
-    Weapon::UZI,         Weapon::MINIGUN,
-    Weapon::FIRE_PUNCH,  Weapon::DRAGON_BALL,
-    Weapon::KAMIKAZE,    Weapon::PROD,
-    Weapon::DYNAMITE,    Weapon::MINE,
-    Weapon::SHEEP,       Weapon::AIR_STRIKE,
-    Weapon::BLOW_TORCH,  Weapon::GIRDER,
-    Weapon::NINJA_ROPE,  Weapon::BUNGEE,
-    Weapon::TELEPORT,    Weapon::PNEUMATIC_DRILL,
+    Weapon::BAZOOKA,      Weapon::HOMING_MISSILE,
+    Weapon::GRENADE,      Weapon::CLUSTER_BOMB,
+    Weapon::BANANA_BOMB,  Weapon::SHOTGUN,
+    Weapon::UZI,          Weapon::MINIGUN,
+    Weapon::FIRE_PUNCH,   Weapon::DRAGON_BALL,
+    Weapon::KAMIKAZE,     Weapon::PROD,
+    Weapon::DYNAMITE,     Weapon::MINE,
+    Weapon::SHEEP,        Weapon::AIR_STRIKE,
+    Weapon::BLOW_TORCH,   Weapon::GIRDER,
+    Weapon::NINJA_ROPE,   Weapon::BUNGEE,
+    Weapon::TELEPORT,     Weapon::PNEUMATIC_DRILL,
+    Weapon::MOLE_GRENADE,
 });
 
 // Its Grenade Launcher is the Mortar of the later games.
@@ -74,7 +80,7 @@ constexpr WeaponSet DIRECTORS_CUT_SET = set_of({
     Weapon::GIRDER,          Weapon::KAMIKAZE,       Weapon::HOMING_PIGEON, Weapon::MAD_COW,
     Weapon::BANANA_BOMB,     Weapon::HOLY_GRENADE,   Weapon::MINIGUN,       Weapon::BASEBALL_BAT,
     Weapon::SUPER_SHEEP,     Weapon::SHEEP_STRIKE,   Weapon::OLD_WOMAN,     Weapon::MING_VASE,
-    Weapon::POSTAL_STRIKE,   Weapon::NUCLEAR_BOMB,   Weapon::DONKEY,
+    Weapon::POSTAL_STRIKE,   Weapon::NUCLEAR_BOMB,   Weapon::DONKEY,        Weapon::SHEEP_ON_A_ROPE,
 });
 
 constexpr WeaponSet WORMS2_SET = with(DIRECTORS_CUT_SET, {
@@ -97,6 +103,11 @@ constexpr WeaponSet armageddon_set() {
     WeaponSet set{};
     std::ranges::fill_n(set.begin(), ids::WEAPON_COUNT, true);
     return set;
+}
+
+// Armageddon's, with the three its Game Boy Advance version added.
+constexpr WeaponSet world_party_set() {
+    return with(armageddon_set(), {Weapon::HOMING_CLUSTER_BOMB, Weapon::HOMING_AIR_STRIKE, Weapon::CHAINSAW});
 }
 
 constexpr WeaponSet OPEN_WARFARE2_SET = set_of({
@@ -162,6 +173,47 @@ constexpr WeaponSet RELOADED_SET = set_of({
     Weapon::STEAL,           Weapon::WORSHIP,
 });
 
+// Its Team Weapon, which a player builds, is left out.
+constexpr WeaponSet BATTLE_ISLANDS_SET = set_of({
+    Weapon::BAZOOKA,
+    Weapon::GRENADE,
+    Weapon::CLUSTER_BOMB,
+    Weapon::PETROL_BOMB,
+    Weapon::HOMING_MISSILE,
+    Weapon::BOOMERANG,
+    Weapon::BANANA_BOMB,
+    Weapon::HOLY_GRENADE,
+    Weapon::SHOTGUN,
+    Weapon::UZI,
+    Weapon::MINE,
+    Weapon::DYNAMITE,
+    Weapon::AIR_STRIKE,
+    Weapon::NAPALM_STRIKE,
+    Weapon::FIRE_PUNCH,
+    Weapon::DRAGON_BALL,
+    Weapon::PROD,
+    Weapon::BASEBALL_BAT,
+    Weapon::SHEEP,
+    Weapon::SUPER_SHEEP,
+    Weapon::BUFFALO_OF_LIES,
+    Weapon::DONKEY,
+    Weapon::ARMAGEDDON,
+    Weapon::KAMIKAZE,
+    Weapon::BLOW_TORCH,
+    Weapon::PNEUMATIC_DRILL,
+    Weapon::BUNKER_BUSTER,
+    Weapon::GIRDER,
+    Weapon::JET_PACK,
+    Weapon::NINJA_ROPE,
+    Weapon::TELEPORT,
+    Weapon::PARACHUTE,
+    Weapon::ELECTROMAGNET,
+    Weapon::SENTRY_GUN,
+    Weapon::LIGHTNING_STRIKE,
+    Weapon::FLARE,
+    Weapon::EMP_GRENADE,
+});
+
 // With its Funfair and Mars packs. Its Stick Up is Reloaded's Steal.
 constexpr WeaponSet REVOLUTION_SET = set_of({
     Weapon::AIR_STRIKE,
@@ -205,13 +257,19 @@ constexpr WeaponSet REVOLUTION_SET = set_of({
     Weapon::BUFFALO_OF_LIES,
     Weapon::GAS_PUMP,
     Weapon::LIGHTNING_STRIKE,
+    Weapon::BOGGY_B,
+    Weapon::TELESWAP,
+    Weapon::TELESHIELD,
+    Weapon::KNOCK_OUT,
+    Weapon::CRATE_STRIKE,
 });
 
 // No list of all its weapons is to be had. These are Revolution's, but for
 // the ones it is known to have dropped, and the ones it is known to have
 // added.
 constexpr WeaponSet worms3_set() {
-    WeaponSet set = with(REVOLUTION_SET, {Weapon::BLACK_HOLE_GRENADE, Weapon::BOOMERANG, Weapon::HOMING_PIGEON});
+    WeaponSet set = with(REVOLUTION_SET, {Weapon::BLACK_HOLE_GRENADE, Weapon::BOOMERANG, Weapon::HOMING_PIGEON,
+                                          Weapon::NORAS_VIRUS, Weapon::CANNED_HEAT});
     for (const Weapon weapon : {Weapon::MOLE_BOMB, Weapon::FLAME_THROWER, Weapon::STEAL}) {
         set.at(static_cast<std::size_t>(std::to_underlying(weapon))) = false;
     }
@@ -219,27 +277,79 @@ constexpr WeaponSet worms3_set() {
     return set;
 }
 
-// All of Revolution's that a match here has.
-constexpr WeaponSet CLAN_WARS_SET = REVOLUTION_SET;
+// All of Revolution's that a match here has, and what it added to them.
+constexpr WeaponSet CLAN_WARS_SET = with(REVOLUTION_SET, {
+                                                             Weapon::MEGA_MORTAR,
+                                                             Weapon::WHOOPSIE_CUSHION,
+                                                             Weapon::WINGED_MONKEY,
+                                                             Weapon::BOVINE_BLITZ,
+                                                             Weapon::TELEPORT_GUN,
+                                                             Weapon::EQUALISER,
+                                                             Weapon::GRAVEDIGGER,
+                                                             Weapon::WORM_CHARM,
+                                                         });
+
+// With what came at Christmas and after.
+constexpr WeaponSet WORMS4_SET = set_of({
+    Weapon::BAZOOKA,
+    Weapon::HOMING_MISSILE,
+    Weapon::GRENADE,
+    Weapon::CLUSTER_BOMB,
+    Weapon::BANANA_BOMB,
+    Weapon::PETROL_BOMB,
+    Weapon::HOLY_GRENADE,
+    Weapon::DYNAMITE,
+    Weapon::MINE,
+    Weapon::SHEEP,
+    Weapon::SUPER_SHEEP,
+    Weapon::OLD_WOMAN,
+    Weapon::BUFFALO_OF_LIES,
+    Weapon::FIRE_PUNCH,
+    Weapon::KAMIKAZE,
+    Weapon::PROD,
+    Weapon::BASEBALL_BAT,
+    Weapon::SHOTGUN,
+    Weapon::UZI,
+    Weapon::FLAME_THROWER,
+    Weapon::SENTRY_GUN,
+    Weapon::AIR_STRIKE,
+    Weapon::DONKEY,
+    Weapon::BUNKER_BUSTER,
+    Weapon::BOGGY_B,
+    Weapon::ARMAGEDDON,
+    Weapon::BLACK_HOLE_GRENADE,
+    Weapon::HAILEYS_COMET,
+    Weapon::DICE_BOMB,
+    Weapon::CRACKER_JACK,
+    Weapon::VOODOO_DOLL,
+    Weapon::TELEPORT,
+    Weapon::BLOW_TORCH,
+    Weapon::NINJA_ROPE,
+    Weapon::GIRDER,
+    Weapon::PARACHUTE,
+    Weapon::JET_PACK,
+});
 
 // With the weapons it had only by crafting them.
 constexpr WeaponSet WMD_SET = set_of({
-    Weapon::BAZOOKA,       Weapon::SHEEP_LAUNCHER, Weapon::GRENADE,       Weapon::CLUSTER_BOMB,
-    Weapon::BANANA_BOMB,   Weapon::SUPER_BANANA,   Weapon::HOLY_GRENADE,  Weapon::SHOTGUN,
-    Weapon::UZI,           Weapon::MINIGUN,        Weapon::FIRE_PUNCH,    Weapon::BASEBALL_BAT,
-    Weapon::PROD,          Weapon::DYNAMITE,       Weapon::MING_VASE,     Weapon::MINE,
-    Weapon::SHEEP,         Weapon::SUPER_SHEEP,    Weapon::OLD_WOMAN,     Weapon::AIR_STRIKE,
-    Weapon::MINE_STRIKE,   Weapon::HOMING_MISSILE, Weapon::DONKEY,        Weapon::ARMAGEDDON,
-    Weapon::CARPET_BOMB,   Weapon::KAMIKAZE,       Weapon::JET_PACK,      Weapon::PARACHUTE,
-    Weapon::GIRDER,        Weapon::NINJA_ROPE,     Weapon::BLOW_TORCH,    Weapon::TELEPORT,
-    Weapon::SELECT_WORM,   Weapon::STICKY_GRENADE, Weapon::GAS_GRENADE,   Weapon::SENTRY_GUN,
-    Weapon::BUNKER_BUSTER, Weapon::ELECTROMAGNET,  Weapon::PHONE_BATTERY, Weapon::UNWANTED_PRESENT,
-    Weapon::OMG_STRIKE,
+    Weapon::BAZOOKA,       Weapon::SHEEP_LAUNCHER,  Weapon::GRENADE,       Weapon::CLUSTER_BOMB,
+    Weapon::BANANA_BOMB,   Weapon::SUPER_BANANA,    Weapon::HOLY_GRENADE,  Weapon::SHOTGUN,
+    Weapon::UZI,           Weapon::MINIGUN,         Weapon::FIRE_PUNCH,    Weapon::BASEBALL_BAT,
+    Weapon::PROD,          Weapon::DYNAMITE,        Weapon::MING_VASE,     Weapon::MINE,
+    Weapon::SHEEP,         Weapon::SUPER_SHEEP,     Weapon::OLD_WOMAN,     Weapon::AIR_STRIKE,
+    Weapon::MINE_STRIKE,   Weapon::HOMING_MISSILE,  Weapon::DONKEY,        Weapon::ARMAGEDDON,
+    Weapon::CARPET_BOMB,   Weapon::KAMIKAZE,        Weapon::JET_PACK,      Weapon::PARACHUTE,
+    Weapon::GIRDER,        Weapon::NINJA_ROPE,      Weapon::BLOW_TORCH,    Weapon::TELEPORT,
+    Weapon::SELECT_WORM,   Weapon::STICKY_GRENADE,  Weapon::GAS_GRENADE,   Weapon::SENTRY_GUN,
+    Weapon::BUNKER_BUSTER, Weapon::ELECTROMAGNET,   Weapon::PHONE_BATTERY, Weapon::UNWANTED_PRESENT,
+    Weapon::OMG_STRIKE,    Weapon::SHEEP_ON_A_ROPE, Weapon::DRONE,         Weapon::TASTY_WORM_LICK,
+    Weapon::WORM_STINGER,  Weapon::W1_ROCKET,
 });
 
 constexpr std::array<WeaponSet, WORMS_GAME_COUNT> SETS{
-    WORMS_SET,    DIRECTORS_CUT_SET, WORMS2_SET,   armageddon_set(), OPEN_WARFARE2_SET,
-    RELOADED_SET, REVOLUTION_SET,    worms3_set(), CLAN_WARS_SET,    WMD_SET,
+    WORMS_SET,    DIRECTORS_CUT_SET,  WORMS2_SET,     armageddon_set(), world_party_set(), OPEN_WARFARE2_SET,
+    RELOADED_SET, BATTLE_ISLANDS_SET, REVOLUTION_SET, worms3_set(),     CLAN_WARS_SET,     WORMS4_SET,
+    WMD_SET,
 };
 
 // Every weapon but NONE is some game's, so with every game chosen each scheme

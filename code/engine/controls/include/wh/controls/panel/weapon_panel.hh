@@ -7,7 +7,9 @@
 //
 // The grid has a row for each function-key group the alliance has a weapon
 // in, five weapons a row in kind order, and below them a row of alliances
-// when this machine's player sees more than one. Positions are in the panel's
+// when this machine's player sees more than one. A Bait & Tackle match's own
+// kinds have a row or two below WA's, or columns beside them when they are
+// more, so that the panel is never too tall for the smallest screen. Positions are in the panel's
 // own pixels, 16.16 where WA.exe keeps them so; the panel's look (where it is
 // on screen, its slide, its highlight) is the front end's.
 #pragma once
@@ -21,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -35,29 +38,34 @@ struct PanelCell {
 };
 
 struct WeaponGrid {
-    // WA's columns, and those of a Bait & Tackle match whose own kinds would
-    // take more than two of its rows.
+    // WA's columns, and with as many as eight more beside them for a Bait &
+    // Tackle match's own kinds.
     static constexpr std::int32_t COLUMNS = 5;
-    static constexpr std::int32_t MOST_COLUMNS = 7;
+    static constexpr std::int32_t MOST_COLUMNS = 13;
     // WA's thirteen rows, one a function-key group, and in a Bait & Tackle
-    // match up to four more for its own kinds, as many as the panel's picture
-    // has room for.
+    // match up to two more for its own kinds.
     static constexpr std::size_t WA_ROWS = 13;
-    static constexpr std::size_t BT_ROWS = 4;
+    static constexpr std::size_t BT_ROWS = 2;
     static constexpr std::size_t MAX_ROWS = WA_ROWS + BT_ROWS;
     // The group the Bait & Tackle rows are shown as.
     static constexpr std::int32_t BT_GROUP = 13;
 
-    // Five or seven once built, and the rows that have a weapon.
     std::int32_t column_count = 0;
     std::int32_t row_count = 0;
+    // The first column of a Bait & Tackle match's own kinds when they stand
+    // beside WA's rows: 0 when they are in rows below them, or there are none.
+    std::int32_t own_column = 0;
     // The weapon kinds, NONE for an empty cell.
     std::array<std::array<sim::Weapon, MOST_COLUMNS>, MAX_ROWS> cells{};
-    // Each row's function-key group.
+    // Each row's function-key group, that of WA's columns when others stand
+    // beside them.
     std::array<std::int32_t, MAX_ROWS> row_groups{};
-    // The crafting bench's cell, the first below WA's rows, in a match with
+    // The crafting bench's cell, the first of the match's own, in a match with
     // crafting on that this machine plays; its kind is NONE.
     std::optional<PanelCell> bench{};
+
+    // A column of the match's own kinds beside WA's rows.
+    [[nodiscard]] bool beside(std::int32_t column) const { return own_column != 0 && column >= own_column; }
 
     friend bool operator==(const WeaponGrid&, const WeaponGrid&) = default;
 };
@@ -213,8 +221,8 @@ public:
     // and the weapon there found at once.
     void point_at(PanelCell cell);
     // The cursor a cell over along the filled cells (the alliances' row
-    // below the last row), from the first cell when it is on none; held at
-    // the ends.
+    // below the last row), past the empty ones between two of a row, from the
+    // first cell when it is on none; held at the ends.
     void step(std::int32_t columns, std::int32_t rows);
 
     // The cell pointed at picked at the panel's next turn, as the pointer's
@@ -245,6 +253,11 @@ public:
     friend bool operator==(const WeaponPanel&, const WeaponPanel&) = default;
 
 private:
+    // Puts a Bait & Tackle match's own kinds, the bench's NONE first, into the
+    // grid with WA's rows in it, and counts the rows and columns they add.
+    void place_own_kinds(std::span<const sim::Weapon> own, std::int32_t most_rows, std::int32_t& rows,
+                         std::int32_t& columns);
+
     std::int32_t alliance_index_ = 0;
     std::array<std::int32_t, MAX_ALLIANCES> active_{};
     std::int32_t active_count_ = 0;

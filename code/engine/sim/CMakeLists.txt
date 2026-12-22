@@ -110,6 +110,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/arrow.hh
     include/wh/sim/state/bt_hazards.hh
     include/wh/sim/state/bt_match.hh
+    include/wh/sim/state/bt_shot_poses.hh
     include/wh/sim/state/crafting.hh
     include/wh/sim/state/computer.hh
     include/wh/sim/state/computer_thinking.hh
@@ -340,14 +341,28 @@ add_library(wh-sim STATIC
     src/weapons/bt_hazards.cc
     src/weapons/bunker_buster.cc
     src/weapons/bunker_buster.hh
+    src/weapons/close_quarters.cc
+    src/weapons/close_quarters.hh
+    src/weapons/comet.cc
+    src/weapons/comet.hh
+    src/weapons/dice_bomb.cc
+    src/weapons/dice_bomb.hh
     src/weapons/dragon_ball.cc
     src/weapons/dragon_ball.hh
+    src/weapons/drone.cc
+    src/weapons/drone.hh
     src/weapons/electromagnet.cc
     src/weapons/electromagnet.hh
+    src/weapons/emp.cc
+    src/weapons/emp.hh
+    src/weapons/flare.cc
+    src/weapons/flare.hh
     src/weapons/gunfire.cc
     src/weapons/gunfire.hh
     src/weapons/homing_shot.cc
     src/weapons/homing_shot.hh
+    src/weapons/lash.cc
+    src/weapons/lash.hh
     src/weapons/launch.cc
     src/weapons/launch.hh
     src/weapons/melee.cc
@@ -366,20 +381,41 @@ add_library(wh-sim STATIC
     src/weapons/projectile.hh
     src/weapons/projectile_sound.cc
     src/weapons/projectile_sound.hh
+    src/weapons/ricochet.cc
+    src/weapons/ricochet.hh
+    src/weapons/rope_sheep.cc
+    src/weapons/rope_sheep.hh
     src/weapons/sentry_gun.cc
     src/weapons/sentry_gun.hh
     src/weapons/set_down.cc
     src/weapons/set_down.hh
+    src/weapons/shocks.cc
+    src/weapons/shocks.hh
+    src/weapons/shown.cc
+    src/weapons/shown.hh
+    src/weapons/sky_drops.cc
+    src/weapons/sky_drops.hh
+    src/weapons/struck_worms.hh
+    src/weapons/teleport_bolt.cc
+    src/weapons/teleport_bolt.hh
     src/weapons/termite.cc
     src/weapons/termite.hh
     src/weapons/totem.cc
     src/weapons/totem.hh
     src/weapons/traits.cc
     src/weapons/traits.hh
+    src/weapons/voodoo_doll.cc
+    src/weapons/voodoo_doll.hh
     src/weapons/walking_shot.cc
     src/weapons/walking_shot.hh
     src/weapons/weapon_load.hh
     src/weapons/weapon_settings.hh
+    src/weapons/whoopsie.cc
+    src/weapons/whoopsie.hh
+    src/weapons/worm_charm.cc
+    src/weapons/worm_charm.hh
+    src/weapons/worms_at_hand.cc
+    src/weapons/worms_at_hand.hh
     src/world/collision.cc
     src/world/collision.hh
     src/world/crater.cc

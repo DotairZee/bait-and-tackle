@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/weapons/projectile_draw.hh>
 
+#include <weapons/bt_shot_draw.hh>
+
 #include <wh/ids/bt_sprite_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/distance.hh>
@@ -77,11 +79,12 @@ struct LoopLook {
     std::int32_t phase = 0;
 };
 
-// An open Black Hole, a set Sentry Gun and an Electromagnet keep their health where a shot
-// keeps its fuse; it is no fuse, and no label shows it.
+// An open Black Hole, a set Sentry Gun and what else stands for turns keep
+// their health where a shot keeps its fuse; it is no fuse, and no label shows
+// it.
 bool keeps_health(sim::Flight flight) {
     return flight == sim::Flight::BLACK_HOLE_OPEN || flight == sim::Flight::SENTRY_ARMED ||
-           flight == sim::Flight::MAGNET_STANDING;
+           sim::stands_for_turns(flight);
 }
 
 // Bait & Tackle's own looks, which no shot of a WA match takes: the Sticky
@@ -286,6 +289,31 @@ std::expected<void, ProjectileDrawError> draw_projectile(const ProjectileScene& 
 
     // The mark and the thief's hand are nowhere themselves.
     if (shot.flight == sim::Flight::MARK || shot.flight == sim::Flight::STEAL) {
+        return {};
+    }
+
+    if (const auto turns = turns_to_wait(shot)) {
+        const std::string text = std::format("{}", *turns);
+        const auto drawn = pictures.render(ProjectileText::FUSE, {.text = text,
+                                                                  .slot = WARNING_SLOT,
+                                                                  .background = shot.background,
+                                                                  .border = shot.border,
+                                                                  .alpha = OPAQUE});
+        if (!drawn) {
+            return std::unexpected(text_error(drawn.error()));
+        }
+
+        static_cast<void>(
+            list.push(renderer::WorldImage{.key = renderer::SortKey{key},
+                                           .x = Fixed::from_raw(wrapping_sub(shot.target_x.raw(), FUSE_LIFT)),
+                                           .y = Fixed::from_raw(wrapping_sub(shot.target_y.raw(), FUSE_LIFT)),
+                                           .image = drawn->image,
+                                           .source_right = drawn->width,
+                                           .source_bottom = drawn->height,
+                                           .blit_flags = 0}));
+    }
+
+    if (draw_bt_shot(shot, sprite_key, list)) {
         return {};
     }
 

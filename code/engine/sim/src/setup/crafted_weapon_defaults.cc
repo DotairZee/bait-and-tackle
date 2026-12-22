@@ -178,16 +178,6 @@ void delayed_clusters(WeaponDef& weapon) {
     });
 }
 
-void holy_mine_grenade(WeaponDef& weapon) {
-    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
-        launch.shots.fragments[fragment::KIND] = std::to_underlying(Fragments::MINES);
-        launch.shots.fragments[fragment::COUNT] = HOLY_MINES;
-        launch.shots.fragments[fragment::SPEED_PERCENT] = MINE_SPEED_PERCENT;
-        launch.shots.fragments[fragment::SPEED_SPREAD_PERCENT] = MINE_SPREAD_PERCENT;
-        launch.shots.fragments[fragment::TURN_DEGREES] = MINE_TURN_DEGREES;
-    });
-}
-
 void poisoned_dynamite(WeaponDef& weapon) {
     change_weapon_settings<LaunchSettings>(weapon,
                                            [](LaunchSettings& launch) { set_gas(launch.shots, DYNAMITE_CLOUDS); });
@@ -317,6 +307,16 @@ void change(Weapon kind, WeaponDef& weapon, const std::array<WeaponDef, WEAPON_C
 }
 
 }  // namespace
+
+void holy_mine_grenade(WeaponDef& weapon) {
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        launch.shots.fragments[fragment::KIND] = std::to_underlying(Fragments::MINES);
+        launch.shots.fragments[fragment::COUNT] = HOLY_MINES;
+        launch.shots.fragments[fragment::SPEED_PERCENT] = MINE_SPEED_PERCENT;
+        launch.shots.fragments[fragment::SPEED_SPREAD_PERCENT] = MINE_SPREAD_PERCENT;
+        launch.shots.fragments[fragment::TURN_DEGREES] = MINE_TURN_DEGREES;
+    });
+}
 
 void fill_crafted_defaults(std::array<WeaponDef, BT_KIND_COUNT>& weapons,
                            const std::array<WeaponDef, WEAPON_COUNT>& wa) {

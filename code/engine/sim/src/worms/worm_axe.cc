@@ -2,6 +2,7 @@
 #include <worms/worm_axe.hh>
 
 #include <weapons/melee.hh>
+#include <weapons/weapon_settings.hh>
 #include <worms/animation.hh>
 #include <worms/worm.hh>
 #include <worms/worm_sound.hh>
@@ -76,11 +77,14 @@ void tick_axe(Worm& worm, MatchDelivery& delivery) {
         }
 
         // The weapon's damage is the low byte of its options.
+        // Bait & Tackle's Chainsaw does all of its damage, whatever the worm's
+        // health.
+        const bool flat = match.setup.bt.on && (weapon.options & FLAT_DAMAGE) != 0;
         strike(delivery, Strike{.x = entity.x + Fixed::from_raw(math::wrapping_mul(block.facing, STRIKE_AHEAD)),
                                 .y = entity.y,
                                 .reach_x = STRIKE_REACH_X,
                                 .reach_y = STRIKE_REACH_Y,
-                                .damage = static_cast<std::uint8_t>(weapon.options),
+                                .damage = weapon.options & (flat ? FLAT_DAMAGE | 0xFF : 0xFF),
                                 .dx = 0,
                                 .dy = STRIKE_PUSH_DOWN,
                                 .kind = PushKind::AXE,

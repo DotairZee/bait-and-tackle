@@ -118,6 +118,52 @@ std::string_view bt_sound_path(ids::BtSound sound) {
         return "wav\\steal.wav";
     case ids::BtSound::LIGHTNING:
         return "wav\\lightning.wav";
+    case ids::BtSound::CHAINSAW_RUN:
+        return "wav\\chainsaw-run.wav";
+    case ids::BtSound::WHOOPSIE_BOUNCE:
+        return "wav\\whoopsie-bounce.wav";
+    case ids::BtSound::MONKEY_SCREECH:
+        return "wav\\monkey-screech.wav";
+    case ids::BtSound::ROTOR:
+        return "wav\\rotor.wav";
+    case ids::BtSound::TELEPORT_ZAP:
+        return "wav\\teleport-zap.wav";
+    case ids::BtSound::SHIELD_UP:
+        return "wav\\shield-up.wav";
+    case ids::BtSound::KNOCK_OUT:
+        return "wav\\knock-out.wav";
+    case ids::BtSound::EQUALISE:
+        return "wav\\equalise.wav";
+    case ids::BtSound::DIG_GRAVE:
+        return "wav\\dig-grave.wav";
+    case ids::BtSound::CHARM:
+        return "wav\\charm.wav";
+    case ids::BtSound::FLARE_BURN:
+        return "wav\\flare-burn.wav";
+    case ids::BtSound::DRONE_FLY:
+        return "wav\\drone-fly.wav";
+    case ids::BtSound::TONGUE_LASH:
+        return "wav\\tongue-lash.wav";
+    case ids::BtSound::STING:
+        return "wav\\sting.wav";
+    case ids::BtSound::ROCKET_FALL:
+        return "wav\\rocket-fall.wav";
+    case ids::BtSound::CAN_CLATTER:
+        return "wav\\can-clatter.wav";
+    case ids::BtSound::COMET_ROAR:
+        return "wav\\comet-roar.wav";
+    case ids::BtSound::DICE_ROLL:
+        return "wav\\dice-roll.wav";
+    case ids::BtSound::CRACKER_SNAP:
+        return "wav\\cracker-snap.wav";
+    case ids::BtSound::VOODOO_PIN:
+        return "wav\\voodoo-pin.wav";
+    case ids::BtSound::EMP_PULSE:
+        return "wav\\emp-pulse.wav";
+    case ids::BtSound::VIRUS_BUBBLE:
+        return "wav\\virus-bubble.wav";
+    case ids::BtSound::LASER_PEW:
+        return "wav\\laser-pew.wav";
     }
 
     return {};

@@ -2827,9 +2827,8 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     CHECK(screen.choices().bt_weapons);
     CHECK(screen.choices().bt_rows == wh::game::worms2_mode_bt_rows(wh::game::Worms2Mode::TOURNAMENT));
     // And its version of each of WA's weapons that it had in another.
-    CHECK(std::ranges::all_of(screen.choices().bt_versions, [](wh::sim::WeaponVersion version) {
-        return version == wh::sim::WeaponVersion::WORMS2;
-    }));
+    CHECK(screen.choices().bt_versions == wh::game::worms2_mode_bt_choice(wh::game::Worms2Mode::TOURNAMENT).versions);
+    CHECK(screen.choices().bt_versions.front() == wh::sim::WeaponVersion::WORMS2);
     // And how often some of them fire.
     CHECK(screen.choices().bt_choice() == wh::game::worms2_mode_bt_choice(wh::game::Worms2Mode::TOURNAMENT));
     const auto tournament = stepper();
@@ -5184,13 +5183,13 @@ TEST_CASE("Weapons opens the scheme's weapons, whose tiles step their values and
     CHECK(MenuScreen::focus(ui, "weapon-0"));
     ui.update({.width = WIDE, .height = TALL});
 
-    // The arrows go through the tiles; up from the first row are the two rows
-    // of the games, up from them Crafting, up from it the switches, up from
-    // them Show, and up from it the Game tab.
+    // The arrows go through the tiles; up from the first row are the three
+    // rows of the games, up from them Crafting, up from it the switches, up
+    // from them Show, and up from it the Game tab.
     CHECK(key(Key::RIGHT).empty());
     CHECK(MenuScreen::focused(ui) == "weapon-1");
     CHECK(key(Key::LEFT).empty());
-    for (const char* up : {"game-5", "game-0", "crafting", "team-weapons", "weapon-show", "tab-game"}) {
+    for (const char* up : {"game-10", "game-5", "game-0", "crafting", "team-weapons", "weapon-show", "tab-game"}) {
         CHECK(key(Key::UP).empty());
         CHECK(MenuScreen::focused(ui) == up);
     }
@@ -6113,10 +6112,10 @@ TEST_CASE("the Weapons page draws WA.exe's icons on its tiles, and none once the
     };
     CHECK(std::ranges::count(draw().pixels, ICON_COLOUR) == 0);
 
-    // Each tile of the four rows the list shows whole at this size draws its
+    // Each tile of the three rows the list shows whole at this size draws its
     // weapon's icon whole, at its size, six to a row.
     constexpr std::size_t TILES_IN_A_ROW = 6;
-    constexpr std::size_t ROWS_IN_VIEW = 4;
+    constexpr std::size_t ROWS_IN_VIEW = 3;
     wh::app::show_weapon_icons(ui, wh::assets::test::weapon_icons_program());
     ui.update({.width = WIDE, .height = TALL});
     const std::map<std::uint32_t, std::size_t> rows = whole_icons(draw());

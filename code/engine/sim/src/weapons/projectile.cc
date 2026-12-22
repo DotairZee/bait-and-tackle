@@ -14,21 +14,36 @@
 #include <teams/team_records.hh>
 #include <weapons/black_hole.hh>
 #include <weapons/bunker_buster.hh>
+#include <weapons/comet.hh>
+#include <weapons/dice_bomb.hh>
+#include <weapons/drone.hh>
 #include <weapons/electromagnet.hh>
+#include <weapons/emp.hh>
+#include <weapons/flare.hh>
 #include <weapons/homing_shot.hh>
+#include <weapons/lash.hh>
 #include <weapons/orbital_laser.hh>
 #include <weapons/phone_battery.hh>
 #include <weapons/pointed.hh>
 #include <weapons/present.hh>
 #include <weapons/projectile_sound.hh>
+#include <weapons/rope_sheep.hh>
 #include <weapons/sentry_gun.hh>
 #include <weapons/set_down.hh>
+#include <weapons/shocks.hh>
+#include <weapons/shown.hh>
+#include <weapons/sky_drops.hh>
+#include <weapons/teleport_bolt.hh>
 #include <weapons/termite.hh>
 #include <weapons/totem.hh>
 #include <weapons/traits.hh>
+#include <weapons/voodoo_doll.hh>
 #include <weapons/walking_shot.hh>
 #include <weapons/weapon_load.hh>
 #include <weapons/weapon_settings.hh>
+#include <weapons/whoopsie.hh>
+#include <weapons/worm_charm.hh>
+#include <weapons/worms_at_hand.hh>
 #include <world/collision.hh>
 #include <world/crater.hh>
 #include <world/entities.hh>
@@ -363,6 +378,13 @@ void explode_shot(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& deliv
         throw_gas(projectile, block.fragments[gas_fragment::CLOUDS], block.fragments[gas_fragment::AMOUNT], x, y,
                   delivery);
         return;
+    case Fragments::SHOCKS:
+        shock_near(delivery, x, y, block.launch.team);
+        return;
+    case Fragments::PULSE:
+        queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::EMP_PULSE);
+        send_pulse(delivery, x, y, block.fragments[pulse_fragment::REACH]);
+        return;
     default:
         return;
     }
@@ -693,6 +715,10 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
 
     block.fuse_left_ms = shot.fuse_ms;
     block.delay_left = shot.delay_ms;
+    if (throws_ropes(shot)) {
+        block.dig_frames = ROPE_SHEEP_THROWS;
+    }
+
     // The sprite's spin, from where it starts: ((x + y) / 256 & 0xFFFF) / 20.
     const std::int32_t start = wrapping_add(launch.y.raw(), launch.x.raw()) / 256;
     block.spin_rate = static_cast<std::int32_t>(static_cast<std::uint16_t>(start)) / 20 + Fixed::ONE_RAW;
@@ -721,6 +747,15 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::MAGNET:
     case Flight::BATTERY:
     case Flight::PRESENT:
+    case Flight::COW:
+    case Flight::WHOOPSIE:
+    case Flight::DICE:
+    case Flight::CHARM:
+    case Flight::FLARE:
+    case Flight::VOODOO:
+    case Flight::BEACON:
+    case Flight::DRONE:
+    case Flight::STINGER:
         entity.bounce_y = percent(shot.bounce_percent);
 
         if (settings.friction_from_percent) {
@@ -779,6 +814,11 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     entity.steps_past_walls = 0;
     entity.targetable = 1;
 
+    // Bait & Tackle's tongue and tail, and what is only shown, have no body.
+    if (shot.flight == Flight::LASH || shot.flight == Flight::SHOWN) {
+        entity.collides_with = 0;
+    }
+
     if (!move_to(match, delivery.self(), block.launch.x, block.launch.y)) {
         // Something is in the way where it starts: it explodes there.
         explode_shot(projectile, block.launch.x, block.launch.y, delivery);
@@ -808,9 +848,19 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::MAGNET:
     case Flight::BATTERY:
     case Flight::PRESENT:
+    case Flight::COW:
+    case Flight::WHOOPSIE:
+    case Flight::DICE:
+    case Flight::CHARM:
+    case Flight::FLARE:
+    case Flight::VOODOO:
+    case Flight::BEACON:
+    case Flight::DRONE:
+    case Flight::STINGER:
         entity.collides_with = shot.extra_layers | shot.hits;
         break;
     case Flight::BURROWING:
+    case Flight::MOLE_BIT:
         entity.collides_with = shot.hits | WATER_LAYER | layer_bit(Layer::LANDSCAPE);
         break;
     default:
@@ -931,14 +981,33 @@ void call_out_fuse(Projectile& projectile, MatchDelivery& delivery) {
 
 // Bait & Tackle's shots at work, which nothing moves: a Bunker Buster drilling
 // or going off, a Termite digging, the OMG Strike's beam, a phone battery's
-// shocks and what acts on the cursor's target.
+// shocks, what acts on the cursor's target or comes from the sky for it, a
+// tongue or a tail, and what is only shown.
 bool keeps_to_itself(Flight flight) {
-    return flight == Flight::BUNKER_DRILLING || flight == Flight::BUNKER_BLASTS || flight == Flight::TERMITE_DIGGING ||
-           flight == Flight::LASER || flight == Flight::BATTERY_LIVE || flight == Flight::LIGHTNING ||
-           flight == Flight::MARK || flight == Flight::STEAL;
+    constexpr std::array THEY{
+        Flight::BUNKER_DRILLING,
+        Flight::BUNKER_BLASTS,
+        Flight::TERMITE_DIGGING,
+        Flight::LASER,
+        Flight::BATTERY_LIVE,
+        Flight::LIGHTNING,
+        Flight::MARK,
+        Flight::STEAL,
+        Flight::SWAP,
+        Flight::SHIELD,
+        Flight::SWINGER,
+        Flight::MONKEY,
+        Flight::CRATE_DROP,
+        Flight::COW_PLANE,
+        Flight::COMET,
+        Flight::LASH,
+        Flight::SHOWN,
+    };
+    return std::ranges::contains(THEY, flight);
 }
 
-// Whether one of them, other than the Bunker Buster, goes on after a frame.
+// Whether one of them, other than the Bunker Buster and the comet, goes on after
+// a frame.
 bool goes_on(Projectile& projectile, MatchDelivery& delivery) {
     switch (projectile.block.shot.flight) {
     case Flight::TERMITE_DIGGING:
@@ -951,6 +1020,22 @@ bool goes_on(Projectile& projectile, MatchDelivery& delivery) {
         return mark_frame(projectile, delivery);
     case Flight::STEAL:
         return steal_frame(projectile, delivery);
+    case Flight::SWAP:
+        return swap_frame(projectile, delivery);
+    case Flight::SHIELD:
+        return shield_frame(projectile, delivery);
+    case Flight::SWINGER:
+        return boggy_frame(projectile, delivery);
+    case Flight::MONKEY:
+        return monkey_frame(projectile, delivery);
+    case Flight::CRATE_DROP:
+        return crate_strike_frame(projectile, delivery);
+    case Flight::COW_PLANE:
+        return blitz_frame(projectile, delivery);
+    case Flight::LASH:
+        return lash_frame(projectile, delivery);
+    case Flight::SHOWN:
+        return shown_frame(projectile);
     default:
         return laser_frame(projectile, delivery);
     }
@@ -965,6 +1050,9 @@ void step_on_its_own(Projectile& projectile, MatchDelivery& delivery) {
         break;
     case Flight::BUNKER_BLASTS:
         step = side_blast_frame(projectile, delivery);
+        break;
+    case Flight::COMET:
+        step = comet_frame(projectile, delivery);
         break;
     default:
         step = goes_on(projectile, delivery) ? DrillStep::GOES_ON : DrillStep::GONE;
@@ -983,8 +1071,8 @@ void step_on_its_own(Projectile& projectile, MatchDelivery& delivery) {
     destroy_projectile(projectile, delivery);
 }
 
-// One of Bait & Tackle's shots that stay has come to rest, or its time to fall
-// is up: it is set up where it is.
+// One of Bait & Tackle's shots that act where they lie has come to rest, or its
+// time to fall is up: it is set up where it is.
 void set_up(Projectile& projectile, MatchDelivery& delivery) {
     switch (projectile.block.shot.flight) {
     case Flight::TOTEM:
@@ -995,6 +1083,24 @@ void set_up(Projectile& projectile, MatchDelivery& delivery) {
         return;
     case Flight::BATTERY:
         short_circuit(projectile, delivery);
+        return;
+    case Flight::DICE:
+        turn_up_face(projectile, delivery);
+        return;
+    case Flight::CHARM:
+        hang_charm(projectile, delivery);
+        return;
+    case Flight::FLARE:
+        light_flare(projectile, delivery);
+        return;
+    case Flight::VOODOO:
+        stand_doll(projectile, delivery);
+        return;
+    case Flight::BEACON:
+        call_comet(projectile, delivery);
+        return;
+    case Flight::STINGER:
+        stick_stinger(projectile, delivery);
         return;
     default:
         leave_present(projectile, delivery);
@@ -1009,18 +1115,52 @@ bool stands_on(Projectile& projectile, MatchDelivery& delivery) {
         return totem_frame(projectile, delivery);
     case Flight::MAGNET_STANDING:
         return magnet_frame(projectile, delivery);
+    case Flight::CHARM_STANDING:
+        return charm_frame(projectile, delivery);
+    case Flight::FLARE_BURNING:
+        return flare_frame(projectile, delivery);
+    case Flight::VOODOO_STANDING:
+        return doll_frame(projectile, delivery);
+    case Flight::STINGER_SET:
+        return stinger_frame(projectile, delivery);
+    case Flight::ROCKET_WAITING:
+        if (projectile.block.just_launched != 0) {
+            projectile.block.just_launched = 0;
+            set_rocket(projectile, delivery);
+            return true;
+        }
+
+        return rocket_frame(projectile, delivery);
+    case Flight::SWITCHED_OFF:
+        return dead_frame(projectile, delivery);
     default:
         return present_frame(projectile, delivery);
     }
 }
 
-// Harm to one that stands: the totem breaks, the magnet loses health, and the
-// present waits on.
-void harm_standing(Projectile& projectile, std::int32_t harm) {
-    if (projectile.block.shot.flight == Flight::MAGNET_STANDING) {
+// Harm to one that stands: a totem and a stinger break, the magnet, a charm, the
+// doll and what an E.M.P. Grenade put out lose health, and the others wait on.
+void harm_standing(Projectile& projectile, std::int32_t harm, MatchDelivery& delivery) {
+    switch (projectile.block.shot.flight) {
+    case Flight::MAGNET_STANDING:
+    case Flight::CHARM_STANDING:
         hurt_magnet(projectile, harm);
-    } else if (projectile.block.shot.flight == Flight::TOTEM_STANDING && harm > 0) {
-        go_off(projectile);
+        return;
+    case Flight::TOTEM_STANDING:
+    case Flight::STINGER_SET:
+        if (harm > 0) {
+            go_off(projectile);
+        }
+
+        return;
+    case Flight::VOODOO_STANDING:
+        harm_doll(projectile, harm, delivery);
+        return;
+    case Flight::SWITCHED_OFF:
+        harm_dead(projectile, harm);
+        return;
+    default:
+        return;
     }
 }
 
@@ -1057,7 +1197,7 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         return;
     }
 
-    // So does a totem, an Electromagnet or a present.
+    // So does whatever else stays for turns.
     if (stands_for_turns(shot.flight)) {
         if (!stands_on(projectile, delivery)) {
             destroy_projectile(projectile, delivery);
@@ -1176,6 +1316,12 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         break;
     case Flight::WALKING:
         walk_frame(projectile, delivery);
+        // Of the shots that walk only the Ferrets come in a pack: each blows up
+        // on the first worm it touches.
+        if (fragments_of(block) == Fragments::PACK && touches_worm(match, projectile)) {
+            set_shot_state(entity, ProjectileState::EXPLODING);
+        }
+
         break;
     case Flight::BURROWING:
         dig(projectile, delivery);
@@ -1212,9 +1358,42 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     case Flight::MAGNET:
     case Flight::BATTERY:
     case Flight::PRESENT:
+    case Flight::DICE:
+    case Flight::CHARM:
+    case Flight::FLARE:
+    case Flight::VOODOO:
+    case Flight::BEACON:
+    case Flight::STINGER:
         if (entity.drowned == 0 && !physically_active(entity)) {
+            // Its time may be out on the frame it comes to rest.
+            set_shot_state(entity, ProjectileState::FLYING);
             set_up(projectile, delivery);
             return;
+        }
+
+        break;
+    case Flight::WHOOPSIE:
+        whoopsie_frame(projectile, delivery);
+        break;
+    case Flight::COW:
+        cow_frame(projectile);
+        break;
+    case Flight::DRONE:
+        drone_frame(projectile, delivery);
+        // Its rotor stops in the water.
+        if (entity.drowned != 0) {
+            entity.gravity_scale = Fixed::from_int(1);
+        }
+
+        break;
+    case Flight::ROPE_SHEEP:
+        rope_sheep_frame(projectile, delivery);
+        break;
+    case Flight::TELEPORT_BOLT:
+        bolt_frame(projectile, delivery);
+        // It goes out in the water, and takes its worm to where it went in.
+        if (entity.drowned != 0) {
+            set_shot_state(entity, ProjectileState::EXPLODING);
         }
 
         break;
@@ -1253,6 +1432,10 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     }
 
     if (shot_state(entity) != ProjectileState::FLYING) {
+        if (shot.flight == Flight::TELEPORT_BOLT) {
+            follow_bolt(projectile, delivery);
+        }
+
         explode_shot(projectile, x, y, delivery);
         hold_physics(match, 12);
 
@@ -1281,7 +1464,8 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     }
 
     release_flight_sound(delivery);
-    hold_digging_sound(delivery, entity, block.dig_frames != 0, digging_sound(shot));
+    hold_digging_sound(delivery, entity, shot.flight == Flight::BURROWING && block.dig_frames != 0,
+                       digging_sound(shot));
 
     if (entity.drowned != 0 && block.drowned_handled == 0) {
         shot.detonation = Detonation::NONE;
@@ -1321,6 +1505,28 @@ void hit_by_explosion(Projectile& projectile, const Message& message, MatchDeliv
     receive_as_entity(projectile.entity,
                       Message{.id = message.id, .sender = message.sender, .payload = payload, .size = message.size},
                       delivery);
+}
+
+// What the fire key does to a shot that does more than one thing with it.
+void act(Projectile& projectile, MatchDelivery& delivery) {
+    switch (projectile.block.shot.flight) {
+    case Flight::SWINGER:
+        throw_from_rope(projectile);
+        return;
+    case Flight::COW_PLANE:
+        drop_cow(projectile, delivery);
+        return;
+    case Flight::DRONE:
+        lift_drone(projectile);
+        return;
+    default:
+        // The Sheep on a Rope, on the land or in the air.
+        if (!rope_sheep_key(projectile, delivery)) {
+            set_shot_state(projectile.entity.block, ProjectileState::EXPLODING);
+        }
+
+        return;
+    }
 }
 
 // Message DETONATE: its team's fire key while it flies sets off its detonator.
@@ -1382,6 +1588,9 @@ void fire_key(Projectile& projectile, const Message& message, MatchDelivery& del
             start_side_blasts(projectile, delivery);
         }
 
+        return;
+    case Detonation::ACTS:
+        act(projectile, delivery);
         return;
     default:
         return;
@@ -1464,7 +1673,7 @@ void receive(Projectile& projectile, const Message& message, MatchDelivery& deli
         }
 
         if (stands_for_turns(block.shot.flight)) {
-            harm_standing(projectile, blast_on(projectile, message, delivery));
+            harm_standing(projectile, blast_on(projectile, message, delivery), delivery);
             return;
         }
 
@@ -1478,7 +1687,7 @@ void receive(Projectile& projectile, const Message& message, MatchDelivery& deli
         if (block.shot.flight == Flight::SENTRY_ARMED) {
             sentry_gun_struck(projectile, message);
         } else if (stands_for_turns(block.shot.flight)) {
-            harm_standing(projectile, decode<Push>(message).damage);
+            harm_standing(projectile, decode<Push>(message).damage, delivery);
         }
 
         return;
@@ -1489,7 +1698,18 @@ void receive(Projectile& projectile, const Message& message, MatchDelivery& deli
             return;
         }
 
-        const std::int32_t turn = message.id == MessageId::STEER_LEFT ? -STEER_STEP : STEER_STEP;
+        const std::int32_t way = message.id == MessageId::STEER_LEFT ? -1 : 1;
+        if (block.shot.flight == Flight::DRONE) {
+            push_drone(projectile, way);
+            return;
+        }
+
+        if (block.shot.flight == Flight::ROPE_SHEEP) {
+            swing_rope_sheep(projectile, way, delivery);
+            return;
+        }
+
+        const std::int32_t turn = way * STEER_STEP;
 
         if (!delivery.context().settings.rules().steer_at_next_frame()) {
             block.heading = wrapping_add(block.heading, turn);
@@ -1546,6 +1766,11 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
         return true;
     };
 
+    // A piece of the Mole Grenade burrows on where it touches land.
+    if (shot.flight == Flight::MOLE_BIT && (hit_layer & layer_bit(Layer::LANDSCAPE)) != 0) {
+        shot.flight = Flight::BURROWING;
+    }
+
     if (shot.flight == Flight::BURROWING) {
         if ((shot.hits & hit_layer) != 0 || block.surfaced != 0) {
             return explode_on_it();
@@ -1569,6 +1794,14 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
     }
 
     if (shot.flight == Flight::WALKING &&
+        !probe_position(match, delivery.self(), entity.x, entity.y + Fixed::from_int(1))) {
+        entity.speed_x = {};
+        entity.speed_y = {};
+        return true;
+    }
+
+    // The Sheep on a Rope lands on its feet.
+    if (shot.flight == Flight::ROPE_SHEEP && !hangs(projectile) &&
         !probe_position(match, delivery.self(), entity.x, entity.y + Fixed::from_int(1))) {
         entity.speed_x = {};
         entity.speed_y = {};

@@ -13,6 +13,7 @@
 #include <wh/sim/events/camera.hh>
 #include <wh/sim/events/effects_thrown.hh>
 
+#include <support/bt_field.hh>
 #include <support/match_checks.hh>
 #include <support/raw_payload.hh>
 #include <support/test_match.hh>
@@ -910,6 +911,9 @@ TEST_CASE("an announced weapon readies the aim for aim styles 1 to 3 and most ty
         cases.push_back({AimStyle::IN_PLACE, type, type != 0 && type != 7 && type != 12 && type != 25});
     }
 
+    // Bait & Tackle's Emergency Teleport too.
+    cases.push_back({AimStyle::IN_PLACE, std::to_underlying(InPlaceType::EMERGENCY_TELEPORT), true});
+
     for (const Case& entry : cases) {
         CAPTURE(entry.aim_style, entry.type);
         TestMatch match({1});
@@ -1029,6 +1033,54 @@ TEST_CASE("the fire key fires from standing, walking or aiming", "[worm weapons]
         CHECK(state_of(match.worm(1, 1)) == WormState::FIRING);
         CHECK(match.worm(1, 1).block.shots == 1);
     }
+}
+
+TEST_CASE("Bait & Tackle's Gravedigger is refused with a beep with no gravestone beside its worm",
+          "[worm weapons][bt weapons]") {
+    TestMatch match({1});
+    arm(match, InPlaceType::PROD);
+    match.worm(1, 1).block.weapon = static_cast<std::uint32_t>(Weapon::GRAVEDIGGER);
+    match.state.setup.bt.on = true;
+    WeaponDef& spade = weapon_def(match.state.setup, Weapon::GRAVEDIGGER);
+    spade.aim_style = AimStyle::IN_PLACE;
+    spade.type = std::to_underlying(InPlaceType::PROD);
+    const auto blow = [&spade](CloseBlow kind) {
+        change_weapon_settings<ProdSettings>(spade, [kind](ProdSettings& prod) { prod.blow = kind; });
+    };
+    blow(CloseBlow::DIG_GRAVE);
+    send(match, MessageId::FIRE);
+    CHECK(state_of(match.worm(1, 1)) != WormState::FIRING);
+    CHECK(match.worm(1, 1).block.shots == 0);
+    // Another blow needs nothing there.
+    blow(CloseBlow::KNOCK_OUT);
+    send(match, MessageId::FIRE);
+    CHECK(state_of(match.worm(1, 1)) == WormState::FIRING);
+}
+
+TEST_CASE("Bait & Tackle's Gas Pump sprays its burst as the Flame Thrower does", "[worm weapons][bt weapons]") {
+    TestMatch match({1});
+    arm(match, AimedType::FLAME_THROWER, FiringMode::GAS_STREAM).parameter = 40;
+    send(match, MessageId::FIRE);
+    CHECK(state_of(match.worm(1, 1)) == WormState::FIRING);
+    CHECK(match.worm(1, 1).block.burst_length == 40);
+}
+
+TEST_CASE("a weapon that needs a worm at its target is refused with a beep where there is none",
+          "[worm weapons][bt weapons]") {
+    TestMatch match({1, 1});
+    arm(match, AimStyle::TARGETED);
+    match.state.settings.logic_version = 500;
+    match.state.setup.bt.on = true;
+    WormBlock& block = match.worm(1, 1).block;
+    block.weapon = static_cast<std::uint32_t>(Weapon::MARKED_FOR_DEATH);
+    block.target_direction = 1;
+    block.target_x = Fixed::from_int(5000).raw();
+    block.target_y = Fixed::from_int(5000).raw();
+    WeaponDef& mark = weapon_def(match.state.setup, Weapon::MARKED_FOR_DEATH);
+    mark = testing::weapon_of(Weapon::MARKED_FOR_DEATH);
+    send(match, MessageId::FIRE);
+    CHECK(state_of(match.worm(1, 1)) != WormState::FIRING);
+    CHECK(block.shots == 0);
 }
 
 // ---- the fire key from standing or aiming ----
@@ -1635,6 +1687,21 @@ TEST_CASE("the aim of a weapon of aim style 4 type 2 stays between a half and 0x
     block.aim_angle = 0xA000;
     turn_aim(match);
     CHECK(block.aim_angle == 0xA200);
+}
+
+TEST_CASE("Bait & Tackle's Emergency Teleport fires at once, and turning the aim does nothing to it",
+          "[worm weapons][bt weapons]") {
+    TestMatch match({1});
+    arm(match, InPlaceType::EMERGENCY_TELEPORT);
+    Worm& worm = match.worm(1, 1);
+    worm.entity.block.state = std::to_underlying(WormState::AIMING);
+    worm.block.up_held = 1;
+    const std::int32_t before = worm.block.aim_angle;
+    turn_aim(match);
+    CHECK(worm.block.aim_angle == before);
+    send(match, MessageId::FIRE);
+    CHECK(state_of(worm) == WormState::FIRING);
+    CHECK(worm.block.shots == 1);
 }
 
 TEST_CASE("a weapon of aim style 4 type 4 turns a quarter at a time, then waits 16 frames", "[worm weapons]") {
@@ -4213,4 +4280,25 @@ TEST_CASE("a girder refused at the fire key or when it is about to land beeps at
     started = taken.events.told<SoundStarted>();
     REQUIRE(started.size() == 1);
     CHECK(beeps_at(started[0], Heard::POINT));
+}
+
+TEST_CASE("Bait & Tackle's Gas Pump lets its clouds out along the aim", "[worm weapons][bt weapons]") {
+    TestMatch match({1});
+    add_launcher(match);
+    match.state.setup.bt.on = true;
+    Worm& worm = firing_with(match, AimStyle::AIMED);
+    match.state.setup.weapons[HELD] = testing::weapon_of(Weapon::GAS_PUMP);
+    worm.block.aim_angle = 0x8000;
+    worm.block.facing = 1;
+    worm.block.burst_length = 8;
+    worm.block.burst_shots = 1;
+    const auto clouds = [&match] {
+        return std::ranges::count_if(match.state.objects,
+                                     [](const auto& node) { return std::holds_alternative<GasCloud>(node.kind); });
+    };
+    for (std::int32_t frame = 0; clouds() == 0 && frame < 40; ++frame) {
+        run(match, tick_firing);
+    }
+
+    CHECK(clouds() == 1);
 }

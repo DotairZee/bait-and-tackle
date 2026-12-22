@@ -6,6 +6,8 @@
 #include <match/send.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/set_down.hh>
+#include <weapons/struck_worms.hh>
+#include <weapons/worms_at_hand.hh>
 #include <world/entities.hh>
 #include <worms/worm.hh>
 
@@ -13,50 +15,32 @@
 #include <wh/math/fixed.hh>
 #include <wh/sim/messages/push.hh>
 
-#include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <variant>
 
 namespace wh::sim {
 
 namespace {
 
-// Worms already on their way out, which it passes over.
-constexpr std::array GONE_STATES{WormState::AWAITING_SPAWN, WormState::FALLEN,   WormState::OFF_SIDE,
-                                 WormState::LANDED_DEAD,    WormState::DROWNING, WormState::DEAD};
-
-constexpr std::uint32_t TEAMS_A_WORD = 3;
-constexpr std::uint32_t WORMS_A_TEAM = 8;
 constexpr std::int32_t HELD_PHYSICS_FRAMES = 12;
 // A shocked worm hops.
 constexpr std::int32_t HOP = -0x18000;
-
-std::int32_t& shocked_word(ProjectileBlock& block, const Worm& worm) {
-    return worm.block.team <= TEAMS_A_WORD ? block.homing_speed_x : block.homing_speed_y;
-}
-
-std::uint32_t shocked_bit(const Worm& worm) {
-    return 1U << (((worm.block.team - 1) % TEAMS_A_WORD * WORMS_A_TEAM) + worm.block.slot - 1);
-}
 
 // The nearest worm it has not shocked within reach of its last, or no_object.
 ObjectId next_worm(ProjectileBlock& block, const MatchState& match) {
     ObjectId nearest = NO_OBJECT;
     std::int64_t nearest_square = std::int64_t{BATTERY_REACH} * BATTERY_REACH;
-    for (const auto& node : match.objects) {
-        const auto* const worm = std::get_if<Worm>(&node.kind);
-        if (worm == nullptr || node.removed || std::ranges::contains(GONE_STATES, worm_state_of(worm->entity.block)) ||
-            (static_cast<std::uint32_t>(shocked_word(block, *worm)) & shocked_bit(*worm)) != 0) {
+    for (const ObjectId id : worms_in_play(match)) {
+        const Worm& worm = match.objects.get<Worm>(id);
+        if (has_struck(struck_once(block), worm.block)) {
             continue;
         }
 
-        const std::int64_t dx = std::int64_t{worm->entity.block.x.whole()} - block.dig_x.whole();
-        const std::int64_t dy = std::int64_t{worm->entity.block.y.whole()} - block.dig_y.whole();
+        const std::int64_t dx = std::int64_t{worm.entity.block.x.whole()} - block.dig_x.whole();
+        const std::int64_t dy = std::int64_t{worm.entity.block.y.whole()} - block.dig_y.whole();
         const std::int64_t square = (dx * dx) + (dy * dy);
         if (square <= nearest_square && (nearest == NO_OBJECT || square < nearest_square)) {
-            nearest = node.id;
+            nearest = id;
             nearest_square = square;
         }
     }
@@ -71,8 +55,7 @@ void short_circuit(Projectile& projectile, MatchDelivery& delivery) {
     block.shot.flight = Flight::BATTERY_LIVE;
     block.dig_frames = BATTERY_REST_FRAMES;
     block.surfaced = 0;
-    block.homing_speed_x = 0;
-    block.homing_speed_y = 0;
+    forget_struck(struck_once(block));
     block.dig_x = projectile.entity.block.x;
     block.dig_y = projectile.entity.block.y;
     block.dig_speed_x = block.dig_x;
@@ -100,8 +83,7 @@ bool battery_frame(Projectile& projectile, MatchDelivery& delivery) {
     }
 
     const Worm& worm = match.objects.get<Worm>(id);
-    std::int32_t& shocked = shocked_word(block, worm);
-    shocked = static_cast<std::int32_t>(static_cast<std::uint32_t>(shocked) | shocked_bit(worm));
+    note_struck(struck_once(block), worm.block);
     block.dig_speed_x = block.dig_x;
     block.dig_speed_y = block.dig_y;
     block.dig_x = worm.entity.block.x;

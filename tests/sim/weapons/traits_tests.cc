@@ -88,8 +88,10 @@ TEST_CASE("a shot shows its fuse and bounce, and may aim at a point", "[traits]"
     WeaponTraits traits = weapon_traits(weapon);
     CHECK(traits == WeaponTraits{.aims_at_point = 1, .detonates = 1});
 
-    // Ballistic shots and flight 5 show the bounce while it is 0.
-    for (const Flight flight : {Flight::BALLISTIC, Flight::UNKNOWN_5}) {
+    // Ballistic shots and flight 5 show the bounce while it is 0, and so do
+    // Bait & Tackle's that do something else by it.
+    for (const Flight flight : {Flight::BALLISTIC, Flight::UNKNOWN_5, Flight::STICKY, Flight::BLACK_HOLE,
+                                Flight::SENTRY, Flight::MAGNET, Flight::CHARM}) {
         INFO("flight " << static_cast<int>(flight));
         WeaponDef bouncing = charged();
         change_shots(bouncing, [&](ShotSet& shots) {

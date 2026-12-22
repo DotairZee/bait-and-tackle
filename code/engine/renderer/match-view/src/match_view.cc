@@ -506,6 +506,14 @@ void MatchView::draw_shot(const sim::MatchState& match, sim::ObjectId id, const 
         refusals.projectiles = drawn_shot.error();
     }
 
+    // Bait & Tackle's Sheep on a Rope hangs on one like a worm's.
+    std::vector<std::int32_t> turns;
+    if (shot.block.shot.flight == sim::Flight::ROPE_SHEEP) {
+        if (const auto rope = rope_scene(shot.entity, look, turns)) {
+            draw_rope(*rope, list);
+        }
+    }
+
     if (!projectile_pointed_at(shot)) {
         return;
     }
@@ -567,6 +575,7 @@ void MatchView::draw_worm(const sim::MatchState& match, sim::ObjectId id, const 
     }
 
     refused(draw_tags(scene, texts, list));
+    draw_shield_and_stars(scene, list);
     draw_death_mark(scene, list);
     draw_crosshair(crosshair_scene(match, worm, at.block, look, team_seen_), view.crosshair, MatchLand(match), list);
     draw_turn_arrow(scene, list);

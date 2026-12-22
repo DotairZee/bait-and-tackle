@@ -14,7 +14,7 @@ namespace wh::ids {
 
 inline constexpr std::size_t WEAPON_COUNT = 71;
 // Bait & Tackle's own kinds, after WA.exe's.
-inline constexpr std::size_t BT_WEAPON_COUNT = 24;
+inline constexpr std::size_t BT_WEAPON_COUNT = 52;
 // The kinds only crafting makes (wh::sim::CraftingSetup), after those.
 inline constexpr std::size_t CRAFTED_WEAPON_COUNT = 20;
 // Every kind WA.exe never had.
@@ -124,6 +124,34 @@ enum class Weapon : std::int32_t {
     STEAL = 92,
     LIGHTNING_STRIKE = 93,
     EMERGENCY_TELEPORT = 94,
+    SHEEP_ON_A_ROPE = 95,
+    MOLE_GRENADE = 96,
+    CHAINSAW = 97,
+    MEGA_MORTAR = 98,
+    WHOOPSIE_CUSHION = 99,
+    WINGED_MONKEY = 100,
+    BOGGY_B = 101,
+    BOVINE_BLITZ = 102,
+    TELEPORT_GUN = 103,
+    TELESWAP = 104,
+    TELESHIELD = 105,
+    KNOCK_OUT = 106,
+    CRATE_STRIKE = 107,
+    EQUALISER = 108,
+    GRAVEDIGGER = 109,
+    WORM_CHARM = 110,
+    DRONE = 111,
+    TASTY_WORM_LICK = 112,
+    WORM_STINGER = 113,
+    W1_ROCKET = 114,
+    NORAS_VIRUS = 115,
+    CANNED_HEAT = 116,
+    HAILEYS_COMET = 117,
+    DICE_BOMB = 118,
+    CRACKER_JACK = 119,
+    VOODOO_DOLL = 120,
+    FLARE = 121,
+    EMP_GRENADE = 122,
 
     // The crafted kinds: Worms W.M.D's, each another weapon with something
     // changed (crafted_from). None is ever in a scheme or a crate; a match

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Worms 2's versions of WA's weapons (setup/bt_versions.hh), in a match set up
+// Worms 2's and W.M.D's versions of weapons (setup/bt_versions.hh), in a match set up
 // from a scheme as the game sets one up.
 #include <setup/bt_versions.hh>
 #include <weapons/weapon_settings.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/setup/scheme_expansion.hh>
@@ -17,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <utility>
 
 using namespace wh::sim;
@@ -52,7 +54,13 @@ std::unique_ptr<MatchState> match_with(bool bt, const BtVersions& versions, std:
 
 BtVersions all_worms2() {
     BtVersions versions{};
-    versions.fill(WeaponVersion::WORMS2);
+    std::ranges::fill(std::span(versions).first(WORMS2_VERSIONS), WeaponVersion::WORMS2);
+    return versions;
+}
+
+BtVersions all_wmd() {
+    BtVersions versions{};
+    std::ranges::fill(std::span(versions).subspan(WORMS2_VERSIONS), WeaponVersion::WMD);
     return versions;
 }
 
@@ -113,6 +121,50 @@ TEST_CASE("Worms 2's seven weapons have the numbers of its weapon files", "[setu
     CHECK(poison(*worms2).water_rise == poison(*wa).water_rise);
 }
 
+TEST_CASE("W.M.D's six weapons do what its do", "[setup][bt weapons]") {
+    const auto wa = match_with(true, {});
+    const auto wmd = match_with(true, all_wmd());
+    const auto fragments = [](const MatchState& match, Weapon kind, std::size_t index) {
+        return shots_of(match, kind).fragments[index];
+    };
+
+    const auto uzi = [](const MatchState& match) {
+        return weapon_settings<wh::sim::GunSettings>(weapon_def(match.setup, Weapon::UZI));
+    };
+    CHECK((uzi(*wa).layers & BULLETS_BOUNCE) == 0);
+    CHECK(uzi(*wmd).layers == (uzi(*wa).layers | BULLETS_BOUNCE));
+    CHECK(uzi(*wmd).push_percent == 0);
+    CHECK(uzi(*wmd).wobble_degrees == 0);
+    CHECK(uzi(*wmd).damage == uzi(*wa).damage);
+    CHECK(uzi(*wmd).burst == uzi(*wa).burst);
+
+    const auto holy = Weapon::HOLY_GRENADE;
+    CHECK(fragments(*wmd, holy, fragment::KIND) == std::to_underlying(Fragments::MINES));
+    CHECK(fragments(*wmd, holy, fragment::COUNT) == 3);
+    CHECK(shots_of(*wmd, holy).first_shot.explosion_size == shots_of(*wa, holy).first_shot.explosion_size);
+
+    const ShotSet clustile = shots_of(*wmd, Weapon::HOMING_MISSILE);
+    CHECK(clustile.first_shot.explosion_size == 40);
+    CHECK(clustile.second_shot.explosion_size == 10);
+    CHECK(clustile.second_shot.flight == Flight::BALLISTIC);
+    CHECK(clustile.fragments[fragment::COUNT] == 4);
+
+    const ShotSet sheep = shots_of(*wmd, Weapon::SHEEP);
+    CHECK(sheep.first_shot.explosion_size == 60);
+    CHECK(sheep.first_shot.sprite == std::to_underlying(wh::ids::BtSprite::ELECTRIC_SHEEP));
+    CHECK(sheep.fragments[fragment::KIND] == std::to_underlying(Fragments::SHOCKS));
+
+    const ShotSet dynamite = shots_of(*wmd, Weapon::DYNAMITE);
+    CHECK(dynamite.first_shot.explosion_size == 65);
+    CHECK(dynamite.fragments[fragment::KIND] == std::to_underlying(Fragments::GAS));
+    CHECK(dynamite.fragments[gas_fragment::CLOUDS] == 22);
+
+    const auto busters = strike_settings(weapon_def(wmd->setup, Weapon::BUNKER_BUSTER));
+    CHECK(busters.drops == 3);
+    CHECK(busters.spacing == 30);
+    CHECK(drop_of(*wmd, Weapon::BUNKER_BUSTER).explosion_size == 35);
+}
+
 TEST_CASE("a Worms 2 weapon keeps the scheme's power", "[setup][bt weapons]") {
     const auto wa = match_with(true, {}, LOWER_POWER);
     const auto worms2 = match_with(true, all_worms2(), LOWER_POWER);
@@ -126,14 +178,24 @@ TEST_CASE("each weapon's version is chosen on its own, and no other weapon chang
     const auto wa = match_with(true, {});
     for (std::size_t chosen = 0; chosen < VERSIONED_WEAPONS.size(); ++chosen) {
         BtVersions versions{};
-        versions.at(chosen) = WeaponVersion::WORMS2;
+        versions.at(chosen) = VERSIONED_WEAPONS.at(chosen).other;
         const auto match = match_with(true, versions);
         for (std::size_t kind = 0; kind < WEAPON_COUNT; ++kind) {
             CAPTURE(chosen, kind);
-            const bool changed = kind == wh::ids::weapon_index(VERSIONED_WEAPONS.at(chosen));
+            const bool changed = kind == wh::ids::weapon_index(VERSIONED_WEAPONS.at(chosen).weapon);
             CHECK((match->setup.weapons.at(kind) != wa->setup.weapons.at(kind)) == changed);
         }
     }
+}
+
+TEST_CASE("a weapon plays another game's way only when that game's is chosen", "[setup][bt weapons]") {
+    BtVersions versions{};
+    CHECK_FALSE(plays_other_version(versions, Weapon::MORTAR));
+    versions.front() = WeaponVersion::WMD;
+    CHECK_FALSE(plays_other_version(versions, Weapon::MORTAR));
+    versions.front() = WeaponVersion::WORMS2;
+    CHECK(plays_other_version(versions, Weapon::MORTAR));
+    CHECK_FALSE(plays_other_version(versions, Weapon::BAZOOKA));
 }
 
 TEST_CASE("a WA match has WA's weapons, whatever versions are chosen", "[setup][bt weapons]") {

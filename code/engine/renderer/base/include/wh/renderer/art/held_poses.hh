@@ -8,7 +8,9 @@
 // them covers with its weapon is its neighbours'. Over it goes the kind from
 // bt.dir, drawn for each of the pose's frames with room left for the hand in
 // front of it. bt.dir holds nothing of the game's: the worm is the player's own
-// files'. The Gas Pump needs no strip: it is the Flame Thrower in the game's own
+// files'. The guns, the Chainsaw and what is held out at arm's length go over
+// one of the game's poses as it is (ids::HELD_OVERLAYS). The Gas Pump needs no
+// strip: it is the Flame Thrower in the game's own
 // poses, its reds turned green.
 #pragma once
 
@@ -47,8 +49,8 @@ struct PoseFrames {
 // differ in size or number of frames, or there are none.
 [[nodiscard]] std::optional<PoseFrames> bare_pose(std::span<const PoseFrames> poses, std::span<const bool> worm);
 
-// Registers a sprite for every one of ids::HELD_POSES from the game's poses in
-// `sprites` and bt.dir's strips (held\<name>-draw.spr and -aim.spr): whether
+// Registers a sprite for every one of ids::HELD_POSES and ids::HELD_OVERLAYS
+// from the game's poses in `sprites` and bt.dir's strips (in held\): whether
 // it did. It registers none where a pose or a strip is missing or doesn't fit,
 // and the worms hold the weapons the kinds grew from.
 [[nodiscard]] std::expected<bool, SpriteLoadFailure> load_held_poses(const assets::DirArchive& bt,

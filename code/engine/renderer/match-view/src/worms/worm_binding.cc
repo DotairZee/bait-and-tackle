@@ -4,6 +4,7 @@
 #include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
+#include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/weapon_def.hh>
 
 #include <algorithm>
@@ -161,6 +162,14 @@ std::string text_of(std::span<const std::uint8_t> bytes, std::size_t from = 0) {
     std::ranges::transform(field.begin(), std::ranges::find(field, std::uint8_t{0}), std::back_inserter(text),
                            [](std::uint8_t byte) { return static_cast<char>(byte); });
     return text;
+}
+
+// What a worm has in its hand: its weapon, but the Uzi, which has the game's
+// own art, only as the Luzi of a match that plays it.
+ids::Weapon held_weapon(const sim::MatchState& match, const sim::WormBlock& worm) {
+    const ids::Weapon weapon = sim::weapon_kind(worm.weapon);
+    return weapon != ids::Weapon::UZI || sim::plays_other_version(match.setup.bt.versions, weapon) ? weapon
+                                                                                                   : ids::Weapon::NONE;
 }
 
 }  // namespace
@@ -321,6 +330,8 @@ WormScene worm_scene(const sim::MatchState& match, const sim::Worm& worm, const 
             .team_colour = block.speech_bank,
             .poisoned = block.poison != 0,
             .marked = match.setup.bt.on && match.bt.marks.at(team - 1).at(block.slot - 1) > 0,
+            .shielded = match.setup.bt.on && match.bt.shields.at(team - 1).at(block.slot - 1) != 0,
+            .asleep = match.setup.bt.on && match.bt.asleep.at(team - 1).at(block.slot - 1) != 0,
             .handle = object_handle(match, block.handle_slot),
             .teleport_progress = block.teleport_progress,
             .facing = block.facing,
@@ -338,7 +349,7 @@ WormScene worm_scene(const sim::MatchState& match, const sim::Worm& worm, const 
             .walk_direction = block.walk_direction,
             .animation_glyph = worm.animation.glyph,
             .animation_value = worm.animation.value,
-            .held = frame.held_poses ? sim::weapon_kind(block.weapon) : ids::Weapon::NONE,
+            .held = frame.held_poses ? held_weapon(match, block) : ids::Weapon::NONE,
             .arrow_factor = view.shown.aim_grow.value,
             .arrow_target = view.shown.aim_grow.target,
             .has_turn = block.has_turn != 0,

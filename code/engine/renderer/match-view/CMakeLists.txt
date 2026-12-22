@@ -101,6 +101,8 @@ add_library(wh-renderer-match-view STATIC
     src/text/font_driver.cc
     src/text/match_text_pictures.cc
     src/text/text_image.cc
+    src/weapons/bt_shot_draw.cc
+    src/weapons/bt_shot_draw.hh
     src/weapons/projectile_binding.cc
     src/weapons/projectile_draw.cc
     src/weapons/weapon_entities.cc

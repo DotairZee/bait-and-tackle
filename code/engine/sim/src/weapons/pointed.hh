@@ -30,7 +30,9 @@ inline constexpr std::int32_t LIGHTNING_STRIKES_IN = 5;
 inline constexpr std::int32_t MARKED_TIMES = 2;
 
 // Whether the worm of `team` may use a weapon with this flight at the target:
-// a mark and a theft need an enemy worm there, and a theft something to take.
+// a mark and a theft need an enemy worm there, and a theft something to take; a
+// Teleswap needs another worm of its own team and a Teleshield any of them; and
+// the Winged Monkey needs room for an oil drum.
 [[nodiscard]] bool pointed_target_fits(const MatchState& match, Flight flight, std::uint32_t team, math::Fixed x,
                                        math::Fixed y);
 
@@ -42,7 +44,14 @@ inline constexpr std::int32_t MARKED_TIMES = 2;
 // after the one it was marked in, to the end of that turn.
 [[nodiscard]] std::int32_t marked_hit(MatchState& match, const WormBlock& worm, std::int32_t hit);
 
-// The three shots' frames. False once it is over.
+// Whether the worm is in a Teleshield, which keeps all harm but the water's from
+// it until its own next turn starts.
+[[nodiscard]] bool shielded(const MatchState& match, const WormBlock& worm);
+void drop_shield(MatchState& match, const WormBlock& worm);
+
+// Each shot's frame. False once it is over.
+[[nodiscard]] bool swap_frame(Projectile& projectile, MatchDelivery& delivery);
+[[nodiscard]] bool shield_frame(Projectile& projectile, MatchDelivery& delivery);
 [[nodiscard]] bool mark_frame(Projectile& projectile, MatchDelivery& delivery);
 [[nodiscard]] bool steal_frame(Projectile& projectile, MatchDelivery& delivery);
 [[nodiscard]] bool lightning_frame(Projectile& projectile, MatchDelivery& delivery);

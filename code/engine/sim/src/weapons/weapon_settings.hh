@@ -79,6 +79,11 @@ inline constexpr std::size_t GAP_MS = 3;  // until the next is
 inline constexpr std::size_t PLACE = 4;   // its own place in the pack, from 0
 }  // namespace pack_fragment
 
+// ...and an E.M.P. Grenade's pulse (Fragments::PULSE).
+namespace pulse_fragment {
+inline constexpr std::size_t REACH = 2;  // pixels
+}  // namespace pulse_fragment
+
 static_assert(StreamBlock<ShotSet>);
 
 // A charged aimed weapon and a dropped placed one: the launchers, the thrown
@@ -124,6 +129,10 @@ struct FlameSettings {
 
 static_assert(StreamBlock<FlameSettings>);
 
+// The bit of a gun's layers, no list's, that makes its bullets bounce off the
+// land: Bait & Tackle's Luzi (weapons/ricochet.hh).
+inline constexpr std::uint32_t BULLETS_BOUNCE = 0x80000000U;
+
 // The guns: a burst of bullets, each a fan of pellets.
 struct GunSettings {
     std::int32_t mode;  // FiringMode::GUNFIRE
@@ -153,11 +162,28 @@ struct FirePunchSettings {
 
 static_assert(StreamBlock<FirePunchSettings>);
 
+// The bit of an axe's options that makes its damage, their low byte, points of
+// health and not a share of it: Bait & Tackle's Chainsaw.
+inline constexpr std::int32_t FLAT_DAMAGE = 0x100;
+
+// What Bait & Tackle's weapons of close combat do to whoever is in front of
+// their worm (weapons/close_quarters.hh).
+enum class CloseBlow : std::int32_t {
+    NONE = 0,  // the Prod's shove
+    KNOCK_OUT = 1,
+    SHARE_HEALTH = 2,  // The Equaliser
+    DIG_GRAVE = 3,     // the Gravedigger, at a gravestone
+    SNEEZE = 4,        // Nora's Virus
+    SNAP = 5,          // the Cracker Jack
+};
+
 // The Prod.
 struct ProdSettings {
     std::int32_t damage;
     std::int32_t strength;  // the push's, in tenths
     std::int32_t degrees;   // the push's angle
+    // What it does instead of the Prod's shove, in a Bait & Tackle match.
+    CloseBlow blow;
 };
 
 static_assert(StreamBlock<ProdSettings>);

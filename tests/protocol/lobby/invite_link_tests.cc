@@ -28,6 +28,14 @@ TEST_CASE("a game's link names its address, its id and its names, and reads back
     CHECK(read_link(link_text(local)) == local);
 }
 
+TEST_CASE("a link's name keeps letters and digits and escapes all else", "[lobby][invite]") {
+    const InviteLink link{.address = "a", .port = 1, .id = 5, .name = "azAZ09`{@[/:", .host = ""};
+    CHECK(link_text(link) == "wa://a:1?gameid=5&game=azAZ09%60%7B%40%5B%2F%3A&host=");
+    CHECK(read_link(link_text(link)) == link);
+    CHECK(read_link("wa://a:1?gameid=5&game=b>c").value().name == "b");
+    CHECK(read_link("wa://a:1?gameid=5&game=b<c").value().name == "b");
+}
+
 TEST_CASE("a link is found among a chat line's words, the first that names a game", "[lobby][invite]") {
     const InviteLink expected{.address = "192.0.2.7", .port = 17011, .id = 5, .name = {}, .host = {}};
     for (const std::string_view text :

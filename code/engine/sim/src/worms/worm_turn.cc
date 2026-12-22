@@ -7,6 +7,7 @@
 #include <match/handles.hh>
 #include <match/send.hh>
 #include <teams/team_records.hh>
+#include <weapons/pointed.hh>
 #include <world/entities.hh>
 #include <world/physics.hh>
 #include <worms/animation.hh>
@@ -71,6 +72,7 @@ void turn_starts(Worm& worm, MatchDelivery& delivery) {
     block.active = 1;
     block.has_turn = 1;
     set_active_worm(match, block.team, block.slot);
+    drop_shield(match, block);
     say_reaction(delivery, 1, team_line_kind(block.speech_bank), block.name_text, TURN_START_LIST);
 
     if (block.weapon != 0) {

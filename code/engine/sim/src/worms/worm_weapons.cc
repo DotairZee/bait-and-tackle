@@ -10,6 +10,7 @@
 #include <match/handles.hh>
 #include <match/send.hh>
 #include <teams/team_records.hh>
+#include <weapons/close_quarters.hh>
 #include <weapons/launch.hh>
 #include <weapons/pointed.hh>
 #include <weapons/projectile_sound.hh>
@@ -684,7 +685,7 @@ void fire_from_aim(Worm& worm, MatchDelivery& delivery) {
     case AimStyle::TARGETED:
         next = Next::NEEDS_TARGET;
 
-        // Bait & Tackle's Marked for Death and Steal need an enemy worm there.
+        // Some of Bait & Tackle's need a worm there, an enemy or a team-mate.
         if (points_at_nothing(match, *weapon, block)) {
             warning_beep(delivery, target_point(block));
             next = Next::REFUSED;
@@ -742,6 +743,14 @@ void fire_from_aim(Worm& worm, MatchDelivery& delivery) {
             // No place for it: a beep at the target.
             warning_beep(delivery, target_point(block));
             next = Next::REFUSED;
+            break;
+        case InPlaceType::PROD:
+            // Bait & Tackle's Gravedigger needs a gravestone beside its worm.
+            if (digs_at_nothing(match, *weapon, delivery.self())) {
+                warning_beep(delivery, {.x = worm.entity.block.x, .y = worm.entity.block.y});
+                next = Next::REFUSED;
+            }
+
             break;
         default:
             break;

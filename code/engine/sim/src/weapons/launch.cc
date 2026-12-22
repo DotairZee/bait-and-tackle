@@ -14,6 +14,7 @@
 #include <weapons/air_strike.hh>
 #include <weapons/arrow.hh>
 #include <weapons/baseball_bat.hh>
+#include <weapons/close_quarters.hh>
 #include <weapons/dragon_ball.hh>
 #include <weapons/gunfire.hh>
 #include <weapons/prod.hh>
@@ -299,7 +300,12 @@ void launch_shot(MatchDelivery& delivery, const WeaponDef& weapon, const LaunchP
             swing_bat(delivery, weapon, launch);
             break;
         case InPlaceType::PROD:
-            prod(delivery, weapon, launch);
+            if (const CloseBlow blow = close_blow(match, weapon); blow != CloseBlow::NONE) {
+                strike_close(delivery, blow);
+            } else {
+                prod(delivery, weapon, launch);
+            }
+
             break;
         case InPlaceType::DRAGON_BALL:
             throw_dragon_ball(delivery, weapon, launch);

@@ -15,7 +15,7 @@ namespace wh::match_setup {
 // The version of B&T's rules this build plays, which the players of an online
 // match must share. It goes up with every change that plays a Bait & Tackle
 // match differently from the same choice, seed and commands.
-inline constexpr std::uint8_t BT_RULES_VERSION = 3;
+inline constexpr std::uint8_t BT_RULES_VERSION = 4;
 
 [[nodiscard]] std::vector<std::uint8_t> bt_rules_bytes(const sim::setup::BtChoice& choice);
 

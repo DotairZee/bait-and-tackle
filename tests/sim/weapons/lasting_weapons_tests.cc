@@ -7,6 +7,7 @@
 #include <objects/mine.hh>
 #include <teams/team_records.hh>
 #include <weapons/electromagnet.hh>
+#include <weapons/launch.hh>
 #include <weapons/phone_battery.hh>
 #include <weapons/pointed.hh>
 #include <weapons/present.hh>
@@ -45,10 +46,15 @@
 
 using namespace wh::sim;
 using testing::blasts_of;
-using testing::dropped;
+using testing::end_turn;
 using testing::Field;
 using testing::GROUND;
+using testing::in_play;
+using testing::left_at;
+using testing::next_turn;
 using testing::PIXEL_SHAPE;
+using testing::pointed_at;
+using testing::push;
 using testing::queued;
 using testing::SIDE;
 using testing::weapon_of;
@@ -57,52 +63,6 @@ using wh::math::Fixed;
 using wh::sim::testing::px;
 
 namespace {
-
-void next_turn(Field& field, std::uint32_t team) {
-    ++field.manager().turn.turn_number;
-    field.manager().turn.team = team;
-}
-
-void end_turn(Field& field) { field.manager().turn.team = 0; }
-
-// The first turn, team 1's.
-Field in_play() {
-    Field field;
-    next_turn(field, 1);
-    return field;
-}
-
-// A weapon's shot at rest on the land at (x, GROUND - 1), its next frame's
-// setting up done.
-ObjectId left_at(Field& field, Weapon kind, std::int32_t x, std::int32_t fuse_ms = 3000, std::int32_t bounce = 30,
-                 std::int32_t team = 1) {
-    LaunchParams launch = Field::launch_at(x, GROUND - 1);
-    launch.fuse_ms = fuse_ms;
-    launch.bounce = bounce;
-    launch.team = team;
-    const ObjectId id = field.drop(weapon_settings<LaunchSettings>(weapon_of(kind)).shots, launch);
-    REQUIRE(id != NO_OBJECT);
-    EntityBlock& entity = field.projectile(id).entity.block;
-    entity.speed_x = {};
-    entity.speed_y = {};
-    set_shot_state(entity, ProjectileState::EXPLODING);
-    field.frame(id);
-    REQUIRE_FALSE(field.gone(id));
-    return id;
-}
-
-// The strike of one drop at (x, y) called by team 1's worm.
-ObjectId pointed_at(Field& field, Weapon kind, std::int32_t x, std::int32_t y) {
-    const ObjectId id = field.drop(dropped(kind), Field::launch_at(x, y));
-    REQUIRE(id != NO_OBJECT);
-    return id;
-}
-
-void push(Field& field, ObjectId id, std::int32_t damage) {
-    field.deliver(id, Message{.id = MessageId::PUSH,
-                              .payload = payload_of({std::to_underlying(PushKind::DRAGON_BALL), 0, 0, 0, 0, damage, 2}),
-                              .size = PAYLOAD_SIZE});
-}
 
 std::int32_t& mark_of(Field& field, std::size_t team) { return field.state.bt.marks.at(team - 1).at(0); }
 
@@ -666,4 +626,148 @@ TEST_CASE("the Emergency Teleport takes the whole team to places apart", "[lasti
         }
     });
     CHECK(worm_state_of(full.worm(1, 1).entity.block) != WormState::TELEPORTING);
+}
+
+TEST_CASE("the Emergency Teleport takes the last place drawn when none is far from the others",
+          "[lasting weapons][bt weapons]") {
+    // Room for one place only: every worm that arrives is drawn there.
+    Field field({3, 1});
+    next_turn(field, 1);
+    field.state.landscape.mask = testing::empty_mask(SIDE, SIDE);
+    field.solid(0, 0, SIDE, SIDE);
+    for (std::int32_t row = GROUND - 40; row < GROUND; ++row) {
+        for (std::int32_t column = 240; column < 262; ++column) {
+            const std::size_t at = (static_cast<std::size_t>(row) * field.state.landscape.mask.stride) +
+                                   static_cast<std::size_t>(column / 8);
+            field.state.landscape.mask.rows[at] =
+                static_cast<std::uint8_t>(field.state.landscape.mask.rows[at] & ~(1U << (column % 8)));
+        }
+    }
+
+    field.state.setup.map_height = SIDE;
+    field.place_worm(1, 2, 60, GROUND - 1);
+    field.place_worm(1, 3, 90, GROUND - 1);
+    field.call(field.worm_id(1, 1), [](auto&, MatchDelivery& delivery) {
+        launch_shot(delivery, weapon_of(Weapon::EMERGENCY_TELEPORT), Field::launch_at(30, GROUND - 1));
+    });
+    CHECK(worm_state_of(field.worm(1, 1).entity.block) == WormState::TELEPORTING);
+}
+
+// ---- what is on its way out of the match ----
+
+TEST_CASE("Bait & Tackle's weapons pass over what has left the match this frame", "[lasting weapons][bt weapons]") {
+    // The first totem gone, the second does the work.
+    Field field = in_play();
+    const ObjectId first = left_at(field, Weapon::WORSHIP, 200);
+    const ObjectId second = left_at(field, Weapon::WORSHIP, 250);
+    field.state.objects.remove(first);
+    field.state.objects.remove(field.worm_id(2, 1));
+    end_turn(field);
+    field.frame(second);
+    CHECK(field.health(1) == 100 + TOTEM_HEALTH);
+    CHECK(field.health(2) == 100);
+
+    // A magnet pulls nothing that is gone, that sank or that lies still.
+    Field pulled = in_play();
+    const ObjectId magnet = left_at(pulled, Weapon::ELECTROMAGNET, 250);
+    std::vector<ObjectId> metal;
+    for (std::int32_t index = 0; index < 5; ++index) {
+        metal.push_back(
+            pulled.drop(testing::dropped(Weapon::BUNKER_BUSTER), Field::launch_at(260 + index, GROUND - 60)));
+        REQUIRE(metal.back() != NO_OBJECT);
+        pulled.projectile(metal.back()).entity.block.speed_y = px(-1);
+    }
+
+    pulled.state.objects.remove(metal[0]);
+    pulled.projectile(metal[1]).entity.block.drowned = 1;
+    pulled.projectile(metal[2]).entity.block.settle_hold = 1;
+    pulled.projectile(metal[4]).entity.block.speed_x = {};
+    pulled.projectile(metal[4]).entity.block.speed_y = {};
+    pulled.projectile(metal[4]).entity.block.active_this_tick = 0;
+    const auto speed = [&](std::size_t index) { return pulled.projectile(metal[index]).entity.block.speed_x; };
+    const std::array before{speed(0), speed(1), speed(2), speed(3), speed(4)};
+    pulled.frame(magnet);
+    CHECK(speed(0) == before[0]);
+    CHECK(speed(1) == before[1]);
+    CHECK(speed(2) == before[2]);
+    CHECK(speed(3) != before[3]);
+    CHECK(speed(4) == before[4]);
+}
+
+TEST_CASE("a phone battery shocks the first of two worms as near", "[lasting weapons][bt weapons]") {
+    Field field = in_play();
+    field.place_worm(1, 1, 280, GROUND - 1);
+    field.place_worm(2, 1, 220, GROUND - 1);
+    const ObjectId id = left_at(field, Weapon::PHONE_BATTERY, 250);
+    for (std::int32_t frame = 0; frame < BATTERY_REST_FRAMES; ++frame) {
+        field.frame(id);
+    }
+
+    CHECK(field.health(1) == 100 - BATTERY_FIRST_DAMAGE);
+    CHECK(field.health(2) == 100);
+}
+
+TEST_CASE("a phone battery shocks no more worms than it has shocks, those of the last teams too",
+          "[lasting weapons][bt weapons]") {
+    Field field({2, 2, 2, 3, 3});
+    next_turn(field, 1);
+    std::int32_t x = 160;
+    for (const auto& [team, worms] : {std::pair{1U, 2U}, {2U, 2U}, {3U, 2U}, {4U, 3U}, {5U, 3U}}) {
+        for (std::uint32_t slot = 1; slot <= worms; ++slot) {
+            field.place_worm(team, slot, x, GROUND - 1);
+            x += 15;
+        }
+    }
+
+    const ObjectId id = left_at(field, Weapon::PHONE_BATTERY, 250);
+    std::int32_t frames = 0;
+    while (!field.gone(id) && frames < 1000) {
+        field.frame(id);
+        ++frames;
+    }
+
+    CHECK(field.gone(id));
+    CHECK(queued(field, BtSound::BATTERY_ZAP) == static_cast<std::size_t>(BATTERY_SHOCKS));
+}
+
+TEST_CASE("lightning strikes a mine, a crate and an oil drum too", "[lasting weapons][bt weapons]") {
+    const auto struck = [](auto object, Layer layer) {
+        Field field = in_play();
+        object.entity.block = new_entity_block(field.state, layer, testing::PIXEL_SHAPE);
+        object.entity.block.x = px(250);
+        object.entity.block.y = px(GROUND - 1);
+        field.state.world.entities.append(field.state.objects.add(field.root, object));
+        strike(field, 250, GROUND - 5);
+        CHECK(field.health(1) == 100);
+        CHECK(field.health(2) == 100);
+    };
+    struck(Mine{}, Layer::MINES);
+    struck(Crate{}, Layer::CRATES);
+    struck(OilDrum{}, Layer::OIL_DRUMS);
+}
+
+TEST_CASE("a grave deep in the land gives its worm up where there is room, and keeps it where there is none",
+          "[lasting weapons][bt weapons]") {
+    Graveyard deep;
+    deep.solid(190, 100, 210, GROUND);
+    strike(deep, 216, GROUND - 5);
+    const Worm* const risen = deep.find_worm(1, 2);
+    REQUIRE(risen != nullptr);
+    CHECK(risen->entity.block.x == px(200));
+    CHECK(risen->entity.block.y.whole() >= 90);
+    CHECK(risen->entity.block.y.whole() < 100);
+
+    Graveyard deepest;
+    deepest.solid(190, 0, 210, GROUND);
+    strike(deepest, 216, GROUND - 5);
+    CHECK(deepest.find_worm(1, 2) == nullptr);
+    CHECK_FALSE(deepest.gone(deepest.stone));
+}
+
+TEST_CASE("a worm raised before its team had a bag to draw from joins none", "[lasting weapons][bt weapons]") {
+    Graveyard old;
+    old.state.settings.logic_version = 92;
+    strike(old, 205, GROUND - 5);
+    REQUIRE(old.find_worm(1, 2) != nullptr);
+    CHECK(old.team(1).block.worm_bag_count == 0);
 }

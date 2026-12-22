@@ -6,10 +6,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -147,6 +149,11 @@ TEST_CASE("an alliance shown past the match's alliances leaves thirteen empty ro
     CHECK(panel.grid().row_count == 13);
     CHECK(panel.grid().row_groups[12] == 12);
     CHECK(panel.grid().cells[0][0] == sim::Weapon::NONE);
+    // The keys go to the first cell of a row with none filled.
+    panel.point_at({.column = 2, .row = 0});
+    REQUIRE(panel.hovered_cell() == PanelCell{.column = 2, .row = 0});
+    panel.step(1, 0);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 0, .row = 0});
 }
 
 TEST_CASE("cells by the panel's pixels, held to the grid, and the alliances' row below it") {
@@ -618,7 +625,7 @@ TEST_CASE("a Bait & Tackle match's own kinds fill rows of their own below WA's, 
     CHECK(built(match).grid().row_count == 3);
 }
 
-TEST_CASE("more than ten Bait & Tackle kinds make the grid seven wide", "[bt weapons]") {
+TEST_CASE("the Bait & Tackle kinds two rows don't hold stand beside WA's rows", "[bt weapons]") {
     InputMatch match;
     for (std::int32_t kind = 1; kind <= 6; ++kind) {
         stock(match, sim::weapon_kind(kind), 1);
@@ -632,33 +639,135 @@ TEST_CASE("more than ten Bait & Tackle kinds make the grid seven wide", "[bt wea
     const WeaponPanel narrow = built(match);
     CHECK(narrow.grid().column_count == 5);
     CHECK(narrow.grid().row_count == 3);
+    CHECK(narrow.grid().own_column == 0);
+    CHECK_FALSE(narrow.grid().beside(4));
 
+    // Eleven in seven rows of two, WA's one row the first.
     match.state.bt.inventories[0].counts[10] = 1;
-    const WeaponPanel panel = built(match);
-    const WeaponGrid& grid = panel.grid();
-    CHECK(grid.column_count == 7);
+    WeaponPanel panel = built(match);
+    CHECK(panel.grid().own_column == 5);
+    CHECK(panel.grid().beside(5));
+    CHECK_FALSE(panel.grid().beside(4));
+    CHECK(panel.grid().column_count == 7);
     CHECK(panel.width() == narrow.width() + (2 * WeaponPanel::CELL_SIZE));
-    REQUIRE(grid.row_count == 3);
-    // WA's rows keep five.
-    CHECK(grid.cells[0] == std::array{sim::weapon_kind(1), sim::weapon_kind(2), sim::weapon_kind(3),
-                                      sim::weapon_kind(4), sim::weapon_kind(5), sim::Weapon::NONE, sim::Weapon::NONE});
-    CHECK(grid.cells[1].front() == sim::Weapon::HOMING_CLUSTER_BOMB);
-    CHECK(grid.cells[1].back() == sim::Weapon::BUFFALO_OF_LIES);
-    CHECK(grid.cells[2].front() == sim::Weapon::BLACK_HOLE_GRENADE);
-    CHECK(grid.cells[2][3] == sim::Weapon::GAS_PUMP);
-    CHECK(grid.cells[2][4] == sim::Weapon::NONE);
+    REQUIRE(panel.grid().row_count == 6);
+    CHECK(panel.grid().row_groups[0] == 1);
+    CHECK(panel.grid().row_groups[1] == WeaponGrid::BT_GROUP);
+    CHECK(panel.grid().cells[0][4] == sim::weapon_kind(5));
+    CHECK(panel.grid().cells[0][5] == sim::weapon_kind(71));
+    CHECK(panel.grid().cells[0][6] == sim::weapon_kind(72));
+    CHECK(panel.grid().cells[1][0] == sim::Weapon::NONE);
+    CHECK(panel.grid().cells[1][5] == sim::weapon_kind(73));
+    CHECK(panel.grid().cells[5][5] == sim::Weapon::GAS_PUMP);
+    CHECK(panel.grid().cells[5][6] == sim::Weapon::NONE);
 
-    // Every kind there is, over all of WA's rows, still fits.
+    // The cursor steps from WA's to them, down and back, over empty cells.
+    panel.point_at({.column = 4, .row = 0});
+    panel.step(1, 0);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 0});
+    CHECK(panel.hovered().group == WeaponGrid::BT_GROUP);
+    panel.step(0, 1);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 1});
+    panel.step(-1, 0);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 1});
+    panel.point_at({.column = 2, .row = 1});
+    panel.step(0, 1);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 2});
+
+    // From an empty cell to the filled one before it, or after.
+    panel.point_at({.column = 6, .row = 5});
+    panel.step(-1, 0);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 5});
+    panel.point_at({.column = 2, .row = 5});
+    panel.step(1, 0);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 5});
+}
+
+TEST_CASE("every kind there is fits a screen 480 lines high", "[bt weapons]") {
+    // The panel stands 24 above the bottom of the screen.
+    constexpr std::int32_t MOST_HEIGHT = 480 - 24;
+    constexpr std::int32_t FONT_LINE = 18;
+    InputMatch match;
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.crafting.on = true;
     match.state.bt.inventories[0].counts.fill(1);
+    const auto panel_of = [&match] {
+        WeaponPanel panel;
+        panel.start(match.state, 0, false, FONT_LINE);
+        panel.rebuild(match.state, 0, false);
+        return panel;
+    };
+
+    constexpr auto KINDS = static_cast<std::int32_t>(wh::ids::BT_KIND_COUNT) + 1;
+    const auto own_cells = [](const WeaponGrid& grid) {
+        std::int32_t cells = grid.bench ? 1 : 0;
+        for (const auto& row : grid.cells) {
+            cells += static_cast<std::int32_t>(std::ranges::count_if(row, wh::ids::bt_weapon));
+        }
+
+        return cells;
+    };
+
+    // With none of WA's, in as many columns as there are; and over all WA's rows.
+    CHECK(panel_of().grid().column_count == WeaponGrid::MOST_COLUMNS);
+    CHECK(own_cells(panel_of().grid()) == KINDS);
+    CHECK(panel_of().height() <= MOST_HEIGHT);
     for (std::int32_t group = 0; group < static_cast<std::int32_t>(WeaponGrid::WA_ROWS); ++group) {
         stock(match, sim::weapon_kind(group + 1), group);
     }
 
-    const WeaponPanel full = built(match);
-    constexpr std::size_t OWN_ROWS = (wh::ids::BT_WEAPON_COUNT + 6) / 7;
-    STATIC_CHECK(OWN_ROWS <= WeaponGrid::BT_ROWS);
-    CHECK(full.grid().row_count == static_cast<std::int32_t>(WeaponGrid::WA_ROWS + OWN_ROWS));
-    CHECK(full.height() == LINE_HEIGHT + (full.grid().row_count * WeaponPanel::CELL_SIZE) + 6);
+    const WeaponPanel full = panel_of();
+    CHECK(full.grid().row_count == static_cast<std::int32_t>(WeaponGrid::WA_ROWS));
+    CHECK(own_cells(full.grid()) == KINDS);
+    CHECK(full.height() <= MOST_HEIGHT);
+
+    // One row below WA's thirteen fits; a second would not, so both stand beside.
+    match.state.setup.bt.crafting.on = false;
+    match.state.bt.inventories[0].counts.fill(0);
+    std::ranges::fill(std::span(match.state.bt.inventories[0].counts).first(5), 1);
+    CHECK(panel_of().grid().row_count == static_cast<std::int32_t>(WeaponGrid::WA_ROWS) + 1);
+    CHECK(panel_of().grid().own_column == 0);
+    CHECK(panel_of().height() <= MOST_HEIGHT);
+    match.state.bt.inventories[0].counts[5] = 1;
+    CHECK(panel_of().grid().row_count == static_cast<std::int32_t>(WeaponGrid::WA_ROWS));
+    CHECK(panel_of().grid().column_count == WeaponGrid::COLUMNS + 1);
+}
+
+TEST_CASE("the cursor keeps its place beside WA's rows as the kinds there go", "[bt weapons]") {
+    InputMatch match;
+    stock(match, BAZOOKA, 1);
+    match.state.setup.bt.on = true;
+    std::ranges::fill(std::span(match.state.bt.inventories[0].counts).first(20), 1);
+    WeaponPanel panel = built(match);
+    REQUIRE(panel.grid().column_count == 8);
+    // On the kind it was on, when one before it goes.
+    panel.point_at({.column = 6, .row = 2});
+    const sim::Weapon kind = panel.hovered_weapon();
+    match.state.bt.inventories[0].counts[0] = 0;
+    panel.rebuild(match.state, 0, false);
+    CHECK(panel.hovered().weapon == kind);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 2});
+    // In its cell, when its own does.
+    match.state.bt.inventories[0].counts[wh::ids::bt_weapon_index(kind)] = 0;
+    panel.rebuild(match.state, 0, false);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 5, .row = 2});
+    // On WA's side past the weapons a row has, not into them.
+    panel.point_at({.column = 0, .row = 0});
+    match.state.data.teams.inventories[0].counts[static_cast<std::size_t>(BAZOOKA)] = 0;
+    for (std::int32_t other = 2; other <= 6; ++other) {
+        stock(match, sim::weapon_kind(other), 1);
+    }
+
+    panel.rebuild(match.state, 0, false);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 4, .row = 0});
+    // And off them once two rows hold them all.
+    panel.point_at({.column = 7, .row = 0});
+    REQUIRE(wh::ids::bt_weapon_index(panel.hovered_weapon()) == 3);
+    std::ranges::fill(std::span(match.state.bt.inventories[0].counts).subspan(5), 0);
+    match.state.bt.inventories[0].counts[3] = 0;
+    panel.rebuild(match.state, 0, false);
+    CHECK(panel.grid().own_column == 0);
+    CHECK(panel.hovered_cell().row < panel.grid().row_count);
 }
 
 TEST_CASE("a Bait & Tackle kind waiting out its delay cannot be chosen", "[bt weapons]") {
@@ -673,7 +782,7 @@ TEST_CASE("a Bait & Tackle kind waiting out its delay cannot be chosen", "[bt we
     CHECK(panel.unusable(match.state, sim::Weapon::SENTRY_GUN));
 }
 
-TEST_CASE("a match with crafting on has the bench's cell first below WA's rows, in anyone's turn", "[crafting]") {
+TEST_CASE("a match with crafting on has the bench's cell first of its own, in anyone's turn", "[crafting]") {
     InputMatch match;
     stock(match, BAZOOKA, 1);
     match.state.setup.bt.on = true;
@@ -701,20 +810,4 @@ TEST_CASE("a match with crafting on has the bench's cell first below WA's rows, 
     panel.ask_bench();
     CHECK(panel.take_bench());
     CHECK_FALSE(panel.take_bench());
-}
-
-TEST_CASE("the panel stops at the rows its picture has room for", "[crafting]") {
-    InputMatch match;
-    for (std::int32_t kind = 1; kind <= 65; ++kind) {
-        stock(match, sim::weapon_kind(kind), kind % static_cast<std::int32_t>(WeaponGrid::WA_ROWS));
-    }
-
-    match.state.setup.bt.on = true;
-    match.state.setup.bt.crafting.on = true;
-    match.state.bt.inventories[0].counts.fill(1);
-    const WeaponPanel panel = built(match);
-    // Seven wide, the bench's cell and twenty-seven kinds.
-    CHECK(panel.grid().row_count == static_cast<std::int32_t>(WeaponGrid::MAX_ROWS));
-    CHECK(panel.grid().cells.back().back() == sim::weapon_kind(wh::ids::WEAPON_COUNT + 26));
-    CHECK(panel.height() == LINE_HEIGHT + panel.grid().row_count * WeaponPanel::CELL_SIZE + 6);
 }

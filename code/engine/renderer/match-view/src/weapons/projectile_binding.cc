@@ -4,6 +4,7 @@
 #include <wh/math/wrapping.hh>
 #include <wh/renderer/match_view/objects/object_view.hh>
 #include <wh/renderer/match_view/objects/objects_binding.hh>
+#include <wh/sim/state/bt_shot_poses.hh>
 #include <wh/sim/state/sentry_state.hh>
 #include <wh/sim/state/shot_looks.hh>
 
@@ -104,6 +105,15 @@ ProjectileScene projectile_scene(const sim::MatchState& match, const sim::Projec
         .shock_to_y = block.dig_y,
         .target_x = block.launch.target_x,
         .target_y = block.launch.target_y,
+        .bt = {.age = block.dig_time,
+               .left = block.dig_frames,
+               .face = block.surfaced,
+               .lashed = config.flight == sim::Flight::LASH ? sim::lash_out(block) : 0,
+               .tail = sim::is_tail(block),
+               .sway = config.flight == sim::Flight::SWINGER ? sim::boggy_sway(block) : 0,
+               .turns = config.flight == sim::Flight::ROCKET_WAITING ? sim::rocket_turns_left(match, block) : 0,
+               .end_x = block.dig_x,
+               .end_y = block.dig_y},
         .frame = match.data.frame.frame,
         .water_level = match.data.frame.water_level,
         .frame_count = look.frames_shown,

@@ -12,6 +12,8 @@
 #include <teams/team_records.hh>
 #include <weapons/pointed.hh>
 #include <weapons/traits.hh>
+#include <weapons/weapon_settings.hh>
+#include <weapons/worm_charm.hh>
 #include <world/entity_sound.hh>
 #include <world/explosions.hh>
 #include <worms/worm.hh>
@@ -269,7 +271,7 @@ void hit_by_explosion(Worm& worm, const Message& message, MatchDelivery& deliver
     }
 
     shed_particles(delivery, hit, entry_x, entry_y, blast.x, blast.y);
-    spend_health(worm, marked_hit(match, worm.block, hit), false,
+    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, hit)), false,
                  static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
 
     if (entity.halve_impulse != 0) {
@@ -338,7 +340,9 @@ void struck(Worm& worm, const Message& message, MatchDelivery& delivery, Fixed e
     }
 
     receive_as_entity(worm.entity, message, delivery);
-    std::int32_t hit = push.damage;
+    // Bait & Tackle's Chainsaw alone says that its damage is points of health.
+    const bool in_points = push.kind == PushKind::AXE && (push.damage & FLAT_DAMAGE) != 0;
+    std::int32_t hit = in_points ? push.damage & ~FLAT_DAMAGE : push.damage;
     if (hit != 0) {
         block.recent_hits = math::wrapping_add(block.recent_hits, hit);
     }
@@ -404,6 +408,11 @@ void struck(Worm& worm, const Message& message, MatchDelivery& delivery, Fixed e
 
     shed_particles(delivery, hit, entry_x, entry_y, push.x, push.y);
 
+    if (in_points) {
+        spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, hit)), false, 1, delivery);
+        return;
+    }
+
     if (push.kind == PushKind::AXE) {
         // A share of the worm's health, or its last point.
         const std::int32_t health = record_of(match, worm).health;
@@ -412,7 +421,7 @@ void struck(Worm& worm, const Message& message, MatchDelivery& delivery, Fixed e
         return;
     }
 
-    spend_health(worm, marked_hit(match, worm.block, hit), false,
+    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, hit)), false,
                  static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
 }
 

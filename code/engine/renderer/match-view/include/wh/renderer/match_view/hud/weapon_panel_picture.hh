@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// wh::renderer::match_view's weapon panel picture (256 by 480): what the game
+// wh::renderer::match_view's weapon panel picture (412 by 480): what the game
 // draws when the panel's grid is rebuilt, a frame around the cell under the
 // cursor and the line below the grid naming its weapon (the panel's redraws).
 // The grid, the cursor and which weapons may be chosen are wh-controls'
@@ -74,8 +74,11 @@ struct WeaponPanelPictureScene {
     std::int32_t line_height = 0;  // the name line's
     std::int32_t column_count = 0;
     std::int32_t row_count = 0;
-    // Each row's five weapons, NONE for an empty cell.
-    std::span<const std::array<ids::Weapon, 7>> cells{};
+    // The first column beside WA's rows, which their labels don't speak for:
+    // 0 for none.
+    std::int32_t own_column = 0;
+    // Each row's weapons, NONE for an empty cell.
+    std::span<const std::array<ids::Weapon, 13>> cells{};
     std::span<const std::int32_t> row_groups{};
     // The crafting bench's cell, in a match with crafting on. Its bench is
     // open in anyone's turn, so it is never greyed out.

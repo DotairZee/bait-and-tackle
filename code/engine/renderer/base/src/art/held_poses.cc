@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,8 +53,27 @@ constexpr std::array NAMES{
     std::pair{Weapon::ELECTROMAGNET, std::string_view("electromagnet")},
     std::pair{Weapon::UNWANTED_PRESENT, std::string_view("present")},
     std::pair{Weapon::PHONE_BATTERY, std::string_view("phone-battery")},
+    std::pair{Weapon::MOLE_GRENADE, std::string_view("mole-grenade")},
+    std::pair{Weapon::WHOOPSIE_CUSHION, std::string_view("whoopsie")},
+    std::pair{Weapon::HAILEYS_COMET, std::string_view("flare")},
+    std::pair{Weapon::CANNED_HEAT, std::string_view("can")},
+    std::pair{Weapon::DICE_BOMB, std::string_view("die")},
+    std::pair{Weapon::VOODOO_DOLL, std::string_view("voodoo-doll")},
+    std::pair{Weapon::EMP_GRENADE, std::string_view("emp-grenade")},
+    std::pair{Weapon::WORM_CHARM, std::string_view("charm")},
+    std::pair{Weapon::FLARE, std::string_view("flare")},
+    std::pair{Weapon::DRONE, std::string_view("drone")},
 };
 static_assert(NAMES.size() + 1 == ids::HELD_POSES.size());
+
+// bt.dir's strip for each of ids::HELD_OVERLAYS.
+constexpr std::array<std::string_view, ids::HELD_OVERLAYS.size()> OVERLAY_STRIPS{
+    "teleport-gun-draw", "teleport-gun-aim", "stinger-draw",  "stinger-aim",    "tongue-draw",
+    "tongue-aim",        "chainsaw-draw",    "chainsaw-hold", "chainsaw-swing", "chainsaw-back",
+    "glove-draw",        "glove-out",        "glove-back",    "spade-draw",     "spade-out",
+    "spade-back",        "cracker-draw",     "cracker-out",   "cracker-back",   "virus-draw",
+    "virus-out",         "virus-back",       "luzi-draw",     "luzi-aim",       "luzi-aim",
+};
 
 using Colours = std::array<bool, INDICES>;
 
@@ -315,6 +335,81 @@ std::expected<bool, SpriteLoadFailure> make_poses(const assets::DirArchive& bt, 
     return true;
 }
 
+// The frame of a pose of `frames` under an overlay's frame.
+std::size_t frame_under(ids::PoseOrder order, std::size_t frame, std::size_t frames) {
+    switch (order) {
+    case ids::PoseOrder::FIRST:
+        return 0;
+    case ids::PoseOrder::LAST:
+        return frames - 1;
+    case ids::PoseOrder::BACK:
+        return frames - 1 - frame;
+    default:
+        return frame;
+    }
+}
+
+// The pose an overlay's strip is drawn over, a frame for each of the strip's
+// and as wide as it, the pose in the middle; none when they don't fit.
+std::optional<PoseFrames> pose_under(const PoseFrames& pose, ids::PoseOrder order, const PoseFrames& strip) {
+    const bool one = order == ids::PoseOrder::FIRST || order == ids::PoseOrder::LAST;
+    const std::size_t frames = strip.frames.size();
+    if (pose.frames.empty() || (!one && pose.frames.size() != frames) || strip.width < pose.width ||
+        strip.height != pose.height) {
+        return std::nullopt;
+    }
+
+    const std::int32_t margin = (strip.width - pose.width) / 2;
+    PoseFrames under{.width = strip.width, .height = strip.height};
+    for (std::size_t frame = 0; frame < frames; ++frame) {
+        const auto& from = pose.frames[frame_under(order, frame, pose.frames.size())];
+        std::vector<std::uint8_t> pixels(pixel_at(0, strip.height, strip.width));
+        for (std::int32_t y = 0; y < pose.height; ++y) {
+            const auto row = std::span(from).subspan(pixel_at(0, y, pose.width), static_cast<std::size_t>(pose.width));
+            std::ranges::copy(row, pixels.begin() + static_cast<std::ptrdiff_t>(pixel_at(margin, y, strip.width)));
+        }
+
+        under.frames.push_back(std::move(pixels));
+    }
+
+    return under;
+}
+
+// The three sprites of an overlay; false when something is missing.
+std::expected<bool, SpriteLoadFailure> make_overlay(const assets::DirArchive& bt, assets::PaletteRegistry& bank,
+                                                    const SpriteSet& sprites, std::size_t overlay,
+                                                    std::vector<PoseSprite>& made) {
+    const ids::HeldOverlay& held = ids::HELD_OVERLAYS[overlay];
+    const std::uint16_t first = ids::overlay_sprite(overlay);
+    const auto strip = read_strip(bt, std::format("held\\{}.spr", OVERLAY_STRIPS[overlay]), bank);
+    if (!strip) {
+        return std::unexpected(SpriteLoadFailure{.id = first, .error = strip.error()});
+    }
+
+    if (!*strip) {
+        return false;
+    }
+
+    for (std::uint16_t stance = 0; stance < ids::HELD_STANCES; ++stance) {
+        const StaticSprite* played = find_pose(sprites, held.pose, stance);
+        const StaticSprite* worm = find_pose(sprites, held.under, stance);
+        if (played == nullptr || worm == nullptr) {
+            return false;
+        }
+
+        auto pose = pose_under(pose_frames(*worm), held.order, **strip);
+        if (!pose) {
+            return false;
+        }
+
+        lay_over(*pose, **strip);
+        const auto id = static_cast<std::uint16_t>(first + stance);
+        made.push_back({.id = id, .sprite = pose_sprite(*pose, *played, bank)});
+    }
+
+    return true;
+}
+
 // Whether a colour is a red of the Flame Thrower's: more than half as much
 // again of it as of green.
 bool red_metal(const assets::Rgb& colour) {
@@ -327,9 +422,10 @@ std::expected<bool, SpriteLoadFailure> make_green_poses(assets::PaletteRegistry&
                                                         Sprite from, std::uint16_t first,
                                                         std::vector<PoseSprite>& made) {
     for (std::uint16_t stance = 0; stance < ids::HELD_STANCES; ++stance) {
-        const auto worm = worm_colours(sprites, stance);
+        // The poses made before this one needed the worm's colours too.
+        const Colours worm = worm_colours(sprites, stance).value_or(Colours{});
         const StaticSprite* game = find_pose(sprites, from, stance);
-        if (!worm || game == nullptr) {
+        if (game == nullptr) {
             return false;
         }
 
@@ -337,13 +433,13 @@ std::expected<bool, SpriteLoadFailure> make_green_poses(assets::PaletteRegistry&
         for (std::size_t index = 0; index < INDICES; ++index) {
             turned[index] = static_cast<std::uint8_t>(index);
             const assets::Rgb colour = bank.colour(static_cast<std::uint8_t>(index));
-            if ((*worm)[index] || !red_metal(colour)) {
+            if (worm[index] || !red_metal(colour)) {
                 continue;
             }
 
-            if (const auto green = bank.find_nearest({.red = colour.green, .green = colour.red, .blue = colour.blue})) {
-                turned[index] = green->index;
-            }
+            // The bank has colours: this one is one of them.
+            const assets::Rgb green{.red = colour.green, .green = colour.red, .blue = colour.blue};
+            turned[index] = bank.find_nearest(green).value_or(assets::NearestColour{}).index;
         }
 
         PoseFrames pose = pose_frames(*game);
@@ -441,6 +537,13 @@ std::expected<bool, SpriteLoadFailure> load_held_poses(const assets::DirArchive&
                   : make_green_poses(bank, sprites, *held.aim, first_aim, made);
         if (!aims || !*aims) {
             return aims;
+        }
+    }
+
+    for (std::size_t overlay = 0; overlay < ids::HELD_OVERLAYS.size(); ++overlay) {
+        const auto drawn = make_overlay(bt, bank, sprites, overlay, made);
+        if (!drawn || !*drawn) {
+            return drawn;
         }
     }
 

@@ -8,6 +8,7 @@
 #include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/match_view/match_view.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <support/match_view_fakes.hh>
 
@@ -82,6 +83,15 @@ bool shows_box(const wh::renderer::DrawList& list) {
     });
 }
 
+// The first sprite drawn, facing either way: a worm's body.
+std::uint32_t first_sprite(const wh::renderer::DrawList& list) {
+    constexpr std::uint32_t FLIP = 0x40000;
+    const auto found = std::ranges::find_if(
+        list.records(), [](const auto& record) { return std::holds_alternative<wh::renderer::WorldSprite>(record); });
+    REQUIRE(found != list.records().end());
+    return std::get<wh::renderer::WorldSprite>(*found).sprite & ~FLIP;
+}
+
 }  // namespace
 
 TEST_CASE("a worm draws its body and its tags", "[match-view][worms]") {
@@ -108,17 +118,58 @@ TEST_CASE("a worm holds Bait & Tackle's own weapon only where the art has it in 
     worm.animation.glyph = std::to_underlying(wh::ids::Sprite::WCOWLNK);
     const auto body = [&fixture](bool held_poses) {
         MatchView view({.settings = *fixture.base.settings, .panel_wanted = true, .held_poses = held_poses});
-        const Drawn drawn = frame(view, fixture);
-        const auto found = std::ranges::find_if(drawn.list.records(), [](const auto& record) {
-            return std::holds_alternative<wh::renderer::WorldSprite>(record);
-        });
-        REQUIRE(found != drawn.list.records().end());
-        constexpr std::uint32_t FLIP = 0x40000;
-        return std::get<wh::renderer::WorldSprite>(*found).sprite & ~FLIP;
+        return first_sprite(frame(view, fixture).list);
     };
     CHECK(body(false) == std::to_underlying(wh::ids::Sprite::WCOWLNK));
     CHECK(body(true) ==
           wh::ids::held_pose(std::to_underlying(wh::ids::Sprite::WCOWLNK), wh::ids::Weapon::BUFFALO_OF_LIES));
+}
+
+TEST_CASE("a worm holds the Uzi the game drew but in a match that plays the Luzi", "[match-view][worms]") {
+    Fixture fixture;
+    fixture.worm().block.weapon = static_cast<std::uint32_t>(wh::ids::Weapon::UZI);
+    fixture.worm().animation.glyph = std::to_underlying(wh::ids::Sprite::WUZILNK);
+    const auto body = [&fixture] {
+        MatchView view({.settings = *fixture.base.settings, .panel_wanted = true, .held_poses = true});
+        return first_sprite(frame(view, fixture).list);
+    };
+    CHECK(body() == std::to_underlying(wh::ids::Sprite::WUZILNK));
+    fixture.base.match->setup.bt.versions.at(sim::WORMS2_VERSIONS) = sim::WeaponVersion::WMD;
+    CHECK(body() == wh::ids::held_pose(std::to_underlying(wh::ids::Sprite::WUZILNK), wh::ids::Weapon::UZI));
+}
+
+TEST_CASE("a marked, a shielded and a sleeping worm show it in a Bait & Tackle match", "[match-view][worms]") {
+    using wh::ids::BtSprite;
+    Fixture fixture;
+    sim::MatchState& match = *fixture.base.match;
+    match.bt.marks.at(0).at(0) = 1;
+    match.bt.shields.at(0).at(0) = 1;
+    match.bt.asleep.at(0).at(0) = 1;
+    match.data.frame.frame = 0;
+    const auto shows = [&fixture](BtSprite sprite) {
+        MatchView view = fixture.view();
+        const Drawn drawn = frame(view, fixture);
+        return std::ranges::any_of(drawn.list.records(), [sprite](const auto& record) {
+            const auto* found = std::get_if<wh::renderer::WorldSprite>(&record);
+            return found != nullptr && found->sprite == std::to_underlying(sprite);
+        });
+    };
+    constexpr std::array EACH{BtSprite::DEATH_MARK, BtSprite::BUBBLE_SHIELD, BtSprite::STARS};
+    for (const BtSprite sprite : EACH) {
+        CHECK_FALSE(shows(sprite));
+    }
+
+    match.setup.bt.on = true;
+    for (const BtSprite sprite : EACH) {
+        CHECK(shows(sprite));
+    }
+
+    match.bt.marks.at(0).at(0) = 0;
+    match.bt.shields.at(0).at(0) = 0;
+    match.bt.asleep.at(0).at(0) = 0;
+    for (const BtSprite sprite : EACH) {
+        CHECK_FALSE(shows(sprite));
+    }
 }
 
 TEST_CASE("an idle worm's line is wh-sim's: the view's message PRESENTATION queues none", "[match-view][worms]") {

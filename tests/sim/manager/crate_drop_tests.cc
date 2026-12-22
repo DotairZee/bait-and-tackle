@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -399,6 +400,53 @@ TEST_CASE("a Bait & Tackle kind follows the team's counts and delays as WA's kin
     played.state.data.alliance_turns[0] = 1;
     CHECK(played.drop());
     CHECK(played.contents().weapon == Weapon::BOOMERANG);
+}
+
+TEST_CASE("with more kinds than a crate holds choices its weapon is drawn at once, and is its one choice",
+          "[crate drop][bt weapons]") {
+    const auto drop_of = [](std::size_t own_kinds) {
+        auto drops = std::make_unique<Drops>();
+        drops->state.settings.hidden_crates = true;
+        for (std::size_t kind = 1; kind < WEAPON_COUNT; ++kind) {
+            drops->weigh(weapon_kind(static_cast<std::int32_t>(kind)), 20);
+        }
+
+        for (std::size_t kind = 0; kind < own_kinds; ++kind) {
+            bt_weigh(*drops, static_cast<Weapon>(WEAPON_COUNT + kind), 20);
+        }
+
+        CHECK(drops->drop());
+        return drops;
+    };
+    const auto some = drop_of(5);
+    CHECK(some->contents().choice_count > 1);
+    const auto all = drop_of(BT_WEAPON_COUNT);
+    const CrateContents& contents = all->contents();
+    CHECK(contents.hidden == CrateReveal::FROM_CHOICES);
+    REQUIRE(contents.choice_count == 1);
+    CHECK(contents.choices.front().weight == 1);
+    CHECK(contents.choices.front().weapon != Weapon::NONE);
+    // It took one draw more than the crate of a few choices.
+    CHECK(all->state.data.random.match_random != some->state.data.random.match_random);
+}
+
+TEST_CASE("a burning Flare draws the crate to it", "[crate drop][bt weapons]") {
+    Drops drops;
+    drops.weigh(Weapon::GRENADE, 1);
+    drops.state.setup.bt.on = true;
+    Projectile flare{};
+    flare.block.shot.flight = Flight::FLARE_BURNING;
+    flare.entity.block.x = Fixed::from_int(32);
+    flare.entity.block.y = Fixed::from_int(49);
+    drops.state.objects.add(drops.root, flare);
+    CHECK(drops.drop());
+    // Where a drop of its own never comes down: high in the open sky, and
+    // within the flare's reach, but not at the very edge of the map.
+    constexpr std::int32_t OPEN_SKY = -256;
+    constexpr std::int32_t SIDE_MARGIN = 16;
+    CHECK(drops.contents().drop_y == Fixed::from_int(OPEN_SKY));
+    CHECK(drops.contents().drop_x >= Fixed::from_int(SIDE_MARGIN));
+    CHECK(drops.contents().drop_x <= Fixed::from_int(64 - SIDE_MARGIN));
 }
 
 TEST_CASE("a utility crate and a WA match never hold Bait & Tackle's kinds", "[crate drop][bt weapons]") {

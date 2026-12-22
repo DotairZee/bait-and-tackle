@@ -6,10 +6,17 @@
 // the WA weapon nearest them.
 #include <setup/bt_weapon_defaults.hh>
 
+#include <weapons/comet.hh>
+#include <weapons/drone.hh>
+#include <weapons/emp.hh>
 #include <weapons/homing_shot.hh>
 #include <weapons/projectile_sound.hh>
+#include <weapons/rope_sheep.hh>
+#include <weapons/sky_drops.hh>
+#include <weapons/teleport_bolt.hh>
 #include <weapons/walking_shot.hh>
 #include <weapons/weapon_settings.hh>
+#include <weapons/whoopsie.hh>
 
 #include <wh/ids/bt_sound_ids.hh>
 #include <wh/ids/bt_sprite_ids.hh>
@@ -110,7 +117,7 @@ constexpr std::int32_t FERRET_BLAST = 10;
 constexpr std::int32_t FERRET_SPEED_PERCENT = 150;
 constexpr std::int32_t FERRET_CLIMB = 6;
 constexpr ShotJump FERRET_HOP{.degrees = 45, .power = 20};
-constexpr ShotJump FERRET_LEAP{.degrees = 25, .power = 100};
+constexpr ShotJump FERRET_LEAP{.degrees = 25, .power = 60};
 constexpr std::int32_t FERRET_HOTKEY_GROUP = 11;
 // A Termite falls for up to ten seconds until it finds land.
 constexpr std::int32_t TERMITE_FALL_MS = 10000;
@@ -124,6 +131,39 @@ constexpr std::int32_t BATTERY_BOUNCE_PERCENT = 30;
 // larger one; the present's own grows with the turns it waits.
 constexpr std::int32_t TOTEM_BLAST = 25;
 constexpr std::int32_t MAGNET_BLAST = 45;
+
+// A shot that spins as it flies, as the Grenade does.
+constexpr std::int32_t SPINS = 1;
+// What an ordinary flying shot hits: land, worms and all that stands about.
+constexpr std::uint32_t STRUCK_IN_FLIGHT = 0x2187EU;
+constexpr std::int32_t FULL_PERCENT = 100;
+
+// The Mole Grenade's five moles dig for three seconds, each blast doing up to
+// 30 damage.
+constexpr std::int32_t MOLE_BITS = 5;
+constexpr std::int32_t MOLE_BIT_BLAST = 30;
+constexpr std::int32_t MOLE_BIT_DIGS_MS = 3000;
+// The Chainsaw takes 45 health.
+constexpr std::int32_t CHAINSAW_DAMAGE = 45;
+// A cow glides at half of what the wind does to a rocket: full, it would miss
+// its target by the width of the picture.
+constexpr std::int32_t COW_WIND_PERCENT = 50;
+// The Mega Mortar's three shells burst into three pieces each, all of them
+// doing up to 20 damage.
+constexpr std::int32_t MEGA_SHELLS = 3;
+constexpr std::int32_t MEGA_PIECES = 3;
+constexpr std::int32_t MEGA_BLAST = 20;
+// The Teleport Gun's bolt flies 15 pixels a frame.
+constexpr std::int32_t BOLT_POWER_PERCENT = 62;
+// The Canned Heat's five cans go off three seconds after each is thrown, for up
+// to 30 damage.
+constexpr std::int32_t CANS_AFTER_FIRST = 4;
+constexpr std::int32_t CAN_FUSE_MS = 3000;
+constexpr std::int32_t CAN_BLAST = 30;
+// The W1 Rocket's fire spreads and burns as the Petrol Bomb's.
+constexpr std::int32_t ROCKET_SPREAD_MS = 100;
+constexpr std::int32_t ROCKET_BURNS_MS = 5000;
+constexpr std::int32_t ROCKET_FIRE_LASTS = 1;
 
 // A weapon's Crates byte times 20, kept as a byte, is its weight among a
 // crate's weapons.
@@ -511,6 +551,293 @@ WeaponDef emergency_teleport(const WeaponDef& teleport) {
     return weapon;
 }
 
+// A weapon that leaves its worm the rest of its turn, as WA's Ninja Rope does.
+void turn_goes_on(WeaponDef& weapon) {
+    weapon.starts_retreat = 0;
+    weapon.ends_turn = 0;
+}
+
+// The Sheep on a Rope (Worms Forts): the Sheep, whose fire key throws a rope up
+// ahead of it (weapons/rope_sheep.hh).
+WeaponDef sheep_on_a_rope(const WeaponDef& sheep) {
+    WeaponDef weapon = sheep;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& roped = launch.shots.first_shot;
+        roped.detonation = Detonation::ACTS;
+        roped.explosion_size = ROPE_SHEEP_BLAST;
+        roped.fuse_ms = ROPE_SHEEP_RUNS_MS;
+    });
+    return weapon;
+}
+
+// The Mole Grenade: the Cluster Bomb, whose five pieces are moles that dig
+// into the land they fall on, as the Mole Bomb's does, and blow up in there.
+WeaponDef mole_grenade(const WeaponDef& cluster_bomb, const WeaponDef& mole_bomb) {
+    WeaponDef weapon = cluster_bomb;
+    const ShotConfig digging = weapon_settings<LaunchSettings>(mole_bomb).shots.second_shot;
+    change_weapon_settings<LaunchSettings>(weapon, [&digging](LaunchSettings& launch) {
+        ShotSet& shots = launch.shots;
+        shots.first_shot.sprite = std::to_underlying(ids::BtSprite::MOLE_GRENADE);
+        shots.first_shot.explosion_size = MOLE_BIT_BLAST;
+        shots.second_shot = digging;
+        shots.second_shot.flight = Flight::MOLE_BIT;
+        shots.second_shot.sprite = std::to_underlying(ids::BtSprite::MOLE_BIT);
+        shots.second_shot.spin_mode = SPINS;
+        shots.second_shot.trail_rate = 0;
+        shots.second_shot.detonation = Detonation::NONE;
+        shots.second_shot.explosion_size = MOLE_BIT_BLAST;
+        shots.second_shot.fuse_ms = MOLE_BIT_DIGS_MS;
+        shots.second_shot.fuse_shown_ms = 0;
+        shots.fragments[fragment::COUNT] = MOLE_BITS;
+    });
+    return weapon;
+}
+
+// The Chainsaw: swung as the Battle Axe is, it takes the same health off every
+// worm.
+WeaponDef chainsaw(const WeaponDef& axe) {
+    WeaponDef weapon = axe;
+    weapon.options = CHAINSAW_DAMAGE | FLAT_DAMAGE;
+    return weapon;
+}
+
+// The Mega Mortar (Worms Revolution, Worms Clan Wars): three shells, one a
+// press, its worm free to aim again between them.
+WeaponDef mega_mortar(const WeaponDef& mortar) {
+    WeaponDef weapon = mortar;
+    weapon.shot_limit = MEGA_SHELLS;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotSet& shots = launch.shots;
+        shots.first_shot.sprite = std::to_underlying(ids::BtSprite::MEGA_SHELL);
+        shots.first_shot.explosion_size = MEGA_BLAST;
+        shots.second_shot.explosion_size = MEGA_BLAST;
+        shots.fragments[fragment::COUNT] = MEGA_PIECES;
+    });
+    return weapon;
+}
+
+// The Whoopsie Cushion (Worms Clan Wars): thrown as the Grenade is, it bounces
+// about letting out gas (weapons/whoopsie.hh).
+WeaponDef whoopsie_cushion(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& cushion = launch.shots.first_shot;
+        cushion.flight = Flight::WHOOPSIE;
+        cushion.sprite = std::to_underlying(ids::BtSprite::WHOOPSIE);
+        cushion.bounce_percent = WHOOPSIE_BOUNCE_PERCENT;
+        cushion.explosion_size = WHOOPSIE_BLAST;
+        cushion.fuse_ms = WHOOPSIE_MOST_MS;
+        cushion.fuse_shown_ms = 0;
+        launch.shots.fragments[fragment::KIND] = std::to_underlying(Fragments::POISON);
+        launch.shots.fragments[poison_fragment::AMOUNT] = WHOOPSIE_POISON;
+        launch.shots.fragments[poison_fragment::REACH] = WHOOPSIE_REACH;
+    });
+    return weapon;
+}
+
+// Boggy B (Worms Clan Wars): he swings under his rotor above the point, and
+// throws his grenade at its worm's fire key (weapons/sky_drops.hh).
+WeaponDef boggy_b(const WeaponDef& air_strike) {
+    WeaponDef weapon = pointed_weapon(air_strike, Flight::SWINGER, ids::BtSprite::PARATROOPER);
+    change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        shots.first_shot.detonation = Detonation::ACTS;
+        shots.first_shot.flight_sound = bt_looping_sound_id(ids::BtSound::ROTOR);
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// The Bovine Blitz (Worms Clan Wars): each press of its worm's fire key lets go
+// one of five cows on the way across the point (weapons/sky_drops.hh).
+WeaponDef bovine_blitz(const WeaponDef& air_strike) {
+    WeaponDef weapon = pointed_weapon(air_strike, Flight::COW_PLANE, ids::BtSprite::DIVE_COW);
+    const ShotConfig missile = drop_shots(strike_settings(air_strike)).first_shot;
+    change_strike_settings(weapon, [&missile](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        shots.first_shot.detonation = Detonation::ACTS;
+        ShotConfig& cow = shots.second_shot;
+        cow = missile;
+        cow.flight = Flight::COW;
+        cow.sprite = std::to_underlying(ids::BtSprite::DIVE_COW);
+        cow.hits = STRUCK_IN_FLIGHT;
+        cow.wind_percent = COW_WIND_PERCENT;
+        cow.gravity_percent = FULL_PERCENT;
+        cow.fuse_ms = FALL_MS;
+        set_blast(cow, COW_BLAST, 0);
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// A shot of the Bazooka's that flies straight ahead at a fixed power, and does
+// no harm of its own.
+WeaponDef straight_shot(const WeaponDef& bazooka, Flight flight, ids::BtSprite sprite, std::int32_t power_percent) {
+    WeaponDef weapon = bazooka;
+    change_weapon_settings<LaunchSettings>(weapon, [&](LaunchSettings& launch) {
+        launch.shots.fixed_power_percent = power_percent;
+        ShotConfig& shot = launch.shots.first_shot;
+        shot.flight = flight;
+        shot.sprite = std::to_underlying(sprite);
+        shot.explosion_size = 0;
+        shot.trail_kind = 0;
+        shot.trail_rate = 0;
+        shot.wind_percent = 0;
+        shot.gravity_percent = 0;
+    });
+    return weapon;
+}
+
+// The Teleport Gun (Worms Clan Wars): its worm follows its bolt
+// (weapons/teleport_bolt.hh).
+WeaponDef teleport_gun(const WeaponDef& bazooka) {
+    WeaponDef weapon = straight_shot(bazooka, Flight::TELEPORT_BOLT, ids::BtSprite::TELEPORT_BOLT, BOLT_POWER_PERCENT);
+    turn_goes_on(weapon);
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        launch.shots.first_shot.fuse_ms = BOLT_FLIES_MS;
+        launch.shots.fragments[fragment::SOUND] = table_sound_id(ids::bt_effect(ids::BtSound::TELEPORT_ZAP));
+    });
+    return weapon;
+}
+
+// The Tasty Worm Lick and the Worm Stinger (Worms W.M.D): each lashes out from
+// its worm (weapons/lash.hh).
+WeaponDef lash(const WeaponDef& bazooka, ids::BtSprite tip) {
+    WeaponDef weapon = straight_shot(bazooka, Flight::LASH, tip, FULL_PERCENT);
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& shot = launch.shots.first_shot;
+        shot.hits = 0;
+        shot.extra_layers = 0;
+        shot.fuse_ms = FALL_MS;
+        launch.shots.fragments[fragment::SOUND] = table_sound_id(ids::bt_effect(ids::BtSound::TONGUE_LASH));
+    });
+    return weapon;
+}
+
+// The Worm Stinger's tail lets go its stingers, which fall and stick in the
+// land.
+WeaponDef worm_stinger(const WeaponDef& bazooka) {
+    WeaponDef weapon = lash(bazooka, ids::BtSprite::STINGER_TIP);
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& stinger = launch.shots.second_shot;
+        stinger = launch.shots.first_shot;
+        stinger.flight = Flight::STINGER;
+        stinger.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
+        stinger.gravity_percent = FULL_PERCENT;
+    });
+    return weapon;
+}
+
+// The weapons of close combat: the Prod with another blow
+// (weapons/close_quarters.hh).
+WeaponDef close_weapon(const WeaponDef& prod, CloseBlow blow) {
+    WeaponDef weapon = prod;
+    change_weapon_settings<ProdSettings>(weapon, [blow](ProdSettings& settings) { settings.blow = blow; });
+    return weapon;
+}
+
+// The Worm Charm (Worms Clan Wars): its worm's bounce setting chooses its luck
+// (weapons/worm_charm.hh).
+WeaponDef worm_charm(const WeaponDef& dynamite) {
+    WeaponDef weapon = set_down(dynamite, Flight::CHARM, ids::BtSprite::CHARM_GOOD, 0);
+    turn_goes_on(weapon);
+    change_weapon_settings<LaunchSettings>(weapon,
+                                           [](LaunchSettings& launch) { launch.shots.first_shot.bounce_percent = 0; });
+    return weapon;
+}
+
+// The Drone (Worms W.M.D): it fetches crates (weapons/drone.hh).
+WeaponDef drone(const WeaponDef& dynamite) {
+    WeaponDef weapon = set_down(dynamite, Flight::DRONE, ids::BtSprite::DRONE, 0);
+    turn_goes_on(weapon);
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& flying = launch.shots.first_shot;
+        flying.hits = 0;
+        flying.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
+        flying.detonation = Detonation::ACTS;
+        flying.gravity_percent = DRONE_GRAVITY_PERCENT;
+        flying.fuse_ms = DRONE_FLIES_MS;
+        flying.flight_sound = bt_looping_sound_id(ids::BtSound::DRONE_FLY);
+    });
+    return weapon;
+}
+
+// The W1 Rocket (Worms W.M.D): its worm's fuse setting chooses how many turns
+// the point waits for it (weapons/sky_drops.hh).
+WeaponDef w1_rocket(const WeaponDef& air_strike) {
+    WeaponDef weapon = pointed_weapon(air_strike, Flight::ROCKET_WAITING, ids::BtSprite::W1_ROCKET);
+    const ShotConfig missile = drop_shots(strike_settings(air_strike)).first_shot;
+    change_strike_settings(weapon, [&missile](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        shots.first_shot.fuse_ms = 0;
+        ShotConfig& rocket = shots.second_shot;
+        rocket = missile;
+        rocket.sprite = std::to_underlying(ids::BtSprite::W1_ROCKET);
+        rocket.hits = STRUCK_IN_FLIGHT;
+        rocket.gravity_percent = FULL_PERCENT;
+        rocket.wind_percent = 0;
+        rocket.fuse_ms = FALL_MS;
+        rocket.flight_sound = bt_looping_sound_id(ids::BtSound::ROCKET_FALL);
+        set_blast(rocket, ROCKET_BLAST, 0);
+        shots.fragments[fragment::KIND] = std::to_underlying(Fragments::FIRE);
+        shots.fragments[fire_fragment::FLAMES] = ROCKET_FLAMES;
+        shots.fragments[fire_fragment::SPREAD_MS] = ROCKET_SPREAD_MS;
+        shots.fragments[fire_fragment::LIFETIME_MS] = ROCKET_BURNS_MS;
+        shots.fragments[fire_fragment::LASTING] = ROCKET_FIRE_LASTS;
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// The Canned Heat (Worms 3): five cans thrown one after another.
+WeaponDef canned_heat(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& can = launch.shots.first_shot;
+        can.sprite = std::to_underlying(ids::BtSprite::CANNED_HEAT);
+        can.explosion_size = CAN_BLAST;
+        can.fuse_ms = CAN_FUSE_MS;
+        make_pack(launch.shots);
+        launch.shots.fragments[pack_fragment::LEFT] = CANS_AFTER_FIRST;
+    });
+    return weapon;
+}
+
+// A thrown weapon that does its work where it comes to rest.
+WeaponDef thrown_to_rest(const WeaponDef& grenade, Flight flight, ids::BtSprite sprite, std::int32_t blast) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [&](LaunchSettings& launch) {
+        ShotConfig& shot = launch.shots.first_shot;
+        shot.flight = flight;
+        shot.sprite = std::to_underlying(sprite);
+        shot.explosion_size = blast;
+        shot.fuse_ms = FALL_MS;
+        shot.fuse_shown_ms = 0;
+    });
+    return weapon;
+}
+
+// The Flare (Battle Islands): crates come down near it (weapons/flare.hh).
+WeaponDef flare(const WeaponDef& dynamite) {
+    WeaponDef weapon = set_down(dynamite, Flight::FLARE, ids::BtSprite::FLARE, 0);
+    turn_goes_on(weapon);
+    return weapon;
+}
+
+// The E.M.P. Grenade (Battle Islands): the Grenade with a pulse for a blast
+// (weapons/emp.hh).
+WeaponDef emp_grenade(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& pulse = launch.shots.first_shot;
+        pulse.sprite = std::to_underlying(ids::BtSprite::EMP_GRENADE);
+        pulse.explosion_size = 0;
+        launch.shots.fragments[fragment::KIND] = std::to_underlying(Fragments::PULSE);
+        launch.shots.fragments[pulse_fragment::REACH] = EMP_REACH;
+    });
+    return weapon;
+}
+
 }  // namespace
 
 void fill_bt_defaults(std::array<WeaponDef, BT_KIND_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa,
@@ -546,6 +873,48 @@ void fill_bt_defaults(std::array<WeaponDef, BT_KIND_COUNT>& weapons, const std::
     weapons[ids::bt_weapon_index(Weapon::LIGHTNING_STRIKE)] =
         pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::LIGHTNING, ids::BtSprite::LIGHTNING_BOLT);
     weapons[ids::bt_weapon_index(Weapon::EMERGENCY_TELEPORT)] = emergency_teleport(wa_weapon(wa, Weapon::TELEPORT));
+
+    weapons[ids::bt_weapon_index(Weapon::SHEEP_ON_A_ROPE)] = sheep_on_a_rope(wa_weapon(wa, Weapon::SHEEP));
+    weapons[ids::bt_weapon_index(Weapon::MOLE_GRENADE)] =
+        mole_grenade(wa_weapon(wa, Weapon::CLUSTER_BOMB), wa_weapon(wa, Weapon::MOLE_BOMB));
+    weapons[ids::bt_weapon_index(Weapon::CHAINSAW)] = chainsaw(wa_weapon(wa, Weapon::AXE));
+    weapons[ids::bt_weapon_index(Weapon::MEGA_MORTAR)] = mega_mortar(wa_weapon(wa, Weapon::MORTAR));
+    weapons[ids::bt_weapon_index(Weapon::WHOOPSIE_CUSHION)] = whoopsie_cushion(wa_weapon(wa, Weapon::GRENADE));
+    weapons[ids::bt_weapon_index(Weapon::WINGED_MONKEY)] =
+        pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::MONKEY, ids::BtSprite::WINGED_MONKEY);
+    weapons[ids::bt_weapon_index(Weapon::BOGGY_B)] = boggy_b(wa_weapon(wa, Weapon::AIR_STRIKE));
+    weapons[ids::bt_weapon_index(Weapon::BOVINE_BLITZ)] = bovine_blitz(wa_weapon(wa, Weapon::AIR_STRIKE));
+    weapons[ids::bt_weapon_index(Weapon::TELEPORT_GUN)] = teleport_gun(wa_weapon(wa, Weapon::BAZOOKA));
+    weapons[ids::bt_weapon_index(Weapon::TELESWAP)] =
+        pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::SWAP, ids::BtSprite::TELEPORT_BOLT);
+    weapons[ids::bt_weapon_index(Weapon::TELESHIELD)] =
+        pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::SHIELD, ids::BtSprite::BUBBLE_SHIELD);
+    weapons[ids::bt_weapon_index(Weapon::KNOCK_OUT)] = close_weapon(wa_weapon(wa, Weapon::PROD), CloseBlow::KNOCK_OUT);
+    weapons[ids::bt_weapon_index(Weapon::CRATE_STRIKE)] =
+        pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::CRATE_DROP, ids::BtSprite::PARATROOPER);
+    weapons[ids::bt_weapon_index(Weapon::EQUALISER)] =
+        close_weapon(wa_weapon(wa, Weapon::PROD), CloseBlow::SHARE_HEALTH);
+    weapons[ids::bt_weapon_index(Weapon::GRAVEDIGGER)] =
+        close_weapon(wa_weapon(wa, Weapon::PROD), CloseBlow::DIG_GRAVE);
+    weapons[ids::bt_weapon_index(Weapon::WORM_CHARM)] = worm_charm(wa_weapon(wa, Weapon::DYNAMITE));
+
+    weapons[ids::bt_weapon_index(Weapon::DRONE)] = drone(wa_weapon(wa, Weapon::DYNAMITE));
+    weapons[ids::bt_weapon_index(Weapon::TASTY_WORM_LICK)] =
+        lash(wa_weapon(wa, Weapon::BAZOOKA), ids::BtSprite::TONGUE_TIP);
+    weapons[ids::bt_weapon_index(Weapon::WORM_STINGER)] = worm_stinger(wa_weapon(wa, Weapon::BAZOOKA));
+    weapons[ids::bt_weapon_index(Weapon::W1_ROCKET)] = w1_rocket(wa_weapon(wa, Weapon::AIR_STRIKE));
+
+    weapons[ids::bt_weapon_index(Weapon::NORAS_VIRUS)] = close_weapon(wa_weapon(wa, Weapon::PROD), CloseBlow::SNEEZE);
+    weapons[ids::bt_weapon_index(Weapon::CANNED_HEAT)] = canned_heat(wa_weapon(wa, Weapon::GRENADE));
+    weapons[ids::bt_weapon_index(Weapon::HAILEYS_COMET)] =
+        thrown_to_rest(wa_weapon(wa, Weapon::GRENADE), Flight::BEACON, ids::BtSprite::FLARE_SPIN, COMET_BLAST);
+    weapons[ids::bt_weapon_index(Weapon::DICE_BOMB)] =
+        thrown_to_rest(wa_weapon(wa, Weapon::GRENADE), Flight::DICE, ids::BtSprite::DICE, 0);
+    weapons[ids::bt_weapon_index(Weapon::CRACKER_JACK)] = close_weapon(wa_weapon(wa, Weapon::PROD), CloseBlow::SNAP);
+    weapons[ids::bt_weapon_index(Weapon::VOODOO_DOLL)] =
+        thrown_to_rest(wa_weapon(wa, Weapon::GRENADE), Flight::VOODOO, ids::BtSprite::VOODOO_DOLL, 0);
+    weapons[ids::bt_weapon_index(Weapon::FLARE)] = flare(wa_weapon(wa, Weapon::DYNAMITE));
+    weapons[ids::bt_weapon_index(Weapon::EMP_GRENADE)] = emp_grenade(wa_weapon(wa, Weapon::GRENADE));
 
     for (std::size_t kind = 0; kind < BT_WEAPON_COUNT; ++kind) {
         weapons[kind].drop_weight = math::wrapping_mul(rows[kind].crates, CRATE_WEIGHT_PER_STEP) & CRATE_WEIGHT_MASK;

@@ -21,15 +21,18 @@ enum class WormsGame : std::uint8_t {
     DIRECTORS_CUT,
     WORMS2,
     ARMAGEDDON,
+    WORLD_PARTY,
     OPEN_WARFARE2,
     RELOADED,
+    BATTLE_ISLANDS,
     REVOLUTION,
     WORMS3,
     CLAN_WARS,
+    WORMS4,
     WMD,
 };
 
-inline constexpr std::size_t WORMS_GAME_COUNT = 10;
+inline constexpr std::size_t WORMS_GAME_COUNT = 13;
 
 [[nodiscard]] std::string_view worms_game_name(WormsGame game);
 

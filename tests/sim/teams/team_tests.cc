@@ -1486,6 +1486,23 @@ TEST_CASE("the team's next worm is the next one standing in roster order, round 
     CHECK(team.block.worm == 1);
 }
 
+TEST_CASE("in a Bait & Tackle match a worm knocked out sleeps through its turn, and wakes", "[team]") {
+    TestMatch match({3});
+    match.state.setup.bt.on = true;
+    match.team(1).block.worm = 3;
+    match.state.bt.asleep[0][0] = 1;
+    match.team(1).block.has_turn = 0;
+    send(match, 1, MessageId::NEXT_WORM, {1});
+    CHECK(match.team(1).block.worm == 2);
+    CHECK(match.state.bt.asleep[0][0] == 0);
+    // Select Worm during the turn passes a sleeper over, and it sleeps on.
+    match.team(1).block.has_turn = 1;
+    match.state.bt.asleep[0][2] = 1;
+    send(match, 1, MessageId::NEXT_WORM, {1});
+    CHECK(match.team(1).block.worm == 1);
+    CHECK(match.state.bt.asleep[0][2] == 1);
+}
+
 TEST_CASE("with no worm standing the match stops, before logic version 491", "[team]") {
     for (const std::int32_t version : {490, 491}) {
         TestMatch match({2});

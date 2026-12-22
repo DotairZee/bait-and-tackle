@@ -257,8 +257,11 @@ TEST_CASE("a Worms 2 mode turns Bait & Tackle's weapons on with its stock, Worms
         CHECK(choice.on);
         CHECK(choice.rows == wh::game::worms2_mode_bt_rows(mode));
         CHECK(choice.counts == expected.at(index));
-        for (const wh::sim::WeaponVersion version : choice.versions) {
-            CHECK(version == wh::sim::WeaponVersion::WORMS2);
+        // Those of W.M.D's stay WA's.
+        for (std::size_t version = 0; version < choice.versions.size(); ++version) {
+            CHECK(choice.versions.at(version) == (version < wh::sim::WORMS2_VERSIONS
+                                                      ? wh::sim::WeaponVersion::WORMS2
+                                                      : wh::sim::WeaponVersion::ARMAGEDDON));
         }
     }
 }

@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <variant>
 #include <vector>
@@ -67,6 +68,29 @@ TEST_CASE("a projectile is drawn ahead when its handler advances it, else where 
     REQUIRE(sprites.size() == 2);
     CHECK(sprites[0].x == Fixed::from_int(102));
     CHECK(sprites[1].x == Fixed::from_int(200));
+}
+
+TEST_CASE("a Sheep on a Rope hangs on a rope as a worm does", "[match-view][projectile]") {
+    fakes::MatchFixture fixture;
+    sim::Projectile sheep = shot_at(100, 50);
+    sheep.block.shot.flight = sim::Flight::ROPE_SHEEP;
+    const sim::ObjectId id = fixture.match->objects.add(fixture.match->objects.root(), sheep);
+    const auto ropes = [&fixture] {
+        MatchView view({.settings = *fixture.settings, .panel_wanted = true});
+        fakes::Pictures pictures;
+        wh::renderer::DrawList list;
+        CHECK(fakes::nothing_refused(view.frame(*fixture.match, fakes::input(), pictures.match, list)));
+        return std::ranges::count_if(list.records(), [](const auto& record) {
+            return std::holds_alternative<wh::renderer::Polyline>(record) ||
+                   std::holds_alternative<wh::renderer::TwoColourPolyline>(record);
+        });
+    };
+    CHECK(ropes() == 0);
+    sim::EntityBlock& hanging = fixture.match->objects.get<sim::Projectile>(id).entity.block;
+    hanging.projectile_physics = 1;
+    hanging.arc_a = Fixed::from_int(100);
+    hanging.arc_b = Fixed::from_int(10);
+    CHECK(ropes() == 1);
 }
 
 TEST_CASE("a walking shot off its feet leans the frame by its distance from the view's centre",

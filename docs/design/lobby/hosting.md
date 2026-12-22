@@ -424,10 +424,10 @@ one, or to one machine.
 
 ## 15. Bait & Tackle's rules
 
-B&T's weapons, Worms 2's weapon versions, B&T's ways to start sudden death and
-crafting are not in WA.exe, so a match that has any of them is for B&T players
-alone, and every one of them must play the same rules. Nothing of this reaches a WA.exe
-player or host.
+B&T's weapons, the versions Worms 2 and Worms W.M.D had of WA's, B&T's ways to
+start sudden death and crafting are not in WA.exe, so a match that has any of
+them is for B&T players alone, and every one of them must play the same rules.
+Nothing of this reaches a WA.exe player or host.
 
 - **Who can play them.** A B&T player's version blob ends with a record of
   B&T's own, {1, 66, the version of the rules}. WA.exe reads past a tag it does

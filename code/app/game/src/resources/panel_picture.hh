@@ -41,7 +41,7 @@ struct PanelPictureLook {
 };
 
 // The weapon panel's picture in a match this machine plays, which WA keeps for
-// it (256 by 480), drawn as WA draws it while the panel is used (wh-controls'
+// it (412 by 480), drawn as WA draws it while the panel is used (wh-controls'
 // PanelRedraw), and what a frame draws of the panel.
 class PanelPicture {
 public:

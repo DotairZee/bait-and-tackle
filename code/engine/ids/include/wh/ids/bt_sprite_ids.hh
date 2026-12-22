@@ -10,6 +10,7 @@
 #include <wh/ids/weapon.hh>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -47,10 +48,44 @@ enum class BtSprite : std::uint16_t {
     // A crate of parts, which only a match with crafting on drops.
     PARTS_CRATE = 724,            // standing or falling
     PARTS_CRATE_PARACHUTE = 725,  // swinging under its parachute
+    ROPE_SHEEP = 726,  // in its harness
+    MOLE_GRENADE = 727,  // spinning in flight
+    MOLE_BIT = 728,  // one of its digging pieces
+    MEGA_SHELL = 729,  // the Mega Mortar's shell
+    WHOOPSIE = 730,  // bouncing
+    WINGED_MONKEY = 731,  // flying
+    PARATROOPER = 732,  // Boggy B under his rotor
+    DIVE_COW = 733,  // falling
+    TELEPORT_BOLT = 734,  // the Teleport Gun's bolt
+    BUBBLE_SHIELD = 735,  // round a shielded worm
+    STARS = 736,  // over a worm knocked out
+    CHARM_GOOD = 737,  // a lucky Worm Charm, falling and standing
+    CHARM_EVIL = 738,  // an unlucky one
+    EQUALISER_BEAM = 739,  // a stretch of the beam between two worms
+    FLARE = 740,  // burning where it stands
+    FLARE_SPIN = 741,  // spinning in flight, and Hailey's Comet's marker
+    DRONE = 742,  // flying
+    TONGUE_TIP = 743,  // the Tasty Worm Lick's end
+    TONGUE_LINK = 744,  // a piece of the tongue behind it
+    STINGER_TIP = 745,  // the Worm Stinger's end, and its stingers
+    STINGER_LINK = 746,  // a piece of the tail behind it
+    W1_ROCKET = 747,  // falling
+    SUBMARINE = 748,  // the W1's submarine
+    CANNED_HEAT = 749,  // spinning in flight
+    COMET = 750,  // falling
+    DICE = 751,  // tumbling
+    DICE_FACE = 752,  // at rest, a face a frame
+    CRACKER = 753,  // snapped
+    VOODOO_DOLL = 754,  // falling and standing
+    EMP_GRENADE = 755,  // spinning in flight
+    EMP_RING = 756,  // its pulse
+    VIRUS_PUFF = 757,  // a drifting puff
+    ELECTRIC_SHEEP = 758,  // walking
+    LUZI_BOLT = 759,  // a bolt of the Luzi
 };
 
 inline constexpr std::uint16_t FIRST_BT_SPRITE = 697;
-inline constexpr std::uint16_t LAST_BT_SPRITE = 725;
+inline constexpr std::uint16_t LAST_BT_SPRITE = 759;
 
 // A worm drawing one of the kinds with its own art, and taking aim with it if
 // it is thrown: the game's own pose, the kind in its hand in place of the
@@ -96,9 +131,100 @@ inline constexpr std::array HELD_POSES{
              .draw = Sprite::WGRNLNK,
              .aim = Sprite::WTHRGRN,
              .first = FIRST_HELD_SPRITE + 17 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::MOLE_GRENADE,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 19 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::WHOOPSIE_CUSHION,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 21 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::HAILEYS_COMET,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 23 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::CANNED_HEAT,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 25 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::DICE_BOMB,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 27 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::VOODOO_DOLL,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 29 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::EMP_GRENADE,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 31 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::WORM_CHARM, .draw = Sprite::WDYNLNK, .first = FIRST_HELD_SPRITE + 33 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::FLARE, .draw = Sprite::WDYNLNK, .first = FIRST_HELD_SPRITE + 34 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::DRONE, .draw = Sprite::WDYNLNK, .first = FIRST_HELD_SPRITE + 35 * HELD_STANCES},
 };
 
-inline constexpr std::uint16_t LAST_HELD_SPRITE = FIRST_HELD_SPRITE + 19 * HELD_STANCES - 1;
+inline constexpr std::uint16_t FIRST_OVERLAY_SPRITE = FIRST_HELD_SPRITE + 36 * HELD_STANCES;
+
+// The guns, the Chainsaw and what a worm holds out at arm's length are drawn
+// over another of the game's poses than the one they stand in for: the
+// Handgun's, small enough to hide, for a bigger gun; the Prod's own finger;
+// or a worm with nothing in its hand.
+enum class PoseOrder : std::uint8_t {
+    EACH,    // over each of the pose's frames
+    FIRST,   // all over its first
+    LAST,    // all over its last
+    BACK,    // over its frames from the last to the first
+};
+
+struct HeldOverlay {
+    Weapon weapon = Weapon::NONE;
+    Sprite pose = Sprite::WBAZLNK;  // the game's pose it stands in for
+    Sprite under = Sprite::WHGNLNK;  // the one it is drawn over
+    PoseOrder order = PoseOrder::EACH;
+};
+
+inline constexpr std::array HELD_OVERLAYS{
+    HeldOverlay{.weapon = Weapon::TELEPORT_GUN, .pose = Sprite::WBAZLNK, .under = Sprite::WHGNLNK},
+    HeldOverlay{.weapon = Weapon::TELEPORT_GUN, .pose = Sprite::WBAZ, .under = Sprite::WHANDG},
+    HeldOverlay{.weapon = Weapon::WORM_STINGER, .pose = Sprite::WBAZLNK, .under = Sprite::WHGNLNK},
+    HeldOverlay{.weapon = Weapon::WORM_STINGER, .pose = Sprite::WBAZ, .under = Sprite::WHANDG},
+    HeldOverlay{.weapon = Weapon::TASTY_WORM_LICK,
+                .pose = Sprite::WBAZLNK,
+                .under = Sprite::WHGNLNK,
+                .order = PoseOrder::FIRST},
+    HeldOverlay{.weapon = Weapon::TASTY_WORM_LICK, .pose = Sprite::WBAZ, .under = Sprite::WTHROW},
+    HeldOverlay{.weapon = Weapon::CHAINSAW, .pose = Sprite::WAXELNK, .under = Sprite::WHGNLNK},
+    HeldOverlay{
+        .weapon = Weapon::CHAINSAW, .pose = Sprite::WAXELK2, .under = Sprite::WHGNLNK, .order = PoseOrder::LAST},
+    HeldOverlay{
+        .weapon = Weapon::CHAINSAW, .pose = Sprite::WAXESWN, .under = Sprite::WHGNLNK, .order = PoseOrder::LAST},
+    HeldOverlay{
+        .weapon = Weapon::CHAINSAW, .pose = Sprite::WAXEBAK, .under = Sprite::WHGNLNK, .order = PoseOrder::BACK},
+    HeldOverlay{.weapon = Weapon::KNOCK_OUT, .pose = Sprite::WPRDLNK, .under = Sprite::WPRDLNK},
+    HeldOverlay{.weapon = Weapon::KNOCK_OUT, .pose = Sprite::WPROD, .under = Sprite::WPROD},
+    HeldOverlay{.weapon = Weapon::KNOCK_OUT, .pose = Sprite::WPRDBK2, .under = Sprite::WPRDBK2},
+    HeldOverlay{.weapon = Weapon::GRAVEDIGGER, .pose = Sprite::WPRDLNK, .under = Sprite::WPRDLNK},
+    HeldOverlay{.weapon = Weapon::GRAVEDIGGER, .pose = Sprite::WPROD, .under = Sprite::WPROD},
+    HeldOverlay{.weapon = Weapon::GRAVEDIGGER, .pose = Sprite::WPRDBK2, .under = Sprite::WPRDBK2},
+    HeldOverlay{.weapon = Weapon::CRACKER_JACK, .pose = Sprite::WPRDLNK, .under = Sprite::WPRDLNK},
+    HeldOverlay{.weapon = Weapon::CRACKER_JACK, .pose = Sprite::WPROD, .under = Sprite::WPROD},
+    HeldOverlay{.weapon = Weapon::CRACKER_JACK, .pose = Sprite::WPRDBK2, .under = Sprite::WPRDBK2},
+    HeldOverlay{.weapon = Weapon::NORAS_VIRUS, .pose = Sprite::WPRDLNK, .under = Sprite::WPRDLNK},
+    HeldOverlay{.weapon = Weapon::NORAS_VIRUS, .pose = Sprite::WPROD, .under = Sprite::WPROD},
+    HeldOverlay{.weapon = Weapon::NORAS_VIRUS, .pose = Sprite::WPRDBK2, .under = Sprite::WPRDBK2},
+    // The Uzi in a match that plays the Luzi, drawing it, aiming and firing.
+    HeldOverlay{.weapon = Weapon::UZI, .pose = Sprite::WUZILNK, .under = Sprite::WHGNLNK},
+    HeldOverlay{.weapon = Weapon::UZI, .pose = Sprite::WUZI, .under = Sprite::WHANDG},
+    HeldOverlay{.weapon = Weapon::UZI, .pose = Sprite::WUZIF, .under = Sprite::WHANDG},
+};
+
+// The first of an overlay's three sprites.
+[[nodiscard]] constexpr std::uint16_t overlay_sprite(std::size_t overlay) {
+    return static_cast<std::uint16_t>(FIRST_OVERLAY_SPRITE + overlay * HELD_STANCES);
+}
+
+inline constexpr std::uint16_t LAST_HELD_SPRITE = overlay_sprite(HELD_OVERLAYS.size()) - 1;
 
 // The sprite of a worm's pose `sprite` with `weapon` in its hand: `sprite`
 // itself for a weapon of the game's own art, and for a pose with no weapon.
@@ -116,6 +242,14 @@ inline constexpr std::uint16_t LAST_HELD_SPRITE = FIRST_HELD_SPRITE + 19 * HELD_
         const std::uint32_t from_aim = pose.aim ? sprite - std::uint32_t{std::to_underlying(*pose.aim)} : HELD_STANCES;
         if (from_aim < HELD_STANCES) {
             return std::uint32_t{pose.first} + HELD_STANCES + from_aim;
+        }
+    }
+
+    for (std::size_t overlay = 0; overlay < HELD_OVERLAYS.size(); ++overlay) {
+        const HeldOverlay& held = HELD_OVERLAYS[overlay];
+        const std::uint32_t from_pose = sprite - std::uint32_t{std::to_underlying(held.pose)};
+        if (held.weapon == weapon && from_pose < HELD_STANCES) {
+            return overlay_sprite(overlay) + from_pose;
         }
     }
 
@@ -157,16 +291,28 @@ inline constexpr std::uint16_t FIRST_ADDED_TEAM_SPRITE = LAST_HELD_SPRITE + 1;
     case std::to_underlying(BtSprite::BLACK_HOLE):
     case std::to_underlying(BtSprite::GAS_GRENADE):
     case std::to_underlying(BtSprite::PHONE_BATTERY):
+    case std::to_underlying(BtSprite::MOLE_GRENADE):
+    case std::to_underlying(BtSprite::WHOOPSIE):
+    case std::to_underlying(BtSprite::FLARE_SPIN):
+    case std::to_underlying(BtSprite::CANNED_HEAT):
+    case std::to_underlying(BtSprite::DICE):
+    case std::to_underlying(BtSprite::VOODOO_DOLL):
+    case std::to_underlying(BtSprite::EMP_GRENADE):
         return std::to_underlying(Sprite::GRENADE);
     case std::to_underlying(BtSprite::SENTRY):
     case std::to_underlying(BtSprite::TOTEM):
     case std::to_underlying(BtSprite::MAGNET_ATTRACT):
     case std::to_underlying(BtSprite::PRESENT):
+    case std::to_underlying(BtSprite::CHARM_GOOD):
+    case std::to_underlying(BtSprite::DRONE):
+    case std::to_underlying(BtSprite::FLARE):
         return std::to_underlying(Sprite::DYNAMITE);
     case std::to_underlying(BtSprite::BUFFALO):
     case std::to_underlying(BtSprite::FERRET):
     case std::to_underlying(BtSprite::TERMITE):
         return std::to_underlying(Sprite::COWWALK);
+    case std::to_underlying(BtSprite::ELECTRIC_SHEEP):
+        return std::to_underlying(Sprite::SHEEPWLK);
     default:
         return sprite;
     }

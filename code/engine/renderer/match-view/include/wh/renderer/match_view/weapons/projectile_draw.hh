@@ -33,6 +33,19 @@ struct ShotLook {
     ShotSpin spin = ShotSpin::FUSE;  // +8
 };
 
+// Where one of Bait & Tackle's shots is in what it does.
+struct BtShotScene {
+    std::int32_t age = 0;      // the frames it has been at it
+    std::int32_t left = 0;     // the frames left, or for one put out, the flight it had
+    std::int32_t face = 0;     // the Dice Bomb's
+    std::int32_t lashed = 0;   // how far a tongue or a tail is out (sim::LASH_WHOLE)
+    bool tail = false;         // a Worm Stinger's, not a tongue
+    std::int32_t sway = 0;     // Boggy B's sight's, in pixels
+    std::int32_t turns = 0;    // a W1 Rocket's, still to wait
+    math::Fixed end_x{};       // where it lashes, falls or lands
+    math::Fixed end_y{};
+};
+
 struct ProjectileScene {
     math::Fixed x{};
     math::Fixed y{};
@@ -79,6 +92,7 @@ struct ProjectileScene {
     // Where a weapon called down on the cursor's target acts.
     math::Fixed target_x{};
     math::Fixed target_y{};
+    BtShotScene bt{};
     std::uint32_t frame = 0;
     std::int32_t water_level = 0;
     std::int32_t frame_count = 0;      // the fuse blinks every 25

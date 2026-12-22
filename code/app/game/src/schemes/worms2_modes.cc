@@ -155,7 +155,9 @@ std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> worms2_mode_bt_rows(Worms2Mod
 sim::setup::BtChoice worms2_mode_bt_choice(Worms2Mode mode) {
     sim::setup::BtChoice choice{
         .on = true, .rows = worms2_mode_bt_rows(mode), .versions = {}, .counts = COUNTS.at(std::to_underlying(mode))};
-    choice.versions.fill(sim::WeaponVersion::WORMS2);
+    std::ranges::transform(sim::VERSIONED_WEAPONS, choice.versions.begin(), [](const sim::VersionedWeapon& weapon) {
+        return weapon.other == sim::WeaponVersion::WORMS2 ? weapon.other : sim::WeaponVersion::ARMAGEDDON;
+    });
     return choice;
 }
 

@@ -12,6 +12,7 @@
 #include <objects/crate.hh>
 #include <objects/drop_point.hh>
 #include <teams/team_records.hh>
+#include <weapons/flare.hh>
 #include <weapons/traits.hh>
 #include <world/entities.hh>
 
@@ -78,7 +79,8 @@ std::int32_t drop_weight(const MatchState& match, std::int32_t weapon) {
 }
 
 // The list holds 71, more than the 70 weapons looked at, each once. A weapon
-// crate leaves out WA's nine utilities, so Bait & Tackle's eight kinds fit too.
+// crate leaves out WA's nine utilities; Bait & Tackle's kinds may take it past
+// that (fill_weapon).
 void add_choice(SpawnKeys& list, std::int32_t weapon, std::int32_t weight) {
     list.entries.push_back({.key = weapon, .weight = weight});
 }
@@ -177,6 +179,17 @@ bool fill_weapon(MatchState& match, const SpawnKeys& list, CrateContents& conten
         }
 
         contents.hidden = CrateReveal::FROM_CHOICES;
+
+        // A crate holds as many choices as WA has weapons. With Bait & Tackle's
+        // kinds too there can be more: the weapon is drawn at once then, and is
+        // the crate's one choice, as likely as it is when the crate is opened.
+        if (list.entries.size() > CRATE_CHOICE_COUNT) {
+            const std::int32_t drawn = pick_weighted_key(list, draw_match_random(match) >> 8).value_or(0);
+            contents.choice_count = 1;
+            contents.choices.front() = {.weapon = weapon_kind(drawn), .weight = 1};
+            return true;
+        }
+
         contents.choice_count = static_cast<std::int32_t>(list.entries.size());
 
         for (std::size_t index = 0; index < list.entries.size(); ++index) {
@@ -223,9 +236,16 @@ bool drop_crate(MatchDelivery& delivery, std::int32_t team, bool announce) {
         return false;
     }
 
-    const std::optional<DropPoint> point = find_drop_point(match, true, true);
+    std::optional<DropPoint> point = find_drop_point(match, true, true);
     if (!point) {
         return false;
+    }
+
+    // Bait & Tackle's Flare draws the crate to it.
+    if (match.setup.bt.on) {
+        if (const std::optional<ComesIn> by_flare = drop_by_flare(match)) {
+            point = DropPoint{.x = by_flare->x, .y = by_flare->y};
+        }
     }
 
     CrateContents contents{};

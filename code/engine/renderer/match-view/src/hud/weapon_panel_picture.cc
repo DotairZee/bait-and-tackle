@@ -157,6 +157,13 @@ public:
                                           (CELL * scene_.row_count) + GRID_Y + 2, grid);
         }
 
+        if (scene_.own_column != 0) {
+            const std::int32_t line = (CELL * scene_.own_column) + GRID_X - 3;
+            for (const std::int32_t x : {line - 1, line + 1}) {
+                renderer::fill_column_clipped(picture_, x, 1, (CELL * scene_.row_count) + GRID_Y + 2, grid);
+            }
+        }
+
         for (const std::int32_t y : {0, 1, height - 2, height - 1}) {
             renderer::fill_row_clipped(picture_, 1, width - 1, y, grid);
         }
@@ -294,12 +301,22 @@ private:
         return scene_.bench == PanelCellAt{.column = column, .row = row};
     }
 
-    // The crafting bench's cell: its frame, its row's label and its icon.
-    std::expected<void, WeaponPanelError> draw_bench(std::int32_t row, std::int32_t left, std::int32_t top,
-                                                     bool hovered) {
-        draw_frame(left, top, colour(hovered ? Colour::UTILITY : Colour::BACKDROP));
+    // The label of a cell's row, lit with it; a cell beside WA's rows has none.
+    std::expected<void, WeaponPanelError> draw_cell_label(std::int32_t column, std::int32_t row, std::int32_t top,
+                                                          bool hovered) {
+        if (scene_.own_column != 0 && column >= scene_.own_column) {
+            return {};
+        }
+
         IndexShade carried = IndexShade::LIT;
-        if (const auto drawn = draw_label(row, top, hovered ? HOVERED_LABEL_FONT : LABEL_FONT, carried); !drawn) {
+        return draw_label(row, top, hovered ? HOVERED_LABEL_FONT : LABEL_FONT, carried);
+    }
+
+    // The crafting bench's cell: its frame, its row's label and its icon.
+    std::expected<void, WeaponPanelError> draw_bench(std::int32_t column, std::int32_t row, std::int32_t left,
+                                                     std::int32_t top, bool hovered) {
+        draw_frame(left, top, colour(hovered ? Colour::UTILITY : Colour::BACKDROP));
+        if (const auto drawn = draw_cell_label(column, row, top, hovered); !drawn) {
             return drawn;
         }
 
@@ -400,7 +417,7 @@ private:
         const std::int32_t left = GRID_X + (CELL * column);
         const std::int32_t top = (CELL * row) + GRID_Y + ROW_TOP;
         if (bench_at(column, row)) {
-            return draw_bench(row, left, top, hovered);
+            return draw_bench(column, row, left, top, hovered);
         }
 
         draw_frame(left, top, frame_colour(*kind, hovered));
@@ -413,8 +430,7 @@ private:
             return {};
         }
 
-        IndexShade carried = IndexShade::LIT;
-        if (const auto drawn = draw_label(row, top, hovered ? HOVERED_LABEL_FONT : LABEL_FONT, carried); !drawn) {
+        if (const auto drawn = draw_cell_label(column, row, top, hovered); !drawn) {
             return drawn;
         }
 

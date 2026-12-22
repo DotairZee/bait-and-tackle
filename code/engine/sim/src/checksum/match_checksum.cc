@@ -100,6 +100,27 @@ std::uint32_t bt_checksum(const MatchState& state) {
         }
     }
 
+    // The shielded worms and the sleepers, a number past any alliance first, so
+    // that neither reads as anything before.
+    constexpr std::int32_t SHIELDED = 100;
+    constexpr std::int32_t ASLEEP = 101;
+    for (std::size_t team = 0; team < BT_TEAMS; ++team) {
+        for (std::size_t slot = 0; slot < BT_WORMS; ++slot) {
+            const auto name = [&](std::int32_t what) {
+                add(what);
+                add(static_cast<std::int32_t>(team));
+                add(static_cast<std::int32_t>(slot));
+            };
+            if (state.bt.shields.at(team).at(slot) != 0) {
+                name(SHIELDED);
+            }
+
+            if (state.bt.asleep.at(team).at(slot) != 0) {
+                name(ASLEEP);
+            }
+        }
+    }
+
     if (state.setup.bt.sudden_death != SuddenDeathRule{}) {
         const SuddenDeathCount& count = state.bt.sudden_death;
         for (const std::int32_t value :

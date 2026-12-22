@@ -23,10 +23,9 @@ inline constexpr std::int32_t BATTERY_DAMAGE_STEP = 5;
 inline constexpr std::int32_t BATTERY_REACH = 450;
 
 // It has come to rest (BATTERY_LIVE). Its block's dig_frames counts down to
-// the next shock and surfaced the shocks it has given; the worms it has
-// shocked are bits of homing_speed_x and homing_speed_y, eight for each of
-// three teams in each; its last shock went from (dig_speed_x, dig_speed_y) to
-// (dig_x, dig_y).
+// the next shock and surfaced the shocks it has given; struck_once() holds
+// the worms it has shocked. Its last shock went from (dig_speed_x, dig_speed_y)
+// to (dig_x, dig_y).
 void short_circuit(Projectile& projectile, MatchDelivery& delivery);
 
 // A frame of it. False once it has shocked every worm it can.

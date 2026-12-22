@@ -23,6 +23,8 @@ TEST_CASE("every weapon and utility is made from parts, but Skip Go and Surrende
     }
 
     CHECK_FALSE(recipe_of(Weapon::NONE).has_value());
+    // Worms W.M.D's own figures for one of its.
+    CHECK(recipe_of(Weapon::WORM_STINGER) == PartCounts{2, 2, 0, 0});
 }
 
 TEST_CASE("a weapon broken down gives its recipe back without its rarest part", "[crafting]") {

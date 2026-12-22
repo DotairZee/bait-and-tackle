@@ -2,6 +2,7 @@
 #include <worms/worm_actions.hh>
 
 #include <match/send.hh>
+#include <weapons/pointed.hh>
 #include <worms/worm.hh>
 
 #include <wh/math/wrapping.hh>
@@ -24,6 +25,11 @@ void spend_health(Worm& worm, std::int32_t amount, bool force, std::int32_t mult
     }
 
     WormBlock& block = worm.block;
+    // Bait & Tackle's Teleshield keeps all harm from its worm.
+    if (!force && shielded(match, block)) {
+        return;
+    }
+
     const std::int32_t requested = math::wrapping_mul(amount, multiplier);
 
     if (match.settings.fall_damage_shown_whole) {

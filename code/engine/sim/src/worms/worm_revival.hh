@@ -15,7 +15,8 @@ void remember_grave(MatchState& match, const Worm& worm, ObjectId gravestone);
 
 // The worm under the gravestone stands there again with `health`, and the
 // gravestone is gone. Nothing happens for a team that has no worm left in
-// play, or a gravestone without its worm.
+// play, a gravestone without its worm, or one so deep in the land that no
+// worm fits over it.
 void revive_worm(MatchDelivery& delivery, ObjectId gravestone, std::int32_t health);
 
 }  // namespace wh::sim

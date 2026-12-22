@@ -24,6 +24,7 @@ using wh::assets::FrameRounding;
 using wh::assets::PaletteRegistry;
 using wh::ids::HELD_POSES;
 using wh::ids::HELD_STANCES;
+using wh::ids::PoseOrder;
 using wh::ids::Sprite;
 using wh::renderer::bare_pose;
 using wh::renderer::load_held_poses;
@@ -69,12 +70,16 @@ constexpr std::uint8_t RED_IN_FILE = 5;
 constexpr std::uint8_t RED = 10;
 constexpr std::uint8_t GREEN = 11;
 
+// How fast the poses an overlay stands in for play.
+constexpr std::uint32_t OVERLAID_RATE = 0x555;
+
 void add(SpriteSet& sprites, PaletteRegistry& bank, std::uint32_t id, const std::vector<FrameRecord>& frames,
          std::uint32_t rate = 0x100, bool red = false) {
     std::vector<std::uint8_t> record = sprite_record(WIDTH, 1, frames, 1, 0, rate);
     if (red) {
         constexpr std::size_t RED_AT = 12 + (3 * (RED_IN_FILE - 1));
-        std::ranges::copy(std::array<std::uint8_t, 6>{200, 20, 10, 25, 190, 10},
+        // A pink after them is no red of its.
+        std::ranges::copy(std::array<std::uint8_t, 9>{200, 20, 10, 25, 190, 10, 200, 20, 250},
                           record.begin() + static_cast<std::ptrdiff_t>(RED_AT));
     }
 
@@ -117,22 +122,62 @@ SpriteSet game_poses(PaletteRegistry& bank, std::optional<Sprite> without = std:
         add(sprites, bank, std::to_underlying(Sprite::WFLMLNK) + stance, {frame({BODY, RED_IN_FILE, HAND, 0})}, 0x100,
             true);
         each(Sprite::WTHROW, {frame({BODY, HAND, 0, 0})});
+        // The poses the overlays go over, and those they stand in for.
+        for (const Sprite first : {Sprite::WHGNLNK, Sprite::WHANDG, Sprite::WPRDLNK, Sprite::WPROD, Sprite::WPRDBK2}) {
+            each(first, {frame({BODY, 0, 0, 0}), frame({BODY, BODY, 0, 0})}, OVERLAID_RATE);
+        }
+
+        for (const Sprite first : {Sprite::WBAZLNK, Sprite::WBAZ, Sprite::WAXELNK, Sprite::WAXELK2, Sprite::WAXESWN,
+                                   Sprite::WAXEBAK, Sprite::WUZILNK, Sprite::WUZI, Sprite::WUZIF}) {
+            each(first, {frame({BODY, HAND, 3, 0})}, OVERLAID_RATE);
+        }
     }
 
     return sprites;
 }
 
-constexpr std::array<std::string_view, 12> DRAWN{
-    "boomerang", "sticky-grenade", "black-hole-grenade", "sentry-gun", "buffalo",      "gas-grenade", "ferret",
-    "termite",   "totem",          "electromagnet",      "present",    "phone-battery"};
+constexpr std::array<std::string_view, 21> DRAWN{"boomerang",
+                                                 "sticky-grenade",
+                                                 "black-hole-grenade",
+                                                 "sentry-gun",
+                                                 "buffalo",
+                                                 "gas-grenade",
+                                                 "ferret",
+                                                 "termite",
+                                                 "totem",
+                                                 "electromagnet",
+                                                 "present",
+                                                 "phone-battery",
+                                                 "mole-grenade",
+                                                 "whoopsie",
+                                                 "flare",
+                                                 "can",
+                                                 "die",
+                                                 "voodoo-doll",
+                                                 "emp-grenade",
+                                                 "charm",
+                                                 "drone"};
+
+// The strips drawn over a worm, but for the tongue's.
+constexpr std::array<std::string_view, 23> OVERLAID{
+    "teleport-gun-draw", "teleport-gun-aim", "stinger-draw",  "stinger-aim",  "tongue-draw", "chainsaw-draw",
+    "chainsaw-hold",     "chainsaw-swing",   "chainsaw-back", "glove-draw",   "glove-out",   "glove-back",
+    "spade-draw",        "spade-out",        "spade-back",    "cracker-draw", "cracker-out", "cracker-back",
+    "virus-draw",        "virus-out",        "virus-back",    "luzi-draw",    "luzi-aim"};
+
+// An overlay's strip is a pixel wider than the worm on each side, and draws
+// on its last.
+FrameRecord wide_frame() { return frame({0, 0, 0, 0, 0, OURS}); }
 
 // bt.dir's strips: the kind's own colour in the second pixel, past where a
 // game's weapon is in the first frame of drawing it.
 std::vector<StoredRecord> strips() {
-    constexpr std::array<std::string_view, 5> AIMED{"boomerang", "sticky-grenade", "black-hole-grenade", "gas-grenade",
-                                                    "phone-battery"};
+    constexpr std::array<std::string_view, 12> AIMED{"boomerang",   "sticky-grenade", "black-hole-grenade",
+                                                     "gas-grenade", "phone-battery",  "mole-grenade",
+                                                     "whoopsie",    "flare",          "can",
+                                                     "die",         "voodoo-doll",    "emp-grenade"};
     std::vector<StoredRecord> stored;
-    stored.reserve(DRAWN.size() + AIMED.size());
+    stored.reserve(DRAWN.size() + AIMED.size() + OVERLAID.size() + 1);
     for (const std::string_view name : DRAWN) {
         stored.push_back({.name = std::format("held\\{}-draw.spr", name),
                           .record = sprite_record(WIDTH, 1, {frame({0, 0, 0, 0}), frame({0, OURS, 0, 0})})});
@@ -145,7 +190,17 @@ std::vector<StoredRecord> strips() {
              .record = sprite_record(WIDTH, 1, {{.left = 1, .top = 0, .right = 2, .bottom = 1, .pixels = {OURS}}})});
     }
 
+    for (const std::string_view name : OVERLAID) {
+        stored.push_back({.name = std::format("held\\{}.spr", name),
+                          .record = sprite_record(WIDTH + 2, 1, {wide_frame(), wide_frame()})});
+    }
+
+    stored.push_back({.name = "held\\tongue-aim.spr", .record = sprite_record(WIDTH + 2, 1, {wide_frame()})});
     return stored;
+}
+
+StoredRecord& strip_of(std::vector<StoredRecord>& stored, std::string_view name) {
+    return *std::ranges::find(stored, std::format("held\\{}.spr", name), &StoredRecord::name);
 }
 
 std::vector<std::uint8_t> shown(const SpriteSet& sprites, std::uint32_t id, std::size_t frame) {
@@ -228,9 +283,42 @@ TEST_CASE("each of Bait & Tackle's own weapons goes in the hand of the player's 
         }
     }
 
+    for (std::size_t overlay = 0; overlay < wh::ids::HELD_OVERLAYS.size(); ++overlay) {
+        const wh::ids::HeldOverlay& held = wh::ids::HELD_OVERLAYS.at(overlay);
+        for (std::uint32_t stance = 0; stance < HELD_STANCES; ++stance) {
+            CAPTURE(overlay, stance);
+            const std::uint32_t id = wh::ids::overlay_sprite(overlay) + stance;
+            const StaticSprite* drawn = sprites.find_static(id);
+            REQUIRE(drawn != nullptr);
+            // The worm in the strip's middle, the weapon over it, at the pace of
+            // the pose it stands in for.
+            const std::vector<std::uint8_t> first{0, BODY, 0, 0, 0, OURS};
+            const std::vector<std::uint8_t> second{0, BODY, BODY, 0, 0, OURS};
+            CHECK(drawn->sprite().animation_rate() == OVERLAID_RATE);
+            if (held.under == Sprite::WTHROW) {
+                CHECK(shown(sprites, id, 0) == std::vector<std::uint8_t>{0, BODY, HAND, 0, 0, OURS});
+                continue;
+            }
+
+            const bool starts_first = held.order == PoseOrder::EACH || held.order == PoseOrder::FIRST;
+            const bool ends_first = held.order == PoseOrder::BACK || held.order == PoseOrder::FIRST;
+            CHECK(shown(sprites, id, 0) == (starts_first ? first : second));
+            CHECK(shown(sprites, id, 1) == (ends_first ? first : second));
+        }
+    }
+
     CHECK(sprites.kind(wh::ids::LAST_HELD_SPRITE) == SpriteKind::STATIC);
     CHECK(sprites.find_static(wh::ids::LAST_HELD_SPRITE + 1U) == nullptr);
     CHECK(sprites.find_static(wh::renderer::SPRITE_ID_LIMIT) == nullptr);
+}
+
+TEST_CASE("the held poses go in once", "[held poses]") {
+    PaletteRegistry bank(1, 105);
+    SpriteSet sprites = game_poses(bank);
+    REQUIRE(load_held_poses(test_archive(strips()), bank, sprites).value());
+    const auto again = load_held_poses(test_archive(strips()), bank, sprites);
+    REQUIRE_FALSE(again.has_value());
+    CHECK(again.error().id == wh::ids::FIRST_HELD_SPRITE);
 }
 
 TEST_CASE("without a pose or a strip the worms hold what the game drew", "[held poses]") {
@@ -254,11 +342,44 @@ TEST_CASE("without a pose or a strip the worms hold what the game drew", "[held 
 
     // No strip for the aim, and a strip of another length.
     auto no_aim = strips();
-    no_aim.pop_back();
+    std::erase_if(no_aim, [](const StoredRecord& strip) { return strip.name == "held\\boomerang-aim.spr"; });
     none_loaded(game_poses(bank), no_aim);
     auto short_strip = strips();
     short_strip.front().record = sprite_record(WIDTH, 1, {frame({0, OURS, 0, 0})});
     none_loaded(game_poses(bank), short_strip);
+    auto high_strip = strips();
+    high_strip.front().record = sprite_record(WIDTH, 2, {frame({0, 0, 0, 0}), frame({0, OURS, 0, 0})});
+    none_loaded(game_poses(bank), high_strip);
+}
+
+TEST_CASE("without what an overlay is made of the worms hold what the game drew", "[held poses]") {
+    PaletteRegistry bank(1, 105);
+    const auto loads = [&bank](SpriteSet sprites, const std::vector<StoredRecord>& stored) {
+        const bool loaded = load_held_poses(test_archive(stored), bank, sprites).value();
+        CHECK((sprites.kind(wh::ids::FIRST_HELD_SPRITE) == SpriteKind::STATIC) == loaded);
+        return loaded;
+    };
+    CHECK(loads(game_poses(bank), strips()));
+    // The pose it stands in for, the one it goes over, and one of no frames.
+    CHECK_FALSE(loads(game_poses(bank, Sprite::WBAZ), strips()));
+    CHECK_FALSE(loads(game_poses(bank, Sprite::WHANDG), strips()));
+    SpriteSet no_frames = game_poses(bank, Sprite::WHGNLNK);
+    add(no_frames, bank, std::to_underlying(Sprite::WHGNLNK), {});
+    const bool without_frames = loads(std::move(no_frames), strips());
+    CHECK_FALSE(without_frames);
+
+    // No strip; one of another length, narrower or higher than the worm.
+    auto missing = strips();
+    missing.pop_back();
+    CHECK_FALSE(loads(game_poses(bank), missing));
+    const auto with_gun = [](std::vector<std::uint8_t> record) {
+        auto stored = strips();
+        strip_of(stored, "teleport-gun-draw").record = std::move(record);
+        return stored;
+    };
+    CHECK_FALSE(loads(game_poses(bank), with_gun(sprite_record(WIDTH + 2, 1, {wide_frame()}))));
+    CHECK_FALSE(loads(game_poses(bank), with_gun(sprite_record(2, 1, {frame({0, OURS}), frame({0, OURS})}))));
+    CHECK_FALSE(loads(game_poses(bank), with_gun(sprite_record(WIDTH + 2, 2, {wide_frame(), wide_frame()}))));
 }
 
 TEST_CASE("a held strip that doesn't read stops the loading with its pose and why", "[held poses]") {
@@ -281,6 +402,15 @@ TEST_CASE("a held strip that doesn't read stops the loading with its pose and wh
         const auto loaded = load_held_poses(test_archive(stored), bank, sprites);
         REQUIRE_FALSE(loaded.has_value());
         CHECK(loaded.error().id == boomerang + HELD_STANCES);
+        CHECK(std::holds_alternative<wh::assets::SpriteError>(loaded.error().error));
+    }
+
+    SECTION("an overlay's that is not a sprite") {
+        auto stored = strips();
+        strip_of(stored, "teleport-gun-aim").record = {1, 2, 3};
+        const auto loaded = load_held_poses(test_archive(stored), bank, sprites);
+        REQUIRE_FALSE(loaded.has_value());
+        CHECK(loaded.error().id == wh::ids::overlay_sprite(1));
         CHECK(std::holds_alternative<wh::assets::SpriteError>(loaded.error().error));
     }
 

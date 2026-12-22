@@ -12,6 +12,7 @@
 #include <match/registry.hh>
 #include <match/send.hh>
 #include <teams/team_records.hh>
+#include <weapons/close_quarters.hh>
 #include <weapons/traits.hh>
 #include <world/entities.hh>
 #include <world/entity_sound.hh>
@@ -273,8 +274,10 @@ std::int32_t next_worm(Team& team, MatchState& match) {
     const auto team_index = static_cast<std::uint32_t>(block.team);
     const TeamRecord& record = team_record(match, team_index);
     const std::int32_t count = record.worm_count;
+    // One of a Bait & Tackle match may sleep through the turn.
     const auto standing = [&](std::int32_t worm) {
-        return worm >= 1 && worm <= 8 && record.worms[static_cast<std::size_t>(worm - 1)].health > 0;
+        return worm >= 1 && worm <= 8 && record.worms[static_cast<std::size_t>(worm - 1)].health > 0 &&
+               !sleeps_through(match, team_index, worm, block.has_turn == 0);
     };
 
     if (match.settings.worm_select != WormSelect::RANDOM) {

@@ -26,9 +26,11 @@ namespace setup = sim::setup;
 // the first eight kinds, which a choice naming no rows stocked as
 // bt_starting_rows() does. Version 7 ends with crafting: a byte for the parts
 // each alliance starts with and one for the crates of parts, each a
-// PartSupply. Only a match with crafting is written as version 7. Bytes of
-// version 1 or 2 have no crates: they read as 0, so no kind comes in a crate,
-// as when they were made. Every number is least significant byte first.
+// PartSupply. Version 8 has a byte there for each weapon that has another
+// version in W.M.D, 1 for that one, then crafting: a byte for whether it is on,
+// and version 7's two. Bytes of version 1 or 2 have no crates: they read as 0,
+// so no kind comes in a crate, as when they were made. Every number is least
+// significant byte first.
 constexpr std::array<std::uint8_t, 4> MARK{'B', '&', 'T', 0};
 constexpr std::uint8_t FIRST_VERSION = 1;
 constexpr std::uint8_t ROWS_VERSION = 2;
@@ -37,8 +39,10 @@ constexpr std::uint8_t VERSIONS_VERSION = 4;
 constexpr std::uint8_t RULE_VERSION = 5;
 constexpr std::uint8_t COUNTED_VERSION = 6;
 constexpr std::uint8_t CRAFTING_VERSION = 7;
-constexpr std::uint8_t LAST_VERSION = CRAFTING_VERSION;
+constexpr std::uint8_t WMD_VERSION = 8;
+constexpr std::uint8_t VERSION = WMD_VERSION;
 constexpr std::size_t FIRST_KINDS = 8;
+constexpr std::size_t WMD_VERSIONS = sim::VERSIONED_WEAPONS.size() - sim::WORMS2_VERSIONS;
 constexpr std::size_t FIRST_SIZE = MARK.size() + 1 + 1 + 4;
 constexpr std::size_t WORD = 4;
 constexpr std::size_t RULE_SIZE = 1 + 1 + WORD;
@@ -110,25 +114,29 @@ Rows first_starting_rows(std::uint8_t version) {
 // Where the versions start, after `rows` rows.
 std::size_t versions_at(std::size_t rows) { return FIRST_SIZE + 1 + (rows * ROW_WORDS * WORD); }
 
-// The versions after the rows; WA's where the bytes end first.
-sim::BtVersions versions_of(std::span<const std::uint8_t> bytes, std::size_t rows) {
-    sim::BtVersions versions{};
-    const std::size_t at = versions_at(rows);
-    if (bytes.size() < at + versions.size()) {
-        return versions;
+// And the shots, after Worms 2's versions and the rule.
+std::size_t shots_at(std::size_t rows) { return versions_at(rows) + sim::WORMS2_VERSIONS + RULE_SIZE; }
+
+// Takes `count` versions from the bytes at `at` into `versions` from `first`:
+// WA's where the bytes end first.
+void take_versions(std::span<const std::uint8_t> bytes, std::size_t at, std::size_t first, std::size_t count,
+                   sim::BtVersions& versions) {
+    if (bytes.size() < at + count) {
+        return;
     }
 
-    std::ranges::transform(bytes.subspan(at, versions.size()), versions.begin(), [](std::uint8_t version) {
-        return version == 1 ? sim::WeaponVersion::WORMS2 : sim::WeaponVersion::ARMAGEDDON;
-    });
-    return versions;
+    for (std::size_t index = 0; index < count; ++index) {
+        if (bytes[at + index] == 1) {
+            versions.at(first + index) = sim::VERSIONED_WEAPONS.at(first + index).other;
+        }
+    }
 }
 
 // The sudden death rule and the weapons' flag, after the versions, taken into
 // `choice`: WA's rule, and the weapons in, where the bytes end first or name a
 // start this build doesn't know.
 void take_rule(std::span<const std::uint8_t> bytes, std::size_t rows, setup::BtChoice& choice) {
-    const std::size_t at = versions_at(rows) + choice.versions.size();
+    const std::size_t at = versions_at(rows) + sim::WORMS2_VERSIONS;
     if (bytes.size() < at + RULE_SIZE || bytes[at] >= sim::SUDDEN_DEATH_STARTS) {
         return;
     }
@@ -142,7 +150,7 @@ void take_rule(std::span<const std::uint8_t> bytes, std::size_t rows, setup::BtC
 // The shots of WA's weapons, after the rule; WA's where the bytes end first.
 sim::BtCounts counts_of(std::span<const std::uint8_t> bytes, std::size_t rows) {
     sim::BtCounts counts{};
-    const std::size_t at = versions_at(rows) + sim::VERSIONED_WEAPONS.size() + RULE_SIZE;
+    const std::size_t at = shots_at(rows);
     if (bytes.size() >= at + counts.size()) {
         std::ranges::copy(bytes.subspan(at, counts.size()), counts.begin());
     }
@@ -155,9 +163,8 @@ sim::PartSupply supply_of(std::uint8_t byte) {
     return byte < sim::PART_SUPPLIES ? static_cast<sim::PartSupply>(byte) : sim::PartSupply::SOME;
 }
 
-// Crafting, the bytes' last; off where the bytes end first.
-sim::CraftingSetup crafting_of(std::span<const std::uint8_t> bytes, std::size_t rows) {
-    const std::size_t at = versions_at(rows) + sim::VERSIONED_WEAPONS.size() + RULE_SIZE + sim::COUNTED_WEAPONS.size();
+// Crafting's two supplies at `at`; off where the bytes end first.
+sim::CraftingSetup crafting_of(std::span<const std::uint8_t> bytes, std::size_t at) {
     if (bytes.size() < at + CRAFTING_SIZE) {
         return {};
     }
@@ -169,7 +176,7 @@ sim::CraftingSetup crafting_of(std::span<const std::uint8_t> bytes, std::size_t 
 
 std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
     std::vector<std::uint8_t> bytes(MARK.begin(), MARK.end());
-    bytes.push_back(choice.crafting.on ? CRAFTING_VERSION : COUNTED_VERSION);
+    bytes.push_back(VERSION);
     bytes.push_back(static_cast<std::uint8_t>(choice.on));
     push_word(bytes, choice.sentry_guns_on_land);
     const Rows rows = choice.rows.value_or(setup::bt_starting_rows());
@@ -180,20 +187,22 @@ std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
         push_word(bytes, row.crates);
     }
 
-    for (const sim::WeaponVersion version : choice.versions) {
-        bytes.push_back(version == sim::WeaponVersion::WORMS2 ? 1 : 0);
-    }
+    const auto push_versions = [&](std::size_t first, std::size_t count) {
+        for (std::size_t index = first; index < first + count; ++index) {
+            bytes.push_back(choice.versions.at(index) == sim::VERSIONED_WEAPONS.at(index).other ? 1 : 0);
+        }
+    };
+    push_versions(0, sim::WORMS2_VERSIONS);
 
     bytes.push_back(static_cast<std::uint8_t>(choice.sudden_death.start));
     bytes.push_back(static_cast<std::uint8_t>((choice.sudden_death.water_by_round ? WATER_BY_ROUND : 0) |
                                               (choice.weapons ? 0 : NO_WEAPONS)));
     push_word(bytes, choice.sudden_death.turns);
     bytes.insert(bytes.end(), choice.counts.begin(), choice.counts.end());
-    if (choice.crafting.on) {
-        bytes.push_back(static_cast<std::uint8_t>(choice.crafting.starting_parts));
-        bytes.push_back(static_cast<std::uint8_t>(choice.crafting.part_crates));
-    }
-
+    push_versions(sim::WORMS2_VERSIONS, WMD_VERSIONS);
+    bytes.push_back(static_cast<std::uint8_t>(choice.crafting.on));
+    bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.starting_parts) : 0);
+    bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.part_crates) : 0);
     return bytes;
 }
 
@@ -203,7 +212,7 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
     }
 
     const std::uint8_t version = bytes[MARK.size()];
-    if (version < FIRST_VERSION || version > LAST_VERSION) {
+    if (version < FIRST_VERSION || version > VERSION) {
         return {};
     }
 
@@ -222,7 +231,7 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
                            .sentry_guns_on_land = word_at(bytes, MARK.size() + 2),
                            .rows = rows_held ? rows_of(bytes, version, rows) : first_starting_rows(version)};
     if (version >= VERSIONS_VERSION) {
-        choice.versions = versions_of(bytes, rows);
+        take_versions(bytes, versions_at(rows), 0, sim::WORMS2_VERSIONS, choice.versions);
     }
 
     if (version >= RULE_VERSION) {
@@ -233,8 +242,15 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
         choice.counts = counts_of(bytes, rows);
     }
 
-    if (version >= CRAFTING_VERSION) {
-        choice.crafting = crafting_of(bytes, rows);
+    const std::size_t after_shots = shots_at(rows) + choice.counts.size();
+    if (version == CRAFTING_VERSION) {
+        choice.crafting = crafting_of(bytes, after_shots);
+    } else if (version >= WMD_VERSION) {
+        take_versions(bytes, after_shots, sim::WORMS2_VERSIONS, WMD_VERSIONS, choice.versions);
+        const std::size_t at = after_shots + WMD_VERSIONS;
+        if (bytes.size() > at && bytes[at] != 0) {
+            choice.crafting = crafting_of(bytes, at + 1);
+        }
     }
 
     return choice;

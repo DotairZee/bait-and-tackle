@@ -5,6 +5,7 @@
 #include <teams/team_records.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/set_down.hh>
+#include <weapons/worms_at_hand.hh>
 #include <worms/worm.hh>
 #include <worms/worm_actions.hh>
 
@@ -17,35 +18,22 @@
 #include <cstdint>
 #include <functional>
 #include <type_traits>
-#include <variant>
 #include <vector>
 
 namespace wh::sim {
 
 namespace {
 
-using ObjectNode = ObjectTree<Kind>::Node;
-
-const Projectile* standing_totem(const ObjectNode& node) {
-    const auto* const other = std::get_if<Projectile>(&node.kind);
-    return other != nullptr && !node.removed && other->block.shot.flight == Flight::TOTEM_STANDING ? other : nullptr;
-}
-
 // The totem the match built first does the work of all of them.
 bool leads(const Projectile& projectile, const MatchState& match) {
-    const auto first =
-        std::ranges::find_if(match.objects, [](const auto& node) { return standing_totem(node) != nullptr; });
-    return &std::get<Projectile>(first->kind) == &projectile;
+    return shots_that(match, Flight::TOTEM_STANDING).front() == &projectile;
 }
 
 // Each alliance's totems.
 std::array<std::int32_t, BT_ALLIANCES> count_totems(const MatchState& match) {
     std::array<std::int32_t, BT_ALLIANCES> totems{};
-    for (const auto& node : match.objects) {
-        if (const Projectile* const totem = standing_totem(node)) {
-            ++totems.at(
-                static_cast<std::size_t>(alliance_of(match, static_cast<std::uint32_t>(totem->block.dig_time))));
-        }
+    for (const Projectile* const totem : shots_that(match, Flight::TOTEM_STANDING)) {
+        ++totems.at(static_cast<std::size_t>(alliance_of(match, static_cast<std::uint32_t>(totem->block.dig_time))));
     }
 
     return totems;
@@ -95,16 +83,9 @@ bool totem_frame(Projectile& projectile, MatchDelivery& delivery) {
     }
 
     const auto totems = count_totems(match);
-    std::vector<ObjectId> worms;
-    for (const auto& node : match.objects) {
-        if (!node.removed && std::holds_alternative<Worm>(node.kind)) {
-            worms.push_back(node.id);
-        }
-    }
-
     keep_physics_running(match);
     queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::TOTEM_CHANT);
-    for (const ObjectId id : worms) {
+    for (const ObjectId id : worms_in_play(match)) {
         delivery.call(id, [&totems](auto& object, MatchDelivery& own) {
             if constexpr (std::is_same_v<std::remove_cvref_t<decltype(object)>, Worm>) {
                 share_out(object, totems, own);

@@ -258,6 +258,37 @@ TEST_CASE("a Poison Strike's canister hurts little and poisons the worms near it
     CHECK(strike_settings(weapon_of(Weapon::POISON_STRIKE)).drops == 5);
 }
 
+TEST_CASE("a Ferret blows up on the first worm it touches but its own, as no other animal does",
+          "[reloaded weapons][bt weapons]") {
+    const auto blasts_at = [](Weapon kind, std::uint32_t team, std::int32_t worm_x, std::int32_t worm_y,
+                              std::uint32_t slot = 1) {
+        Field field({2, 1});
+        field.place_worm(1, 2, 300, 30);
+        field.place_worm(1, 1, 300, 90);
+        field.place_worm(2, 1, 300, 60);
+        field.place_worm(team, slot, worm_x, worm_y);
+        const ShotSet shots = weapon_settings<LaunchSettings>(weapon_of(kind)).shots;
+        LaunchParams launch = Field::launch_at(100, 100);
+        const ObjectId id = field.drop(shots, launch);
+        REQUIRE(id != NO_OBJECT);
+        field.block(id).launch.team = 1;
+        field.block(id).launch.worm = 1;
+        field.frame(id);
+        field.frame(id);
+        return blasts_of(field).size();
+    };
+    CHECK(blasts_at(Weapon::FERRETS, 2, 106, 96) == 1);
+    CHECK(blasts_at(Weapon::FERRETS, 1, 106, 96) == 0);
+    // Its team-mate is no more spared than an enemy.
+    CHECK(blasts_at(Weapon::FERRETS, 1, 106, 96, 2) == 1);
+    CHECK(blasts_at(Weapon::SHEEP, 2, 106, 96) == 0);
+    // Each side of it, above and below, where it no longer touches.
+    CHECK(blasts_at(Weapon::FERRETS, 2, 125, 96) == 0);
+    CHECK(blasts_at(Weapon::FERRETS, 2, 75, 96) == 0);
+    CHECK(blasts_at(Weapon::FERRETS, 2, 100, 80) == 0);
+    CHECK(blasts_at(Weapon::FERRETS, 2, 100, 130) == 0);
+}
+
 TEST_CASE("the Ferrets and the Termites are let go in threes, half a second apart, from their worm",
           "[reloaded weapons][bt weapons]") {
     for (const Weapon kind : {Weapon::FERRETS, Weapon::TERMITES}) {
@@ -415,6 +446,16 @@ TEST_CASE("the OMG Strike charges, then burns down past its point", "[reloaded w
     CHECK_FALSE(field.land(280, GROUND + 100));
     CHECK(field.land(200, GROUND + 100));
     CHECK(field.land(250, GROUND + LASER_PAST_TARGET + 12));
+
+    // It throws a worm to either side, away from its middle.
+    Field left;
+    left.place_worm(2, 1, 235, GROUND - 1);
+    const ObjectId other = left.drop(dropped(Weapon::OMG_STRIKE), launch);
+    for (std::int32_t frame = 0; !left.gone(other) && frame < 200; ++frame) {
+        left.frame(other);
+    }
+
+    CHECK(left.worm(2, 1).entity.block.speed_x < Fixed{});
     CHECK(field.state.transient.weapon_load == 0);
 
     // It has no fire key and goes off for no blast.
@@ -422,4 +463,32 @@ TEST_CASE("the OMG Strike charges, then burns down past its point", "[reloaded w
     const ObjectId beam = steady.drop(dropped(Weapon::OMG_STRIKE), launch);
     steady.fire_key(beam);
     CHECK(steady.flight(beam) == Flight::LASER);
+}
+
+TEST_CASE("a Termite turns from the water, and digs on straight with no land about", "[reloaded weapons][bt weapons]") {
+    Field low;
+    low.state.data.frame.water_level = GROUND + 30;
+    LaunchParams launch = Field::launch_at(250, GROUND - 1);
+    launch.speed_x = px(1);
+    const ObjectId id = low.drop(weapon_settings<LaunchSettings>(weapon_of(Weapon::TERMITES)).shots, launch);
+    REQUIRE(id != NO_OBJECT);
+    CHECK(low.hit(id, low.landscape, HitSide::DOWN));
+    for (std::int32_t frame = 0; !low.gone(id) && frame < 400; ++frame) {
+        low.frame(id);
+        if (!low.gone(id)) {
+            CHECK(low.projectile(id).entity.block.y.whole() < GROUND + 30);
+        }
+    }
+
+    Field bare;
+    bare.state.landscape.mask = testing::empty_mask(SIDE, SIDE);
+    bare.solid(250, GROUND, 251, GROUND + 1);
+    const ObjectId lost = bare.drop(weapon_settings<LaunchSettings>(weapon_of(Weapon::TERMITES)).shots, launch);
+    REQUIRE(lost != NO_OBJECT);
+    CHECK(bare.hit(lost, bare.landscape, HitSide::DOWN));
+    bare.state.landscape.mask = testing::empty_mask(SIDE, SIDE);
+    const std::int32_t heading = bare.block(lost).heading;
+    bare.frame(lost);
+    // Only its own wandering turns it.
+    CHECK(bare.block(lost).heading == heading + bare.block(lost).surfaced);
 }

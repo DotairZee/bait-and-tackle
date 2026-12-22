@@ -764,6 +764,7 @@ TEST_CASE("the weapon in hand shows its icon over a worm on a rope or a jet pack
         Case{WormState::AIMING, AimStyle::IN_PLACE, InPlaceType::UTILITY, 1},
         Case{WormState::AIMING, AimStyle::IN_PLACE, InPlaceType::EARTH_QUAKE, 1},
         Case{WormState::AIMING, AimStyle::IN_PLACE, InPlaceType::SCALES, 1},
+        Case{WormState::AIMING, AimStyle::IN_PLACE, InPlaceType::EMERGENCY_TELEPORT, 1},
         Case{WormState::AIMING, AimStyle::IN_PLACE, InPlaceType::JET_PACK, 1},
         Case{WormState::AIMING, AimStyle::IN_PLACE, InPlaceType::ARMAGEDDON, 1},
         Case{WormState::AIMING, AimStyle::IN_PLACE, InPlaceType::TELEPORT, 0},

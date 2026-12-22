@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Axe (worm_axe.cc): its launch and state AXE's frame.
 #include <weapons/launch.hh>
+#include <weapons/weapon_settings.hh>
 #include <worms/animation.hh>
 #include <worms/worm.hh>
 #include <worms/worm_axe.hh>
@@ -104,6 +105,30 @@ TEST_CASE("from a quarter of the swing down the axe strikes what rests ahead", "
         const bool struck = value >= 0x4000;
         CHECK((field.worm(2, 1).entity.block.speed_y.raw() > 0) == struck);
         CHECK(state_of(field.swinger()) == WormState::AXE);
+    }
+}
+
+TEST_CASE("Bait & Tackle's Chainsaw takes its damage whole, where the Axe takes a share of the worm's health",
+          "[axe]") {
+    for (const bool chainsaw : {false, true}) {
+        CAPTURE(chainsaw);
+        Swing field;
+        field.state.setup.bt.on = true;
+        WeaponDef& weapon = field.state.setup.weapons[AXE];
+        weapon.options = chainsaw ? 45 | FLAT_DAMAGE : 50;
+        field.record(2, 1).health = 80;
+        field.show(403, 0x4000);
+        field.tick();
+        CHECK(field.record(2, 1).health == (chainsaw ? 35 : 40));
+        // Both drive it into the ground, and strike it no more on its way.
+        CHECK(field.worm(2, 1).entity.block.speed_y.raw() > 0);
+        // In a WA match the option means nothing.
+        Swing wa;
+        wa.state.setup.weapons[AXE].options = 50 | FLAT_DAMAGE;
+        wa.record(2, 1).health = 80;
+        wa.show(403, 0x4000);
+        wa.tick();
+        CHECK(wa.record(2, 1).health == 40);
     }
 }
 

@@ -35,8 +35,8 @@ inline constexpr std::string_view SCHEME_WEAPONS_MODEL = "weapons";
 // on or off for the match (game::LocalChoices::bt), which is no byte of the
 // scheme.
 inline constexpr std::string_view BT_WEAPONS_ACTION = "match:bt-weapons";
-// What a version switch asks for, before its number: one of WA's weapons
-// (sim::VERSIONED_WEAPONS) turned from WA's version to Worms 2's, or back.
+// What a version switch asks for, before its number: a weapon
+// (sim::VERSIONED_WEAPONS) turned to its version of another game, or back.
 inline constexpr std::string_view BT_VERSION_ACTION = "match:bt-version:";
 // What a Worms game's switch asks for, before its number (game::WormsGame):
 // its weapons in the match or not, and, as a right click on it or X asks, its
@@ -77,12 +77,12 @@ using BtWeaponRows = std::array<sim::BtWeaponRow, ids::BT_WEAPON_COUNT>;
 
 // The B&T weapons switch's `bt_weapons`, "On" or "Off", and `bt_on`, which
 // shows the tiles of Bait & Tackle's own weapons, `bt_weapons_tiles`, rows
-// as the others' with ids "bt-0" to "bt-23": their Ammo, Delay and Crates are
+// as the others' with ids "bt-0" to "bt-51": their Ammo, Delay and Crates are
 // `rows`', and Power, which they have none of, reads as not applying. One that
 // none of `games` had is off. And
-// `bt_versions`, a row for each of WA's weapons that Worms 2 had in another
+// `bt_versions`, a row for each weapon that Worms 2 or W.M.D had in another
 // version, which show with those tiles: its `id` ("version-0" on), `name`,
-// `value`, "WA" or "Worms 2", the `action` a press asks for, and `about`,
+// `value`, the game its version is from, the `action` a press asks for, and `about`,
 // how the two differ.
 [[nodiscard]] rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows, const sim::BtVersions& versions,
                                                   const game::WeaponGames& games);

@@ -3,15 +3,20 @@
 // walkers and burrowers, the fuse over it, and the pointer when it leaves the
 // map.
 #include <wh/ids/bt_sprite_ids.hh>
+#include <wh/ids/sprite_ids.hh>
 #include <wh/renderer/match_view/weapons/projectile_draw.hh>
+#include <wh/sim/state/bt_shot_poses.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -450,6 +455,8 @@ TEST_CASE("Bait & Tackle's own shots loop through their own frames as time passe
         CHECK(labels(shot) == 0);
         shot.flight = sim::Flight::SENTRY_ARMED;
         CHECK(labels(shot) == 0);
+        shot.flight = sim::Flight::TOTEM_STANDING;
+        CHECK(labels(shot) == 0);
     }
 
     SECTION("the Buffalo of Lies charges its way; another walker walks as WA's") {
@@ -506,6 +513,85 @@ TEST_CASE("Bait & Tackle's own shots loop through their own frames as time passe
         CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::TERMITE));
     }
 
+    SECTION("what stands for turns runs through its frames") {
+        struct Standing {
+            sim::Flight flight;
+            wh::ids::BtSprite sprite;
+            std::uint32_t loop;  // 0 for one that keeps still
+        };
+
+        for (const Standing& standing :
+             {Standing{sim::Flight::TOTEM, wh::ids::BtSprite::TOTEM, 60},
+              Standing{sim::Flight::TOTEM_STANDING, wh::ids::BtSprite::TOTEM, 60},
+              Standing{sim::Flight::MAGNET, wh::ids::BtSprite::MAGNET_ATTRACT, 0},
+              Standing{sim::Flight::BATTERY_LIVE, wh::ids::BtSprite::PHONE_BATTERY_LIVE, 12},
+              Standing{sim::Flight::PRESENT_WAITING, wh::ids::BtSprite::PRESENT_TICKING, 50}}) {
+            CAPTURE(standing.flight);
+            shot.flight = standing.flight;
+            shot.frame = standing.loop + (standing.loop / 2);
+            CHECK(bt_drawn(shot).sprite == bt_sprite(standing.sprite));
+            CHECK(bt_drawn(shot).phase == (standing.loop == 0 ? 0 : 0x8000));
+        }
+
+        // An Electromagnet shows whether it draws or pushes.
+        shot.flight = sim::Flight::MAGNET_STANDING;
+        shot.frame = 45;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::MAGNET_ATTRACT));
+        CHECK(bt_drawn(shot).phase == 0x8000);
+        shot.direction = -1;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::MAGNET_REPEL));
+    }
+
+    SECTION("a phone battery's shock is a row of sparks from worm to worm") {
+        shot.flight = sim::Flight::BATTERY_LIVE;
+        shot.shocking = true;
+        shot.shock_from_x = px(100);
+        shot.shock_from_y = px(200);
+        for (const auto& [across, down] : {std::pair{60, 20}, std::pair{20, -60}}) {
+            CAPTURE(across, down);
+            shot.shock_to_x = px(100 + across);
+            shot.shock_to_y = px(200 + down);
+            const std::vector<WorldSprite> sparks = sprites_of(shot);
+            // One every ten pixels, both ends too, and the battery over them.
+            REQUIRE(sparks.size() == 8);
+            for (std::size_t piece = 0; piece < 7; ++piece) {
+                CHECK(sparks[piece].sprite == bt_sprite(wh::ids::BtSprite::SPARK));
+                // They wander to the sides of the way they go.
+                const std::int32_t step = static_cast<std::int32_t>(piece);
+                const std::int32_t off_x = sparks[piece].x.whole() - (100 + (across * step / 6));
+                const std::int32_t off_y = sparks[piece].y.whole() - (200 + (down * step / 6));
+                CHECK((across > down * -1 ? off_x : off_y) == 0);
+                CHECK(std::abs(off_x + off_y) <= 5);
+            }
+
+            CHECK(sparks.back().sprite == bt_sprite(wh::ids::BtSprite::PHONE_BATTERY_LIVE));
+        }
+    }
+
+    SECTION("a bolt of lightning stands from past the sky's top down to its point") {
+        shot.flight = sim::Flight::LIGHTNING;
+        shot.x = px(0);
+        shot.y = px(0);
+        shot.target_x = px(300);
+        shot.target_y = px(100);
+        shot.frame = 0;
+        const std::vector<WorldSprite> bolt = sprites_of(shot);
+        // 356 pixels, 64 a piece.
+        REQUIRE(bolt.size() == 6);
+        CHECK(bolt.front().y == px(68));
+        for (const WorldSprite& piece : bolt) {
+            CHECK(piece.sprite == bt_sprite(wh::ids::BtSprite::LIGHTNING_BOLT));
+            CHECK(piece.x == px(300));
+        }
+    }
+
+    SECTION("a mark and a thief's hand are nowhere themselves") {
+        for (const sim::Flight flight : {sim::Flight::MARK, sim::Flight::STEAL}) {
+            shot.flight = flight;
+            CHECK(sprites_of(shot).empty());
+        }
+    }
+
     SECTION("the OMG Strike's beam stands from past the sky's top down to where it has burnt") {
         shot.flight = sim::Flight::LASER;
         shot.x = px(300);
@@ -525,4 +611,247 @@ TEST_CASE("Bait & Tackle's own shots loop through their own frames as time passe
             CHECK(piece.phase == 0x4000);
         }
     }
+}
+
+TEST_CASE("each of Bait & Tackle's shots that stands or flies in its own way has its own picture",
+          "[weapons][projectile][bt art]") {
+    using wh::ids::BtSprite;
+
+    struct Shown {
+        sim::Flight flight{};
+        BtSprite sprite{};
+        // The frames of its loop, or 0 for one that keeps still.
+        std::uint32_t loop = 0;
+        bool turns = false;  // whether it is mirrored facing the other way
+    };
+
+    constexpr std::array SHOTS{
+        Shown{.flight = sim::Flight::COW, .sprite = BtSprite::DIVE_COW, .loop = 12},
+        Shown{.flight = sim::Flight::TELEPORT_BOLT, .sprite = BtSprite::TELEPORT_BOLT, .loop = 8},
+        Shown{.flight = sim::Flight::CHARM, .sprite = BtSprite::CHARM_GOOD, .loop = 0},
+        Shown{.flight = sim::Flight::CHARM_STANDING, .sprite = BtSprite::CHARM_GOOD, .loop = 48},
+        Shown{.flight = sim::Flight::FLARE, .sprite = BtSprite::FLARE_SPIN, .loop = 32},
+        Shown{.flight = sim::Flight::FLARE_BURNING, .sprite = BtSprite::FLARE, .loop = 16},
+        Shown{.flight = sim::Flight::VOODOO, .sprite = BtSprite::VOODOO_DOLL, .loop = 48},
+        Shown{.flight = sim::Flight::VOODOO_STANDING, .sprite = BtSprite::VOODOO_DOLL, .loop = 48},
+        Shown{.flight = sim::Flight::COMET, .sprite = BtSprite::COMET, .loop = 12, .turns = true},
+        Shown{.flight = sim::Flight::DRONE, .sprite = BtSprite::DRONE, .loop = 8, .turns = true},
+        Shown{.flight = sim::Flight::ROPE_SHEEP, .sprite = BtSprite::ROPE_SHEEP, .loop = 0, .turns = true},
+    };
+    for (const Shown& shown : SHOTS) {
+        CAPTURE(shown.flight);
+        ProjectileScene shot = shell();
+        shot.flight = shown.flight;
+        shot.frame = shown.loop + (shown.loop / 4);
+        const WorldSprite drawn = bt_drawn(shot);
+        CHECK(drawn.sprite == bt_sprite(shown.sprite));
+        CHECK(drawn.phase == (shown.loop == 0 ? 0 : 0x4000));
+        CHECK(drawn.x == px(100));
+        CHECK(drawn.y == px(200));
+        if (shown.turns) {
+            shot.direction = -1;
+            CHECK(bt_drawn(shot).sprite == (bt_sprite(shown.sprite) | MIRRORED));
+        }
+
+        // Sinking it is drawn as any other shot is.
+        shot.drowned = true;
+        ProjectileScene plain = shell();
+        plain.direction = shot.direction;
+        plain.drowned = true;
+        plain.frame = shot.frame;
+        CHECK(bt_drawn(shot) == bt_drawn(plain));
+    }
+
+    ProjectileScene shot = shell();
+    SECTION("a cow faces where it glides") {
+        shot.flight = sim::Flight::COW;
+        shot.speed_x = px(-1);
+        CHECK(bt_drawn(shot).sprite == (bt_sprite(BtSprite::DIVE_COW) | MIRRORED));
+    }
+
+    SECTION("a die shows the middle of its face's part of the strip") {
+        shot.flight = sim::Flight::DICE_LYING;
+        shot.bt.face = 1;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::DICE_FACE));
+        CHECK(bt_drawn(shot).phase == 0x10000 / 12);
+        shot.bt.face = 6;
+        CHECK(bt_drawn(shot).phase == 11 * 0x10000 / 12);
+    }
+
+    SECTION("a charm of bad luck looks it") {
+        shot.flight = sim::Flight::CHARM_STANDING;
+        shot.direction = -1;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::CHARM_EVIL));
+    }
+
+    SECTION("a stinger points down into the land") {
+        for (const sim::Flight flight : {sim::Flight::STINGER, sim::Flight::STINGER_SET}) {
+            shot.flight = flight;
+            CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::STINGER_TIP));
+            CHECK(bt_drawn(shot).phase == 0x8000);
+        }
+    }
+
+    SECTION("what an E.M.P. Grenade put out stands still as what it was") {
+        shot.flight = sim::Flight::SWITCHED_OFF;
+        shot.bt.left = std::to_underlying(sim::Flight::SENTRY_ARMED);
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::SENTRY_BROKEN));
+        shot.bt.left = std::to_underlying(sim::Flight::MAGNET_STANDING);
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::MAGNET_ATTRACT));
+        shot.direction = -1;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::MAGNET_REPEL));
+        CHECK(bt_drawn(shot).phase == 0);
+    }
+
+    SECTION("the W1 Rocket falls nose down, its flame flickering") {
+        shot.look.sprite = std::to_underlying(BtSprite::W1_ROCKET);
+        shot.frame = 2;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::W1_ROCKET));
+        CHECK(bt_drawn(shot).phase == 0x4000);
+    }
+
+    SECTION("what acts at once is nowhere itself") {
+        for (const sim::Flight flight : {sim::Flight::SWAP, sim::Flight::SHIELD, sim::Flight::CRATE_DROP}) {
+            shot.flight = flight;
+            CHECK(sprites_of(shot).empty());
+        }
+    }
+}
+
+TEST_CASE("a tongue and a tail are drawn link by link to their tip, as far as they are out",
+          "[weapons][projectile][bt art]") {
+    using wh::ids::BtSprite;
+    ProjectileScene shot = shell();
+    shot.flight = sim::Flight::LASH;
+    shot.bt.end_x = px(170);
+    shot.bt.end_y = px(200);
+    shot.bt.lashed = sim::LASH_WHOLE;
+    for (const auto& [tail, link, tip] : {std::tuple{false, BtSprite::TONGUE_LINK, BtSprite::TONGUE_TIP},
+                                          std::tuple{true, BtSprite::STINGER_LINK, BtSprite::STINGER_TIP}}) {
+        shot.bt.tail = tail;
+        const std::vector<WorldSprite> drawn = sprites_of(shot);
+        REQUIRE(drawn.size() == 11);
+        CHECK(drawn.front().sprite == bt_sprite(link));
+        CHECK(drawn.front().x == px(100));
+        CHECK(drawn.at(1).x == px(107));
+        CHECK(drawn.back().sprite == bt_sprite(tip));
+        CHECK(drawn.back().x == px(170));
+        // Its tip points right, a quarter turn from up.
+        CHECK(drawn.back().phase == 0x4000);
+    }
+
+    // Half out, and before it is out at all.
+    shot.bt.lashed = sim::LASH_WHOLE / 2;
+    CHECK(sprites_of(shot).back().x == px(135));
+    shot.bt.lashed = 0;
+    CHECK(sprites_of(shot).size() == 2);
+}
+
+TEST_CASE("what comes over the target is drawn there, not where its shot is", "[weapons][projectile][bt art]") {
+    using wh::ids::BtSprite;
+    ProjectileScene shot = shell();
+    shot.target_x = px(300);
+    shot.target_y = px(250);
+
+    SECTION("Boggy B sways under his rotor over his sight, until he throws his grenade") {
+        shot.flight = sim::Flight::SWINGER;
+        shot.bt.sway = 25;
+        const std::vector<WorldSprite> aiming = sprites_of(shot);
+        REQUIRE(aiming.size() == 2);
+        CHECK(aiming[0].sprite == bt_sprite(BtSprite::PARATROOPER));
+        CHECK(aiming[0].x == px(325));
+        CHECK(aiming[0].y == px(70));
+        CHECK(aiming[1].sprite == std::to_underlying(wh::ids::Sprite::CURSORR));
+        CHECK(aiming[1].x == px(325));
+        CHECK(aiming[1].y == px(250));
+
+        shot.bt.end_x = px(310);
+        shot.bt.end_y = px(250);
+        shot.bt.left = sim::BOGGY_FALL_FRAMES / 2;
+        const std::vector<WorldSprite> thrown = sprites_of(shot);
+        REQUIRE(thrown.size() == 2);
+        CHECK(thrown[1].sprite == std::to_underlying(wh::ids::Sprite::GRENADE));
+        CHECK(thrown[1].x == px(310));
+        CHECK(thrown[1].y == px(70 + 45));  // a quarter of the way in half the time
+    }
+
+    SECTION("the monkey comes down over the target and flies on") {
+        shot.flight = sim::Flight::MONKEY;
+        shot.bt.age = sim::MONKEY_ARRIVES_FRAMES;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::WINGED_MONKEY));
+        CHECK(bt_drawn(shot).x == px(300));
+        CHECK(bt_drawn(shot).y == px(220));
+        shot.bt.age -= 10;
+        CHECK(bt_drawn(shot).x == px(210));
+        CHECK(bt_drawn(shot).y == px(190));
+        shot.bt.age += 20;
+        CHECK(bt_drawn(shot).x == px(390));
+        CHECK(bt_drawn(shot).y == px(190));
+    }
+
+    SECTION("the cows' plane is the strikes', facing the way it flies") {
+        shot.flight = sim::Flight::COW_PLANE;
+        CHECK(bt_drawn(shot).sprite == (std::to_underlying(wh::ids::Sprite::AIRJETB) | MIRRORED));
+        CHECK(bt_drawn(shot).x == px(100));
+        shot.direction = -1;
+        CHECK(bt_drawn(shot).sprite == std::to_underlying(wh::ids::Sprite::AIRJETB));
+    }
+
+    SECTION("a W1 Rocket waits on its submarine, its turns written at the target") {
+        shot.flight = sim::Flight::ROCKET_WAITING;
+        shot.bt.turns = 3;
+        ProjectileLook look;
+        FakePictures pictures;
+        wh::renderer::DrawList list;
+        REQUIRE(wh::renderer::match_view::draw_projectile(shot, look, pictures, list).has_value());
+        REQUIRE(list.records().size() == 2);
+        REQUIRE(pictures.drawn.size() == 1);
+        CHECK(pictures.drawn[0].string == "3");
+        CHECK(std::get<WorldImage>(list.records()[0]).x < px(300));
+        CHECK(std::get<WorldImage>(list.records()[0]).y < px(250));
+        CHECK(sprite_at(list, 1).sprite == bt_sprite(BtSprite::SUBMARINE));
+        CHECK(sprite_at(list, 1).x == px(300));
+        CHECK(sprite_at(list, 1).y == px(994));
+
+        pictures.fail = TextImageError::NO_FONT;
+        CHECK(wh::renderer::match_view::draw_projectile(shot, look, pictures, list) ==
+              std::unexpected(ProjectileDrawError::TEXT_NO_FONT));
+    }
+}
+
+TEST_CASE("a beam, a shock and a Luzi's bullet are lines, and an E.M.P. Grenade's pulse a growing ring",
+          "[weapons][projectile][bt art]") {
+    using wh::ids::BtSprite;
+    ProjectileScene shot = shell();
+    shot.flight = sim::Flight::SHOWN;
+    shot.target_x = px(160);
+    shot.target_y = px(200);
+    shot.frame = 2;
+    for (const auto& [sprite, phase] : {std::pair{BtSprite::EQUALISER_BEAM, 0x4000}, std::pair{BtSprite::SPARK, 0x4000},
+                                        // Level along its way.
+                                        std::pair{BtSprite::LUZI_BOLT, 0}}) {
+        CAPTURE(sprite);
+        shot.look.sprite = std::to_underlying(sprite);
+        const std::vector<WorldSprite> line = sprites_of(shot);
+        REQUIRE(line.size() == 5);
+        for (std::size_t piece = 0; piece < line.size(); ++piece) {
+            CHECK(line.at(piece).sprite == bt_sprite(sprite));
+            CHECK(line.at(piece).x == px(100 + (12 * static_cast<std::int32_t>(piece))));
+            CHECK(line.at(piece).y == px(200));
+            CHECK(line.at(piece).phase == phase);
+        }
+    }
+
+    // Down, a quarter of a turn on.
+    shot.target_x = px(100);
+    shot.target_y = px(260);
+    CHECK(bt_drawn(shot).phase == 0x4000);
+
+    shot.look.sprite = std::to_underlying(BtSprite::EMP_RING);
+    shot.bt.age = sim::SHOWN_FRAMES / 2;
+    CHECK(sprites_of(shot).size() == 1);
+    CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::EMP_RING));
+    CHECK(bt_drawn(shot).phase == 0x8000);
+    shot.bt.age = sim::SHOWN_FRAMES;
+    CHECK(bt_drawn(shot).phase == 0xF000);
 }

@@ -40,10 +40,33 @@ enum class BtSound : std::uint16_t {
     MARK_SET = 524,       // a worm is marked
     STEAL = 525,          // something is stolen
     LIGHTNING = 526,      // the bolt strikes
+    CHAINSAW_RUN = 527,  // it cuts (a loop)
+    WHOOPSIE_BOUNCE = 528,  // it bounces
+    MONKEY_SCREECH = 529,  // it drops something
+    ROTOR = 530,  // Boggy B comes down (a loop)
+    TELEPORT_ZAP = 531,  // its bolt flies
+    SHIELD_UP = 532,  // a worm is shielded, and the shield works
+    KNOCK_OUT = 533,  // a worm is knocked out
+    EQUALISE = 534,  // health is shared
+    DIG_GRAVE = 535,  // a grave is dug up
+    CHARM = 536,  // a Worm Charm works
+    FLARE_BURN = 537,  // a flare burns (a loop)
+    DRONE_FLY = 538,  // it flies (a loop)
+    TONGUE_LASH = 539,  // a tongue shoots out
+    STING = 540,  // a stinger pricks a worm
+    ROCKET_FALL = 541,  // the W1 comes down
+    CAN_CLATTER = 542,  // a can hits something
+    COMET_ROAR = 543,  // the comet falls (a loop)
+    DICE_ROLL = 544,  // the die settles
+    CRACKER_SNAP = 545,  // it goes off
+    VOODOO_PIN = 546,  // a worm is bewitched, and its harm comes back
+    EMP_PULSE = 547,  // its pulse
+    VIRUS_BUBBLE = 548,  // the germs drift (a loop)
+    LASER_PEW = 549,  // a bolt of the Luzi
 };
 
 inline constexpr std::uint16_t FIRST_BT_SOUND = 500;
-inline constexpr std::uint16_t LAST_BT_SOUND = 526;
+inline constexpr std::uint16_t LAST_BT_SOUND = 549;
 
 // The sample a match's sound cue names for `sound`: the number past the
 // game's own, carried as an effect's.

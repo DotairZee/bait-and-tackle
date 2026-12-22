@@ -381,7 +381,36 @@ void draw_lock_cloud(const WormScene& worm, renderer::DrawList& list) {
         .key = key(worm.handle, LAYER), .x = x + RIGHT, .y = y - UP, .sprite = CLOUD, .phase = worm.lock_progress});
 }
 
-// The arrow over the worm whose turn it is.
+namespace {
+
+// One of Bait & Tackle's pictures at a worm, a loop of it `loop_frames` long.
+void draw_at_worm(const WormScene& worm, ids::BtSprite sprite, std::int32_t layer, std::int32_t lift,
+                  std::uint32_t loop_frames, renderer::DrawList& list) {
+    const auto turned = static_cast<std::uint32_t>(worm.frame_count) % loop_frames;
+    list.push(renderer::WorldSprite{
+        .key = key(worm.handle, layer),
+        .x = worm.x,
+        .y = worm.y - Fixed::from_int(lift),
+        .sprite = std::to_underlying(sprite),
+        .phase = Fixed::from_int(static_cast<std::int32_t>(turned)).raw() / static_cast<std::int32_t>(loop_frames)});
+}
+
+}  // namespace
+
+void draw_shield_and_stars(const WormScene& worm, renderer::DrawList& list) {
+    constexpr std::int32_t LAYER = 0xD0101;
+    constexpr std::uint32_t SHIELD_LOOP = 36;
+    constexpr std::int32_t STARS_LIFT = 18;
+    constexpr std::uint32_t STARS_LOOP = 40;
+    if (worm.shielded) {
+        draw_at_worm(worm, ids::BtSprite::BUBBLE_SHIELD, LAYER, 0, SHIELD_LOOP, list);
+    }
+
+    if (worm.asleep) {
+        draw_at_worm(worm, ids::BtSprite::STARS, LAYER, STARS_LIFT, STARS_LOOP, list);
+    }
+}
+
 void draw_death_mark(const WormScene& worm, renderer::DrawList& list) {
     constexpr std::int32_t LAYER = 0xD0102;
     constexpr std::int32_t LIFT = 88;
@@ -390,15 +419,10 @@ void draw_death_mark(const WormScene& worm, renderer::DrawList& list) {
         return;
     }
 
-    const auto turned = static_cast<std::uint32_t>(worm.frame_count) % LOOP_FRAMES;
-    list.push(renderer::WorldSprite{
-        .key = key(worm.handle, LAYER),
-        .x = worm.x,
-        .y = worm.y - Fixed::from_int(LIFT),
-        .sprite = std::to_underlying(ids::BtSprite::DEATH_MARK),
-        .phase = Fixed::from_int(static_cast<std::int32_t>(turned)).raw() / static_cast<std::int32_t>(LOOP_FRAMES)});
+    draw_at_worm(worm, ids::BtSprite::DEATH_MARK, LAYER, LIFT, LOOP_FRAMES, list);
 }
 
+// The arrow over the worm whose turn it is.
 void draw_turn_arrow(const WormScene& worm, renderer::DrawList& list) {
     constexpr std::int32_t EASE = 0xCCC;     // a twentieth of the gap a step
     constexpr std::int32_t LEAST_STEP = 0x20C;

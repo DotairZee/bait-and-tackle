@@ -330,7 +330,7 @@ TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's ow
     CHECK(tile(shown, "bt_weapons_tiles", 0).at("ammo_tile") == field(INFINITY_SIGN));
 }
 
-TEST_CASE("a switch for each weapon Worms 2 had in another version turns it to that version and back",
+TEST_CASE("a switch for each weapon Worms 2 or W.M.D had in another version turns it to that version and back",
           "[app][bt weapons]") {
     wh::sim::BtVersions versions{};
     const PageValues wa = wh::app::bt_weapons_values(true, wh::sim::setup::bt_starting_rows(), versions, WeaponGames());
@@ -344,7 +344,8 @@ TEST_CASE("a switch for each weapon Worms 2 had in another version turns it to t
 
     CHECK(wh::app::bt_version_chosen("match:bt-version:0") == 0);
     CHECK(wh::app::bt_version_chosen("match:bt-version:6") == 6);
-    CHECK_FALSE(wh::app::bt_version_chosen("match:bt-version:7"));
+    CHECK(wh::app::bt_version_chosen("match:bt-version:12") == 12);
+    CHECK_FALSE(wh::app::bt_version_chosen("match:bt-version:13"));
     CHECK_FALSE(wh::app::bt_version_chosen("match:bt-version:"));
     CHECK_FALSE(wh::app::bt_version_chosen("match:bt-weapons"));
 
@@ -356,9 +357,22 @@ TEST_CASE("a switch for each weapon Worms 2 had in another version turns it to t
     wh::app::turn_bt_version(versions, 0);
     CHECK(versions == wh::sim::BtVersions{});
 
+    // The later ones turn to W.M.D's; the Bunker Buster, no weapon of WA's, from
+    // Reloaded's.
+    CHECK(tile(wa, "bt_versions", 7).at("name") == field("Uzi"));
+    CHECK(tile(wa, "bt_versions", 12).at("name") == field("Bunker Buster"));
+    CHECK(tile(wa, "bt_versions", 12).at("value") == field("Reloaded"));
+    wh::app::turn_bt_version(versions, 7);
+    wh::app::turn_bt_version(versions, 12);
+    CHECK(versions.at(7) == wh::sim::WeaponVersion::WMD);
+    const PageValues later =
+        wh::app::bt_weapons_values(true, wh::sim::setup::bt_starting_rows(), versions, WeaponGames());
+    CHECK(tile(later, "bt_versions", 7).at("value") == field("W.M.D"));
+    CHECK(tile(later, "bt_versions", 12).at("value") == field("W.M.D"));
+
     // The card and the footer tell about a switch lit.
     CHECK(wh::app::lit_weapon("version-6", "weapon-3") == "version-6");
-    CHECK(wh::app::lit_weapon("version-7", "weapon-3").empty());
+    CHECK(wh::app::lit_weapon("version-13", "weapon-3").empty());
     // It is no value to step.
     CHECK_FALSE(weapon_change("weapons:more", "version-0").has_value());
 }
@@ -368,10 +382,10 @@ TEST_CASE("a Bait & Tackle tile's press steps the match's Ammo, Delay or Crates,
     CHECK(weapon_change("weapons:more:bt-3", "") == WeaponChange(BtWeaponStep{.weapon = 3, .way = StepWay::UP}));
     CHECK(weapon_change("weapons:less:bt-7", "") == WeaponChange(BtWeaponStep{.weapon = 7, .way = StepWay::DOWN}));
     CHECK(weapon_change("weapons:more", "bt-0") == WeaponChange(BtWeaponStep{.weapon = 0, .way = StepWay::UP}));
-    CHECK_FALSE(weapon_change("weapons:more:bt-24", "").has_value());
+    CHECK_FALSE(weapon_change("weapons:more:bt-52", "").has_value());
     CHECK_FALSE(weapon_change("weapons:more:bt-x", "").has_value());
     CHECK(lit_weapon("bt-7", "weapon-2") == "bt-7");
-    CHECK(lit_weapon("bt-24", "weapon-2").empty());
+    CHECK(lit_weapon("bt-52", "weapon-2").empty());
 
     BtWeaponRows rows = wh::sim::setup::bt_starting_rows();
     const BtWeaponStep up{.weapon = 3, .way = StepWay::UP};
@@ -435,15 +449,15 @@ TEST_CASE("a switch for each Worms game puts its weapons in the match or takes t
     CHECK(worms2.at("action") == field("match:weapon-game:2"));
     CHECK(worms2.at("only_action") == field("match:only-weapon-game:2"));
     CHECK(worms2.at("about") ==
-          field("3 of its weapons were never in WA, and are in the match while B&T weapons is on."));
+          field("4 of its weapons were never in WA, and are in the match while B&T weapons is on."));
     CHECK(tile(every, "games", 3).at("about") == field("All of its weapons that a match here has are WA's too."));
     // X's hint is the lit switch's.
     CHECK(every.at("lit_only") == text("match:only-weapon-game:0"));
     CHECK(scheme_weapons_values(scheme, games, WeaponValue::AMMO, "weapon-0").at("lit_only") == text(""));
-    CHECK(lit_weapon("game-9", "weapon-3") == "game-9");
-    CHECK(lit_weapon("game-10", "weapon-3").empty());
+    CHECK(lit_weapon("game-12", "weapon-3") == "game-12");
+    CHECK(lit_weapon("game-13", "weapon-3").empty());
 
-    CHECK_FALSE(wh::app::change_weapon_games(games, "match:weapon-game:10"));
+    CHECK_FALSE(wh::app::change_weapon_games(games, "match:weapon-game:13"));
     CHECK_FALSE(wh::app::change_weapon_games(games, "match:only-weapon-game:"));
     CHECK_FALSE(wh::app::change_weapon_games(games, "match:bt-weapons"));
     CHECK(games.every());

@@ -36,8 +36,8 @@ namespace {
 namespace match_view = renderer::match_view;
 
 // The panel picture's size.
-constexpr std::int32_t PICTURE_WIDTH = 256;
-constexpr std::int32_t PICTURE_HEIGHT = 544;
+constexpr std::int32_t PICTURE_WIDTH = 412;
+constexpr std::int32_t PICTURE_HEIGHT = 480;
 // The panel's hatch: the bank's colour nearest RGB(32, 32, 32).
 constexpr assets::Rgb HATCH_COLOUR{.red = 32, .green = 32, .blue = 32};
 // The panel's function-key labels, after its first group.
@@ -170,6 +170,7 @@ match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::Match
             .line_height = line_height_,
             .column_count = grid.column_count,
             .row_count = grid.row_count,
+            .own_column = grid.own_column,
             .cells = grid.cells,
             .row_groups = grid.row_groups,
             .bench = grid.bench.transform([](const controls::PanelCell& cell) {

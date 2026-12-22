@@ -236,7 +236,7 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
     weapon_defaults::apply_parameters(setup.weapons, std::bit_cast<WeaponParameters>(settings.weapon_parameters));
 
     if (setup.bt.on) {
-        weapon_defaults::apply_versions(setup.weapons, setup.bt.versions);
+        weapon_defaults::apply_versions(setup);
         weapon_defaults::apply_counts(setup.weapons, setup.bt.counts);
     }
 

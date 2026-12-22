@@ -118,6 +118,8 @@ add_executable(wh-sim-tests
     weapons/air_strike_tests.cc
     weapons/arrow_tests.cc
     weapons/baseball_bat_tests.cc
+    weapons/clan_wars_weapons_tests.cc
+    weapons/classic_and_mobile_weapons_tests.cc
     weapons/dragon_ball_tests.cc
     weapons/gunfire_tests.cc
     weapons/homing_shot_tests.cc
@@ -129,6 +131,7 @@ add_executable(wh-sim-tests
     weapons/reloaded_weapons_tests.cc
     weapons/traits_tests.cc
     weapons/walking_shot_tests.cc
+    weapons/wmd_weapons_tests.cc
     world/collision_tests.cc
     world/crater_tests.cc
     world/entities_tests.cc

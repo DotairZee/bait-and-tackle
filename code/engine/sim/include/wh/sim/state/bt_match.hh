@@ -37,18 +37,43 @@ struct BtWeaponRow {
     friend bool operator==(const BtWeaponRow&, const BtWeaponRow&) = default;
 };
 
-// Which game's version of one of WA's weapons a match plays.
+// Which game's version of a weapon a match plays: ARMAGEDDON for a weapon as WA
+// has it, and a Bait & Tackle kind as it was made.
 enum class WeaponVersion : std::uint8_t {
     ARMAGEDDON,
     WORMS2,
+    WMD,  // Worms W.M.D's
 };
 
-// WA's weapons that Worms 2 had in another version: every other weapon the two
-// games share plays the same in both.
-inline constexpr std::array VERSIONED_WEAPONS{
-    ids::Weapon::MORTAR,    ids::Weapon::BLOW_TORCH,   ids::Weapon::POSTAL_STRIKE, ids::Weapon::SUPER_BANANA,
-    ids::Weapon::MING_VASE, ids::Weapon::SHEEP_STRIKE, ids::Weapon::NUCLEAR_BOMB,
+// A weapon another game had in another version, and which that is.
+struct VersionedWeapon {
+    ids::Weapon weapon = ids::Weapon::NONE;
+    WeaponVersion other = WeaponVersion::WORMS2;
 };
+
+// The weapons a match can play in another version. Worms 2's come first: every
+// other weapon it shares with WA plays the same in both. W.M.D's are the
+// stronger ones its players make: the Luzi, the Holy Mine Grenade, the Homing
+// Clustile, the Electric Sheep, the Poisoned Dynamite and the Triple Bunker
+// Buster.
+inline constexpr std::array VERSIONED_WEAPONS{
+    VersionedWeapon{.weapon = ids::Weapon::MORTAR},
+    VersionedWeapon{.weapon = ids::Weapon::BLOW_TORCH},
+    VersionedWeapon{.weapon = ids::Weapon::POSTAL_STRIKE},
+    VersionedWeapon{.weapon = ids::Weapon::SUPER_BANANA},
+    VersionedWeapon{.weapon = ids::Weapon::MING_VASE},
+    VersionedWeapon{.weapon = ids::Weapon::SHEEP_STRIKE},
+    VersionedWeapon{.weapon = ids::Weapon::NUCLEAR_BOMB},
+    VersionedWeapon{.weapon = ids::Weapon::UZI, .other = WeaponVersion::WMD},
+    VersionedWeapon{.weapon = ids::Weapon::HOLY_GRENADE, .other = WeaponVersion::WMD},
+    VersionedWeapon{.weapon = ids::Weapon::HOMING_MISSILE, .other = WeaponVersion::WMD},
+    VersionedWeapon{.weapon = ids::Weapon::SHEEP, .other = WeaponVersion::WMD},
+    VersionedWeapon{.weapon = ids::Weapon::DYNAMITE, .other = WeaponVersion::WMD},
+    VersionedWeapon{.weapon = ids::Weapon::BUNKER_BUSTER, .other = WeaponVersion::WMD},
+};
+
+// How many of them are Worms 2's.
+inline constexpr std::size_t WORMS2_VERSIONS = 7;
 
 // Each one's version, in that order.
 using BtVersions = std::array<WeaponVersion, VERSIONED_WEAPONS.size()>;
@@ -63,6 +88,17 @@ inline constexpr std::array COUNTED_WEAPONS{
 
 // Each one's count, in that order: 0 for WA's.
 using BtCounts = std::array<std::uint8_t, COUNTED_WEAPONS.size()>;
+
+// Whether a match plays a weapon in its other version.
+[[nodiscard]] constexpr bool plays_other_version(const BtVersions& versions, ids::Weapon weapon) {
+    for (std::size_t index = 0; index < versions.size(); ++index) {
+        if (VERSIONED_WEAPONS[index].weapon == weapon) {
+            return versions[index] == VERSIONED_WEAPONS[index].other;
+        }
+    }
+
+    return false;
+}
 
 // When a round's sudden death starts. WA counts the scheme's round time on the
 // clock, however many worms play; each other way gives a round of many worms
@@ -110,7 +146,7 @@ struct BtSetup {
     // Sentry Guns set down on the land at the start, by no team (Worms 3's
     // "sentry guns on land"), each at a spawn point as the scheme's mines are.
     std::int32_t sentry_guns_on_land = 0;
-    // WA's weapons that play as another game's.
+    // The weapons that play as another game's.
     BtVersions versions{};
     // And how often some of them fire.
     BtCounts counts{};
@@ -155,6 +191,10 @@ struct BtState {
     // Per team and worm, for the Lightning Strike: the id of the gravestone it
     // lies under, 0 for none.
     std::array<std::array<std::uint32_t, BT_WORMS>, BT_TEAMS> graves{};
+    // Per team and worm: 1 for a worm in a Teleshield, until its own next turn
+    // starts, and 1 for one asleep from a Knock-Out, until the turn it misses.
+    std::array<std::array<std::uint8_t, BT_WORMS>, BT_TEAMS> shields{};
+    std::array<std::array<std::uint8_t, BT_WORMS>, BT_TEAMS> asleep{};
     SuddenDeathCount sudden_death{};
     CraftingState<BT_ALLIANCES> crafting{};
 

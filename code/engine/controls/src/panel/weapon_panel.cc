@@ -12,6 +12,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdlib>
+#include <span>
 #include <utility>
 
 namespace wh::controls {
@@ -25,11 +26,16 @@ constexpr std::int32_t ALLIANCE_ROW_HEIGHT = 23;
 // The alliances' cells start this far left of the grid.
 constexpr std::int32_t TABS_LEFT = 32;
 // The panel's drawing buffer, which bounds it: WA's 256 by 480, and as much
-// more below as a Bait & Tackle match's own rows may take.
-constexpr std::int32_t BUFFER_WIDTH = 256;
-constexpr std::int32_t BUFFER_HEIGHT = 544;
-// The most Bait & Tackle kinds shown in rows as wide as WA's.
-constexpr std::int32_t MOST_NARROW = 2 * WeaponGrid::COLUMNS;
+// more to the right as a Bait & Tackle match's own columns may take.
+constexpr std::int32_t BUFFER_WIDTH = 412;
+constexpr std::int32_t BUFFER_HEIGHT = 480;
+// The tallest panel that shows whole on the smallest screen, 480 lines: it
+// stands 24 above the screen's bottom.
+constexpr std::int32_t MOST_HEIGHT = 456;
+// The rows a Bait & Tackle match's own kinds fill beside WA's before they take
+// another column.
+constexpr std::int32_t FEWEST_ROWS_BESIDE = 7;
+constexpr std::int32_t MOST_COLUMNS_BESIDE = WeaponGrid::MOST_COLUMNS - WeaponGrid::COLUMNS;
 constexpr std::int32_t FIRST_KIND = 1;
 constexpr std::int32_t LAST_KIND = 70;
 // The stock's retreat and sudden-death amounts, kinds 67..70.
@@ -141,7 +147,7 @@ WeaponPanel::Hovered WeaponPanel::hovered() const {
 
     const auto row = static_cast<std::size_t>(cell.row);
     return {.weapon = grid_.cells[row][static_cast<std::size_t>(cell.column)],
-            .group = grid_.row_groups[row],
+            .group = grid_.beside(cell.column) ? WeaponGrid::BT_GROUP : grid_.row_groups[row],
             .column = cell.column};
 }
 
@@ -320,15 +326,18 @@ void WeaponPanel::step(std::int32_t columns, std::int32_t rows) {
         order.push_back(ALLIANCE_ROW);
     }
 
+    // The columns filled in a row, from the left.
     const auto filled = [this](std::int32_t row) {
-        if (row == ALLIANCE_ROW) {
-            return active_count_;
+        std::vector<std::int32_t> columns_filled;
+        const std::int32_t count = row == ALLIANCE_ROW ? active_count_ : grid_.column_count;
+        for (std::int32_t column = 0; column < count; ++column) {
+            if (row == ALLIANCE_ROW || grid_.bench == PanelCell{.column = column, .row = row} ||
+                grid_.cells[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)] != sim::Weapon::NONE) {
+                columns_filled.push_back(column);
+            }
         }
 
-        const auto& cells = grid_.cells[static_cast<std::size_t>(row)];
-        const std::int32_t bench = grid_.bench && grid_.bench->row == row ? 1 : 0;
-        return bench + static_cast<std::int32_t>(
-                           std::ranges::count_if(cells, [](sim::Weapon kind) { return kind != sim::Weapon::NONE; }));
+        return columns_filled;
     };
 
     if (order.empty()) {
@@ -340,13 +349,64 @@ void WeaponPanel::step(std::int32_t columns, std::int32_t rows) {
     const auto index = static_cast<std::int32_t>(on_cell ? at - order.begin() : 0);
     const auto last = static_cast<std::int32_t>(order.size()) - 1;
     const std::int32_t row = order[static_cast<std::size_t>(std::clamp(index + (on_cell ? rows : 0), 0, last))];
-    const std::int32_t column = on_cell ? hovered_cell_.column + columns : 0;
-    point_at({.column = std::clamp(column, 0, std::max(filled(row) - 1, 0)), .row = row});
+    const std::vector<std::int32_t> stops = filled(row);
+    if (!on_cell || stops.empty()) {
+        point_at({.column = 0, .row = row});
+        return;
+    }
+
+    // The last one at or left of the cursor's column, or right of it when
+    // there is none; then as many further along, the first of them that one
+    // when the cursor is on an empty cell and goes left.
+    const std::int32_t from = rows == 0 ? hovered_cell_.column : hovered_cell_.column + columns;
+    const auto before = static_cast<std::int32_t>(std::ranges::upper_bound(stops, from) - stops.begin()) - 1;
+    const bool from_empty = !std::ranges::contains(stops, from);
+    const std::int32_t to = before + (rows == 0 ? columns : 0) + (rows == 0 && columns < 0 && from_empty ? 1 : 0);
+    point_at({.column = stops[static_cast<std::size_t>(std::clamp(to, 0, static_cast<std::int32_t>(stops.size()) - 1))],
+              .row = row});
+}
+
+// Below WA's rows as wide as those while two rows hold them and the panel has
+// room (`most_rows` in all), beside them from the top otherwise: in as few
+// columns as WA's rows leave them, or seven rows where WA's are fewer.
+void WeaponPanel::place_own_kinds(std::span<const sim::Weapon> own, std::int32_t most_rows, std::int32_t& rows,
+                                  std::int32_t& columns) {
+    if (own.empty()) {
+        return;
+    }
+
+    const auto count = static_cast<std::int32_t>(own.size());
+    const auto rows_for = [count](std::int32_t across) { return (count + across - 1) / across; };
+    const std::int32_t below = rows_for(WeaponGrid::COLUMNS);
+    std::int32_t across = WeaponGrid::COLUMNS;
+    std::int32_t first_row = rows;
+    if (below > static_cast<std::int32_t>(WeaponGrid::BT_ROWS) || rows + below > most_rows) {
+        across = std::min(rows_for(std::max(rows, FEWEST_ROWS_BESIDE)), MOST_COLUMNS_BESIDE);
+        first_row = 0;
+        grid_.own_column = WeaponGrid::COLUMNS;
+        columns = WeaponGrid::COLUMNS + across;
+    }
+
+    for (const std::int32_t filled = first_row + rows_for(across); rows < filled; ++rows) {
+        grid_.row_groups[static_cast<std::size_t>(rows)] = WeaponGrid::BT_GROUP;
+    }
+
+    for (std::int32_t index = 0; index < count; ++index) {
+        const PanelCell cell{.column = grid_.own_column + (index % across), .row = first_row + (index / across)};
+        const sim::Weapon weapon = own[static_cast<std::size_t>(index)];
+        grid_.cells[static_cast<std::size_t>(cell.row)][static_cast<std::size_t>(cell.column)] = weapon;
+        // Only the bench is no weapon.
+        if (weapon == sim::Weapon::NONE) {
+            grid_.bench = cell;
+        }
+    }
 }
 
 // The grid and the cursor; the drawing is the front end's.
 void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, bool playback) {
     const Hovered before = hovered();
+    const PanelCell was = hovered_cell_;
+    const bool was_beside = grid_.beside(was.column);
     const bool on_alliance_row = alliance_under_cursor() >= -1;
     const std::int32_t alliance_row_offset = on_alliance_row ? to_fixed(ALLIANCE_ROW_HEIGHT - height_) + cursor_y_ : 0;
     const std::int32_t shown = alliance();
@@ -378,14 +438,10 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
             }
         }
 
-        // A Bait & Tackle match's own kinds, in kind order below WA's, after
-        // the bench's cell, while the picture has room for another row; the
-        // function keys reach any past it.
-        const std::int32_t room = std::min((BUFFER_HEIGHT - grid_y_ - line_height_ - below) / CELL_SIZE,
-                                           static_cast<std::int32_t>(WeaponGrid::MAX_ROWS));
+        // A Bait & Tackle match's own kinds, in kind order after the bench's
+        // cell.
         std::vector<sim::Weapon> own;
         if (crafting_) {
-            grid_.bench = PanelCell{.column = 0, .row = rows};
             own.push_back(sim::Weapon::NONE);
         }
 
@@ -400,22 +456,7 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
             }
         }
 
-        if (std::ssize(own) > MOST_NARROW) {
-            columns = WeaponGrid::MOST_COLUMNS;
-        }
-
-        for (std::size_t index = 0; index < own.size(); ++index) {
-            const std::size_t column = index % static_cast<std::size_t>(columns);
-            if (column == 0) {
-                if (rows == room) {
-                    break;
-                }
-
-                grid_.row_groups[static_cast<std::size_t>(rows++)] = WeaponGrid::BT_GROUP;
-            }
-
-            grid_.cells[static_cast<std::size_t>(rows - 1)][column] = own[index];
-        }
+        place_own_kinds(own, (MOST_HEIGHT - grid_y_ - line_height_ - below) / CELL_SIZE, rows, columns);
     }
 
     grid_.row_count = rows;
@@ -461,29 +502,20 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
 
     if (before.weapon != sim::Weapon::NONE) {
         for (row = 0; row < grid_.row_count; ++row) {
-            const std::int32_t group = grid_.row_groups[static_cast<std::size_t>(row)];
-            if (group > before.group) {
-                break;
-            }
-
-            if (group == before.group) {
-                for (column = 0; column < grid_.column_count; ++column) {
-                    if (grid_.cells[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)] == before.weapon) {
-                        found = true;
-                        break;
-                    }
-                }
-
-                if (!found) {
-                    column = 0;
-                }
-
+            const auto& cells = grid_.cells[static_cast<std::size_t>(row)];
+            if (const auto at = std::ranges::find(cells, before.weapon); at != cells.end()) {
+                column = static_cast<std::int32_t>(at - cells.begin());
+                found = true;
                 break;
             }
         }
     }
 
-    if (!found) {
+    if (!found && was_beside && grid_.own_column != 0) {
+        // Its last one of a kind of the match's own gone: the same cell.
+        column = was.column;
+        row = was.row;
+    } else if (!found) {
         for (row = 0; row < grid_.row_count; ++row) {
             if (grid_.row_groups[static_cast<std::size_t>(row)] >= before.group) {
                 break;
@@ -498,8 +530,9 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
             }
 
             column = before.column;
+            const std::int32_t last_column = grid_.own_column != 0 ? grid_.own_column - 1 : grid_.column_count - 1;
 
-            while (column != grid_.column_count - 1 &&
+            while (column < last_column &&
                    grid_.cells[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)] != sim::Weapon::NONE) {
                 ++column;
                 offset_x = to_fixed(-20);
