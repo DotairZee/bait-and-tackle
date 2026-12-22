@@ -19,6 +19,7 @@ namespace wh::bot {
 
 // What the match was before a plan, for judging what it became.
 struct Before {
+    std::vector<std::size_t> sides;  // each team's, as sides_of() gives them
     std::vector<std::int32_t> health;
     std::vector<std::int32_t> alive;        // each team's living worms
     std::vector<std::int32_t> worm_health;  // each worm's, as worm_healths() gives them
@@ -37,11 +38,11 @@ inline constexpr std::int64_t USED_VALUE = 300;
 inline constexpr std::int64_t BUNGEE_HUNG = 5000;
 
 // What a drill's plan did for `turn`'s team, as the next turn starts: ten for
-// each point of health the other teams lost, less twenty for each of its own,
-// USED_VALUE once the item is used; for the items that move the worm or leave
-// something on the map, less a point for each pixel it ends from the nearest
-// enemy worm; for a girder, 500 once it is placed; for a crate taken, 500,
-// or 2000 for one holding the item.
+// each point of health the enemy teams lost, less twenty for each of its own
+// side's, USED_VALUE once the item is used; for the items that move the worm
+// or leave something on the map, less a point for each pixel it ends from the
+// nearest enemy worm; for a girder, 500 once it is placed; for a crate taken,
+// 500, or 2000 for one holding the item.
 [[nodiscard]] std::int64_t judge(Weapon weapon, Use use, const Before& before, const sim::MatchState& after, Turn turn);
 
 // How lethal the bot's worms are each turn. Their hands miss as well, the
@@ -90,16 +91,17 @@ struct Taste {
 };
 
 // What a turn of a match earns for `turn`'s team, as the next turn starts:
-// ten for each point of health the other teams lost, less fifteen for each
-// of its own; 400 for each enemy worm killed, less 600 for each of its own;
-// 3000 once no enemy worm is left, less 3000 once none of its own is; less
-// SPENT_VALUE for using up one of `weapon`, an item the team has a count of;
+// ten for each point of health the enemy teams lost, less fifteen for each of
+// its own side's; 400 for each enemy worm killed, less 600 for each of its own
+// side's; 3000 once no enemy worm is left, less 3000 once none of its own side
+// is; less SPENT_VALUE for using up one of `weapon`, an item the team has a
+// count of;
 // CRATE_VALUE for each crate of items taken; and where the turn's worm
 // ends (position.hh): its cover once it has attacked, and otherwise its next
 // shot too; and an attack that hurts no enemy costs WASTED_VALUE, so a turn
 // spent moving beats a shot at nothing. On Hard and Expert, HARD_KILLED
 // more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
-// share of its health it lost, and both as much against for the team's own
+// share of its health it lost, and both as much against for the side's own
 // worms; KNOCKED_POINT for each point of health an enemy worm killed had left;
 // danger_value() for the enemy worms pushed toward the water; and after a turn
 // that hurt the enemy, half the worth of where the worm ends, all but its way
@@ -108,7 +110,8 @@ struct Taste {
 // that leaves one threatening the enemy is no wasted attack.
 inline constexpr std::int64_t SPENT_VALUE = 40;
 // What each point of the team's own health, and each of its worms, lost
-// costs it.
+// costs it, and as much for a team allied with it: a side wins and loses as
+// one, its allies' worms its own.
 inline constexpr std::int64_t OWN_POINT = 15;
 inline constexpr std::int64_t OWN_KILLED = 600;
 inline constexpr std::int64_t WASTED_VALUE = 30;
@@ -145,6 +148,9 @@ inline constexpr std::int64_t STOOD_VALUE = 150;
 struct Weights {
     std::int64_t damage = 100;    // the enemy worms' health
     std::int64_t own = 100;       // the team's own health and worms
+    // The health and worms of the teams allied with it, whatever its
+    // personality: a team is reckless with its own worms, not its ally's.
+    std::int64_t allies = 100;
     std::int64_t standing = 100;  // where the turn's worm ends, but for its way to the fight
     std::int64_t crates = 100;
 };
@@ -161,13 +167,14 @@ inline constexpr std::int64_t ARTIST_POINT = 12;
 inline constexpr std::int64_t ARTIST_DANGER = 3;
 
 // A reasonable attack: the enemy teams lost REASONABLE_DAMAGE health or more
-// in all, and more than the team's own; but none that kills the last of the
-// team's worms and leaves an enemy worm to win. A turn with one attacks, from
-// any range: a turn that only moves the worm, for cover or toward the fight,
-// is played when no attack is reasonable.
+// in all, and more than the team and its allies; but none that kills the last
+// of the side's worms and leaves an enemy worm to win. `sides` is each team's,
+// as sides_of() gives them. A turn with one attacks, from any range: a turn
+// that only moves the worm, for cover or toward the fight, is played when no
+// attack is reasonable.
 inline constexpr std::int32_t REASONABLE_DAMAGE = 10;
 [[nodiscard]] bool reasonable_attack(std::span<const std::int32_t> before, std::span<const std::int32_t> after,
-                                     Turn turn);
+                                     std::span<const std::size_t> sides, Turn turn);
 
 // How near an attack's shots came to an enemy worm, as the search orders the
 // attacks it tunes: NEAR_MISS_VALUE, less a point for each NEAR_MISS_PIXELS

@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -55,20 +56,22 @@ TEST_CASE("health lost counts ten a point for the other team and twenty against 
 
 TEST_CASE("an attack is reasonable once the enemy lost ten health in all, and more than the team's own", "[judge]") {
     const Turn turn{.team = 1, .worm = 1};
+    const std::vector<std::size_t> sides{0, 1, 2};
     const std::vector<std::int32_t> before{400, 400, 400};
-    CHECK(reasonable_attack(before, std::vector<std::int32_t>{400, 395, 395}, turn));
-    CHECK(reasonable_attack(before, std::vector<std::int32_t>{380, 370, 400}, turn));
-    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{400, 391, 400}, turn));
-    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{370, 370, 400}, turn));
-    CHECK_FALSE(reasonable_attack(before, before, turn));
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{400, 395, 395}, sides, turn));
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{380, 370, 400}, sides, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{400, 391, 400}, sides, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{370, 370, 400}, sides, turn));
+    CHECK_FALSE(reasonable_attack(before, before, sides, turn));
 }
 
 TEST_CASE("an attack that costs the team its last worm is reasonable only when no enemy worm outlives it", "[judge]") {
     const Turn turn{.team = 1, .worm = 1};
+    const std::vector<std::size_t> sides{0, 1, 2};
     const std::vector<std::int32_t> before{9, 58, 0};
-    CHECK(reasonable_attack(before, std::vector<std::int32_t>{1, 28, 0}, turn));
-    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{0, 28, 0}, turn));
-    CHECK(reasonable_attack(before, std::vector<std::int32_t>{0, 0, 0}, turn));
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{1, 28, 0}, sides, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{0, 28, 0}, sides, turn));
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{0, 0, 0}, sides, turn));
 }
 
 TEST_CASE("a near miss orders the attacks tuned: a point less for each five pixels away, none past", "[judge]") {

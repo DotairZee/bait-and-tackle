@@ -212,9 +212,9 @@ std::string key_of(const Plan& plan) {
 }
 
 // Whether the enemy teams of `turn` lost any health.
-[[nodiscard]] bool hurt_enemy(std::span<const std::int32_t> before, std::span<const std::int32_t> after, Turn turn) {
-    for (std::size_t index = 0; index < before.size() && index < after.size(); ++index) {
-        if (index + 1 != turn.team && after[index] < before[index]) {
+[[nodiscard]] bool hurt_enemy(const Before& before, std::span<const std::int32_t> after, Turn turn) {
+    for (std::size_t index = 0; index < before.health.size() && index < after.size(); ++index) {
+        if (before.sides[index] != before.sides.at(turn.team - 1) && after[index] < before.health[index]) {
             return true;
         }
     }
@@ -805,14 +805,13 @@ private:
         const std::int64_t value = judge_turn(candidate.weapon, before, state, turn_, taste_) - candidate.cost;
         // The land an attack opens is no sign that it may hurt someone once
         // tuned.
-        const std::int64_t opening =
-            hurt_enemy(before.health, done.after, turn_) ? 0 : way_value(state, turn_, taste_.lull);
+        const std::int64_t opening = hurt_enemy(before, done.after, turn_) ? 0 : way_value(state, turn_, taste_.lull);
         return {.frames = done.frames,
                 .value = value,
                 .promise = value - opening + near_miss_value(done.closest),
                 .after = done.after,
                 .checksum = done.checksum,
-                .reasonable = reasonable_attack(before.health, done.after, turn_),
+                .reasonable = reasonable_attack(before.health, done.after, before.sides, turn_),
                 .closest = done.closest,
                 .moved = moved(state),
                 .gained = gained(state),

@@ -111,7 +111,85 @@ struct Allied {
     std::uint32_t other_enemy = 0;
 };
 
+// What a turn that took `lost` off the first worm of `team` is worth beside
+// one that hurt nobody.
+std::int64_t worth_of_hurting(const Allied& allied, std::uint32_t team, std::int32_t lost, const Taste& taste) {
+    const Before before = before_of(*allied.state, Weapon::BAZOOKA);
+    const std::int64_t nothing = judge_turn(Weapon::BAZOOKA, before, *allied.state, allied.turn, taste);
+    std::int32_t& health = allied.health(team, 1);
+    health -= lost;
+    const std::int64_t hurt = judge_turn(Weapon::BAZOOKA, before, *allied.state, allied.turn, taste);
+    health += lost;
+    return hurt - nothing;
+}
+
 }  // namespace
+
+TEST_CASE("a turn that hurts or kills an ally counts against it, at every difficulty and for every personality",
+          "[alliance]") {
+    const Allied allied;
+    const Difficulty difficulty = GENERATE(Difficulty::MEDIUM, Difficulty::HARD);
+    const Personality personality = GENERATE(Personality::BALANCED, Personality::RECKLESS, Personality::TACTICAL,
+                                             Personality::VENGEFUL, Personality::KNOCK_OFF_ARTIST);
+    // A grudge an ally earned is none.
+    const Taste taste{.difficulty = difficulty, .personality = personality, .grudge = {.team = allied.ally, .worm = 1}};
+    const std::int32_t all = allied.health(allied.ally, 1);
+    CHECK(worth_of_hurting(allied, allied.ally, 30, taste) < 0);
+    CHECK(worth_of_hurting(allied, allied.ally, all, taste) < worth_of_hurting(allied, allied.ally, 30, taste));
+    CHECK(worth_of_hurting(allied, allied.enemy, 30, taste) > 0);
+    CHECK(worth_of_hurting(allied, allied.other_enemy, all, taste) > 0);
+}
+
+TEST_CASE("an ally's health counts as much as the team's own, and as much to a team reckless with its own",
+          "[alliance]") {
+    const Allied allied;
+    // A worm of the team's own that is not the turn's, so where the turn's
+    // stands is worth the same.
+    const std::uint32_t mate = allied.turn.worm == 1 ? 2 : 1;
+    const auto cost = [&](std::uint32_t team, std::uint32_t worm, Personality personality) {
+        const Before before = before_of(*allied.state, Weapon::BAZOOKA);
+        const Taste taste{.personality = personality};
+        const std::int64_t nothing = judge_turn(Weapon::BAZOOKA, before, *allied.state, allied.turn, taste);
+        allied.health(team, worm) -= 30;
+        const std::int64_t hurt = judge_turn(Weapon::BAZOOKA, before, *allied.state, allied.turn, taste);
+        allied.health(team, worm) += 30;
+        return nothing - hurt;
+    };
+
+    CHECK(cost(allied.ally, 1, Personality::BALANCED) == 30 * OWN_POINT);
+    CHECK(cost(allied.turn.team, mate, Personality::BALANCED) == 30 * OWN_POINT);
+    CHECK(cost(allied.ally, 1, Personality::RECKLESS) == 30 * OWN_POINT);
+    CHECK(cost(allied.turn.team, mate, Personality::RECKLESS) < 30 * OWN_POINT);
+}
+
+TEST_CASE("a side is gone with its last worm, whichever of its teams had it", "[alliance]") {
+    constexpr std::int64_t SIDE_GONE = 3000;
+    const Allied allied;
+    const Before before = before_of(*allied.state, Weapon::BAZOOKA);
+    const auto worth = [&] { return judge_turn(Weapon::BAZOOKA, before, *allied.state, allied.turn); };
+    // One enemy team dead leaves the other to beat; with both, the match is won.
+    const std::int64_t start = worth();
+    allied.bury(allied.enemy);
+    const std::int64_t one_beaten = worth() - start;
+    CHECK(one_beaten > 0);
+    CHECK(one_beaten < SIDE_GONE);
+    allied.bury(allied.other_enemy);
+    CHECK(worth() - start > SIDE_GONE + one_beaten);
+}
+
+TEST_CASE(
+    "a turn with an ally left to win is reasonable though the team's last worm dies in it, and none that costs "
+    "the side more than the enemy",
+    "[alliance]") {
+    const Turn turn{.team = 1, .worm = 1};
+    const std::vector<std::size_t> sides{0, 1, 0, 1};
+    const std::vector<std::int32_t> before{10, 100, 100, 100};
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{0, 50, 100, 100}, sides, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{0, 50, 0, 100}, sides, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{10, 80, 70, 100}, sides, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{10, 100, 50, 100}, sides, turn));
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{10, 80, 90, 80}, sides, turn));
+}
 
 TEST_CASE("the match's sides are its alliances, and team 0 is on none", "[alliance]") {
     const Allied allied;
@@ -216,4 +294,48 @@ TEST_CASE("an ally's turn is no enemy's reply, and an enemy's costs what it take
     const std::int64_t cost = reply_cost(at, allied.enemy, TEST_BUDGET);
     CHECK(cost > 0);
     CHECK(reply_cost(at, allied.other_enemy, TEST_BUDGET) == cost);
+}
+
+TEST_CASE("the planner hurts the worms beside its own when they are an enemy's, and not when they are an ally's",
+          "[alliance]") {
+    const Allied allied;
+    const bool an_ally = GENERATE(true, false);
+    const Difficulty difficulty = GENERATE(Difficulty::MEDIUM, Difficulty::HARD);
+    const std::uint32_t near = an_ally ? allied.ally : allied.enemy;
+    allied.put(near, 1, 40);
+    allied.put(near, 2, -40);
+    const std::vector<std::int32_t> before = healths(*allied.state);
+    const Thought thought = think(allied.moment(), allied.turn,
+                                  {.most_frames = TEST_BUDGET, .taste = {.difficulty = difficulty}, .rope = true});
+    CAPTURE(thought.plan.words);
+    CHECK((thought.after.at(near - 1) == before.at(near - 1)) == an_ally);
+}
+
+TEST_CASE("the rope's search swings at no ally", "[alliance][rope]") {
+    const Allied allied;
+    const bool ally_near = GENERATE(true, false);
+    // A ledge to swing from; one worm within its reach and every other gone.
+    const Place at = place_of(allied.worm(allied.turn.team, allied.turn.worm));
+    allied.ledge_above(at);
+    allied.bury(allied.ally);
+    allied.bury(allied.enemy);
+    allied.bury(allied.other_enemy);
+    const std::uint32_t near = ally_near ? allied.ally : allied.enemy;
+    const std::uint32_t far = allied.other_enemy;
+    allied.health(near, 1) = 100;
+    allied.health(far, 1) = 100;
+    allied.put(near, 1, 80);
+    allied.put(far, 1, EXPOSED_RANGE);
+    const std::vector<std::int32_t> before = healths(*allied.state);
+    const RopeTurns turns = rope_turns(allied.moment(), allied.turn, {.most_frames = TEST_BUDGET / 2});
+    if (ally_near) {
+        for (const Plan& plan : turns.plans) {
+            const Rehearsed done = rehearse(allied.moment(), plan, allied.turn);
+            CHECK(done.after.at(near - 1) == before.at(near - 1));
+        }
+    } else {
+        REQUIRE_FALSE(turns.plans.empty());
+        const Rehearsed done = rehearse(allied.moment(), turns.plans.front(), allied.turn);
+        CHECK(done.after.at(near - 1) < before.at(near - 1));
+    }
 }

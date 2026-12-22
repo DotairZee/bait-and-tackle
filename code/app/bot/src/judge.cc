@@ -23,14 +23,24 @@ constexpr std::int64_t ENEMY_KILLED = 400;
 constexpr std::int64_t SIDE_GONE = 3000;
 constexpr std::int64_t HUNDREDTHS = 100;
 
+// Whether the team of number `index` + 1 is on the side of `turn`'s.
+bool own_side(const Before& before, std::size_t index, Turn turn) {
+    return before.sides[index] == before.sides.at(turn.team - 1);
+}
+
+// The hundredths its side's own team of number `index` + 1 counts at.
+std::int64_t own_weight(const Weights& weights, std::size_t index, Turn turn) {
+    return index + 1 == turn.team ? weights.own : weights.allies;
+}
+
 // What Hard adds for the enemy worms a turn hurt: HARD_KILLED for each one
 // killed, and FINISH_VALUE for each in the share of its health it lost, so a
 // worm nearly dead is the one to hit; and as much against for each of the
-// team's own, `own` hundredths of it, or a worm for a worm would look a good
-// trade. KNOCKED_POINT is for the enemy's alone: a worm killed with much of
-// its health left went into the water or off the map, the turn Hard is after.
+// side's own, or a worm for a worm would look a good trade. KNOCKED_POINT is
+// for the enemy's alone: a worm killed with much of its health left went into
+// the water or off the map, the turn Hard is after.
 std::int64_t finishing_value(const Before& before, const std::vector<std::int32_t>& after, Turn turn,
-                             std::int64_t own) {
+                             const Weights& weights) {
     std::int64_t value = 0;
     for (std::size_t index = 0; index < after.size() && index < before.worm_health.size(); ++index) {
         const std::int64_t had = before.worm_health[index];
@@ -41,7 +51,8 @@ std::int64_t finishing_value(const Before& before, const std::vector<std::int32_
         const std::int64_t lost = std::max<std::int64_t>(had - after[index], 0);
         const std::int64_t worth = ((FINISH_VALUE * lost) / had) + (after[index] == 0 ? HARD_KILLED : 0);
         const std::int64_t knocked = after[index] == 0 ? KNOCKED_POINT * had : 0;
-        value += (index / std::size_t{MOST_WORMS}) + 1 == turn.team ? -worth * own / HUNDREDTHS : worth + knocked;
+        const std::size_t team = index / std::size_t{MOST_WORMS};
+        value += own_side(before, team, turn) ? -worth * own_weight(weights, team, turn) / HUNDREDTHS : worth + knocked;
     }
 
     return value;
@@ -52,15 +63,15 @@ std::int64_t fancied_value(const Before& before, const std::vector<std::int32_t>
                            const Taste& taste) {
     std::int64_t value = 0;
     for (std::size_t index = 0; index < after.size() && index < before.worm_health.size(); ++index) {
-        const std::size_t team = (index / std::size_t{MOST_WORMS}) + 1;
+        const std::size_t team = index / std::size_t{MOST_WORMS};
         const std::size_t worm = (index % std::size_t{MOST_WORMS}) + 1;
         const std::int64_t had = before.worm_health[index];
-        if (team == turn.team || had <= 0) {
+        if (own_side(before, team, turn) || had <= 0) {
             continue;
         }
 
         const std::int64_t lost = std::max<std::int64_t>(had - after[index], 0);
-        if (taste.personality == Personality::VENGEFUL && team == taste.grudge.team) {
+        if (taste.personality == Personality::VENGEFUL && team + 1 == taste.grudge.team) {
             value += lost * (worm == taste.grudge.worm ? GRUDGE_POINT : GRUDGE_TEAM_POINT);
         } else if (taste.personality == Personality::KNOCK_OFF_ARTIST && after[index] == 0) {
             value += had * ARTIST_POINT;
@@ -98,7 +109,8 @@ Weights weights_of(Personality personality) {
 }
 
 [[nodiscard]] Before before_of(const wh::sim::MatchState& state, Weapon weapon) {
-    return {.health = healths(state),
+    return {.sides = sides_of(state),
+            .health = healths(state),
             .alive = alive_worms(state),
             .worm_health = worm_healths(state),
             .landscape = wh::sim::landscape_checksum(state.landscape),
@@ -114,7 +126,7 @@ Weights weights_of(Personality personality) {
     std::int64_t value = ammo_of(after, weapon) < before.ammo ? USED_VALUE : 0;
     for (std::size_t index = 0; index < now.size(); ++index) {
         const std::int32_t lost = before.health[index] - now[index];
-        value += index + 1 == turn.team ? -20 * lost : 10 * lost;
+        value += own_side(before, index, turn) ? -20 * lost : 10 * lost;
     }
 
     const std::vector<Place> others = enemies(after, turn.team);
@@ -172,13 +184,14 @@ Weights weights_of(Personality personality) {
     return value;
 }
 
-bool reasonable_attack(std::span<const std::int32_t> before, std::span<const std::int32_t> after, Turn turn) {
+bool reasonable_attack(std::span<const std::int32_t> before, std::span<const std::int32_t> after,
+                       std::span<const std::size_t> sides, Turn turn) {
     std::int64_t enemies_lost = 0;
     std::int64_t own_lost = 0;
     bool own_left = false;
     bool enemy_left = false;
     for (std::size_t index = 0; index < before.size() && index < after.size(); ++index) {
-        const bool own = index + 1 == turn.team;
+        const bool own = sides[index] == sides[turn.team - 1];
         (own ? own_lost : enemies_lost) += before[index] - after[index];
         (own ? own_left : enemy_left) |= after[index] > 0;
     }
@@ -200,10 +213,10 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
     std::int32_t own_left = 0;
     bool hurt = false;
     for (std::size_t index = 0; index < health.size() && index < before.health.size(); ++index) {
-        const bool own = index + 1 == turn.team;
+        const bool own = own_side(before, index, turn);
         const std::int64_t lost = before.health[index] - health[index];
         const std::int64_t killed = before.alive[index] - alive[index];
-        value += own ? -((OWN_POINT * lost) + (OWN_KILLED * killed)) * weights.own / HUNDREDTHS
+        value += own ? -((OWN_POINT * lost) + (OWN_KILLED * killed)) * own_weight(weights, index, turn) / HUNDREDTHS
                      : (ENEMY_POINT * lost * weights.damage / HUNDREDTHS) + (ENEMY_KILLED * killed);
         hurt = hurt || (!own && (lost > 0 || killed > 0));
         (own ? own_left : enemies_left) += alive[index];
@@ -216,7 +229,7 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
     value -= own_left == 0 ? SIDE_GONE : 0;
     const bool hard = lethal(taste.difficulty);
     const std::vector<std::int32_t> worms = worm_healths(after);
-    value += hard ? finishing_value(before, worms, turn, weights.own) : 0;
+    value += hard ? finishing_value(before, worms, turn, weights) : 0;
     value += fancied_value(before, worms, turn, taste) + pushed_value(after, turn, taste);
 
     // What Bait & Tackle's weapons left on the land will do: a Sentry Gun

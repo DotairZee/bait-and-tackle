@@ -548,7 +548,7 @@ TEST_CASE("a turn with a reasonable attack takes one, rather than only moving th
     const Moment from = match.moment();
     const Thought thought = think(from, match.turn, {.most_frames = TEST_BUDGET});
     CHECK(attacks_with(thought.weapon));
-    CHECK(reasonable_attack(healths(from.state), thought.after, match.turn));
+    CHECK(reasonable_attack(healths(from.state), thought.after, sides_of(from.state), match.turn));
 }
 
 TEST_CASE("a turn with no weapon to attack with gains its worm something, and is not spent walking to and fro",
