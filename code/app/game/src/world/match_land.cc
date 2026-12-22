@@ -122,6 +122,26 @@ void MatchLand::land_picture(const sim::LandImaged& landed) {
 
 void MatchLand::after_step(const sim::MatchState& match) {
     land_.after_step(match);
+    queue_changes();
+    if (!match.terrain_undo.armed) {
+        kept_.reset();
+    }
+}
+
+void MatchLand::keep() { kept_ = land_.keep(); }
+
+void MatchLand::put_back() {
+    if (kept_) {
+        land_.put_back(*kept_);
+        queue_changes();
+    } else {
+        // The undo is armed again with the landscape as it is, for the next
+        // reload.
+        keep();
+    }
+}
+
+void MatchLand::queue_changes() {
     for (const match_view::LandRect& change : land_.take_changes()) {
         if (waiting_.size() >= MOST_WAITING) {
             show_changes();

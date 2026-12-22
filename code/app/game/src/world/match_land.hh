@@ -10,6 +10,7 @@
 #include <wh/sim/state/match_state.hh>
 
 #include <expected>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -33,11 +34,22 @@ public:
     // After a frame is drawn: the changes waiting reach the driver's landscape.
     void show_changes();
 
+    // The turn's snapshot is taken: the land as it is now is what the instant
+    // replay puts back.
+    void keep();
+    // The instant replay's reload: the land as the match put its landscape
+    // back, all of it waiting for the frame's end. Once Space gave the
+    // landscape's undo up, the match's landscape stays as it is, and the land
+    // with it.
+    void put_back();
+
     // The land as the match has it now.
     [[nodiscard]] const renderer::match_view::LandView& view() const { return land_; }
 
 private:
     void land_picture(const sim::LandImaged& landed);
+    // The land view's changes wait for the frame's end.
+    void queue_changes();
     void restore(std::span<const renderer::match_view::LandRect> changes);
     void warn_once(const std::expected<void, renderer::RasterError>& done);
 
@@ -45,6 +57,9 @@ private:
     renderer::DisplayDriver& driver_;
     renderer::match_view::LandView land_;
     std::vector<renderer::match_view::LandRect> waiting_;
+    // The land at the turn's snapshot; none before the first, and none while
+    // the landscape's undo is given up.
+    std::optional<renderer::match_view::LandSnapshot> kept_;
     bool warned_ = false;
 };
 

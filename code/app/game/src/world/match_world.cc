@@ -314,6 +314,7 @@ void MatchWorld::after_step(const sim::MatchState& match) {
 void MatchWorld::reloaded() {
     view_.reloaded();
     view_.renumbered();
+    land_.put_back();
 }
 
 void MatchWorld::display_tick(const sim::MatchState& match) {

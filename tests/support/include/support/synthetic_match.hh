@@ -58,6 +58,13 @@ enum class WindArrows : std::uint8_t {
 inline constexpr std::uint16_t WIND_ARROWS_WIDTH = 104;
 inline constexpr std::uint16_t WIND_ARROWS_HEIGHT = 13;
 
+// How fast the made-up sprites play: so slowly that a match's animations
+// never end, or each over in a few steps. A worm knocked over gets up only at
+// its animation's end, so a turn that hurts one goes on to its end only with
+// the quick ones.
+inline constexpr std::uint32_t ENDLESS_SPRITES = 1;
+inline constexpr std::uint32_t QUICK_SPRITES = 0x2000;
+
 // A font with every printable ASCII character, each 4 by 6 in a cell of 8.
 inline std::vector<std::uint8_t> small_font() {
     std::vector<renderer::testing::GlyphRecord> glyphs;
@@ -70,17 +77,17 @@ inline std::vector<std::uint8_t> small_font() {
 
 // A one-frame sprite for each of the table's the records don't have yet.
 inline void add_sprites(std::vector<match_setup::test::ArchiveRecord>& records,
-                        std::span<const assets::SpriteTableEntry> table) {
+                        std::span<const assets::SpriteTableEntry> table, std::uint32_t rate = ENDLESS_SPRITES) {
     for (const assets::SpriteTableEntry& entry : table) {
         const std::string name(entry.file);
         if (std::ranges::none_of(records, [&name](const auto& record) { return record.name == name; })) {
-            records.push_back({name, match_setup::test::one_frame_sprite(1)});
+            records.push_back({name, match_setup::test::one_frame_sprite(rate)});
         }
     }
 }
 
 inline void install_match_files(const match_setup::test::SyntheticGame& game, Sky sky = Sky::PAINTED,
-                                WindArrows arrows = WindArrows::DRAWN) {
+                                WindArrows arrows = WindArrows::DRAWN, std::uint32_t sprite_rate = ENDLESS_SPRITES) {
     constexpr std::uint32_t GENERATED_THEMES = 29;
     const auto solid = [](std::uint16_t, std::uint16_t) { return true; };
 
@@ -95,14 +102,14 @@ inline void install_match_files(const match_setup::test::SyntheticGame& game, Sk
         }
     }
 
-    add_sprites(gfx, assets::gfx_sprites());
-    add_sprites(gfx, assets::bungee_sprites());
+    add_sprites(gfx, assets::gfx_sprites(), sprite_rate);
+    add_sprites(gfx, assets::bungee_sprites(), sprite_rate);
     game.archive("DATA\\Gfx\\Gfx.dir", gfx);
     // What a shown match draws from: the same records and the UI's colours.
     gfx.push_back({"colours.img", match_setup::test::gfx_picture(9, 1, solid)});
     game.archive("DATA\\Gfx\\Gfx0.dir", gfx);
     std::vector<match_setup::test::ArchiveRecord> water{{"fill.img", match_setup::test::gfx_picture(1, 1, solid)}};
-    add_sprites(water, assets::water_sprites());
+    add_sprites(water, assets::water_sprites(), sprite_rate);
     game.archive("DATA\\Gfx\\Water.dir", water);
     // Every generated theme's archive, so the seeded map finds whichever it
     // rolls.

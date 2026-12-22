@@ -87,10 +87,17 @@ public:
     // What the match does reaches the view, the land and the camera.
     void on_event(const sim::MatchEvent& event) noexcept override;
     void after_step(const sim::MatchState& match);
+
+    // The engine took the turn's snapshot at the step's sync point
+    // (match_engine::TakenStep::snapshot): the land is kept with it, for the
+    // instant replay. After after_step().
+    void keep_land() { land_.keep(); }
+
     // The instant replay's reload built the match's objects again from its
-    // snapshot, under new numbers: the view starts its landscape, effects
-    // and per-object looks over (renderer::match_view::MatchView::reloaded,
-    // renumbered).
+    // snapshot, under new numbers, and put its landscape back: the view
+    // starts its landscape, effects and per-object looks over
+    // (renderer::match_view::MatchView::reloaded, renumbered), and the land is
+    // the snapshot's.
     void reloaded();
     // A tick of the display, 50 a second.
     void display_tick(const sim::MatchState& match);

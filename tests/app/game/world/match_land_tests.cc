@@ -8,9 +8,11 @@
 #include <wh/math/fixed.hh>
 #include <wh/renderer/driver/display_driver.hh>
 #include <wh/renderer/gpu/recorder.hh>
+#include <wh/renderer/match_view/world/land_view.hh>
 #include <wh/renderer/raster/image_view.hh>
 #include <wh/sim/events/explosion_effects.hh>
 #include <wh/sim/events/land_edit.hh>
+#include <wh/sim/state/match_state.hh>
 
 #include <support/synthetic_match.hh>
 
@@ -153,5 +155,74 @@ TEST_CASE("a picture the art doesn't have lands nothing", "[game]") {
     land.land.on_event(LandImaged{.kind = LandImageKind::GIRDER, .index = PAST_THE_TARGETS, .x = x, .y = y});
     land.land.on_event(LandImaged{.kind = LandImageKind::ARROW, .index = PAST_THE_ARROWS, .x = x, .y = y});
     land.land.on_event(LandImaged{.kind = LandImageKind::GIRDER, .index = -1, .x = x, .y = y});
+    CHECK(land.at(x, y) == EMPTY);
+}
+
+TEST_CASE("the instant replay puts the land back as the turn's snapshot found it, whatever changed it since",
+          "[game]") {
+    constexpr std::int32_t DEPTH = 20;
+    constexpr std::int32_t RADIUS = 30;
+    constexpr std::int32_t ROOM = 40;
+    constexpr std::int32_t FIRST_CUT = 0;
+
+    Land land;
+    wh::sim::MatchState& match = land.match.built->state;
+    const std::int32_t x = land.land.view().art().width / 2;
+    const std::int32_t y = land.run_top(true, DEPTH + (3 * RADIUS)) + DEPTH;
+    const std::int32_t above = land.run_top(false, ROOM) + (ROOM / 2);
+    const auto change = [&] {
+        land.land.on_event(LandImaged{.kind = LandImageKind::GIRDER, .index = 1, .x = x, .y = above});
+        land.land.on_event(wh::sim::LandCut{.type = FIRST_CUT, .x = x, .y = y + (3 * RADIUS)});
+        land.land.on_event(wh::sim::ExplosionEffects{.blast = {.x = Fixed::from_int(x), .y = Fixed::from_int(y)},
+                                                     .crater_radius = RADIUS});
+        land.land.after_step(match);
+    };
+
+    // The sync point arms the landscape's undo as the snapshot is taken.
+    match.terrain_undo = {.armed = true};
+    land.land.after_step(match);
+    land.land.keep();
+    const wh::renderer::match_view::LandSnapshot kept = land.land.view().keep();
+    change();
+    const wh::renderer::match_view::LandSnapshot changed = land.land.view().keep();
+    REQUIRE(changed != kept);
+    REQUIRE(land.at(x, y) == EMPTY);
+    REQUIRE(land.at(x, above) != EMPTY);
+
+    land.land.put_back();
+    CHECK(land.land.view().keep() == kept);
+    // The replay plays the changes again, and R puts the land back again.
+    change();
+    CHECK(land.land.view().keep() == changed);
+    land.land.put_back();
+    CHECK(land.land.view().keep() == kept);
+}
+
+TEST_CASE("once Space gave the landscape's undo up, R plays the turn again on the land as it is", "[game]") {
+    constexpr std::int32_t DEPTH = 20;
+    constexpr std::int32_t RADIUS = 30;
+
+    Land land;
+    wh::sim::MatchState& match = land.match.built->state;
+    const std::int32_t x = land.land.view().art().width / 2;
+    const std::int32_t y = land.run_top(true, DEPTH + (3 * RADIUS)) + DEPTH;
+    match.terrain_undo = {.armed = true};
+    land.land.after_step(match);
+    land.land.keep();
+    land.land.on_event(wh::sim::ExplosionEffects{.blast = {.x = Fixed::from_int(x), .y = Fixed::from_int(y)},
+                                                 .crater_radius = RADIUS});
+    match.terrain_undo = {};
+    land.land.after_step(match);
+    land.land.put_back();
+    CHECK(land.at(x, y) == EMPTY);
+
+    // The reload armed the undo again: the next puts back the land of this one.
+    match.terrain_undo = {.armed = true};
+    land.land.on_event(wh::sim::ExplosionEffects{
+        .blast = {.x = Fixed::from_int(x), .y = Fixed::from_int(y + (2 * RADIUS))}, .crater_radius = RADIUS});
+    land.land.after_step(match);
+    REQUIRE(land.at(x, y + (2 * RADIUS)) == EMPTY);
+    land.land.put_back();
+    CHECK(land.at(x, y + (2 * RADIUS)) != EMPTY);
     CHECK(land.at(x, y) == EMPTY);
 }

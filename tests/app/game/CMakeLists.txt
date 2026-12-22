@@ -9,6 +9,7 @@ add_executable(wh-app-game-tests
     match/frame_clock_tests.cc
     match/frame_slew_tests.cc
     match/game_input_tests.cc
+    match/instant_replay_tests.cc
     match/loading_scene_tests.cc
     match/match_frame_tests.cc
     match/match_loading_tests.cc

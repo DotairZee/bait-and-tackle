@@ -489,6 +489,10 @@ struct Match::Playing {
 
                     if (world) {
                         world->after_step(state);
+
+                        if (step.snapshot) {
+                            world->keep_land();
+                        }
                     }
                 },
             .after_reload =
