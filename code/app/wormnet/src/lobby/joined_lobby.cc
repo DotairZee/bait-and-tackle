@@ -154,6 +154,8 @@ bool JoinedLobby::bring_team(std::size_t place, const lobby::StoredTeam& team) {
 
 bool JoinedLobby::take_back_team(std::size_t slot) { return client_.take_back_team(slot); }
 
+bool JoinedLobby::step_colour(std::size_t slot, std::int32_t step) { return client_.ask_colour(slot, step); }
+
 bool JoinedLobby::say(std::string_view text) {
     const std::string typed = wire_from_utf8(text);
     const std::string_view taken = std::string_view(typed).substr(0, lobby::CHAT_BOX_LENGTH);

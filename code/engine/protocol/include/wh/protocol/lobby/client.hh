@@ -173,6 +173,13 @@ public:
     // game's team list does: false when it is not the player's own, or the
     // player is not in the lobby. It is out once the host echoes the removal.
     bool take_back_team(std::size_t slot);
+    // Asks the host for `step` colours up, or down, round at either end, for
+    // the team in `slot`: false when it is not the player's own, the player is
+    // not in the lobby, or the host's game is not B&T, as WA.exe's host alone
+    // changes a team's colour. It changes once the host says so.
+    bool ask_colour(std::size_t slot, std::int32_t step);
+    // Whether the host takes such an ask: its game is B&T.
+    [[nodiscard]] bool host_takes_colours() const;
 
     // A team brought and not yet echoed or refused.
     [[nodiscard]] bool team_on_its_way() const { return team_pending_ >= 0; }

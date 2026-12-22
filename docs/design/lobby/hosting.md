@@ -443,3 +443,21 @@ rules. Nothing of this reaches a WA.exe player or host.
   plays WA's match, B&T players and WA.exe's together.
 
 The rules stay for the match: they do not change between its rounds.
+
+### Several teams of one player
+
+People who share a computer each play a team of their own: a player brings as
+many teams as the lobby has places for, and plays all their turns at its own
+machine, as WA.exe's player does. Two things differ from WA.exe:
+
+- **A side each.** WA.exe gives an owner's next team the first one's colour, so
+  the two are allies until the host steps one. `lobby::Host` does the same, and
+  the app then steps each team brought under it to a colour no other has: its
+  own teams by the host's TEAM_COLOUR, a guest's by the message below.
+- **TEAM_COLOUR_ASKED (201)**, {201, 0, team, step}: a player asks a B&T host to
+  step the colour of a team of its own, up to 5 either way and round past an
+  end. The host does it as a change of its own, TEAM_COLOUR to everyone. It
+  passes over a team of another's, a step of 0 or past 5, and the message once
+  the round started. The client sends it only to a host whose record names B&T's
+  rules, so a WA.exe host never gets it; there the teams stay allies until the
+  host steps them.

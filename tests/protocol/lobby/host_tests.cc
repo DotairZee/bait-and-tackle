@@ -1505,6 +1505,51 @@ TEST_CASE("the host chooses B&T's rules", "[lobby][host]") {
     CHECK(lobby.host.bt_rules().empty());
 }
 
+TEST_CASE("a player steps the colour of a team of its own on a B&T host", "[lobby][host]") {
+    lobby::HostOptions options = host_options();
+    options.version.bt_rules = 1;
+    Lobby lobby(options);
+    const std::size_t a = lobby.joined("A");
+    const std::size_t b = lobby.joined("B");
+    lobby.team(a, "Pirates");
+    lobby.team(b, "Ninjas");
+    const auto colour = [&lobby](std::size_t team) { return lobby.host.teams().at(team).data[lobby::team::COLOUR]; };
+    REQUIRE(colour(0) == 0);
+    REQUIRE(colour(1) == 1);
+    const auto ask = [&](std::size_t slot, std::uint32_t team, std::int32_t step) {
+        lobby.from(slot, lobby::team_step(Opcode::TEAM_COLOUR_ASKED, {.slot = team, .step = step}));
+    };
+
+    // Its own, told to everyone as the host's own step, and nobody is ready.
+    all_ready(lobby);
+    static_cast<void>(lobby.to(a));
+    static_cast<void>(lobby.to(b));
+    ask(a, 0, 3);
+    CHECK(colour(0) == 3);
+    const std::vector<Bytes> told{lobby::team_step(Opcode::TEAM_COLOUR, {.slot = 0, .step = 3})};
+    CHECK(lobby.to(a) == told);
+    CHECK(lobby.to(b) == told);
+    CHECK_FALSE(any_ready(lobby.host));
+
+    // Not another player's, an empty slot's, a step of none or past the
+    // colours, or a message cut short.
+    ask(a, 1, 1);
+    ask(a, 4, 1);
+    ask(a, 0, 0);
+    ask(a, 0, 6);
+    ask(a, 0, -6);
+    lobby.from(a, lobby::bare(Opcode::TEAM_COLOUR_ASKED));
+    CHECK(colour(0) == 3);
+    CHECK(colour(1) == 1);
+    CHECK(lobby.to(b).empty());
+
+    // Round at either end.
+    ask(a, 0, 5);
+    CHECK(colour(0) == 0);
+    ask(a, 0, -1);
+    CHECK(colour(0) == 5);
+}
+
 TEST_CASE("B&T's rules reach a lobby::Client", "[lobby][host][client]") {
     const Bytes rules{7, 0, 9};
     lobby::HostOptions options = host_options();

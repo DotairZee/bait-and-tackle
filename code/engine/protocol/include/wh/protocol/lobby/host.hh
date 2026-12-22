@@ -438,6 +438,7 @@ private:
     [[nodiscard]] bool chat_open() const;
     void take_chat(std::size_t slot, std::span<const std::uint8_t> message);
     void take_ready(std::size_t slot, std::span<const std::uint8_t> message);
+    void take_colour_asked(std::size_t slot, std::span<const std::uint8_t> message);
     void take_team_removed(std::size_t slot, std::span<const std::uint8_t> message);
     void take_team_added(std::size_t slot, std::span<const std::uint8_t> message);
 

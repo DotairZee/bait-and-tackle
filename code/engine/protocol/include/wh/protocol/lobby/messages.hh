@@ -77,6 +77,10 @@ enum class Opcode : std::uint16_t {
     // Bait & Tackle's own, which no WA.exe sends and the host sends to no
     // WA.exe: the rules of B&T's the host chose, none when it plays WA's.
     BT_RULES = 200,
+    // Bait & Tackle's own too: a player asks the host for a step of the colour
+    // of a team of its own, which WA.exe leaves to the host alone. Only a host
+    // that is B&T is asked, and it answers with TEAM_COLOUR.
+    TEAM_COLOUR_ASKED = 201,
 };
 
 // The most a client reads of one message, header included (the receive buffer

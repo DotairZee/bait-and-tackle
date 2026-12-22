@@ -680,6 +680,9 @@ void Host::lobby_message(std::size_t slot, std::span<const std::uint8_t> message
     case Opcode::READY:
         take_ready(slot, message);
         break;
+    case Opcode::TEAM_COLOUR_ASKED:
+        take_colour_asked(slot, message);
+        break;
     case Opcode::TEAM_REMOVED:
         take_team_removed(slot, message);
         break;
@@ -778,6 +781,21 @@ void Host::take_team_removed(std::size_t slot, std::span<const std::uint8_t> mes
     remove_team(static_cast<std::size_t>(found - teams_.begin()));
     clear_ready();
     send_all(echoed(message, TEAM_REMOVED_SIZE));
+}
+
+// Opcode 201, B&T's: a step of the colour of a team of the slot's player, which
+// goes to everyone as the host's own step does.
+void Host::take_colour_asked(std::size_t slot, std::span<const std::uint8_t> message) {
+    const auto asked = read_team_step(message);
+    if (!asked || !team_in(asked->slot) || signed_byte(teams_.at(asked->slot)[team::OWNER]) != slots_.at(slot).row) {
+        return;
+    }
+
+    // Once round the colours at most, so the sum stays in its byte.
+    constexpr auto MOST_STEP = static_cast<std::int32_t>(LAST_COLOUR);
+    if (asked->step >= -MOST_STEP && asked->step <= MOST_STEP && asked->step != 0) {
+        step_colour(asked->slot, asked->step, true);
+    }
 }
 
 // Opcode 26: a team of the slot's player, in the first free slot.

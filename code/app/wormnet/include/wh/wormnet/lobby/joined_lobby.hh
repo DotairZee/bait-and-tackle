@@ -84,6 +84,14 @@ public:
     // WA.exe's team list does: false when it isn't the player's, or the
     // player isn't in the lobby. It is out once the host takes it out.
     bool take_back_team(std::size_t slot);
+    // The player steps the colour of its team in slot `slot`, up (above 0) or
+    // down, round at either end, and whether the host takes that: a B&T host
+    // does, and WA.exe's sets the colours alone. False when the team isn't the
+    // player's, or the player isn't in the lobby. It changes once the host
+    // says so.
+    bool step_colour(std::size_t slot, std::int32_t step);
+
+    [[nodiscard]] bool host_takes_colours() const { return client_.host_takes_colours(); }
 
     // A team brought and not in yet, and whether the host turned the last
     // one away (or another player's team of its name came first).

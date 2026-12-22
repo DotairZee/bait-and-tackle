@@ -311,6 +311,24 @@ bool Client::take_back_team(std::size_t slot) {
     return true;
 }
 
+bool Client::host_takes_colours() const {
+    return decode_version_info(std::span(rows_.front()).subspan(row::BLOB, VERSION_BLOB_SIZE)).bt_rules != 0;
+}
+
+bool Client::ask_colour(std::size_t slot, std::int32_t step) {
+    if (step_ != Step::LOBBY || slot >= teams_.size() || !host_takes_colours()) {
+        return false;
+    }
+
+    const TeamData& data = teams_.at(slot);
+    if (!team_active(data) || signed_byte(data[team::OWNER]) != own_row_) {
+        return false;
+    }
+
+    send(team_step(Opcode::TEAM_COLOUR_ASKED, {.slot = static_cast<std::uint32_t>(slot), .step = step}));
+    return true;
+}
+
 framing::Receiver Client::hand_over() { return std::exchange(receiver_, framing::Receiver(framing::Channel::LOBBY)); }
 
 // After the round: the end screen or the match-over screen, every row's back
