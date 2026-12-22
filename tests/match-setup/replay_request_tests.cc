@@ -527,9 +527,9 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     CHECK(read_bt(second_off).rows == no_crates);
     CHECK(read_bt(std::vector<std::uint8_t>(second.begin(), second.end() - 1)).rows == no_crates);
 
-    // Crafting is version 6's two bytes at the end: what each alliance starts
-    // with, and its crates; before them the match's other rules, whether it
-    // has Bait & Tackle's weapons among them.
+    // Crafting is version 7's two bytes at the end: what each alliance starts
+    // with, and its crates. The rest is the same match's without it, in
+    // version 6.
     for (const bool rows_named : {false, true}) {
         wh::sim::setup::MatchRequest crafted = request;
         crafted.bt.weapons = rows_named;
@@ -540,10 +540,17 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
         }
 
         const wagame::Header kept = wh::match_setup::header_from_request(crafted, 1234);
-        CHECK(kept.trailing[4] == 6);
-        CHECK(std::vector(kept.trailing.end() - 8, kept.trailing.end()) ==
-              std::vector<std::uint8_t>{0, static_cast<std::uint8_t>(rows_named ? 0 : 2), 0, 0, 0, 0, 3, 0});
-        CHECK(read_bt(kept.trailing) == crafted.bt);
+        wh::sim::setup::MatchRequest without = crafted;
+        without.bt.crafting = {};
+        std::vector<std::uint8_t> expected = wh::match_setup::header_from_request(without, 1234).trailing;
+        CHECK(expected[4] == 6);
+        expected[4] = 7;
+        expected.insert(expected.end(), {3, 0});
+        CHECK(kept.trailing == expected);
+        // Rows it doesn't name are written as the starting ones.
+        wh::sim::setup::BtChoice played = crafted.bt;
+        played.rows = played.rows.value_or(wh::sim::setup::bt_starting_rows());
+        CHECK(read_bt(kept.trailing) == played);
         CHECK(wh::match_setup::command_stream(20, kept).crafting);
 
         // Cut short it is off; a supply no version writes is the setup's own.
@@ -552,12 +559,12 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
         CHECK_FALSE(cut.crafting.on);
         CHECK(cut.weapons == crafted.bt.weapons);
         CHECK(cut.versions == crafted.bt.versions);
-        CHECK(read_bt(std::vector<std::uint8_t>(kept.trailing.begin(), kept.trailing.end() - 3)).weapons);
-        std::vector<std::uint8_t> unknown = kept.trailing;
-        unknown.back() = 4;
-        CHECK(read_bt(unknown).crafting == wh::sim::CraftingSetup{.on = true,
-                                                                  .starting_parts = wh::sim::PartSupply::LOTS,
-                                                                  .part_crates = wh::sim::PartSupply::SOME});
+        CHECK(read_bt(std::vector<std::uint8_t>(kept.trailing.begin(), kept.trailing.end() - 8)).weapons);
+        std::vector<std::uint8_t> supplied = kept.trailing;
+        supplied.back() = 4;
+        CHECK(read_bt(supplied).crafting == wh::sim::CraftingSetup{.on = true,
+                                                                   .starting_parts = wh::sim::PartSupply::LOTS,
+                                                                   .part_crates = wh::sim::PartSupply::SOME});
     }
 
     CHECK_FALSE(wh::match_setup::command_stream(20, with_rows).crafting);
@@ -566,7 +573,7 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     // match.
     for (const std::vector<std::uint8_t>& trailing : {std::vector<std::uint8_t>{'B', '&', 'T', 0, 1, 1, 4, 3, 2},
                                                       std::vector<std::uint8_t>{'B', '&', 'X', 0, 1, 1, 4, 3, 2, 1},
-                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 7, 1, 4, 3, 2, 1},
+                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 8, 1, 4, 3, 2, 1},
                                                       std::vector<std::uint8_t>{'B', '&', 'T', 0, 0, 1, 4, 3, 2, 1}}) {
         CHECK_FALSE(read_bt(trailing).on);
     }
