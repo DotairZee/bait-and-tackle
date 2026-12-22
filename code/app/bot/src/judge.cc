@@ -173,11 +173,15 @@ Weights weights_of(Personality personality) {
 bool reasonable_attack(std::span<const std::int32_t> before, std::span<const std::int32_t> after, Turn turn) {
     std::int64_t enemies_lost = 0;
     std::int64_t own_lost = 0;
+    bool own_left = false;
+    bool enemy_left = false;
     for (std::size_t index = 0; index < before.size() && index < after.size(); ++index) {
-        (index + 1 == turn.team ? own_lost : enemies_lost) += before[index] - after[index];
+        const bool own = index + 1 == turn.team;
+        (own ? own_lost : enemies_lost) += before[index] - after[index];
+        (own ? own_left : enemy_left) |= after[index] > 0;
     }
 
-    return enemies_lost >= REASONABLE_DAMAGE && enemies_lost > own_lost;
+    return enemies_lost >= REASONABLE_DAMAGE && enemies_lost > own_lost && (own_left || !enemy_left);
 }
 
 std::int64_t near_miss_value(std::int32_t closest) {

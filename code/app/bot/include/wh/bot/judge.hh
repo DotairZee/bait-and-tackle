@@ -156,9 +156,10 @@ inline constexpr std::int64_t ARTIST_POINT = 12;
 inline constexpr std::int64_t ARTIST_DANGER = 3;
 
 // A reasonable attack: the enemy teams lost REASONABLE_DAMAGE health or more
-// in all, and more than the team's own. A turn with one attacks, from any
-// range: a turn that only moves the worm, for cover or toward the fight, is
-// played when no attack is reasonable.
+// in all, and more than the team's own; but none that kills the last of the
+// team's worms and leaves an enemy worm to win. A turn with one attacks, from
+// any range: a turn that only moves the worm, for cover or toward the fight,
+// is played when no attack is reasonable.
 inline constexpr std::int32_t REASONABLE_DAMAGE = 10;
 [[nodiscard]] bool reasonable_attack(std::span<const std::int32_t> before, std::span<const std::int32_t> after,
                                      Turn turn);

@@ -63,6 +63,14 @@ TEST_CASE("an attack is reasonable once the enemy lost ten health in all, and mo
     CHECK_FALSE(reasonable_attack(before, before, turn));
 }
 
+TEST_CASE("an attack that costs the team its last worm is reasonable only when no enemy worm outlives it", "[judge]") {
+    const Turn turn{.team = 1, .worm = 1};
+    const std::vector<std::int32_t> before{9, 58, 0};
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{1, 28, 0}, turn));
+    CHECK_FALSE(reasonable_attack(before, std::vector<std::int32_t>{0, 28, 0}, turn));
+    CHECK(reasonable_attack(before, std::vector<std::int32_t>{0, 0, 0}, turn));
+}
+
 TEST_CASE("a near miss orders the attacks tuned: a point less for each five pixels away, none past", "[judge]") {
     CHECK(near_miss_value(0) == NEAR_MISS_VALUE);
     CHECK(near_miss_value(-3) == NEAR_MISS_VALUE);
