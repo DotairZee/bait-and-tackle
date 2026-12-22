@@ -2,6 +2,7 @@
 #include <wh/match_setup/mission_request.hh>
 
 #include <wh/assets/game_files/scheme.hh>
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/setup/mission_choice.hh>
 #include <wh/sim/setup/prepare_settings.hh>
@@ -252,7 +253,7 @@ std::expected<LiveRequest, setup::SetupStop> mission_request(const MissionChoice
     LiveRequest offline = live_request(live, builtins).value();
     setup::MatchRequest& request = offline.request;
 
-    for (std::size_t team = 0; team < file.cpu_teams.size() && team + 1 < request.teams.size(); ++team) {
+    for (std::size_t team = 0; team < file.cpu_teams.size() && team + 1 < ids::WA_TEAMS; ++team) {
         request.teams[team + 1] = computer_team(file.cpu_teams[team], choices);
     }
 
@@ -284,7 +285,7 @@ std::expected<LiveRequest, setup::SetupStop> mission_request(const MissionChoice
         }
     }
 
-    for (std::size_t team = 0; team < file.cpu_teams.size() && team + 1 < settings.roster.size(); ++team) {
+    for (std::size_t team = 0; team < file.cpu_teams.size() && team + 1 < ids::WA_TEAMS; ++team) {
         sim::RosterRecord& roster = settings.roster[team + 1];
         put_worms(roster, file.cpu_teams[team].worms);
         put_weapons(settings.alliances[file.cpu_teams[team].weapons.alliance], file.cpu_teams[team].weapons);

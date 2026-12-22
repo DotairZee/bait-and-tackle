@@ -10,6 +10,7 @@
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/assets/maps/map.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/ids/teams.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/match_setup.hh>
 #include <wh/match_setup/replay_map.hh>
@@ -358,14 +359,14 @@ TEST_CASE("an offline match's computer team plays as one, at its level", "[live 
     CHECK(team.value().player == -60);
 }
 
-TEST_CASE("an offline match stops on no teams, seven or a refused map", "[live request]") {
+TEST_CASE("an offline match stops on no teams, eleven or a refused map", "[live request]") {
     LiveChoices none = two_teams();
     none.teams.clear();
     CHECK(wh::match_setup::live_request(none, wh::assets::test::made_builtin_schemes()).error().blocker ==
           SetupBlocker::UNPORTED);
-    LiveChoices seven = two_teams();
-    seven.teams.resize(7, seven.teams.front());
-    CHECK(wh::match_setup::live_request(seven, wh::assets::test::made_builtin_schemes()).error().blocker ==
+    LiveChoices eleven = two_teams();
+    eleven.teams.resize(wh::ids::MOST_TEAMS + 1, eleven.teams.front());
+    CHECK(wh::match_setup::live_request(eleven, wh::assets::test::made_builtin_schemes()).error().blocker ==
           SetupBlocker::UNPORTED);
     LiveChoices unknown_map = two_teams();
     unknown_map.map_thm = {9, 0, 0, 0};

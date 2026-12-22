@@ -14,7 +14,11 @@
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/match_land.hh>
 #include <wh/match_setup/match_setup.hh>
+#include <wh/match_setup/replay_request.hh>
+#include <wh/protocol/wagame.hh>
+#include <wh/protocol/wagame_header.hh>
 #include <wh/sim/checksum/match_checksum.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/synthetic_game.hh>
@@ -408,4 +412,46 @@ TEST_CASE("a Bait & Tackle request sets up a Bait & Tackle match with its starti
     CHECK(state.bt.sudden_death ==
           wh::sim::SuddenDeathCount{
               .worms = worms, .teams = static_cast<std::int32_t>(state.data.teams.team_count), .alive = worms});
+}
+
+TEST_CASE("ten teams of eight set up as a Bait & Tackle match, which its recording's header sets up again",
+          "[setup][teams]") {
+    const SyntheticGame game;
+    install(game, wh::match_setup::test::gfx_records());
+    wh::match_setup::LiveRequest offline = offline_match();
+    wh::sim::setup::MatchRequest& request = offline.request;
+    const auto first = request.teams[0].value();
+    for (std::size_t slot = 0; slot < request.teams.size(); ++slot) {
+        auto& team = request.teams.at(slot).emplace(first);
+        team.alliance = static_cast<std::int8_t>(slot);
+        team.worm_count = 8;
+    }
+
+    request.bt = wh::sim::setup::bt_for_teams(request.bt, request.teams);
+    REQUIRE(request.bt.on);
+    const auto set_up =
+        wh::match_setup::set_up_match(request, offline.land, game.folder(), wh::match_setup::GfxArchive::GFX);
+    REQUIRE(set_up.has_value());
+    const wh::sim::MatchState& state = set_up.value().built->state;
+    CHECK(state.settings.team_count == 10);
+    CHECK(state.data.teams.team_count == 10);
+    CHECK(state.data.teams.alliance_group_count == 10);
+    for (const wh::sim::TeamRecord& team : state.data.teams.teams) {
+        CHECK(team.worm_count == 8);
+    }
+
+    // None of its alliances has any of Bait & Tackle's own weapons.
+    CHECK(state.bt.inventories[9].counts == std::array<std::int32_t, wh::sim::BT_WEAPON_COUNT>{});
+
+    const auto written = wh::protocol::wagame::write_header(wh::match_setup::header_from_request(request, 1234));
+    REQUIRE(written.has_value());
+    const auto header = wh::protocol::wagame::parse_header(written.value(), 20);
+    REQUIRE(header.has_value());
+    const auto recorded =
+        wh::match_setup::request_from_header(header.value(), {}, wh::assets::test::made_builtin_schemes());
+    REQUIRE(recorded.has_value());
+    const auto again =
+        wh::match_setup::set_up_match(*recorded, offline.land, game.folder(), wh::match_setup::GfxArchive::GFX);
+    REQUIRE(again.has_value());
+    CHECK(again.value().start_checksum == set_up.value().start_checksum);
 }

@@ -11,6 +11,7 @@
 
 #include <wh/assets/sound/speech_banks.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/ids/teams.hh>
 #include <wh/sim/setup/match_request.hh>
 
 #include <array>
@@ -36,7 +37,7 @@ struct SpeechPlaces {
 
 // By the roster's order: the request's teams that are there, in their slots'
 // order.
-[[nodiscard]] std::array<bool, 6> russian_speech(const sim::setup::MatchRequest& request,
-                                                 const filesystem::GameFolder& folder);
+[[nodiscard]] std::array<bool, ids::MOST_TEAMS> russian_speech(const sim::setup::MatchRequest& request,
+                                                               const filesystem::GameFolder& folder);
 
 }  // namespace wh::match_setup

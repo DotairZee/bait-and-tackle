@@ -94,7 +94,7 @@ std::expected<LiveRequest, setup::SetupStop> live_request(const LiveChoices& cho
                                                           const assets::BuiltinSchemes& builtins) {
     if (choices.teams.empty() || choices.teams.size() > LIVE_TEAM_SLOTS) {
         return std::unexpected(
-            setup::SetupStop{.blocker = setup::SetupBlocker::UNPORTED, .detail = "an offline match of 1 to 6 teams"});
+            setup::SetupStop{.blocker = setup::SetupBlocker::UNPORTED, .detail = "an offline match of 1 to 10 teams"});
     }
 
     setup::MatchRequest request;
@@ -129,7 +129,6 @@ std::expected<LiveRequest, setup::SetupStop> live_request(const LiveChoices& cho
     request.plays_recording = false;
     request.scheme = choices.scheme;
     request.builtin_scheme = choices.builtin_scheme;
-    request.bt = choices.bt;
 
     if (request.builtin_scheme >= 0) {
         const auto file = builtins.file(request.builtin_scheme);
@@ -145,6 +144,8 @@ std::expected<LiveRequest, setup::SetupStop> live_request(const LiveChoices& cho
     for (std::size_t slot = 0; slot < choices.teams.size(); ++slot) {
         request.teams[slot] = live_team(choices.teams[slot]);
     }
+
+    request.bt = setup::bt_for_teams(choices.bt, request.teams);
 
     // The first game of the match: the alliances' order is drawn.
     request.alliances = {};

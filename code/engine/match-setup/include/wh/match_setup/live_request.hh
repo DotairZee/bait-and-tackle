@@ -16,6 +16,7 @@
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/landgen/land_builder.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/ids/teams.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/host_switches.hh>
 #include <wh/sim/setup/match_request.hh>
@@ -36,15 +37,17 @@ namespace wh::match_setup {
 inline constexpr std::int32_t LIVE_LOGIC_VERSION = 500;
 // The worm count the lobby gives a team it adds.
 inline constexpr std::int8_t LOBBY_WORM_COUNT = 3;
-// The six team selectors.
-inline constexpr std::size_t LIVE_TEAM_SLOTS = 6;
+// The most teams a match takes: past WA's six team selectors it is a Bait &
+// Tackle match, whatever its choice says.
+inline constexpr std::size_t LIVE_TEAM_SLOTS = ids::MOST_TEAMS;
 
 // A team of the team store, as the lobby holds it.
 struct LiveTeam {
     assets::Team team;
     // Its place in the store.
     std::int8_t store_index = 0;
-    // 0..5; the lobby gives an added team the first free one.
+    // Its colour, one of WA's six (0..5) or of Bait & Tackle's after them; the
+    // lobby gives an added team the first free one.
     std::int8_t alliance = 0;
     std::int8_t worm_count = LOBBY_WORM_COUNT;  // 1..8
     std::int8_t handicap = 0;
@@ -73,7 +76,8 @@ struct LiveChoices {
     // The registry's option divided by 20, 0 by default.
     std::uint8_t rope_knock_default = 0;
     sim::setup::HostSwitches host;
-    // Bait & Tackle's own weapons: off for a WA match.
+    // Bait & Tackle's own weapons: off for a WA match, which a match of teams
+    // WA has no room for never is (sim::setup::bt_for_teams).
     sim::setup::BtChoice bt;
 };
 
@@ -82,7 +86,7 @@ struct LiveRequest {
     assets::LandSource land;  // what set_up_match builds the land from
 };
 
-// Stops on no team or more than six and a map WA.exe's theme loader
+// Stops on no team or more than LIVE_TEAM_SLOTS and a map WA.exe's theme loader
 // refuses. A computer team plays as one, at its level. A built-in scheme
 // is read from `builtins`, the player's game's.
 [[nodiscard]] std::expected<LiveRequest, sim::setup::SetupStop> live_request(const LiveChoices& choices,

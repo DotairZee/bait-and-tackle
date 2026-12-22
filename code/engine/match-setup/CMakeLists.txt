@@ -18,6 +18,7 @@ add_library(wh-match-setup STATIC
     include/wh/match_setup/scheme_rules.hh
     include/wh/match_setup/scheme_weapons.hh
     include/wh/match_setup/team_speech.hh
+    include/wh/match_setup/wide_teams.hh
     src/bt_rules.cc
     src/control_steps.cc
     src/control_steps.hh
@@ -38,6 +39,7 @@ add_library(wh-match-setup STATIC
     src/scheme_rules.cc
     src/scheme_weapons.cc
     src/team_speech.cc
+    src/wide_teams.cc
 )
 target_include_directories(wh-match-setup PUBLIC include PRIVATE src)
 target_compile_features(wh-match-setup PUBLIC cxx_std_23)

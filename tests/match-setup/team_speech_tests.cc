@@ -3,6 +3,7 @@
 // folder is in its place, matched in any case, and when it is not the default
 // bank, or with players named its player's country's; a team speaks Russian
 // when its bank is named so.
+#include <wh/ids/teams.hh>
 #include <wh/match_setup/team_speech.hh>
 
 #include <support/temp_folder.hh>
@@ -130,7 +131,8 @@ TEST_CASE("a team speaks Russian when its bank is Russian and the bank's folder 
     request.teams[4] = padded;
     request.teams[5] = team("Rushki", true);
     // By the roster's order: slot 1 is empty.
-    CHECK(wh::match_setup::russian_speech(request, folder) == std::array{true, false, false, true, false, false});
+    CHECK(wh::match_setup::russian_speech(request, folder) ==
+          std::array<bool, wh::ids::MOST_TEAMS>{true, false, false, true, false, false});
     CHECK(folder.has_folder(R"(data\user\speech\RUSSIAN)"));
     CHECK_FALSE(folder.has_folder(R"(user\speech\Russian)"));
     CHECK_FALSE(folder.has_folder(R"(user\speech\Scottish)"));

@@ -6,6 +6,7 @@
 #include <wh/assets/game_files/builtin_schemes.hh>
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/match_setup/bt_rules.hh>
+#include <wh/match_setup/wide_teams.hh>
 
 #include <algorithm>
 #include <array>
@@ -185,12 +186,14 @@ wagame::AllianceSetup alliance_setup(const setup::AllianceChoice& choice, bool s
     return alliances;
 }
 
-void put_teams(wagame::Header& header, const setup::MatchRequest& request) {
-    for (std::size_t slot = 0; slot < request.teams.size(); ++slot) {
-        if (const auto& team = request.teams[slot]) {
-            header.teams[slot] = team_slot(*team);
-        }
-    }
+TeamSlots team_slots(const setup::MatchRequest& request) {
+    TeamSlots teams;
+    std::ranges::transform(request.teams, teams.begin(), [](const auto& team) { return team.transform(team_slot); });
+    return teams;
+}
+
+void put_teams(wagame::Header& header, const TeamSlots& teams) {
+    std::ranges::copy(teams | std::views::take(header.teams.size()), header.teams.begin());
 }
 
 // The prefix's fields a match request keeps.
@@ -252,7 +255,7 @@ wagame::Header header_from_request(const setup::MatchRequest& request, std::uint
         header.prefix.kind = mission_kind(*request.mission);
         header.setup = mission_setup(*request.mission);
         header.build_stamp = build_stamp;
-        put_teams(header, request);
+        put_teams(header, team_slots(request));
         return header;
     }
 
@@ -281,13 +284,23 @@ wagame::Header header_from_request(const setup::MatchRequest& request, std::uint
         }
     }
 
-    match.alliances = alliance_setup(request.alliances, request.scheme[STOCKPILING_OPTION] != 0);
+    const TeamSlots teams = team_slots(request);
+    const bool wide = past_wa_header(teams);
+    if (!wide) {
+        match.alliances = alliance_setup(request.alliances, request.scheme[STOCKPILING_OPTION] != 0);
+    }
+
     header.setup = std::move(match);
 
     header.build_stamp = build_stamp;
-    put_teams(header, request);
     if (request.bt.on) {
         header.trailing = bt_rules_bytes(request.bt);
+    }
+
+    if (wide) {
+        put_wide_teams(header, {.teams = teams, .alliances = request.alliances});
+    } else {
+        put_teams(header, teams);
     }
 
     return header;
@@ -335,19 +348,25 @@ std::expected<setup::MatchRequest, setup::SetupStop> request_from_header(const w
         }
     }
 
-    for (std::size_t slot = 0; slot < header.teams.size(); ++slot) {
-        const auto& team = header.teams[slot];
-        if (!team) {
-            continue;
-        }
-
-        request.teams[slot] = team_of(*team);
+    const TrailingParts trailing = trailing_parts(header);
+    if (trailing.read == WideTeamsRead::DAMAGED) {
+        return std::unexpected(
+            setup::SetupStop{setup::SetupBlocker::REFUSED_BY_WA, "the teams past WA's six don't read"});
     }
 
-    request.alliances = alliances_of(match->alliances);
+    const bool wide = trailing.read == WideTeamsRead::HELD;
+    for (std::size_t slot = 0; slot < request.teams.size(); ++slot) {
+        if (wide) {
+            request.teams[slot] = trailing.wide.teams[slot].transform(team_of);
+        } else if (slot < header.teams.size()) {
+            request.teams[slot] = header.teams[slot].transform(team_of);
+        }
+    }
+
+    request.alliances = wide ? trailing.wide.alliances : alliances_of(match->alliances);
     request.rolling_seed = match->seed;
     request.host = host;
-    request.bt = bt_choice_of(header.trailing);
+    request.bt = bt_choice_of(trailing.own);
     return request;
 }
 

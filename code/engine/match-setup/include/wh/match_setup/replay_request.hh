@@ -35,7 +35,9 @@ inline constexpr protocol::wagame::BuildStamp BUILD_STAMP_3_8_1{.key = 0xEF5B583
 // request it reads only what WA.exe writes; the alliance order is written as
 // the request holds it (for mode 0xFFFF the draw WA.exe makes first is the
 // caller's), and a stocked alliance's marker is 1. Below logic version 10 the
-// names must be raw, from 10 counted, as write_header takes them.
+// names must be raw, from 10 counted, as write_header takes them. A Bait &
+// Tackle match's rules, and its teams past what WA's header holds
+// (wide_teams.hh), go after the header's last field.
 [[nodiscard]] protocol::wagame::Header header_from_request(
     const sim::setup::MatchRequest& request, std::uint32_t creation_time,
     const protocol::wagame::BuildStamp& build_stamp = BUILD_STAMP_3_8_1);

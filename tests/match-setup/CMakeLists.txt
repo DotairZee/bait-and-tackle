@@ -23,6 +23,7 @@ add_executable(wh-match-setup-tests
     synthetic_game_data_tests.cc
     synthetic_match_tests.cc
     team_speech_tests.cc
+    wide_teams_tests.cc
 )
 target_link_libraries(wh-match-setup-tests PRIVATE wh-match-setup wh-test-support)
 # The protocol's tracked replays.

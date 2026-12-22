@@ -61,8 +61,9 @@ SpeechPlaces speech_places(const sim::setup::MatchRequest& request, const filesy
     return places;
 }
 
-std::array<bool, 6> russian_speech(const sim::setup::MatchRequest& request, const filesystem::GameFolder& folder) {
-    std::array<bool, 6> russian_teams{};
+std::array<bool, ids::MOST_TEAMS> russian_speech(const sim::setup::MatchRequest& request,
+                                                 const filesystem::GameFolder& folder) {
+    std::array<bool, ids::MOST_TEAMS> russian_teams{};
     std::size_t roster_index = 0;
     for (const assets::SpeechBankPlace& place : speech_places(request, folder).teams) {
         russian_teams.at(roster_index++) = place.bank == RUSSIAN;

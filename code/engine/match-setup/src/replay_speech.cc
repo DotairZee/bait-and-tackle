@@ -2,6 +2,7 @@
 #include <wh/match_setup/replay_speech.hh>
 
 #include <wh/assets/sound/speech_banks.hh>
+#include <wh/match_setup/wide_teams.hh>
 
 #include <string>
 #include <string_view>
@@ -15,7 +16,7 @@ SpeechPlaces speech_places(const protocol::wagame::Header& header, const FolderE
                                            .bank = std::string(default_bank)};
     SpeechPlaces places{.teams = {}, .common = fallback};
 
-    for (const auto& team : header.teams) {
+    for (const auto& team : teams_of(header)) {
         if (!team) {
             continue;
         }
