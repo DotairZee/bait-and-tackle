@@ -182,3 +182,24 @@ TEST_CASE("the fill toggles a pixel per column on each edge, then fills columns 
     fill_outline(closed, true);
     CHECK(set_count(closed) > 0);
 }
+
+TEST_CASE("paths filled together: an island in the air is land, a hole in the ground is none", "[landgen]") {
+    Generator several = generator(512, 512);
+    several.complexity = {0, 0, 0x10000, 0x10000};
+    const std::array<OutlinePath, 3> paths{
+        OutlinePath{.points = {at(40, 511), at(40, 250), at(470, 250), at(470, 511)}, .closed = false},
+        OutlinePath{.points = {at(150, 80), at(350, 80), at(350, 180), at(150, 180)}, .closed = true},
+        OutlinePath{.points = {at(150, 330), at(350, 330), at(350, 440), at(150, 440)}, .closed = true}};
+    REQUIRE(build_paths(several, paths, 0x800));
+    CHECK(several.art.pixel(250, 20) == 0);
+    CHECK(several.art.pixel(250, 130) == 1);
+    CHECK(several.art.pixel(250, 215) == 0);
+    CHECK(several.art.pixel(250, 290) == 1);
+    CHECK(several.art.pixel(250, 385) == 0);
+    CHECK(several.art.pixel(250, 480) == 1);
+
+    // The capacity is for all the paths' points together.
+    Generator full = generator(512, 512);
+    CHECK(build_paths(full, std::span(paths).first(1), 60));
+    CHECK_FALSE(build_paths(full, paths, 60));
+}

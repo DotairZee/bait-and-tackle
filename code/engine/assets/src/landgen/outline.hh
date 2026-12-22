@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace wh::assets::landgen {
 
@@ -36,8 +37,28 @@ void subdivide(Generator& generator, Point from, Point to, std::int32_t min_leng
 [[nodiscard]] bool build_outline(Generator& generator, std::span<const Point> controls, bool cavern,
                                  std::size_t capacity);
 
+// One line of a landscape's outline, 16.16. An open one runs from the map's
+// left to its right with land below it; a closed one goes round, and turns
+// what it surrounds: land in the air, or a hole in the land.
+struct OutlinePath {
+    std::vector<Point> points;  // two or more, four or more for a closed one
+    bool closed = false;
+
+    friend bool operator==(const OutlinePath&, const OutlinePath&) = default;
+};
+
+// build_outline through every path of `paths` at once: all are drawn before
+// any is subdivided, so none crosses another, and the map is filled by the
+// parity of all of them. The generator's outline is left the last path's.
+// `capacity` is for all their points together.
+[[nodiscard]] bool build_paths(Generator& generator, std::span<const OutlinePath> paths, std::size_t capacity);
+
 // The uniform cubic B-spline through four points at t (16.16).
 [[nodiscard]] Point spline_point(std::span<const Point, 4> points, std::int32_t t);
+
+// The B-spline of `outline`, five steps a span, each edge toggling one art
+// pixel per column it crosses; a closed one goes back to its start.
+void toggle_outline(Generator& generator, std::span<const Point> outline, bool closed);
 
 // The closed B-spline of the outline, five steps a span, each edge toggling
 // one art pixel per column it crosses, then every column (every 16th for

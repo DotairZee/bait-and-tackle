@@ -42,6 +42,7 @@ add_library(wh-assets STATIC
     include/wh/assets/game_files/team.hh
     include/wh/assets/landgen/island.hh
     include/wh/assets/landgen/land_builder.hh
+    include/wh/assets/landgen/landscape.hh
     include/wh/assets/landgen/random_terrain.hh
     include/wh/assets/load_step.hh
     include/wh/assets/maps/land.hh
@@ -93,6 +94,9 @@ add_library(wh-assets STATIC
     src/landgen/generator.hh
     src/landgen/island.cc
     src/landgen/land_builder.cc
+    src/landgen/landscape.cc
+    src/landgen/landscape_paths.cc
+    src/landgen/landscape_paths.hh
     src/landgen/outline.cc
     src/landgen/outline.hh
     src/landgen/picture_ops.cc
@@ -104,6 +108,8 @@ add_library(wh-assets STATIC
     src/landgen/spawn_search.hh
     src/landgen/surface.cc
     src/landgen/surface.hh
+    src/landgen/terrain_pass.cc
+    src/landgen/terrain_pass.hh
     src/landgen/theme_art.cc
     src/landgen/theme_art.hh
     src/maps/land.cc

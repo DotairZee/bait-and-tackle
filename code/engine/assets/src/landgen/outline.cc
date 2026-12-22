@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace wh::assets::landgen {
 
@@ -239,43 +240,56 @@ std::span<const Point> preset_outline(bool cavern, std::int32_t variant) {
     return cavern ? CAVERNS[index] : ISLANDS[index];
 }
 
-bool build_outline(Generator& generator, std::span<const Point> controls, bool cavern, std::size_t capacity) {
-    generator.outline.clear();
-    const std::size_t count = controls.size();
-
-    if (cavern) {
-        for (std::size_t index = 0; index < count; ++index) {
-            trace_line(generator, controls[(index + count - 1) % count], controls[index], true, 1);
+bool build_paths(Generator& generator, std::span<const OutlinePath> paths, std::size_t capacity) {
+    for (const OutlinePath& path : paths) {
+        const std::size_t count = path.points.size();
+        for (std::size_t index = path.closed ? 0 : 1; index < count; ++index) {
+            trace_line(generator, path.points[(index + count - 1) % count], path.points[index], true, 1);
         }
-
-        for (std::size_t index = 0; index < count; ++index) {
-            subdivide(generator, controls[(index + count - 1) % count], controls[index], 64, advance_random(generator));
-        }
-
-        for (std::size_t index = 0; index < 4; ++index) {
-            generator.outline.push_back(generator.outline[index]);
-        }
-    } else {
-        generator.outline.assign(3, controls.front());
-
-        for (std::size_t index = 1; index < count; ++index) {
-            trace_line(generator, controls[index - 1], controls[index], true, 1);
-        }
-
-        for (std::size_t index = 1; index < count; ++index) {
-            subdivide(generator, controls[index - 1], controls[index], 64, advance_random(generator));
-        }
-
-        generator.outline.insert(generator.outline.end(), 4, controls.back());
     }
 
-    if (generator.outline.size() > capacity) {
-        return false;
+    std::vector<std::vector<Point>> outlines;
+    std::size_t points = 0;
+    for (const OutlinePath& path : paths) {
+        const std::size_t count = path.points.size();
+        generator.outline.clear();
+        if (!path.closed) {
+            generator.outline.assign(3, path.points.front());
+        }
+
+        for (std::size_t index = path.closed ? 0 : 1; index < count; ++index) {
+            subdivide(generator, path.points[(index + count - 1) % count], path.points[index], 64,
+                      advance_random(generator));
+        }
+
+        if (path.closed) {
+            for (std::size_t index = 0; index < 4; ++index) {
+                generator.outline.push_back(generator.outline[index]);
+            }
+        } else {
+            generator.outline.insert(generator.outline.end(), 4, path.points.back());
+        }
+
+        points += generator.outline.size();
+        if (points > capacity) {
+            return false;
+        }
+
+        outlines.push_back(generator.outline);
     }
 
     std::fill(generator.art.pixels.begin(), generator.art.pixels.end() - IMAGE_SLACK, std::uint8_t{0});
-    fill_outline(generator, cavern);
+    for (std::size_t index = 0; index < paths.size(); ++index) {
+        toggle_outline(generator, outlines[index], paths[index].closed);
+    }
+
+    fill_columns(generator, generator.cavern);
     return true;
+}
+
+bool build_outline(Generator& generator, std::span<const Point> controls, bool cavern, std::size_t capacity) {
+    const OutlinePath path{.points = {controls.begin(), controls.end()}, .closed = cavern};
+    return build_paths(generator, std::span(&path, 1), capacity);
 }
 
 Point spline_point(std::span<const Point, 4> points, std::int32_t t) {
@@ -297,8 +311,8 @@ Point spline_point(std::span<const Point, 4> points, std::int32_t t) {
     return {coordinate(&Point::x), coordinate(&Point::y)};
 }
 
-void fill_outline(Generator& generator, bool cavern) {
-    const auto count = static_cast<std::int32_t>(generator.outline.size());
+void toggle_outline(Generator& generator, std::span<const Point> outline, bool closed) {
+    const auto count = static_cast<std::int32_t>(outline.size());
     bool first = true;
     Point start;
     Point previous;
@@ -306,8 +320,7 @@ void fill_outline(Generator& generator, bool cavern) {
         std::array<Point, 4> points{};
 
         for (std::int32_t corner = 0; corner < 4; ++corner) {
-            points[static_cast<std::size_t>(corner)] =
-                generator.outline[static_cast<std::size_t>((span - 3 + corner) % count)];
+            points[static_cast<std::size_t>(corner)] = outline[static_cast<std::size_t>((span - 3 + corner) % count)];
         }
 
         for (std::int32_t t = 0; t < ONE; t += SPLINE_STEP) {
@@ -324,10 +337,13 @@ void fill_outline(Generator& generator, bool cavern) {
         }
     }
 
-    if (cavern) {
+    if (closed) {
         toggle_edge(generator, previous, start);
     }
+}
 
+void fill_outline(Generator& generator, bool cavern) {
+    toggle_outline(generator, generator.outline, cavern);
     fill_columns(generator, generator.cavern);
 }
 

@@ -11,6 +11,7 @@ add_executable(wh-assets-tests
     landgen/generator_tests.cc
     landgen/island_tests.cc
     landgen/land_builder_tests.cc
+    landgen/landscape_tests.cc
     landgen/outline_tests.cc
     landgen/picture_ops_tests.cc
     landgen/placement_tests.cc
