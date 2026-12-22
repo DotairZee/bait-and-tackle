@@ -156,7 +156,7 @@ gate's `format` part checks it.
 
 | Target | Namespace | What it is | Links |
 |---|---|---|---|
-| `wh-app-utils` | `wh::utils` | Small helpers: UTF-8 and Windows-1252 text, paths, background work | nothing |
+| `wh-app-utils` | `wh::utils` | Small helpers: UTF-8 and Windows-1252 text, paths, background work and the deep-stacked thread it runs on | nothing |
 | `wh-app-windows` | `wh::windows` | Windows' own APIs: among them the crash watch's minidump and stack walk. Built on Windows only | Win32 (`shell32`, `user32`, `ws2_32`, `dbghelp`) |
 | `wh-app-network` | `wh::network` | Non-blocking IPv4 TCP and UDP sockets, moved on once a frame | `wh-app-windows` on Windows |
 | `wh-app-wormnet` | `wh::wormnet` | What the app does on WormNET and the local network: `wh-protocol`'s conversations over the app's sockets. WormNET's lists and the proxy in `server/`, a hosted or joined game's lobby in `lobby/`, the game list, a hosted game and the local network's games at the top | `wh-app-network`, `wh-app-utils`, `wh-protocol`, `wh-match-setup`, `wh-sim` |
@@ -166,7 +166,7 @@ gate's `format` part checks it.
 | `wh-app-updates` | `wh::updates` | Bait & Tackle's updates: a release's manifest, the SHA-256 that checks a download, which kind of copy is running and how a new version takes its place, and the checks and downloads, fetched with the system's curl | `wh-app-sdl`, `wh-app-utils`, spdlog; `wh-app-windows` on Windows |
 | `wh-app-ui` | `wh::ui` | The interface's own input (`UIAction`, `UIInput`), made from SDL's events | `wh-app-sdl` |
 | `wh-app-menu` | `wh::menu` | The menu's state in plain C++. Neither RmlUi nor SDL | nothing |
-| `wh-app-bot` | `wh::bot` | A player of the bot's own that plays a match with the keys, the buttons and the pointer alone, choosing each turn by playing its tries on copies of the match: the hands and how they miss, the plans, the places its worm can get to, the rehearsals and their judging, and what its team crafts. Neither SDL nor the app's match | from `code/engine`: `wh-controls`, `wh-ids`, `wh-match-engine`, `wh-sim` |
+| `wh-app-bot` | `wh::bot` | A player of the bot's own that plays a match with the keys, the buttons and the pointer alone, choosing each turn by playing its tries on copies of the match: the hands and how they miss, the plans, the places its worm can get to, the rehearsals and their judging, and what its team crafts. Neither SDL nor the app's match | from `code/engine`: `wh-controls`, `wh-ids`, `wh-match-engine`, `wh-sim`; `wh-app-utils` |
 | `wh-app-sound` | `wh::sound` | What the app plays, mixed by `wh-audio`. Neither SDL nor RmlUi | `wh-audio`, `wh-assets`, `wh-ids`, `wh-sim`, `wh-math` |
 | `wh-app-rmlui` | `wh::rmlui` | RmlUi: pages, layers, data models, drawn through SDL_GPU | `wh-app-sdl`, `wh-app-ui`, RmlUi with its SDL_GPU renderer, spdlog |
 | `wh-app-game` | `wh::game` | A match in the app: setting it up, stepping it, its input (`match/`), its rounds (`rounds/`), the world it draws (`world/`), its resources (`resources/`); the teams (`teams/`), maps (`maps/`), recordings (`replays/`), schemes (`schemes/`) and files (`files/`) in the game folder; the menu's scene (`menu/`) | `wh-app-sdl`, `wh-app-sound`, `wh-app-utils`, spdlog, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-ids`, `wh-match-engine`, `wh-match-setup`, `wh-math`, `wh-protocol`, `wh-renderer`, `wh-renderer-cpu`, `wh-renderer-match-view`, `wh-renderer-gpu`, `wh-sim` |

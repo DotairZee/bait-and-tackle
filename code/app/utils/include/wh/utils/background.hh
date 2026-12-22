@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <wh/utils/deep_thread.hh>
+
 #include <atomic>
 #include <functional>
 #include <future>
@@ -19,11 +21,13 @@ class Background {
 public:
     explicit Background(std::function<T()>&& work)
         : done_(std::make_shared<std::atomic<bool>>(false))
-        , result_(std::async(std::launch::async, [task = std::move(work), finished = done_] {
+        , task_(std::make_shared<std::packaged_task<T()>>([task = std::move(work), finished = done_] {
             // However the work ends, it is done.
             const Finished guard{finished};
             return task();
-        })) {}
+        }))
+        , result_(task_->get_future())
+        , thread_([task = task_] { (*task)(); }) {}
 
     // Whether its result is there to take without a wait.
     [[nodiscard]] bool done() const { return done_->load(std::memory_order_acquire); }
@@ -46,7 +50,10 @@ private:
     };
 
     std::shared_ptr<std::atomic<bool>> done_;
+    std::shared_ptr<std::packaged_task<T()>> task_;
     std::future<T> result_;
+    // Last, so that it has ended before the rest goes.
+    DeepThread thread_;
 };
 
 }  // namespace wh::utils

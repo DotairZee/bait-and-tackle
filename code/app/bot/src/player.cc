@@ -14,15 +14,16 @@
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/worm.hh>
+#include <wh/utils/background.hh>
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>  // NOLINT: the player looks whether its thought is ready, without waiting for it
+#include <chrono>  // NOLINT: a thought is timed by the clock on the wall
 #include <cstddef>
 #include <cstdint>
-#include <future>
 #include <memory>
-#include <thread>  // NOLINT: a thought rehearses its plans on the machine's threads
+#include <optional>
+#include <thread>  // NOLINT: a thought rehearses its plans on as many threads as the machine has
 #include <utility>
 #include <vector>
 
@@ -105,7 +106,7 @@ struct Player::Thinking {
     std::uint32_t luck = 0;
     std::atomic<bool> stop{false};
     // Last, so that its thread has ended before what it reads goes.
-    std::future<Result> result;
+    std::optional<utils::Background<Result>> result;
 
     [[nodiscard]] Moment moment() const {
         return {.state = state,
@@ -117,7 +118,7 @@ struct Player::Thinking {
                 .luck = luck};
     }
 
-    [[nodiscard]] bool ready() const { return result.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }
+    [[nodiscard]] bool ready() const { return result && result->done(); }
 };
 
 Player::Player(const PlayerOptions& options) : options_(options) {}
@@ -158,27 +159,27 @@ void Player::start_thinking(const Moment& now, const Turn& turn) {
         options_.workers != 0
             ? options_.workers
             : std::clamp<std::size_t>(std::max(std::thread::hardware_concurrency(), 2U) - 1, 1, MOST_WORKERS);
-    thinking_->result = std::async(std::launch::async, [thinking = thinking_.get(), turn, think,
-                                                        steps = options_.think_steps, timed = options_.timed, workers] {
-        const WallClock clock(static_cast<std::int64_t>(steps > STOP_MARGIN_STEPS ? steps - STOP_MARGIN_STEPS : 0) *
-                              static_cast<std::int64_t>(FRAME_MS));
-        // The match as the hands will find it.
-        auto ahead = std::make_unique<Rehearsal>(thinking->moment());
-        Hands idle({}, turn);
-        for (std::uint32_t step = 0; step < steps && !thinking->stop; ++step) {
-            ahead->frame(idle);
-        }
+    thinking_->result.emplace(
+        [thinking = thinking_.get(), turn, think, steps = options_.think_steps, timed = options_.timed, workers] {
+            const WallClock clock(static_cast<std::int64_t>(steps > STOP_MARGIN_STEPS ? steps - STOP_MARGIN_STEPS : 0) *
+                                  static_cast<std::int64_t>(FRAME_MS));
+            // The match as the hands will find it.
+            auto ahead = std::make_unique<Rehearsal>(thinking->moment());
+            Hands idle({}, turn);
+            for (std::uint32_t step = 0; step < steps && !thinking->stop; ++step) {
+                ahead->frame(idle);
+            }
 
-        // The copy ahead has its luck already; the thought guesses
-        // again, with luck of its own.
-        Moment from = ahead->moment();
-        from.luck = thinking->luck == 0 ? 0 : luck_after(thinking->luck, 1);
-        ThinkOptions options = think;
-        options.clock = timed ? &clock : nullptr;
-        options.workers = workers;
-        std::vector<std::int32_t> foreseen = worms_as_they_stand(from.state);
-        return Thinking::Result{.thought = bot::think(from, turn, options), .foreseen = std::move(foreseen)};
-    });
+            // The copy ahead has its luck already; the thought guesses
+            // again, with luck of its own.
+            Moment from = ahead->moment();
+            from.luck = thinking->luck == 0 ? 0 : luck_after(thinking->luck, 1);
+            ThinkOptions options = think;
+            options.clock = timed ? &clock : nullptr;
+            options.workers = workers;
+            std::vector<std::int32_t> foreseen = worms_as_they_stand(from.state);
+            return Thinking::Result{.thought = bot::think(from, turn, options), .foreseen = std::move(foreseen)};
+        });
 }
 
 bool Player::thinks_again(const Moment& now) const {
@@ -256,7 +257,7 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
     }
 
     if (thinking_ && thinking_->ready()) {
-        Thinking::Result result = thinking_->result.get();
+        Thinking::Result result = thinking_->result->take();
         thinking_.reset();
         thought_ = std::move(result.thought);
         foreseen_ = std::move(result.foreseen);

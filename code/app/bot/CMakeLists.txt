@@ -2,7 +2,7 @@
 # The bot: a player that plays a match through the keys, the buttons and the
 # pointer alone, choosing each turn by playing its tries on copies of the
 # match. Plain C++ over the engine (wh-controls, wh-ids, wh-match-engine,
-# wh-sim): neither SDL nor the app's match, so a tool and the app both use it.
+# wh-sim) and wh-app-utils: neither SDL nor the app's match, so a tool and the app both use it.
 add_library(wh-app-bot STATIC
     include/wh/bot/arsenal.hh
     include/wh/bot/choice.hh
@@ -44,6 +44,6 @@ add_library(wh-app-bot STATIC
 )
 target_include_directories(wh-app-bot PUBLIC include)
 target_compile_features(wh-app-bot PUBLIC cxx_std_23)
-target_link_libraries(wh-app-bot PUBLIC wh-controls wh-ids wh-match-engine wh-sim)
+target_link_libraries(wh-app-bot PUBLIC wh-controls wh-ids wh-match-engine wh-sim PRIVATE wh-app-utils)
 wh_warnings(wh-app-bot)
 wh_source_groups(wh-app-bot)

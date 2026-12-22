@@ -3,8 +3,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <latch>
 #include <stdexcept>
 #include <string>
@@ -53,3 +56,15 @@ TEST_CASE("background work that throws is done, and its result throws what it th
 
     CHECK_THROWS_AS(work.take(), std::runtime_error);
 }
+
+#ifndef _WIN32
+// On Windows a thread's stack is as deep as the program is linked for.
+TEST_CASE("background work has a stack megabytes deep, whatever the system gives a thread", "[utils]") {
+    Background<std::ptrdiff_t> work([] {
+        std::array<char, std::size_t{4} * 1024 * 1024> deep{};
+        std::ranges::fill(deep, 'w');
+        return std::ranges::count(deep, 'w');
+    });
+    CHECK(work.take() == std::ptrdiff_t{4} * 1024 * 1024);
+}
+#endif

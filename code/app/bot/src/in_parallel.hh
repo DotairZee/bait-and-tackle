@@ -2,10 +2,11 @@
 // wh::bot's work shared out between threads.
 #pragma once
 
+#include <wh/utils/background.hh>
+
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
-#include <future>
 #include <vector>
 
 namespace wh::bot {
@@ -38,14 +39,14 @@ std::vector<Result> in_parallel(std::size_t count, std::size_t workers, const Wo
         }
     };
 
-    std::vector<std::future<void>> running;
+    std::vector<utils::Background<void>> running;
     for (std::size_t worker = 1; worker < std::min(workers, count); ++worker) {
-        running.push_back(std::async(std::launch::async, run));
+        running.emplace_back(run);
     }
 
     run();
-    for (std::future<void>& one : running) {
-        one.get();
+    for (utils::Background<void>& one : running) {
+        one.take();
     }
 
     return results;

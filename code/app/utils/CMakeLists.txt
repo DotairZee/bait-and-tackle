@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 add_library(wh-app-utils STATIC
     include/wh/utils/background.hh
+    include/wh/utils/deep_thread.hh
     include/wh/utils/utf8.hh
     include/wh/utils/windows_1252.hh
+    src/deep_thread.cc
     src/utf8.cc
     src/windows_1252.cc
 )
