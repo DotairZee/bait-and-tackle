@@ -7585,6 +7585,12 @@ void quit_through_menu(const std::function<void()>& escape, const std::function<
 // `bot`, the app's player gave 2-UP to the bot.
 struct HostedRound {
     explicit HostedRound(bool bot = false) {
+        if (bot) {
+            // Quick animations: a worm the bot hurts lands, and its turn ends.
+            wh::testing::install_match_files(game.game, wh::testing::Sky::PAINTED, wh::testing::WindArrows::DRAWN,
+                                             wh::testing::QUICK_SPRITES);
+        }
+
         save_teams(game, {"1-UP", "2-UP"});
         install_image_landscapes(game);
         // Up twice from the game lit is the local network's head; Enter is

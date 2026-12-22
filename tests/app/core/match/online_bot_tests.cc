@@ -70,9 +70,6 @@ constexpr std::uint32_t GUEST_TEAM = 2;
 constexpr std::uint8_t TURN_SECONDS = 20;
 // The app's time either machine plays at most.
 constexpr std::uint64_t MOST_TIME_MS = 60ULL * 60 * 1000;
-// The app's frames of a bot's turn its thought may take: the match waits a
-// frame's time in each, as the app's do, and the rest go by at once.
-constexpr std::int32_t PACED_FRAMES = 300;
 constexpr std::uint64_t LATE_FRAMES = 15;
 
 OnlineTeam human_team(std::uint8_t player, std::uint8_t colour, std::string_view name) {
@@ -149,7 +146,9 @@ struct Machines {
     Machines() : host(started(HOST_ROW)), guest(started(GUEST_ROW)) {}
 
     [[nodiscard]] Match started(std::uint8_t local_slot) {
-        wh::testing::install_match_files(game);
+        // Quick animations: a hurt worm lands, and the turn ends.
+        wh::testing::install_match_files(game, wh::testing::Sky::PAINTED, wh::testing::WindArrows::DRAWN,
+                                         wh::testing::QUICK_SPRITES);
         auto& end = local_slot == HOST_ROW ? wire.host_end : wire.client_end;
         // The host's recording is marked for its bot.
         std::vector<std::size_t> bots;
@@ -176,9 +175,10 @@ struct Machines {
         host_bots = &hosts != &host_own;
         bot_pressed = bot_pressed || (host_bots && any_key_down(hosts));
         guest_bots = &guests != &guest_own;
-        // The bot thinks on a thread of its own, by the clock on the wall.
-        paced = host_bots ? paced + 1 : 0;
-        if (host_bots && paced <= PACED_FRAMES) {
+        // The bot thinks on a thread of its own, by the clock on the wall: a
+        // frame of its turn takes its time, as the app's do, until the hands
+        // hold a key. The rest go by at once.
+        if (host_bots && !any_key_down(hosts)) {
             const auto due = std::chrono::steady_clock::now() + std::chrono::milliseconds(FrameClock::FRAME_MS);
             REQUIRE(wh::test::until([due] { return std::chrono::steady_clock::now() >= due; }));
         }
@@ -206,7 +206,6 @@ struct Machines {
     bool guest_bots = false;
     // Whether the host's bot ever had a key down.
     bool bot_pressed = false;
-    std::int32_t paced = 0;
     // The guest's machine shows only one frame in LATE_FRAMES.
     bool guest_behind = false;
 };
