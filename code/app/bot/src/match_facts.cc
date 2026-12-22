@@ -52,6 +52,10 @@ std::uint32_t playing_team(const wh::sim::MatchState& state) { return replay_due
     return nullptr;
 }
 
+std::size_t side_of(const sim::MatchState& state, std::uint32_t team) {
+    return static_cast<std::size_t>(state.settings.roster.at(team - 1).alliance);
+}
+
 [[nodiscard]] std::int32_t health_of(const wh::sim::MatchState& state, std::uint32_t team, std::uint32_t slot) {
     return state.data.teams.teams[team - 1].worms[slot - 1].health;
 }

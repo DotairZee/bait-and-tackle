@@ -5,6 +5,7 @@ add_executable(wh-app-bot-tests
     arsenal_tests.cc
     bot_match.hh
     choice_tests.cc
+    crate_drop.hh
     hands_tests.cc
     item_plans_tests.cc
     judge_tests.cc
@@ -15,8 +16,14 @@ add_executable(wh-app-bot-tests
     position_tests.cc
     reach_tests.cc
     rope_search_tests.cc
+    rules_tests.cc
+    turn_record_tests.cc
 )
-target_include_directories(wh-app-bot-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# The sim's own headers: a test sets a crate down as the match does.
+target_include_directories(wh-app-bot-tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    $<TARGET_PROPERTY:wh-sim,SOURCE_DIR>/src
+)
 target_link_libraries(wh-app-bot-tests PRIVATE wh-app-bot wh-match-setup wh-test-support)
 wh_warnings(wh-app-bot-tests)
 wh_source_groups(wh-app-bot-tests)

@@ -7,16 +7,20 @@
 #pragma once
 
 #include <wh/bot/hands.hh>
+#include <wh/bot/turn_record.hh>
 #include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
 #include <wh/match_engine/engine.hh>
 #include <wh/match_engine/timing_phase.hh>
 #include <wh/sim/command.hh>
+#include <wh/sim/events/match_event.hh>
 #include <wh/sim/match/placement.hh>
+#include <wh/sim/match_observer.hh>
 #include <wh/sim/state/local_input.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -49,6 +53,9 @@ struct Moment {
     // team's Crate Spy has not shown hold a stand-in it draws. 0: the copy
     // plays as the match will, for the tools that measure the bot.
     std::uint32_t luck = 0;
+    // What the turn's worm has done in its turn so far, for the copy to keep
+    // on with; none, and the copy keeps no record.
+    const TurnRecord* record = nullptr;
 };
 
 // The `draw`th luck after `luck`: another guess at what chance decides,
@@ -78,10 +85,25 @@ public:
     // The round goes on: its end has not begun.
     [[nodiscard]] bool playing() const;
 
+    // What the turn's worm has done, where the moment copied asked for it
+    // (Moment::record).
+    [[nodiscard]] const TurnRecord* record() const { return record_ ? &*record_ : nullptr; }
+
     // The ids of the last step's commands.
     [[nodiscard]] const std::string& last_step() const { return last_step_; }
 
 private:
+    // The input's ears, and the record's: it is told what the step told.
+    class Listener final : public sim::MatchObserver {
+    public:
+        explicit Listener(Rehearsal& owner) : owner_(owner) {}
+
+        void on_event(const sim::MatchEvent& event) noexcept override;
+
+    private:
+        Rehearsal& owner_;
+    };
+
     std::string last_step_;
     // The session's peers over a network; none offline.
     sim::SessionPeers peers_;
@@ -90,6 +112,9 @@ private:
     controls::MatchInput input_;
     controls::Devices devices_;
     std::uint64_t now_ms_ = 0;
+    std::optional<TurnRecord> record_;
+    std::vector<TurnEvent> told_;
+    Listener listener_{*this};
     match_engine::Engine engine_;
 };
 

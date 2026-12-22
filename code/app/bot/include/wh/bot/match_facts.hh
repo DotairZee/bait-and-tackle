@@ -8,6 +8,7 @@
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/worm.hh>
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -40,6 +41,9 @@ inline constexpr std::uint32_t MOST_WORMS = 8;
 
 // The weapon in the hand of `team`.
 [[nodiscard]] Weapon weapon_of(const sim::MatchState& state, std::uint32_t team);
+
+// The side `team` plays on: teams allied are one side.
+[[nodiscard]] std::size_t side_of(const sim::MatchState& state, std::uint32_t team);
 
 // Where a worm is.
 [[nodiscard]] Place place_of(const sim::Worm& worm);

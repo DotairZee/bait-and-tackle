@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -94,9 +95,10 @@ Rehearsal::Rehearsal(const Moment& from)
     , input_(from.input)
     , devices_(from.devices)
     , now_ms_(from.now_ms)
+    , record_(from.record != nullptr ? std::optional(*from.record) : std::nullopt)
     , engine_(seen(from), 0,
               {.clock = [this] { return now_ms_ * CLOCK_TICKS_A_SECOND / MS_A_SECOND; },
-               .observer = &input_,
+               .observer = &listener_,
                .after_step =
                    [this](const wh::sim::MatchState& /*state*/, const wh::match_engine::TakenStep& taken) {
                        last_step_.clear();
@@ -133,6 +135,19 @@ wh::sim::LocalInput Rehearsal::keys(const wh::sim::MatchState& match) {
 
 std::vector<wh::sim::PlacementProbe> Rehearsal::probes() { return input_.take_probes(); }
 
+void Rehearsal::Listener::on_event(const wh::sim::MatchEvent& event) noexcept {
+    owner_.input_.on_event(event);
+    if (!owner_.record_) {
+        return;
+    }
+
+    if (const auto* const used = std::get_if<wh::sim::WeaponUsed>(&event)) {
+        owner_.told_.emplace_back(*used);
+    } else if (const auto* const taken = std::get_if<wh::sim::CrateCollected>(&event)) {
+        owner_.told_.emplace_back(*taken);
+    }
+}
+
 void Rehearsal::frame(Hands& hands) {
     let_go_ = let_go_ || replay_due(engine_.match());
     if (!let_go_) {
@@ -155,6 +170,8 @@ void Rehearsal::frame(Hands& hands) {
     static_cast<void>(input_.take_cues());
     // A tick of the display, which the next step tells the manager of
     // (message PRESENTATION), then the frame's step.
+    const WormState stood =
+        record_ ? state_of(engine_.match(), record_->turn.team, record_->turn.worm) : WormState::IDLE;
     engine_.display_tick();
     const std::size_t taken = engine_.frame(*this);
     if (taken > 0) {
@@ -170,6 +187,10 @@ void Rehearsal::frame(Hands& hands) {
     }
 
     engine_.display_frame(static_cast<std::int32_t>(taken));
+    if (record_) {
+        record_->watch(engine_.match(), stood, told_);
+        told_.clear();
+    }
 }
 
 Moment Rehearsal::moment() const {
@@ -178,7 +199,8 @@ Moment Rehearsal::moment() const {
             .devices = devices_,
             .now_ms = now_ms_,
             .timing = engine_.timing_phase(),
-            .online = online_};
+            .online = online_,
+            .record = record()};
 }
 
 bool Rehearsal::playing() const { return engine_.phase() == wh::match_engine::EnginePhase::PLAYING; }
