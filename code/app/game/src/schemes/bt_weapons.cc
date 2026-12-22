@@ -36,6 +36,9 @@ constexpr std::size_t RGBA = 4;
 constexpr std::uint8_t FIRST_INDEX = 1;
 constexpr std::uint8_t LAST_INDEX = 0xFF;
 constexpr std::uint8_t EIGHT_BITS = 8;
+// The black behind an icon, which the match's panel shows and a tile sees
+// through.
+constexpr assets::Rgb BEHIND{.red = 0, .green = 0, .blue = 0};
 
 std::optional<MenuIcon> icon_of(const assets::DirArchive& bt, std::string_view name) {
     const auto entry = bt.find(std::format("hi\\{}.img", name));
@@ -66,6 +69,11 @@ std::optional<MenuIcon> icon_of(const assets::DirArchive& bt, std::string_view n
             }
 
             const assets::Rgb colour = colours.colour(index);
+            if (colour == BEHIND) {
+                icon.rgba.insert(icon.rgba.end(), RGBA, std::uint8_t{0});
+                continue;
+            }
+
             icon.rgba.insert(icon.rgba.end(), {colour.red, colour.green, colour.blue, OPAQUE});
         }
     }

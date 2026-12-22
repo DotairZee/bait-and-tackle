@@ -31,12 +31,13 @@ TEST_CASE("Bait & Tackle's weapons have their own names, and the game's none her
     CHECK(bt_weapon_name(Weapon::BAZOOKA).empty());
 }
 
-TEST_CASE("a Bait & Tackle weapon's tile icon is its hi picture from bt.dir, see-through at pixel 0",
+TEST_CASE("a Bait & Tackle weapon's tile icon is its hi picture from bt.dir, see-through at pixel 0 and black",
           "[game][bt weapons]") {
     constexpr Rgb RED{.red = 0xFF, .green = 0, .blue = 0};
+    constexpr Rgb BLACK{.red = 0, .green = 0, .blue = 0};
     constexpr Rgb TEAL{.red = 0x1F, .green = 0xB5, .blue = 0xA8};
     const std::vector<StoredRecord> stored{
-        {.name = "hi\\boomerang.img", .record = image_record(2, 1, {RED, TEAL}, {2, 0})},
+        {.name = "hi\\boomerang.img", .record = image_record(3, 1, {BLACK, TEAL}, {2, 0, 1})},
         {.name = "lo\\sentrygun.img", .record = image_record(1, 1, {RED}, {1})},
         {.name = "hi\\blackhole.img", .record = image_record(1, 1, {}, {0x80}, true)},
     };
@@ -45,8 +46,8 @@ TEST_CASE("a Bait & Tackle weapon's tile icon is its hi picture from bt.dir, see
 
     const wh::game::BtWeaponIcons icons = bt_weapon_icons(*bt);
     const auto& boomerang = icons.at(wh::ids::bt_weapon_index(Weapon::BOOMERANG));
-    CHECK(boomerang ==
-          std::optional(wh::game::MenuIcon{.width = 2, .height = 1, .rgba = {0x1F, 0xB5, 0xA8, 0xFF, 0, 0, 0, 0}}));
+    CHECK(boomerang == std::optional(wh::game::MenuIcon{
+                           .width = 3, .height = 1, .rgba = {0x1F, 0xB5, 0xA8, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0}}));
     // Only the hi picture counts; a 1-bit one is no icon; one bt.dir lacks
     // is none.
     CHECK_FALSE(icons.at(wh::ids::bt_weapon_index(Weapon::SENTRY_GUN)).has_value());

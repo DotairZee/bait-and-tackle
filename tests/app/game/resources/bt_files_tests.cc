@@ -3,6 +3,7 @@
 // beside the program, its records read by name for the match's sound.
 #include <resources/bt_files.hh>
 
+#include <wh/assets/pictures/image.hh>
 #include <wh/assets/pictures/palette_registry.hh>
 #include <wh/audio/bank/classic_bank.hh>
 #include <wh/ids/bt_sound_ids.hh>
@@ -36,6 +37,24 @@ void write(const std::filesystem::path& file, std::span<const std::uint8_t> byte
     std::filesystem::create_directories(file.parent_path());
     std::ofstream(file, std::ios::binary)
         .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+}
+
+// The least of an icon's 24 x 24 pixels in a panel's cell that are behind its
+// weapon: the Buffalo, the largest, leaves 67.
+constexpr int LEAST_BLACK = 60;
+
+// How many of the pixels a panel's cell draws of an icon are `index`.
+int count_in_cell(const wh::assets::Image& icon, std::uint8_t index) {
+    constexpr std::int32_t FIRST = 4;
+    constexpr std::int32_t END = 28;
+    int count = 0;
+    for (std::int32_t y = FIRST; y < END; ++y) {
+        for (std::int32_t x = FIRST; x < END; ++x) {
+            count += icon.pixel(x, y) == index ? 1 : 0;
+        }
+    }
+
+    return count;
 }
 
 }  // namespace
@@ -76,6 +95,7 @@ TEST_CASE("the bt.dir the app ships holds every sprite, icon and sound of its we
     // Its colours are matched to a bank as nearly full as the game's art
     // leaves it, adding none.
     wh::assets::PaletteRegistry bank(1, 105);
+    const std::uint8_t black = bank.index_byte({.red = 0, .green = 0, .blue = 0});
     for (std::uint8_t level = 0; level < 100; ++level) {
         static_cast<void>(bank.find_or_add({.red = level, .green = static_cast<std::uint8_t>(2 * level), .blue = 90}));
     }
@@ -94,8 +114,14 @@ TEST_CASE("the bt.dir the app ships holds every sprite, icon and sound of its we
         const auto weapon = static_cast<wh::ids::Weapon>(wh::ids::WEAPON_COUNT + index);
         CAPTURE(index);
         const auto& icon = panel->weapons.at(wh::ids::weapon_index(weapon));
-        CHECK(icon.low.has_value());
-        CHECK(icon.high.has_value());
+        REQUIRE(icon.low.has_value());
+        REQUIRE(icon.high.has_value());
+        // Black behind the weapon, as behind the game's: on a square of
+        // another colour it reads as one that can't be chosen.
+        CHECK(icon.low.value().pixel(0, 0) == black);
+        CHECK(icon.high.value().pixel(0, 0) == black);
+        CHECK(count_in_cell(icon.low.value(), black) >= LEAST_BLACK);
+        CHECK(count_in_cell(icon.high.value(), black) >= LEAST_BLACK);
     }
 
     const auto files = bt_sound_files(bt.value());
