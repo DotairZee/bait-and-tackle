@@ -76,15 +76,15 @@ inline constexpr std::int32_t JUMP_LANDING = 60;
 
 // The places a worm that travels may end at: standing room on land, out of
 // the water's reach, from SPOT_NEAREST to SPOT_FARTHEST pixels from the
-// nearest enemy worm, at most MOST_SPOTS of them and SPOT_SPACING apart. One
-// with an enemy worm in clear sight and one with none by turns, each kind's
-// nearest SPOT_IDEAL first: a shot next turn, or cover until then.
+// nearest enemy worm, at most MOST_SPOTS of them and SPOT_SPACING apart, the
+// nearest SPOT_IDEAL first. With `for_a_shot`, one with an enemy worm in clear
+// sight and one with none by turns: a shot next turn, or cover until then.
 inline constexpr std::int32_t SPOT_NEAREST = 150;
 inline constexpr std::int32_t SPOT_FARTHEST = 500;
 inline constexpr std::int32_t SPOT_IDEAL = 320;
 inline constexpr std::size_t MOST_SPOTS = 10;
 inline constexpr std::int32_t SPOT_SPACING = 60;
-[[nodiscard]] std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team);
+[[nodiscard]] std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team, bool for_a_shot);
 
 // `plan` ended with Skip Go where the team has it, once the worm has had
 // time to land; else the turn's time ends it.
@@ -103,7 +103,7 @@ inline constexpr std::size_t MOST_CRATES = 2;
 
 // The Teleport, or the crafted one, `weapon`, to each of travel_spots(), which
 // ends the turn.
-[[nodiscard]] std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn,
+[[nodiscard]] std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn, bool for_a_shot,
                                                       Weapon weapon = Weapon::TELEPORT);
 
 }  // namespace wh::bot

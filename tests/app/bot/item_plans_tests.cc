@@ -151,7 +151,7 @@ TEST_CASE("a worm travels to standing room within reach of an enemy worm, the Te
     state->data.frame.water_level = mask.height + 1000;
     const std::vector<Place> others = enemies(*state, match.turn.team);
     REQUIRE_FALSE(others.empty());
-    const std::vector<Place> spots = travel_spots(*state, match.turn.team);
+    const std::vector<Place> spots = travel_spots(*state, match.turn.team, false);
     REQUIRE_FALSE(spots.empty());
     CHECK(spots.size() <= MOST_SPOTS);
     for (std::size_t index = 0; index < spots.size(); ++index) {
@@ -164,7 +164,7 @@ TEST_CASE("a worm travels to standing room within reach of an enemy worm, the Te
         }
     }
 
-    const std::vector<Plan> teleports = teleport_travel_plans(*state, match.turn);
+    const std::vector<Plan> teleports = teleport_travel_plans(*state, match.turn, false);
     REQUIRE(teleports.size() == spots.size());
     CHECK(teleports.front().steps.front().what == Do::SELECT);
     CHECK(teleports.front().steps.front().weapon == Weapon::TELEPORT);
@@ -172,17 +172,19 @@ TEST_CASE("a worm travels to standing room within reach of an enemy worm, the Te
 
     // Under the water there is no room to stand.
     state->data.frame.water_level = 0;
-    CHECK(travel_spots(*state, match.turn.team).empty());
+    CHECK(travel_spots(*state, match.turn.team, false).empty());
 }
 
-TEST_CASE("a worm travels to a place with an enemy worm in clear sight and one behind the land by turns", "[plans]") {
+TEST_CASE(
+    "a worm that travels for a shot tries a place with an enemy worm in clear sight and one behind the land by turns",
+    "[plans]") {
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();
     const std::vector<Place> others = enemies(state, match.turn.team);
     const auto blind = [&state, &others](Place spot) {
         return std::ranges::none_of(others, [&state, spot](Place enemy) { return clear_between(state, spot, enemy); });
     };
-    const std::vector<Place> spots = travel_spots(state, match.turn.team);
+    const std::vector<Place> spots = travel_spots(state, match.turn.team, true);
     REQUIRE_FALSE(spots.empty());
     REQUIRE(spots.size() >= 4);
     for (std::size_t index = 0; index < 4; ++index) {

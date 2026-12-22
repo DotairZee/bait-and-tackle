@@ -139,9 +139,10 @@ constexpr std::int64_t STUCK_VALUE = 300;
 constexpr std::int64_t OPENED_VALUE = 25;
 constexpr std::int32_t DUG_PIXELS = 60;
 // The turns of a lull after which each way of moving has a share of the search
-// of its own within reach of the fight too: one turn that hurt nobody is no
-// sign that the weapons need less.
-constexpr std::int32_t MOVES_SHARE_TURNS = 2;
+// of its own within reach of the fight too, and the Teleport tries places with
+// a shot as well as the nearest: a turn or two that hurt nobody are no sign
+// that the weapons need less, and a place with a shot is in the enemy's sight.
+constexpr std::int32_t IMPATIENT_TURNS = 3;
 
 // Where the rules ask for a crate first (search_crate_first), the stages
 // again: the places the worm can get to, until CRATE_REACH_UNTIL; the rope's
@@ -491,7 +492,7 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
 
             break;
         case Weapon::TELEPORT:
-            for (Plan& plan : teleport_travel_plans(state, turn, used)) {
+            for (Plan& plan : teleport_travel_plans(state, turn, taste.lull.turns >= IMPATIENT_TURNS, used)) {
                 moves.push_back({.plan = std::move(plan), .weapon = used, .use = use, .moves = true});
             }
 
@@ -518,7 +519,7 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
     // has its own, and so it has once the team's turns get nowhere.
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     const std::vector<Place> others = enemies(state, turn.team);
-    if (taste.lull.turns < MOVES_SHARE_TURNS && worm != nullptr && !others.empty() &&
+    if (taste.lull.turns < IMPATIENT_TURNS && worm != nullptr && !others.empty() &&
         nearest(place_of(*worm), others) <= FAR_FROM_FIGHT && kinds.size() > 1) {
         std::vector<Candidate> all;
         for (std::vector<Candidate>& moves : kinds) {

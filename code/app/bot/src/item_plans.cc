@@ -691,7 +691,7 @@ Plan skip_after(const sim::MatchState& state, Turn turn, Plan&& plan) {
     return std::move(plan);
 }
 
-std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team) {
+std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team, bool for_a_shot) {
     // Each column read, this far apart; the air a worm needs above the land
     // it stands on; how far above the land the worm is put.
     constexpr std::int32_t COLUMN_STEP = 20;
@@ -709,7 +709,7 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
 
     const sim::CollisionMask& mask = state.landscape.mask;
     const std::int32_t lowest = std::min(mask.height, state.data.frame.water_level - WATER_MARGIN);
-    // With an enemy worm in clear sight, and with none.
+    // With an enemy worm in clear sight, and with none; or all as one.
     std::array<std::vector<Spot>, 2> found;
     for (std::int32_t x = COLUMN_STEP / 2; x < mask.width; x += COLUMN_STEP) {
         std::int32_t air = 0;
@@ -723,9 +723,10 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
                 const Place stand{.x = x, .y = y - ABOVE_LAND};
                 const std::int32_t away = nearest(stand, others);
                 if (away >= SPOT_NEAREST && away <= SPOT_FARTHEST) {
-                    const bool blind = std::ranges::none_of(others, [&state, stand](Place enemy) {
-                        return distance(stand, enemy) < EXPOSED_RANGE && clear_between(state, stand, enemy);
-                    });
+                    const bool blind =
+                        for_a_shot && std::ranges::none_of(others, [&state, stand](Place enemy) {
+                            return distance(stand, enemy) < EXPOSED_RANGE && clear_between(state, stand, enemy);
+                        });
                     found.at(blind ? 1 : 0).push_back({.place = stand, .off = std::abs(away - SPOT_IDEAL)});
                 }
             }
@@ -764,9 +765,9 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
     return spots;
 }
 
-std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn, Weapon weapon) {
+std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn, bool for_a_shot, Weapon weapon) {
     std::vector<Plan> plans;
-    for (const Place spot : travel_spots(state, turn.team)) {
+    for (const Place spot : travel_spots(state, turn.team, for_a_shot)) {
         plans.push_back({.steps = {select(weapon), wait(4), point(spot), wait(2), click(), wait(10)},
                          .words = std::format("teleport to {} {}", spot.x, spot.y)});
     }
