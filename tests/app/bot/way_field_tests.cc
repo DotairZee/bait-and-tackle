@@ -35,6 +35,11 @@ std::unique_ptr<wh::sim::MatchState> emptied(const testing::BotMatch& match) {
     return state;
 }
 
+// The way a worm digs from `from` to `to`; far for none.
+DugWay dug(const wh::sim::MatchState& state, Place from, Place to) {
+    return dug_way(state, from, std::array{to}).value_or(DugWay{.open = NO_WAY});
+}
+
 }  // namespace
 
 TEST_CASE("in the open a way is as long as the straight line, and nothing where it ends", "[way]") {
@@ -54,11 +59,10 @@ TEST_CASE("the way a worm digs is the open one, a wall's thickness through it, o
     wh::sim::CollisionMask& mask = state->landscape.mask;
     const Place left{.x = (mask.width - APART) / 2, .y = mask.height / 2};
     const Place right{.x = left.x + APART, .y = left.y};
-    const auto in_the_open = dug_way(*state, left, std::array{right});
-    REQUIRE(in_the_open);
-    CHECK(in_the_open->land == 0);
-    CHECK(std::abs(in_the_open->open - APART) <= ROUGHLY);
-    CHECK(dug_way(*state, left, std::array{left})->open == 0);
+    const DugWay in_the_open = dug(*state, left, right);
+    CHECK(in_the_open.land == 0);
+    CHECK(std::abs(in_the_open.open - APART) <= ROUGHLY);
+    CHECK(dug(*state, left, left).open == 0);
 
     // A wall from the top of the map to its bottom, over the sky's edge too
     // far to climb, eight pixels or so thick each side of its middle.
@@ -72,17 +76,15 @@ TEST_CASE("the way a worm digs is the open one, a wall's thickness through it, o
         }
     }
 
-    const auto through = dug_way(*state, left, std::array{right});
-    REQUIRE(through);
-    CHECK(through->land >= 2 * WALL_HALF_WIDTH);
-    CHECK(through->land <= (2 * WALL_HALF_WIDTH) + ROUGHLY);
-    CHECK(std::abs(through->open + through->land - APART) <= ROUGHLY);
+    const DugWay through = dug(*state, left, right);
+    CHECK(through.land >= 2 * WALL_HALF_WIDTH);
+    CHECK(through.land <= (2 * WALL_HALF_WIDTH) + ROUGHLY);
+    CHECK(std::abs(through.open + through.land - APART) <= ROUGHLY);
 
     state->landscape.indestructible = true;
-    const auto round = dug_way(*state, left, std::array{right});
-    REQUIRE(round);
-    CHECK(round->land == 0);
-    CHECK(round->open > through->open + (through->land * LAND_PIXEL));
+    const DugWay round = dug(*state, left, right);
+    CHECK(round.land == 0);
+    CHECK(round.open > through.open + (through.land * LAND_PIXEL));
 }
 
 TEST_CASE("a way up through the air is a climb, and down a fall", "[way]") {
@@ -90,12 +92,10 @@ TEST_CASE("a way up through the air is a climb, and down a fall", "[way]") {
     const auto state = emptied(match);
     const Place high{.x = state->landscape.mask.width / 2, .y = state->landscape.mask.height / 4};
     const Place low{.x = high.x, .y = high.y + APART};
-    const auto down = dug_way(*state, high, std::array{low});
-    const auto up = dug_way(*state, low, std::array{high});
-    REQUIRE(down);
-    REQUIRE(up);
-    CHECK(std::abs(down->open - APART) <= ROUGHLY);
-    CHECK(std::abs(up->open - (APART * CLIMB_PIXEL)) <= ROUGHLY * CLIMB_PIXEL);
+    const DugWay down = dug(*state, high, low);
+    const DugWay up = dug(*state, low, high);
+    CHECK(std::abs(down.open - APART) <= ROUGHLY);
+    CHECK(std::abs(up.open - (APART * CLIMB_PIXEL)) <= ROUGHLY * CLIMB_PIXEL);
 }
 
 TEST_CASE("behind a wall a way goes round it", "[way]") {

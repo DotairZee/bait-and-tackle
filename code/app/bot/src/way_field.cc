@@ -160,7 +160,8 @@ std::optional<DugWay> dug_way(const sim::MatchState& state, Place from, std::spa
     std::ranges::transform(to, std::back_inserter(ends), square_of);
     std::vector<Node> nodes(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows));
     const auto node_at = [&nodes, columns](std::int32_t column, std::int32_t row) -> Node& {
-        return nodes[static_cast<std::size_t>((row * columns) + column)];
+        return nodes[(static_cast<std::size_t>(row) * static_cast<std::size_t>(columns)) +
+                     static_cast<std::size_t>(column)];
     };
     const auto is_open = [&state, &node_at](std::int32_t column, std::int32_t row) {
         Node& node = node_at(column, row);
