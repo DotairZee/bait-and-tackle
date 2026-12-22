@@ -74,6 +74,11 @@ Rehearsed rehearse(const Moment& from, const Plan& plan, Turn turn) {
     return done;
 }
 
+bool lawful(const RuleSet& rules, const Rehearsed& done) {
+    const TurnRecord* const record = done.rehearsal->record();
+    return record == nullptr || !breach(rules, *record, done.rehearsal->state()).has_value();
+}
+
 Flight fly(const Moment& from, const Plan& plan, Turn turn) {
     const std::int32_t far = nearest({}, {});
     Flight flight{.closest = far, .frames = 0, .stopped = false};

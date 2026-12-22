@@ -7,6 +7,7 @@
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rules.hh>
 
 #include <cstddef>
 #include <cstdint>
@@ -50,6 +51,10 @@ struct Rehearsed {
 
 // `plan` played from `from` until the next turn starts or the round ends.
 [[nodiscard]] Rehearsed rehearse(const Moment& from, const Plan& plan, Turn turn);
+
+// Whether the turn `done` played keeps to `rules`: any does where the
+// moment it was played from asked for no record of it (Moment::record).
+[[nodiscard]] bool lawful(const RuleSet& rules, const Rehearsed& done);
 
 // A shot's flight: how near the weapons `plan` let go of came to the enemy
 // worms (as Rehearsed counts it), played only until they are gone, or

@@ -331,6 +331,11 @@ private:
     // once or a few frames on; the worm hangs still after, and the turn is
     // played to its end and judged.
     void shoot(const Part& part, Weapon weapon, std::string_view name) {
+        const TurnRecord* const record = part.copy->record();
+        if (record != nullptr && !may_attack(options_.rules, *record, part.copy->state(), weapon, true)) {
+            return;
+        }
+
         const std::int32_t arrows = !part.steps.empty() && part.steps.back().what == Do::KEYS ? part.steps.back().b : 0;
         const std::int32_t group = hotkey_group(from_.state, weapon);
         if (!grouped(weapon, group)) {
@@ -376,7 +381,7 @@ private:
             ++tried_;
             frames_ += done.frames;
             left_ -= std::max<std::int64_t>(done.frames, 1);
-            if (done.stopped) {
+            if (done.stopped || !lawful(options_.rules, done)) {
                 continue;
             }
 
@@ -520,7 +525,7 @@ private:
         ++tried_;
         frames_ += done.frames;
         left_ -= std::max<std::int64_t>(done.frames, 1);
-        if (done.stopped) {
+        if (done.stopped || !lawful(options_.rules, done)) {
             return;
         }
 

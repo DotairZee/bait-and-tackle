@@ -24,6 +24,7 @@
 #include <wh/bot/judge.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rules.hh>
 
 #include <atomic>
 #include <cstddef>
@@ -91,6 +92,11 @@ struct ThinkOptions {
     // chosen as quick as the hands go, then played paced() if its rehearsal
     // ends the same. Off for the tools that measure the bot against replays.
     bool paced = false;
+    // The rules the turn keeps to, besides the match's own: a plan whose
+    // rehearsal breaks one is not chosen. With no attack that keeps them the
+    // worm moves, takes a crate or skips its turn. With none asked for, the
+    // thought is as it would be without them.
+    RuleSet rules = {};
 };
 
 // A pause after an item is chosen, and before the fire key or the click

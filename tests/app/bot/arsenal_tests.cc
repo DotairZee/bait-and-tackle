@@ -10,6 +10,8 @@
 #include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/position.hh>
+#include <wh/bot/rules.hh>
+#include <wh/bot/turn_record.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -26,6 +28,17 @@ namespace {
 
 // Enough for a few dozen plans, as the test match's worms stay down.
 constexpr std::int64_t TEST_BUDGET = 150'000;
+
+// The record of `thought`'s turn played from `from`.
+TurnRecord played(Moment from, const Thought& thought, Turn turn) {
+    const TurnRecord begun = record_of(from.state, turn);
+    from.record = &begun;
+    return *rehearse(from, thought.plan, turn).rehearsal->record();
+}
+
+bool attacked(const TurnRecord& record) {
+    return std::ranges::any_of(record.shots, [](const ShotFired& shot) { return is_attack(shot.weapon); });
+}
 
 }  // namespace
 
@@ -464,4 +477,51 @@ TEST_CASE("with a clock, the thought rehearses what its time holds at its pace, 
 
     const Rehearsed again = rehearse(match.moment(), timed.plan, match.turn);
     CHECK(again.after == timed.after);
+}
+
+TEST_CASE("a plan is lawful where it keeps the rules asked for, and any is where no record is kept", "[arsenal]") {
+    const testing::BotMatch match;
+    Moment from = match.moment();
+    const Plan shot = coarse_plans(Weapon::BAZOOKA, Use::CHARGED, from.state, match.turn).front();
+    const RuleSet roper = rules_of(SchemeRules::ROPER);
+    CHECK(lawful(roper, rehearse(from, shot, match.turn)));
+    const TurnRecord begun = record_of(from.state, match.turn);
+    from.record = &begun;
+    CHECK_FALSE(lawful(roper, rehearse(from, shot, match.turn)));
+    CHECK(lawful({}, rehearse(from, shot, match.turn)));
+    CHECK(lawful(roper, rehearse(from, {}, match.turn)));
+}
+
+TEST_CASE("without rules the planner attacks; asked for a crate first with none on the map, it moves or skips",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const Thought freely = think(from, match.turn, {.most_frames = TEST_BUDGET});
+    CHECK(attacked(played(from, freely, match.turn)));
+
+    for (const SchemeRules scheme : {SchemeRules::SHOPPER, SchemeRules::ROPER}) {
+        const Thought ruled = think(from, match.turn, {.most_frames = TEST_BUDGET, .rules = rules_of(scheme)});
+        // The worm does not stand idle for want of a lawful attack.
+        CHECK_FALSE(ruled.plan.steps.empty());
+        const TurnRecord record = played(from, ruled, match.turn);
+        CHECK_FALSE(attacked(record));
+    }
+}
+
+TEST_CASE("the turn thought through by the BnG's or the Fort's rules breaks none, hands that miss or not",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    Moment from = match.moment();
+    const TurnRecord begun = record_of(from.state, match.turn);
+    for (const SchemeRules scheme : {SchemeRules::BNG, SchemeRules::FORT}) {
+        for (const bool misses : {false, true}) {
+            const RuleSet rules = rules_of(scheme);
+            const Thought thought =
+                think(match.moment(), match.turn,
+                      {.most_frames = TEST_BUDGET, .misses = misses, .paced = true, .rules = rules});
+            REQUIRE_FALSE(thought.plan.steps.empty());
+            from.record = &begun;
+            CHECK(lawful(rules, rehearse(from, thought.plan, match.turn)));
+        }
+    }
 }

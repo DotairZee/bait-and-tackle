@@ -13,6 +13,7 @@
 #include <wh/bot/judge.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rules.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <array>
@@ -68,6 +69,9 @@ struct RopeOptions {
     // Set from another thread, the search stops at its next move.
     const std::atomic<bool>* stop = nullptr;
     Taste taste = {};
+    // A turn that breaks one of these is left out, where the moment the
+    // search starts from has a record (Moment::record).
+    RuleSet rules = {};
 };
 
 struct RopeTurns {

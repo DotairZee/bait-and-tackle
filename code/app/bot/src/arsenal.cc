@@ -13,6 +13,8 @@
 #include <wh/bot/reach.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/bot/rope_search.hh>
+#include <wh/bot/rules.hh>
+#include <wh/bot/turn_record.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
@@ -70,6 +72,8 @@ constexpr std::int32_t NEAR_SHOT = 120;
 constexpr std::uint32_t LUCK_GUESSES = 3;
 // The plays each finalist is judged over where the hands miss.
 constexpr std::uint32_t MISS_GUESSES = 5;
+// The misses drawn for the turn to play with, until one keeps its rules.
+constexpr std::int32_t LAWFUL_MISSES = 4;
 // The draws of luck_after() the guesses take, past those the rehearsal
 // itself takes.
 constexpr std::uint32_t GUESS_DRAWS = 100;
@@ -488,6 +492,7 @@ public:
         , started_ms_(options.clock == nullptr ? 0 : options.clock->ms_left())
         , kept_ms_(kept_ms)
         , taste_(options.taste)
+        , rules_(options.rules)
         , workers_(std::max<std::size_t>(options.workers, 1)) {}
 
     [[nodiscard]] bool spent() const { return frames_left() <= 0 || (stop_ != nullptr && stop_->load()); }
@@ -691,6 +696,7 @@ private:
         bool reasonable = false;
         std::int32_t closest = 0;
         std::int32_t moved = 0;
+        bool lawful = true;  // it keeps to the thought's rules
     };
 
     [[nodiscard]] Played play(const Candidate& candidate) const {
@@ -709,7 +715,8 @@ private:
                 .checksum = done.checksum,
                 .reasonable = reasonable_attack(before.health, done.after, turn_),
                 .closest = done.closest,
-                .moved = moved(done.rehearsal->state())};
+                .moved = moved(done.rehearsal->state()),
+                .lawful = lawful(rules_, done)};
     }
 
     // How far the turn's worm ended from where it stood; 0 for one dead or
@@ -745,8 +752,8 @@ private:
         frames_left_ -= std::max<std::int64_t>(played.frames, LEAST_FRAMES);
         frames_ += played.frames;
         // A plan the hands could not finish is not played: what it does
-        // depends on where they stopped.
-        if (played.stopped) {
+        // depends on where they stopped. Nor is one that breaks a rule.
+        if (played.stopped || !played.lawful) {
             return;
         }
 
@@ -813,6 +820,7 @@ private:
     std::int64_t started_ms_ = 0;
     std::int64_t kept_ms_ = 0;
     Taste taste_;
+    RuleSet rules_;
     std::size_t workers_ = 1;
     std::vector<Flown> flights_;
     std::set<std::string> tried_;
@@ -961,8 +969,10 @@ std::int64_t replied(const Moment& from, Turn turn, const Judged& finalist, std:
         return value;
     }
 
-    return value -
-           (reply_cost(done.rehearsal->moment(), turn.team, most_frames - done.frames, &frames) / REPLY_DIVISOR);
+    // The reply is no part of the turn's record.
+    Moment next = done.rehearsal->moment();
+    next.record = nullptr;
+    return value - (reply_cost(next, turn.team, most_frames - done.frames, &frames) / REPLY_DIVISOR);
 }
 
 }  // namespace
@@ -1058,7 +1068,7 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, std::vector
     std::int64_t frames = search.frames();
     if (finalists.front().value < -OWN_KILLED && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         // Judged however late: a skip chosen beats a turn stood idle.
-        Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .taste = options.taste});
+        Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .taste = options.taste, .rules = options.rules});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
         tried += 1;
         frames += skip.frames();
@@ -1125,8 +1135,12 @@ void guessed(const Moment& from, Turn turn, std::vector<Judged>& finalists, Sear
                 continue;
             }
 
-            total += judge_turn(finalist.candidate.weapon, before, done.rehearsal->state(), turn, options.taste) -
-                     finalist.candidate.cost;
+            // A turn that chance or a miss may make break a rule is worth
+            // less than one that skips.
+            total += lawful(options.rules, done)
+                         ? judge_turn(finalist.candidate.weapon, before, done.rehearsal->state(), turn, options.taste) -
+                               finalist.candidate.cost
+                         : -OWN_KILLED;
             ++count;
             if (!misses && draw == 1 && done.after == finalist.after) {
                 break;
@@ -1143,7 +1157,7 @@ void guessed(const Moment& from, Turn turn, std::vector<Judged>& finalists, Sear
 // the rough plans judged within RESCUE_FRAMES however late, the nearest
 // first, then the turns that move; the finalists of those.
 std::vector<Judged> rescued(const Moment& from, Turn turn, const ThinkOptions& options, Search& search) {
-    Search rescue(from, turn, {.most_frames = RESCUE_FRAMES, .taste = options.taste});
+    Search rescue(from, turn, {.most_frames = RESCUE_FRAMES, .taste = options.taste, .rules = options.rules});
     for (const Search::Flown& flown : search.nearest_flights()) {
         Candidate shot = flown.candidate;
         rescue.judge(std::move(shot));
@@ -1627,8 +1641,9 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     // of them are weighed with the plans the search kept.
     const std::int64_t rope_frames = std::min(options.most_frames / ROPE_SHARE, search.frames_in_time(end_ms));
     if (ropes_too && rope_frames > 0) {
-        RopeTurns ropes =
-            rope_turns(from, turn, {.most_frames = rope_frames, .stop = options.stop, .taste = options.taste});
+        RopeTurns ropes = rope_turns(
+            from, turn,
+            {.most_frames = rope_frames, .stop = options.stop, .taste = options.taste, .rules = options.rules});
         search.spent_elsewhere(ropes.tried, ropes.frames);
         search.allow(static_cast<std::int64_t>(ropes.plans.size()) * MOST_REHEARSAL_FRAMES);
         std::vector<Candidate> roped;
@@ -1655,7 +1670,7 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     const Judged* const best = finalists.empty() ? nullptr : &finalists.front();
     if ((best == nullptr || best->value < -OWN_KILLED) && can_choose(from.state, turn.team, Weapon::SKIP_GO)) {
         // Judged however late: a skip chosen beats a turn stood idle.
-        Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .taste = options.taste});
+        Search skip(from, turn, {.most_frames = MOST_REHEARSAL_FRAMES, .taste = options.taste, .rules = options.rules});
         skip.judge({.plan = skip_plan(), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE});
         if (!skip.kept().empty() && (best == nullptr || skip.kept().front().value > best->value)) {
             const Judged& skipped = skip.kept().front();
@@ -1688,7 +1703,12 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
 }  // namespace
 
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
-    Thought thought = quick_thought(from, turn, options);
+    // Rules are kept or broken by what the turn does, which every rehearsal
+    // of it then writes down.
+    const TurnRecord begun = options.rules.any() ? record_of(from.state, turn) : TurnRecord{};
+    Moment recorded = from;
+    recorded.record = options.rules.any() ? &begun : nullptr;
+    Thought thought = quick_thought(recorded, turn, options);
     // Plays `plan` in the thought's plan's place, as its rehearsal `done`
     // left it.
     const auto play = [&thought](Plan plan, const Rehearsed& done) {
@@ -1701,22 +1721,32 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
         // pauses change how it ends (a mine went off, a worm slid), it is
         // played as quick as the hands go.
         Plan slow = paced(thought.plan);
-        const Rehearsed done = rehearse(from, slow, turn);
+        const Rehearsed done = rehearse(recorded, slow, turn);
         ++thought.plans_tried;
         thought.frames += done.frames;
-        if (!done.stopped && done.after == thought.after) {
+        if (!done.stopped && done.after == thought.after && lawful(options.rules, done)) {
             play(std::move(slow), done);
         }
     }
 
     if (options.misses && !thought.plan.steps.empty()) {
         // The miss the turn plays with is none of those it was chosen by.
-        const std::uint32_t draw = luck_after(from.state.data.frame.frame, turn.team);
-        Plan off = missed(thought.plan, spread_of(options.taste.difficulty), draw);
-        const Rehearsed done = rehearse(from, off, turn);
-        ++thought.plans_tried;
-        thought.frames += done.frames;
-        play(std::move(off), done);
+        // One that breaks a rule, as a worm that walks short of its crate
+        // and fires, is no miss to play: another is drawn, and past
+        // LAWFUL_MISSES the hands do not miss.
+        std::uint32_t draw = luck_after(from.state.data.frame.frame, turn.team);
+        for (std::int32_t tries = 0; tries < LAWFUL_MISSES; ++tries) {
+            Plan off = missed(thought.plan, spread_of(options.taste.difficulty), draw);
+            const Rehearsed done = rehearse(recorded, off, turn);
+            ++thought.plans_tried;
+            thought.frames += done.frames;
+            if (lawful(options.rules, done)) {
+                play(std::move(off), done);
+                break;
+            }
+
+            draw = luck_after(draw, 1);
+        }
     }
 
     return thought;
