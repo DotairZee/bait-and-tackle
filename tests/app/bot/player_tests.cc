@@ -175,3 +175,35 @@ TEST_CASE("a player dropped while it thinks stops thinking", "[player]") {
     player.reset();
     SUCCEED("the thought stopped at its next plan");
 }
+
+TEST_CASE("a team is after the worm that hurt it last, but not after itself", "[player]") {
+    const testing::BotMatch match;
+    // It plays neither team, so it only watches.
+    Player player(PlayerOptions{});
+    auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    wh::controls::MatchInput input = match.moment().input;
+    // The match's turn goes to `turn`, its team having lost `lost` health
+    // since the turn before.
+    const auto turn_starts = [&](Turn turn, std::int32_t lost) {
+        auto& manager = state->objects.get<wh::sim::Manager>(state->objects.root());
+        manager.turn.team = turn.team;
+        manager.turn.worm = turn.worm;
+        state->data.teams.teams.at(turn.team - 1).worms[0].health -= lost;
+        CHECK_FALSE(player.act({.state = *state, .input = input, .devices = match.devices}, input));
+    };
+
+    turn_starts({.team = 1, .worm = 2}, 0);
+    CHECK(player.grudge(2).team == 0);
+    turn_starts({.team = 2, .worm = 1}, 10);
+    CHECK(player.grudge(2).team == 1);
+    CHECK(player.grudge(2).worm == 2);
+    CHECK(player.grudge(1).team == 0);
+
+    // Hurt in its own turn, team 2 is still after the worm of team 1.
+    turn_starts({.team = 1, .worm = 1}, 0);
+    state->data.teams.teams[1].worms[0].health += 5;
+    turn_starts({.team = 2, .worm = 2}, 0);
+    state->data.teams.teams[1].worms[0].health -= 5;
+    turn_starts({.team = 1, .worm = 2}, 0);
+    CHECK(player.grudge(2).worm == 2);
+}
