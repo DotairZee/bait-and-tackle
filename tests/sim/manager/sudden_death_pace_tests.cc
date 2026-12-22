@@ -87,6 +87,8 @@ TEST_CASE("the round time grows with the worms, in proportion or by the square r
 
     CHECK(round_time(SuddenDeathStart::SOFT_TIME, {1, 1}) == QUARTER_HOUR);
     CHECK(round_time(SuddenDeathStart::SOFT_TIME, {8, 8, 8, 8}) == 2 * QUARTER_HOUR);
+    // Eighty worms of ten teams.
+    CHECK(round_time(SuddenDeathStart::WORM_TIME, {8, 8, 8, 8, 8, 8, 8, 8, 8, 8}) == 10 * QUARTER_HOUR);
     // The square root of 6, to the millisecond below.
     CHECK(round_time(SuddenDeathStart::SOFT_TIME, {8, 8, 8, 8, 8, 8}) == 2'204'540);
 
@@ -146,6 +148,14 @@ TEST_CASE("a stalemate is so many turns of every team left with no worm dying", 
     kill(match, 3, 1);
     CHECK_FALSE(sudden_death_due(match.state, turn));
     CHECK(turns_until_due(match) == 4);
+
+    // The tenth team counts until its last worm dies.
+    TestMatch wide =
+        out_of_round_time({.start = SuddenDeathStart::STALEMATE, .turns = 2}, {1, 1, 1, 1, 1, 1, 1, 1, 1, 1});
+    CHECK(count_sudden_death_turn(wide.state, wide.manager().turn));
+    kill(wide, 10, 1);
+    CHECK_FALSE(sudden_death_due(wide.state, wide.manager().turn));
+    CHECK(turns_until_due(wide) == 18);
 }
 
 TEST_CASE("a scheme whose round ends with its time ends once the turns were played too", "[manager][sudden death]") {

@@ -63,6 +63,25 @@ TEST_CASE("a reload puts a Bait & Tackle match's own weapons and its count of tu
     CHECK(match.state.setup.bt.on);
 }
 
+TEST_CASE("a reload puts all ten teams of a wide match back, their Bait & Tackle weapons too", "[reload][teams]") {
+    TestMatch match({8, 8, 8, 8, 8, 8, 8, 8, 8, 8});
+    match.state.setup.bt.on = true;
+    match.state.bt.inventories[9].counts[3] = 2;
+    match.state.bt.inventories[6].delays[2] = 4;
+    match.state.bt.sudden_death = {.worms = 80, .teams = 10, .turns = 5, .alive = 80, .quiet_turns = 3, .dry_turns = 1};
+    match.record(10, 8).health = 55;
+    const BtState kept = match.state.bt;
+    const StateImage snapshot = write_state(match.state);
+
+    match.state.bt = {};
+    match.record(10, 8).health = 0;
+    match.state.data.teams.teams[9].eliminated = 1;
+    REQUIRE_FALSE(reload(match.state, snapshot).has_value());
+    CHECK(match.state.bt == kept);
+    CHECK(match.record(10, 8).health == 55);
+    CHECK(match.state.data.teams.teams[9].eliminated == 0);
+}
+
 TEST_CASE("a reload counts the teams with a worm in play again and looks at the camera's level 14", "[reload]") {
     TestMatch match({1, 1, 1, 1});
     match.state.setup.local_player = 0;
