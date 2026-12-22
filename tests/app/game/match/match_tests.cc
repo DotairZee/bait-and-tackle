@@ -43,8 +43,11 @@
 #include <wh/renderer/gpu/texture.hh>
 #include <wh/renderer/raster/indexed_surface.hh>
 #include <wh/sdl/clock.hh>
+#include <wh/sim/crafting/craft_order.hh>
 #include <wh/sim/events/sound.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/setup/next_round.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/settings_block.hh>
@@ -811,6 +814,7 @@ constexpr std::int32_t PLAYED_HEIGHT = 480;
 struct PlayedHereOptions {
     wh::controls::BindingSet bindings = wh::controls::default_bindings();
     std::optional<EffectSample> heard{};
+    wh::sim::setup::BtChoice bt{};
     std::int32_t width = PLAYED_WIDTH;
     std::int32_t height = PLAYED_HEIGHT;
     wh::game::MatchLook look{};
@@ -827,7 +831,7 @@ struct PlayedHere {
     static constexpr std::int32_t TALL_HEIGHT = 720;
 
     explicit PlayedHere(const PlayedHereOptions& options = {})
-        : match(started(game, options.bindings, options.heard))
+        : match(started(game, options))
         , chat_cell(options.height >= TALL_HEIGHT ? TALL_CELL : SHORT_CELL)
         // The chat band's picture on the screen: 33 cells, and 6.
         , chat_band_height((33 * chat_cell) + 6) {
@@ -925,15 +929,16 @@ struct PlayedHere {
         devices.apply(wh::controls::GamepadButtonEvent{.gamepad = 0, .button = button, .down = false});
     }
 
-    static Match started(const SyntheticGame& game, const wh::controls::BindingSet& bindings,
-                         std::optional<EffectSample> heard) {
+    static Match started(const SyntheticGame& game, const PlayedHereOptions& options) {
         wh::testing::install_match_files(game);
-        if (heard) {
-            wh::test::write_match_sound(game.folder().root(), *heard);
+        if (options.heard) {
+            wh::test::write_match_sound(game.folder().root(), *options.heard);
         }
 
-        return Match::start(choices(2), game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
-                            bindings)
+        LocalChoices chosen = choices(2);
+        chosen.bt = options.bt;
+        return Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                            options.bindings)
             .value();
     }
 
@@ -1178,6 +1183,54 @@ TEST_CASE("looking around, the player's second button opens a panel of the team'
     REQUIRE(played.match.looks_at_weapons());
     played.match.stop_looking();
     CHECK_FALSE(played.match.looks_at_weapons());
+}
+
+TEST_CASE("the weapon panel's crafting key and the look around's bench ask for the player's bench",
+          "[game][crafting]") {
+    PlayedHere played({.bt = {.on = true, .crafting = {.on = true}}});
+    static_cast<void>(played.play_until(CHOOSING_MS));
+    // The key opens it from the panel alone.
+    played.press(wh::controls::Key::C);
+    CHECK_FALSE(played.match.take_bench().has_value());
+    played.press(wh::controls::GamepadButton::NORTH);
+    REQUIRE(played.play_until(played.now + SLIDE_MS).drawn > 0);
+    played.press(wh::controls::Key::C);
+    // It is the second team's turn.
+    CHECK(played.match.take_bench() == 2);
+    CHECK_FALSE(played.match.take_bench().has_value());
+    played.press(wh::controls::GamepadButton::RIGHT_SHOULDER);
+    CHECK(played.match.take_bench() == 2);
+    played.press(wh::controls::GamepadButton::NORTH);
+    static_cast<void>(played.play_until(played.now + SLIDE_MS));
+
+    // Looking around, only while its own panel shows.
+    Devices own;
+    played.match.ask_bench();
+    CHECK_FALSE(played.match.take_bench().has_value());
+    look_press(played, own, wh::controls::MouseButton::RIGHT);
+    REQUIRE(played.match.looks_at_weapons());
+    played.match.ask_bench();
+    CHECK(played.match.take_bench() == 1);
+}
+
+TEST_CASE("the bench takes a team's order as the match plays on, and refuses what it can't make", "[game][crafting]") {
+    PlayedHere played({.bt = {.on = true, .crafting = {.on = true, .starting_parts = wh::sim::PartSupply::LOTS}}});
+    static_cast<void>(played.play_until(CHOOSING_MS));
+    const auto order = [](std::int32_t team, wh::sim::Weapon weapon) {
+        return wh::sim::CraftOrder{.team = team, .action = wh::sim::CraftAction::MAKE, .weapon = weapon};
+    };
+    CHECK(played.match.craft(order(2, wh::sim::Weapon::SKIP_GO)) == wh::sim::CraftRefusal::NO_RECIPE);
+    // The first team's isn't the turn, and its bench takes the order.
+    CHECK(played.match.craft(order(1, wh::sim::Weapon::MEGA_PUNCH)) == wh::sim::CraftRefusal::NONE);
+    static_cast<void>(played.play_until(played.now + SLIDE_MS));
+    CHECK(wh::sim::bench_of(played.match.state(), 1)->making == wh::sim::Weapon::MEGA_PUNCH);
+    CHECK(wh::sim::bench_of(played.match.state(), 2)->making == wh::sim::Weapon::NONE);
+    CHECK(played.match.weapon_name(wh::sim::Weapon::MEGA_PUNCH) == "Mega Punch");
+
+    // A match without crafting has no bench.
+    PlayedHere wa;
+    static_cast<void>(wa.play_until(CHOOSING_MS));
+    CHECK(wa.match.craft(order(1, wh::sim::Weapon::BAZOOKA)) == wh::sim::CraftRefusal::OFF);
 }
 
 TEST_CASE("looking around with the panel shut, the player's pointer pans the camera", "[game]") {

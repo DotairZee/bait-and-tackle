@@ -2,16 +2,18 @@
 #include <wh/game/schemes/bt_weapons.hh>
 
 #include <resources/bt_files.hh>
+#include <resources/panel_icon.hh>
 
 #include <wh/assets/dir_archive.hh>
 #include <wh/assets/pictures/image.hh>
 #include <wh/assets/pictures/palette_registry.hh>
-#include <wh/assets/pictures/rgb.hh>
 #include <wh/game/menu/menu_icon.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/renderer/art/bt_art.hh>
 #include <wh/renderer/art/hud_art.hh>
+#include <wh/sim/state/crafting.hh>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -24,7 +26,7 @@ namespace wh::game {
 namespace {
 
 // By ids::bt_weapon_index.
-constexpr std::array<std::string_view, ids::BT_WEAPON_COUNT> BT_WEAPON_NAMES{
+constexpr std::array<std::string_view, ids::BT_KIND_COUNT> BT_WEAPON_NAMES{
     "Homing Cluster",
     "Homing Air Strike",
     "Cloned Sheep",
@@ -49,20 +51,40 @@ constexpr std::array<std::string_view, ids::BT_WEAPON_COUNT> BT_WEAPON_NAMES{
     "Steal",
     "Lightning Strike",
     "Emergency Teleport",
+    // What crafting makes.
+    "Triple Barrel Shotgun",
+    "Laser Sighted Shotgun",
+    "Mega Punch",
+    "Alloy Bat",
+    "Double Prod",
+    "Furious Prod",
+    "Bazooka Pie",
+    "Homing Clustile",
+    "Cluster Bomb Mk2",
+    "Delayed Clusters",
+    "Holy Mine Grenade",
+    "Poisoned Dynamite",
+    "Barbecued Sheep",
+    "Super Flatulence Sheep",
+    "Agile Old Lady",
+    "Demon Strike",
+    "Stinking Carpet Bomb",
+    "Full Blow Torch",
+    "Safe Teleport",
+    "Wormageddon",
 };
 
-constexpr std::uint8_t OPAQUE = 0xFF;
-constexpr std::size_t RGBA = 4;
+// The parts' pictures in bt.dir, by sim::CraftingPart.
+constexpr std::array<std::string_view, sim::CRAFTING_PARTS> PART_RECORDS{"part-scrap", "part-tape", "part-fuse",
+                                                                         "part-cog"};
+
 // The 8-bit picture's colours each take an index of a registry of their own,
 // past index 0, which the search skips.
 constexpr std::uint8_t FIRST_INDEX = 1;
 constexpr std::uint8_t LAST_INDEX = 0xFF;
 constexpr std::uint8_t EIGHT_BITS = 8;
-// The black behind an icon, which the match's panel shows and a tile sees
-// through.
-constexpr assets::Rgb BEHIND{.red = 0, .green = 0, .blue = 0};
 
-std::optional<MenuIcon> icon_of(const assets::DirArchive& bt, std::string_view name) {
+std::optional<MenuIcon> record_icon(const assets::DirArchive& bt, std::string_view name) {
     const auto entry = bt.find(std::format("hi\\{}.img", name));
     if (!entry) {
         return std::nullopt;
@@ -79,28 +101,7 @@ std::optional<MenuIcon> icon_of(const assets::DirArchive& bt, std::string_view n
         return std::nullopt;
     }
 
-    const assets::Image& image = read->image;
-    MenuIcon icon{.width = image.width, .height = image.height, .rgba = {}};
-    icon.rgba.reserve(static_cast<std::size_t>(image.width) * image.height * RGBA);
-    for (std::int32_t y = 0; y < image.height; ++y) {
-        for (std::int32_t x = 0; x < image.width; ++x) {
-            const std::uint8_t index = image.pixel(x, y);
-            if (index == 0) {
-                icon.rgba.insert(icon.rgba.end(), RGBA, std::uint8_t{0});
-                continue;
-            }
-
-            const assets::Rgb colour = colours.colour(index);
-            if (colour == BEHIND) {
-                icon.rgba.insert(icon.rgba.end(), RGBA, std::uint8_t{0});
-                continue;
-            }
-
-            icon.rgba.insert(icon.rgba.end(), {colour.red, colour.green, colour.blue, OPAQUE});
-        }
-    }
-
-    return icon;
+    return icon_of(read->image, colours);
 }
 
 }  // namespace
@@ -112,10 +113,21 @@ std::string_view bt_weapon_name(ids::Weapon weapon) {
 BtWeaponIcons bt_weapon_icons(const assets::DirArchive& bt) {
     BtWeaponIcons icons{};
     for (const renderer::WeaponIcon& named : renderer::bt_weapon_icons()) {
-        icons.at(ids::bt_weapon_index(named.kind)) = icon_of(bt, named.name);
+        icons.at(ids::bt_weapon_index(named.kind)) = record_icon(bt, named.name);
     }
 
     return icons;
+}
+
+PartIcons part_icons(const assets::DirArchive& bt) {
+    PartIcons icons{};
+    std::ranges::transform(PART_RECORDS, icons.begin(), [&bt](std::string_view name) { return record_icon(bt, name); });
+    return icons;
+}
+
+PartIcons part_icons() {
+    const auto bt = open_bt_files();
+    return bt ? part_icons(*bt) : PartIcons{};
 }
 
 BtWeaponIcons bt_weapon_icons() {

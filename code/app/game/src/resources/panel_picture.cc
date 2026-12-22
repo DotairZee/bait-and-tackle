@@ -45,6 +45,8 @@ constexpr std::array<std::string_view, PANEL_GROUP_COUNT - 1> FUNCTION_KEYS{"F1"
                                                                             "F7", "F8", "F9", "F10", "F11", "F12"};
 // The label of a Bait & Tackle match's rows of its own weapons.
 constexpr std::string_view BT_ROWS_LABEL = "B&T";
+// The crafting bench's cell, named on the panel's last line.
+constexpr std::string_view BENCH_NAME = "Crafting";
 // The panel's colours start at the UI colours' second.
 constexpr std::size_t FIRST_PANEL_COLOUR = 1;
 constexpr std::size_t PALETTE_SIZE = 256;
@@ -108,6 +110,7 @@ PanelPicture::PanelPicture(const PanelPictureLook& look)
     std::ranges::copy(FUNCTION_KEYS, std::next(labels_.begin()));
     labels_.back() = BT_ROWS_LABEL;
     if (look.art != nullptr) {
+        look_.bench = {.plain = view_if_there(look.art->bench.low), .hovered = view_if_there(look.art->bench.high)};
         for (const renderer::WeaponIconPictures& weapon : look.art->weapons) {
             icons_.push_back({.plain = view_if_there(weapon.low), .hovered = view_if_there(weapon.high)});
         }
@@ -169,6 +172,9 @@ match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::Match
             .row_count = grid.row_count,
             .cells = grid.cells,
             .row_groups = grid.row_groups,
+            .bench = grid.bench.transform([](const controls::PanelCell& cell) {
+                return match_view::PanelCellAt{.column = cell.column, .row = cell.row};
+            }),
             .multiple_alliances = panel.multiple_alliances(),
             .shown_alliance = panel.alliance_index(),
             .alliance_colours = std::span(active_colours_).first(active),
@@ -205,6 +211,10 @@ std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::Matc
                 const ids::Weapon weapon = weapon_at(panel.grid(), named);
                 const std::size_t at = ids::weapon_index(weapon);
                 scene.hovered_name = at < weapon_names_.size() ? weapon_names_[at] : bt_weapon_name(weapon);
+                if (panel.grid().bench == named) {
+                    scene.hovered_name = BENCH_NAME;
+                }
+
                 scene.hovered_delay = 0;
                 scene.hovered_count = 0;
                 if (const auto alliance = shown_alliance(match, panel); alliance && at < ids::ALL_WEAPON_COUNT) {

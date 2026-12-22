@@ -12,6 +12,8 @@
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/menu/menu_icon.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/renderer/art/match_art.hh>
 #include <wh/renderer/driver/sources.hh>
 #include <wh/renderer/list/image_id.hh>
@@ -70,6 +72,8 @@ public:
 
     [[nodiscard]] MatchLanguage& language() { return language_; }
 
+    [[nodiscard]] const MatchLanguage& language() const { return language_; }
+
     // The sky gradient's left column, which the match view's banded sky reads.
     [[nodiscard]] std::span<const std::uint8_t> sky_column() const { return sky_column_; }
 
@@ -88,6 +92,10 @@ public:
 
     // The panel's slide target, which the teams' strips slide by.
     [[nodiscard]] std::int32_t panel_slide_target() const { return panel_.slide_target(); }
+
+    // A weapon's lit icon in its own colours, see-through where the panel is
+    // black behind it; none the art lacks.
+    [[nodiscard]] std::optional<MenuIcon> weapon_icon(ids::Weapon weapon) const;
 
     // The Escape menu's pictures and choices, and its words in the match's
     // language.

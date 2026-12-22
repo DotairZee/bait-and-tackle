@@ -112,6 +112,8 @@ add_library(wh-app-game STATIC
     src/resources/match_language.hh
     src/resources/match_resources.cc
     src/resources/match_resources.hh
+    src/resources/panel_icon.cc
+    src/resources/panel_icon.hh
     src/resources/panel_picture.cc
     src/resources/panel_picture.hh
     src/resources/team_pictures.cc
@@ -154,9 +156,9 @@ add_library(wh-app-game STATIC
 target_include_directories(wh-app-game PUBLIC include PRIVATE src)
 target_compile_features(wh-app-game PUBLIC cxx_std_23)
 target_link_libraries(wh-app-game
-    PUBLIC wh-controls wh-app-sdl wh-assets wh-filesystem wh-match-setup wh-protocol wh-renderer wh-renderer-gpu
-           wh-sim
-    PRIVATE wh-app-sound wh-app-utils wh-audio wh-renderer-cpu wh-renderer-match-view wh-ids wh-match-engine wh-math
+    PUBLIC wh-controls wh-app-sdl wh-assets wh-filesystem wh-ids wh-match-setup wh-protocol wh-renderer
+           wh-renderer-gpu wh-sim
+    PRIVATE wh-app-sound wh-app-utils wh-audio wh-renderer-cpu wh-renderer-match-view wh-match-engine wh-math
             spdlog::spdlog)
 wh_warnings(wh-app-game)
 wh_source_groups(wh-app-game)

@@ -38,8 +38,10 @@
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/frame_clock.hh>
+#include <wh/game/menu/menu_icon.hh>
 #include <wh/game/replays/replay_facts.hh>
 #include <wh/game/world/draw_backend.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/match_engine/engine.hh>
 #include <wh/match_engine/engine_options.hh>
 #include <wh/match_engine/load_progress.hh>
@@ -65,6 +67,7 @@
 #include <wh/sdl/random.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 #include <wh/sim/command.hh>
+#include <wh/sim/crafting/craft_order.hh>
 #include <wh/sim/events/match_event.hh>
 #include <wh/sim/events/sound.hh>
 #include <wh/sim/match/placement.hh>
@@ -77,9 +80,11 @@
 #include <wh/sim/setup/setup_blocker.hh>
 #include <wh/sim/state/local_input.hh>
 #include <wh/sim/state/match_state.hh>
+#include <wh/sim/state/roster_record.hh>
 #include <wh/sim/state/settings_block.hh>
 #include <wh/sound/match_sound.hh>
 #include <wh/sound/volume.hh>
+#include <wh/utils/windows_1252.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -104,6 +109,30 @@ namespace wh::game {
 
 namespace {
 
+// The team whose orders go to the bench of alliance `alliance` from this
+// machine: one of the player's own in it, or without one, as where the panel
+// shows another alliance's weapons, the first of the player's own. 0 for
+// none.
+std::int32_t bench_team(const sim::MatchState& match, std::int32_t alliance) {
+    std::int32_t first = 0;
+    const std::size_t count = std::min<std::size_t>(match.settings.team_count, match.settings.roster.size());
+    for (std::size_t team = 0; team < count; ++team) {
+        const sim::RosterTeam& entry = match.settings.roster.at(team);
+        if (match.setup.network ? entry.player != match.settings.local_player : entry.player < 0) {
+            continue;
+        }
+
+        const auto number = static_cast<std::int32_t>(team) + 1;
+        if (static_cast<std::uint8_t>(entry.alliance) == alliance) {
+            return number;
+        }
+
+        first = first == 0 ? number : first;
+    }
+
+    return first;
+}
+
 namespace wagame = protocol::wagame;
 
 constexpr char FIRST_PRINTABLE = ' ';
@@ -111,6 +140,7 @@ constexpr char LAST_PRINTABLE = '~';
 // The timing report's clock counts 64ths of a second.
 constexpr std::uint64_t CLOCK_TICKS_A_SECOND = 64;
 // The pointer's second button, as a set of its buttons (PointerButtons).
+constexpr std::uint32_t LOOK_FIRST_BUTTON = 1;
 constexpr std::uint32_t LOOK_SECOND_BUTTON = 2;
 constexpr std::uint64_t MS_A_SECOND = 1000;
 
@@ -1048,7 +1078,7 @@ std::expected<Match, std::string> Match::load(const std::filesystem::path& file,
         return std::unexpected(std::format("its match doesn't set up: {}", set_up.error().detail));
     }
 
-    auto commands = wagame::decode_body(parsed->body, wagame::replay_stream(parsed->container_format, header->prefix));
+    auto commands = wagame::decode_body(parsed->body, match_setup::command_stream(parsed->container_format, *header));
     if (!commands) {
         return std::unexpected(std::format("its commands don't decode from byte {}", commands.error().offset));
     }
@@ -1217,7 +1247,7 @@ std::expected<Match, std::string> Match::start_online(const OnlineRound& round,
         return std::unexpected("the game's files don't set the round up");
     }
 
-    auto session = round_session(set_up->built->state.settings, round.links);
+    auto session = round_session(set_up->built->state.settings, round.links, set_up->built->state.setup.bt.crafting.on);
     if (!session) {
         spdlog::warn("{}", session.error());
         return std::unexpected("the round's connections don't make a session");
@@ -1469,6 +1499,10 @@ void Match::look_around(controls::Devices& own, std::int32_t team, std::uint64_t
     if (panel.open()) {
         panel.push_motion(math::wrapping_mul(reading.motion.dx, math::Fixed::ONE_RAW),
                           math::wrapping_mul(reading.motion.dy, math::Fixed::ONE_RAW));
+        if (reading.buttons.has(controls::PointerButton::PRIMARY) && panel.on_bench()) {
+            look.pointer.consume(own, controls::PointerButtons::from_bits(LOOK_FIRST_BUTTON));
+            panel.ask_bench();
+        }
     } else if (reading.motion.dx != 0 || reading.motion.dy != 0) {
         playing.world->pan_camera(reading.motion.dx, reading.motion.dy);
     }
@@ -1489,6 +1523,60 @@ void Match::stop_looking() {
     }
 
     playing.looking.reset();
+}
+
+void Match::ask_bench() {
+    if (!looks_at_weapons()) {
+        return;
+    }
+
+    if (auto& looking = playing_->looking; looking && looking->panel.crafting()) {
+        looking->panel.ask_bench();
+    }
+}
+
+std::optional<std::int32_t> Match::take_bench() {
+    Playing& playing = *playing_;
+    if (!playing.keys) {
+        return std::nullopt;
+    }
+
+    controls::WeaponPanel& panel = playing.keys->input.panel();
+    std::optional<std::int32_t> alliance;
+    if (panel.take_bench()) {
+        alliance = panel.alliance();
+    }
+
+    if (playing.looking && playing.looking->panel.take_bench()) {
+        alliance = playing.looking->panel.alliance();
+    }
+
+    if (!alliance) {
+        return std::nullopt;
+    }
+
+    return bench_team(playing.engine.match(), *alliance);
+}
+
+sim::CraftRefusal Match::craft(const sim::CraftOrder& order) { return playing_->engine.request_craft(order); }
+
+std::string Match::weapon_name(ids::Weapon weapon) const {
+    if (!playing_->resources) {
+        return {};
+    }
+
+    const std::span<const std::string_view> names = playing_->resources->language().weapon_names();
+    const std::size_t at = ids::weapon_index(weapon);
+    if (at >= names.size()) {
+        return {};
+    }
+
+    const std::vector<std::uint8_t> bytes(names[at].begin(), names[at].end());
+    return utils::utf8_from_windows_1252(bytes);
+}
+
+std::optional<MenuIcon> Match::weapon_icon(ids::Weapon weapon) const {
+    return playing_->resources ? playing_->resources->weapon_icon(weapon) : std::nullopt;
 }
 
 bool Match::looks_at_weapons() const { return playing_->looking && playing_->looking->panel.open(); }

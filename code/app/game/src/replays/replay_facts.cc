@@ -91,12 +91,12 @@ std::vector<ReplayTeam> teams_of(const wagame::Header& header) {
 
 // The frame ends counted one command at a time: the whole list of a long
 // match's commands takes far longer to build than to count.
-std::optional<std::uint64_t> length_ms_of(const wagame::File& file, const wagame::HeaderSummary& prefix) {
-    if (wagame::engine_runs_frames(file.container_format, prefix)) {
+std::optional<std::uint64_t> length_ms_of(const wagame::File& file, const wagame::Header& header) {
+    if (wagame::engine_runs_frames(file.container_format, header.prefix)) {
         return std::nullopt;
     }
 
-    const protocol::commands::Stream stream = wagame::replay_stream(file.container_format, prefix);
+    const protocol::commands::Stream stream = match_setup::command_stream(file.container_format, header);
     std::span<const std::uint8_t> rest = file.body;
     std::uint64_t frames = 0;
     while (!rest.empty()) {
@@ -139,7 +139,7 @@ std::optional<ReplayFacts> read_replay_facts(const std::filesystem::path& file) 
         .logic_version = header->prefix.logic_version,
         .made_by_3_8_1 = header->build_stamp && header->build_stamp->build() == match_setup::BUILD_STAMP_3_8_1.build(),
         .teams = teams_of(*header),
-        .length_ms = length_ms_of(*parsed, header->prefix),
+        .length_ms = length_ms_of(*parsed, *header),
     };
 }
 

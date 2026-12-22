@@ -23,6 +23,7 @@
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/replays/replay_list.hh>
 #include <wh/game/rounds/online_round.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/match_engine/tell_loading.hh>
 #include <wh/match_setup/match_setup.hh>
 #include <wh/match_setup/online_request.hh>
@@ -34,11 +35,14 @@
 #include <wh/protocol/session/session.hh>
 #include <wh/renderer/match_view/hud/pause_menu.hh>
 #include <wh/sim/checksum/match_checksum.hh>
+#include <wh/sim/crafting/craft_order.hh>
 #include <wh/sim/match/round_results.hh>
 #include <wh/sim/messages/player_command.hh>
 #include <wh/sim/setup/match_request.hh>
 #include <wh/sim/setup/pre_match.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/sim/state/settings.hh>
+#include <wh/sim/state/weapon_stock.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/installed_schemes.hh>
@@ -503,6 +507,81 @@ TEST_CASE("a player with two teams in an online round plays both their turns at 
     const PlayedRound joined = guest.finish_online(RANDOM).value().played.value();
     CHECK(hosted.results.teams.size() == 3);
     CHECK(alike(hosted.results) == alike(joined.results));
+}
+
+TEST_CASE("each machine's crafting orders reach the other's bench, in its turn or out of it",
+          "[game][online][crafting]") {
+    using wh::ids::Weapon;
+    using wh::sim::CraftAction;
+    using wh::sim::CraftOrder;
+    using wh::sim::CraftRefusal;
+
+    // Turns long enough to order in, the host in its own and the guest in the
+    // host's, and a round long enough for both to have another.
+    constexpr auto ROUND_SECONDS = static_cast<std::uint8_t>(-12);
+    constexpr std::uint64_t ORDERED_MS = 3000;
+    constexpr std::int32_t HOST_TEAM = 1;
+    constexpr std::int32_t GUEST_TEAM = 2;
+    Machines machines;
+    const auto start = [&machines](std::uint8_t slot) {
+        OnlineChoices choices = round_choices(slot);
+        choices.scheme.at(std::to_underlying(SchemeOption::TURN_TIME)) = 5;
+        choices.scheme.at(std::to_underlying(SchemeOption::ROUND_TIME)) = ROUND_SECONDS;
+        choices.bt = {
+            .on = true, .weapons = false, .crafting = {.on = true, .starting_parts = wh::sim::PartSupply::LOTS}};
+        auto match = machines.start(choices);
+        REQUIRE(match);
+        return std::move(match).value();
+    };
+    Match host = start(HOST_ROW);
+    Match guest = start(GUEST_ROW);
+    const auto make = [](std::int32_t team, Weapon weapon) {
+        return CraftOrder{.team = team, .action = CraftAction::MAKE, .weapon = weapon};
+    };
+
+    Devices devices;
+    Checksums host_states;
+    std::size_t compared = 0;
+    std::set<Weapon> made_on_host;
+    std::set<Weapon> made_on_guest;
+    for (std::uint64_t now = 0; now <= MOST_TIME_MS && !(host.end() && guest.end()); now += FrameClock::FRAME_MS) {
+        host.advance(now, devices);
+        guest.advance(now, devices);
+        if (now == ORDERED_MS) {
+            CHECK(host.craft(make(HOST_TEAM, Weapon::MEGA_PUNCH)) == CraftRefusal::NONE);
+            CHECK(guest.craft(make(GUEST_TEAM, Weapon::BAZOOKA_PIE)) == CraftRefusal::NONE);
+        }
+
+        for (const std::int32_t team : {HOST_TEAM, GUEST_TEAM}) {
+            made_on_host.insert(wh::sim::bench_of(host.state(), team)->making);
+            made_on_guest.insert(wh::sim::bench_of(guest.state(), team)->making);
+        }
+
+        host_states.try_emplace(host.steps(), host.checksum());
+        if (const auto same_step = host_states.find(guest.steps()); same_step != host_states.end()) {
+            REQUIRE(same_step->second == guest.checksum());
+            ++compared;
+        }
+    }
+
+    CHECK(host.end() == MatchEnd::ROUND_ENDED);
+    CHECK(guest.end() == MatchEnd::ROUND_ENDED);
+    CHECK(compared > 0);
+    const std::set<Weapon> both{Weapon::NONE, Weapon::MEGA_PUNCH, Weapon::BAZOOKA_PIE};
+    CHECK(made_on_host == both);
+    CHECK(made_on_guest == both);
+    // The guest's came at its next turn, on both machines.
+    for (const Match* const match : {&host, &guest}) {
+        std::int32_t pies = 0;
+        for (std::size_t alliance = 0; alliance < wh::sim::BT_ALLIANCES; ++alliance) {
+            pies += wh::sim::stock_count(match->state(), alliance, Weapon::BAZOOKA_PIE);
+        }
+
+        CHECK(pies == 1);
+    }
+
+    CHECK(host.finish_online(RANDOM).has_value());
+    CHECK(guest.finish_online(RANDOM).has_value());
 }
 
 TEST_CASE("each machine saves an online round's recording as WA does, its own player marked, and it plays back",

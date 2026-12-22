@@ -8,6 +8,7 @@
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/game/menu/menu_icon.hh>
 #include <wh/game/missions/lesson_results.hh>
 #include <wh/game/rounds/offline_round.hh>
 #include <wh/game/rounds/online_round.hh>
@@ -16,9 +17,11 @@
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/game/world/picture_sizes.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/match_setup/mission_request.hh>
 #include <wh/renderer/gpu/layers.hh>
 #include <wh/renderer/palette/palette.hh>
+#include <wh/sim/crafting/craft_order.hh>
 #include <wh/sim/setup/bt_choice.hh>
 
 #include <cstddef>
@@ -288,6 +291,24 @@ public:
     void stop_looking();
     // Whether the look around's panel is open.
     [[nodiscard]] bool looks_at_weapons() const;
+
+    // The look around's panel leads to the crafting bench, as its bench cell
+    // pressed does: a key of the player's that does it. Nothing while that
+    // panel is shut, or in a match without crafting.
+    void ask_bench();
+    // The team whose bench this machine's player asked to see, from the
+    // weapon panel or the look around's, since the last take: one of the
+    // player's own, 1-based. None in a match without crafting.
+    [[nodiscard]] std::optional<std::int32_t> take_bench();
+    // An order to a bench of one of this machine's teams, its turn or not,
+    // which goes into a coming step (match_engine::Engine::request_craft), and
+    // whether the bench takes it.
+    sim::CraftRefusal craft(const sim::CraftOrder& order);
+    // A weapon as the match's panel shows it: its name, in UTF-8, and its lit
+    // icon, see-through where the panel is black. Empty, and none, for a kind
+    // the match has no name or art for.
+    [[nodiscard]] std::string weapon_name(ids::Weapon weapon) const;
+    [[nodiscard]] std::optional<MenuIcon> weapon_icon(ids::Weapon weapon) const;
 
     // The match as it is now. Every frame of ops must reach the GPU, which
     // keeps the pictures the next one reads. No ops while not shown.
