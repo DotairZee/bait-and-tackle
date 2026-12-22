@@ -13,6 +13,7 @@ add_executable(wh-app-core-tests
     match/bot_opponent_tests.cc
     match/match_maps_tests.cc
     match/offline_match_tests.cc
+    match/online_bot_tests.cc
     match/replay_maps_tests.cc
     minimized_wake_tests.cc
     online/game_schemes_tests.cc
@@ -20,6 +21,7 @@ add_executable(wh-app-core-tests
     online/join_end_text_tests.cc
     online/join_games_tests.cc
     online/joined_game_tests.cc
+    online/lobby_bots_tests.cc
     online/lobby_start_tests.cc
     online/online_match_tests.cc
     online/refusal_text_tests.cc

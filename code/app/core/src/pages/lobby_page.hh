@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <match/bot_teams.hh>
 #include <pages/team_steps.hh>
 
 #include <wh/protocol/lobby/client.hh>
@@ -78,6 +79,9 @@ struct LobbyHosting {
     std::size_t most_players = 0;
     // The place of the team whose colour, worms and handicap show.
     std::optional<std::size_t> open_team;
+    // How the bot plays each team, by its place among the teams: none for a
+    // team it doesn't play, or past the last.
+    std::span<const std::optional<BotTeam>> bots = {};
     // What the host has typed in Say and not sent, in UTF-8.
     std::string_view typed;
     // The host's START as the lobby stands.
@@ -221,7 +225,8 @@ struct LobbyShown {
 // first), what a press on it asks for, `action` (Add your team's opens Add a
 // team, a team's shows its controls, "lobby:team:2:open" by its slot,
 // until the game started, and none in a game joined), whether it is the
-// `open` team, the team's `name`, `line` ("Ewa · 3 worms"), `handicap`
+// `open` team, the team's `name`, `line` ("Ewa · 3 worms", or on the
+// host's side "B&T bot · 3 worms" for a team its bot plays), `handicap`
 // ("+25%", none without one) and `colour` class ("team-0" for red),
 // between rounds its `wins` ("1 win"), with `pips` and `pip_0` to `pip_8`,
 // "won", "left" or none, while the match takes 1 to 9, and whether it is
@@ -230,7 +235,10 @@ struct LobbyShown {
 // last row, the open team's Colour. The open team's controls under them,
 // as Match setup's (match_teams_values): `team_open`, `open_row`, where Up
 // goes from its Colour, `open_name`, `open_colour`, `open_worms`,
-// `fewest_worms` and `most_worms`, and `open_handicap`.
+// `fewest_worms` and `most_worms`, and `open_handicap`; and for a team of the
+// host's own, `open_own`: `open_player`, "You" or "B&T bot", and for the
+// bot's, `open_bot`, its level `open_difficulty`, with `easiest_level` and
+// `hardest_level`, and its `open_personality`.
 // The Chat panel's: `chat_lines`, the oldest first, each with its `kind`,
 // "everyone", "action", "private", to the host, or "sent-private", the
 // host's to one player, the `from` it names, none for an action, whose text

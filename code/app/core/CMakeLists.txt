@@ -23,6 +23,7 @@ add_library(wh-app-core STATIC
     src/logging.cc
     src/match/bot_opponent.cc
     src/match/bot_opponent.hh
+    src/match/bot_teams.hh
     src/match/match_maps.cc
     src/match/match_maps.hh
     src/match/match_rounds.hh
@@ -45,6 +46,8 @@ add_library(wh-app-core STATIC
     src/online/join_games.hh
     src/online/joined_game.cc
     src/online/joined_game.hh
+    src/online/lobby_bots.cc
+    src/online/lobby_bots.hh
     src/online/lobby_game.hh
     src/online/lobby_start.cc
     src/online/lobby_start.hh

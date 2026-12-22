@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <controls/control_asked.hh>
+#include <match/bot_teams.hh>
 #include <match/match_rounds.hh>
 #include <pages/add_team_page.hh>
 #include <pages/controls_page.hh>
@@ -33,6 +34,7 @@
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/game/maps/map_edit.hh>
 #include <wh/game/maps/match_map.hh>
+#include <wh/game/match/match_teams.hh>
 #include <wh/game/replays/replay_facts.hh>
 #include <wh/game/replays/replay_list.hh>
 #include <wh/game/replays/replay_map.hh>
@@ -97,6 +99,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <regex>
 #include <span>
 #include <string>
@@ -7055,7 +7058,24 @@ namespace {
 
 // The lobby on a `width` by `height` window, with a team open: its controls
 // show under the teams, Say too, and Up and Down go between them and its row.
-void check_open_team(int width, int height) {
+// Ewa's team Glisty, or the host's own Robaki, which the bot plays when
+// `bot` says so.
+void check_open_team(int width, int height, bool own = false, bool bot = false) {
+    std::vector<std::string_view> controls{"lobby-team-colour", "lobby-team-worms", "lobby-team-handicap",
+                                           "lobby-team-remove"};
+    if (own) {
+        controls.insert(controls.end() - 1, "lobby-team-player");
+    }
+
+    if (bot) {
+        controls.insert(controls.end() - 1, "lobby-team-difficulty");
+        controls.insert(controls.end() - 1, "lobby-team-personality");
+    }
+
+    // A stepper's arrows with a word between them.
+    constexpr int NARROWEST_CONTROL = 60;
+    const std::size_t open_team = own ? 0 : 1;
+    const std::vector<std::optional<wh::app::BotTeam>> bots{bot ? std::optional(wh::app::BotTeam{}) : std::nullopt};
     const HiddenWindow window = hidden_window();
     UI ui = must(UI::create(window.device, window.swapchain));
     load_fonts(ui);
@@ -7085,7 +7105,8 @@ void check_open_team(int width, int height) {
                                                             .proxy_lost = false,
                                                             .listed_at = {},
                                                             .most_players = 7,
-                                                            .open_team = std::size_t{1},
+                                                            .open_team = open_team,
+                                                            .bots = bots,
                                                             .typed = {},
                                                             .start = {}}};
     wh::rmlui::PageValues values;
@@ -7097,8 +7118,9 @@ void check_open_team(int width, int height) {
     CAPTURE(width, height);
     ui.update({.width = width, .height = height});
     const wh::rmlui::PageBox column = ui.box("menu", "team-2").value();
-    for (const std::string_view id :
-         {"lobby-team-colour", "lobby-team-worms", "lobby-team-handicap", "lobby-team-remove", "lobby-say"}) {
+    std::vector<std::string_view> in_sight = controls;
+    in_sight.emplace_back("lobby-say");
+    for (const std::string_view id : in_sight) {
         CAPTURE(id);
         const wh::rmlui::PageBox box = ui.box("menu", id).value();
         CHECK(box.left >= 0);
@@ -7107,6 +7129,9 @@ void check_open_team(int width, int height) {
         CHECK(box.top + box.height <= height);
     }
     CHECK(ui.box("menu", "lobby-team-colour").value().top >= column.top + column.height);
+    // Say is whole above the page's foot.
+    const wh::rmlui::PageBox say = ui.box("menu", "lobby-say").value();
+    CHECK(say.top + say.height <= ui.box("menu", "lobby-chat-hint").value().top);
 
     const auto press = [&ui, width, height](Key key) {
         CHECK(ui.apply(KeyChanged{.key = key, .down = true}));
@@ -7118,14 +7143,27 @@ void check_open_team(int width, int height) {
     // from it its row.
     REQUIRE(MenuScreen::focus(ui, "team-1"));
     CHECK(press(Key::DOWN) == "team-2");
-    CHECK(press(Key::DOWN) == "lobby-team-colour");
-    CHECK(press(Key::DOWN) == "lobby-team-worms");
-    CHECK(press(Key::DOWN) == "lobby-team-handicap");
-    CHECK(press(Key::DOWN) == "lobby-team-remove");
-    CHECK(press(Key::UP) == "lobby-team-handicap");
-    CHECK(press(Key::UP) == "lobby-team-worms");
-    CHECK(press(Key::UP) == "lobby-team-colour");
-    CHECK(press(Key::UP) == "team-1");
+    for (const std::string_view id : controls) {
+        CHECK(press(Key::DOWN) == id);
+        // Lit, it is in sight above Say, however little room there is.
+        const wh::rmlui::PageBox lit = ui.box("menu", id).value();
+        CHECK(lit.top >= column.top + column.height);
+        CHECK(lit.top + lit.height <= say.top);
+        CHECK(lit.width >= NARROWEST_CONTROL);
+    }
+
+    // The ways out of them, the same whether or not they scroll.
+    CHECK(press(Key::DOWN) == "lobby-say");
+    CHECK(press(Key::UP) == "lobby-team-remove");
+    CHECK(press(Key::LEFT) == "lobby-ready");
+    REQUIRE(MenuScreen::focus(ui, "lobby-team-remove"));
+    CHECK(press(Key::RIGHT) == "match-map");
+    REQUIRE(MenuScreen::focus(ui, "lobby-team-remove"));
+    for (const std::string_view id : controls | std::views::reverse | std::views::drop(1)) {
+        CHECK(press(Key::UP) == id);
+    }
+
+    CHECK(press(Key::UP) == std::format("team-{}", open_team));
     REQUIRE(MenuScreen::focus(ui, "team-4"));
     CHECK(press(Key::DOWN) == "lobby-team-colour");
 
@@ -7158,6 +7196,16 @@ TEST_CASE("a lobby team's controls and Say fit a 640x480 window too", "[app]") {
     constexpr int SMALL_WIDE = 640;
     constexpr int SMALL_TALL = 480;
     check_open_team(SMALL_WIDE, SMALL_TALL);
+}
+
+TEST_CASE("the host's own team's controls fit every window too, who plays it and the bot's level among them", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const auto [width, height] = GENERATE(std::pair(WIDE, TALL), std::pair(900, 600), std::pair(640, 480));
+    const bool bot = GENERATE(false, true);
+    check_open_team(width, height, true, bot);
 }
 
 TEST_CASE("Down from the lobby's last player goes to the ready switch and on to START, and Up comes back", "[app]") {

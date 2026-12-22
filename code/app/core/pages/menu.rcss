@@ -4389,6 +4389,30 @@ body {
     display: none;
 }
 
+/* The host's own team has two more, who plays it and the bot's level: on a
+   window without the room they scroll, the lit one in sight, so Say keeps
+   its place. The arrow keys never cross the edge of what scrolls, so the
+   ways past it are named, here and in lobby.rml. */
+@media (max-height: 719dp) {
+    .lobby-team-controls.own-team {
+        display: block;
+        max-height: 132dp;
+        overflow-y: auto;
+    }
+}
+
+#lobby-team-remove { nav-left: #lobby-ready; nav-right: #match-map; nav-down: #lobby-say; }
+
+.lobby-team-controls scrollbarvertical {
+    width: 6dp;
+    margin: 4dp 0;
+}
+
+.lobby-team-controls scrollbarvertical sliderbar {
+    border-radius: 3dp;
+    background-color: #4A3A75;
+}
+
 /* Chat: the lines at the well's foot, the newest last; the oldest go past
    the well's top once more are said than it holds. RmlUi clips only what
    goes past an element's bottom or right unless told to clip always. A

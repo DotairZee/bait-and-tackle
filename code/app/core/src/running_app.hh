@@ -5,6 +5,7 @@
 #include <controls/control_question.hh>
 #include <frame_pace.hh>
 #include <match/bot_opponent.hh>
+#include <match/bot_teams.hh>
 #include <match/match_maps.hh>
 #include <match/match_rounds.hh>
 #include <match/offline_match.hh>
@@ -391,6 +392,10 @@ private:
     // player is in one, else the one hosted. Only one of the two has a
     // lobby at a time.
     [[nodiscard]] LobbyGame& lobby_game();
+    // The teams of `match`, the one on the screen, the bot plays: those
+    // Match setup gave it, or in an online round the lobby of the game the
+    // player hosts. None of a recording's.
+    [[nodiscard]] BotTeams bots_of(const game::Match& match) const;
     // The round a match plays ends: its session goes, the online match
     // counts it, its teams' statistics saved once it ended the match, the
     // game hears how it ended, and the menu shows again on the lobby. One
@@ -573,8 +578,11 @@ private:
 
     // The offline match Match setup started, until it ends.
     std::optional<OfflineMatch> offline_;
-    // The bot, on the turns of an offline match's teams it plays.
+    // The bot, on the turns of the teams it plays in an offline match, or in
+    // an online match of a game the player hosts.
     BotOpponent bot_;
+    // The bot's teams in the online round that plays.
+    BotTeams round_bots_;
     // What the match loading is for, while it loads.
     LoadingFor loading_for_;
     // Whether the window is in front, as its focus events say: a loading

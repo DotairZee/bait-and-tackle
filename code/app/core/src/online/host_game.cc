@@ -150,6 +150,8 @@ void HostGame::open(std::string_view player, const std::filesystem::path& game_f
     failure_told_ = false;
     line_.clear();
     open_team_.reset();
+    bots_.clear();
+    told_.clear();
     shown_.clear();
     show(ui);
 }
@@ -219,6 +221,58 @@ void HostGame::step_handicap(std::int32_t step, rmlui::UI& ui) {
     }
 }
 
+void HostGame::step_player(rmlui::UI& ui) {
+    const auto open = opened_own_team();
+    if (!open) {
+        return;
+    }
+
+    bots_.step_player(open->name);
+    spdlog::info("the bot {} the team {} in the game {}", bots_.bot(open->name) ? "plays" : "leaves", open->name,
+                 name_);
+    lobby_->say(bots_.tell(open->name));
+    show(ui);
+}
+
+void HostGame::step_difficulty(std::int32_t step, rmlui::UI& ui) {
+    const auto open = opened_own_team();
+    if (open && bots_.step_level(open->name, step > 0 ? match_setup::StepWay::UP : match_setup::StepWay::DOWN)) {
+        show(ui);
+    }
+}
+
+void HostGame::step_personality(std::int32_t step, rmlui::UI& ui) {
+    const auto open = opened_own_team();
+    if (open && bots_.step_personality(open->name, step > 0 ? match_setup::StepWay::UP : match_setup::StepWay::DOWN)) {
+        show(ui);
+    }
+}
+
+BotTeams HostGame::round_bots() const {
+    const wormnet::LobbyRound* const played = round();
+    return played != nullptr ? bots_.round_teams(played->choices, lobby_->teams()) : BotTeams{};
+}
+
+std::string HostGame::host_nick() const {
+    const std::vector<wormnet::LobbyPlayer> players = lobby_->players();
+    const auto host = std::ranges::find(players, true, &wormnet::LobbyPlayer::host);
+    return host == players.end() ? std::string() : host->nick;
+}
+
+void HostGame::tell_newcomers() {
+    std::vector<std::string> nicks;
+    for (const wormnet::LobbyPlayer& player : lobby_->players()) {
+        nicks.push_back(player.nick);
+    }
+
+    const bool came =
+        std::ranges::any_of(nicks, [this](const std::string& nick) { return !std::ranges::contains(told_, nick); });
+    told_ = std::move(nicks);
+    if (const auto line = bots_.tell_newcomer(); came && line) {
+        lobby_->say(*line);
+    }
+}
+
 std::optional<std::string> HostGame::take_out_team(rmlui::UI& ui) {
     const auto open = opened_team();
     if (!open || !lobby_->take_out_team(open->slot)) {
@@ -268,6 +322,15 @@ std::optional<HostGame::OpenTeam> HostGame::opened_team() const {
     }
 
     return OpenTeam{.name = open->name, .slot = open->slot, .place = static_cast<std::size_t>(open - teams.begin())};
+}
+
+std::optional<HostGame::OpenTeam> HostGame::opened_own_team() const {
+    std::optional<OpenTeam> open = opened_team();
+    if (open && lobby_->teams().at(open->place).owner != host_nick()) {
+        open.reset();
+    }
+
+    return open;
 }
 
 void HostGame::press_ready(rmlui::UI& ui) {
@@ -420,6 +483,7 @@ std::optional<Toast::Words> HostGame::follow(rmlui::UI& ui, bool kept, std::uint
     }
 
     lobby_->update(now);
+    tell_newcomers();
     // While a round plays, its page is set aside: round_played() shows it
     // again.
     if (round() == nullptr) {
@@ -503,6 +567,14 @@ void HostGame::show(rmlui::UI& ui) {
     const std::vector<wormnet::LobbyChatLine> chat = lobby_->chat();
     const std::string map = lobby_->map_name();
     const bool can_add = teams_change(lobby_.get());
+    const std::string host = host_nick();
+    bots_.keep(teams, host);
+    std::vector<std::optional<BotTeam>> bots;
+    bots.reserve(teams.size());
+    for (const wormnet::LobbyTeamRow& team : teams) {
+        bots.push_back(bots_.bot(team.name));
+    }
+
     // A team gone from the lobby shows its controls no more.
     const std::optional<OpenTeam> open = opened_team();
     const bool open_team_left = open_team_.has_value() && !open;
@@ -541,6 +613,7 @@ void HostGame::show(rmlui::UI& ui) {
                                                 .listed_at = game.listed_address(),
                                                 .most_players = most_players_,
                                                 .open_team = open ? std::optional(open->place) : std::nullopt,
+                                                .bots = bots,
                                                 .typed = line_,
                                                 .start = lobby_->start_state(),
                                                 .stage = stage},

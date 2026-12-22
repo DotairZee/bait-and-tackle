@@ -302,9 +302,13 @@ std::optional<std::string> change_team(HostGame& game, const TeamStep& step, rml
         game.step_handicap(by, ui);
         break;
     case TeamChange::PLAYER:
+        game.step_player(ui);
+        break;
     case TeamChange::DIFFICULTY:
+        game.step_difficulty(by, ui);
+        break;
     case TeamChange::PERSONALITY:
-        // The bot plays only offline: the lobby has no such controls.
+        game.step_personality(by, ui);
         break;
     case TeamChange::REMOVE:
         return game.take_out_team(ui);
@@ -1898,11 +1902,29 @@ std::expected<game::Match, std::string> RunningApp::round_match(const wormnet::L
         return std::unexpected(unread_schemes_text(builtins.error()));
     }
 
+    // The teams the player gave the bot, in a game it hosts.
+    round_bots_ = lobby_game().round_bots();
+    std::vector<std::size_t> bot_teams;
+    for (std::size_t team = 0; team < round_bots_.size(); ++team) {
+        if (round_bots_.at(team)) {
+            bot_teams.push_back(team);
+        }
+    }
+
     return game::Match::start_online({.choices = round.choices,
                                       .links = round.links,
                                       .before = std::move(before),
-                                      .rounds_before = round.rounds_before},
+                                      .rounds_before = round.rounds_before,
+                                      .bot_teams = std::move(bot_teams)},
                                      game_folder_, *builtins, settings_.controls.bindings);
+}
+
+BotTeams RunningApp::bots_of(const game::Match& match) const {
+    if (match.online()) {
+        return round_bots_;
+    }
+
+    return offline_ ? bot_teams(offline_->choices().teams) : BotTeams{};
 }
 
 LobbyGame& RunningApp::lobby_game() {
@@ -2057,9 +2079,7 @@ void RunningApp::advance(std::uint64_t now_ms) {
     if (auto* match = std::get_if<MatchScreen>(&screen_)) {
         // The camera stays the player's; on the bot's turns the match reads
         // the bot's keys.
-        controls::Devices& keys =
-            offline_ ? bot_.keys(match->match(), offline_->choices().teams, game_input_.devices(), now_ms)
-                     : game_input_.devices();
+        controls::Devices& keys = bot_.keys(match->match(), bots_of(match->match()), game_input_.devices(), now_ms);
         match->hold_zoom(game_input_.devices());
         match->scroll(game_input_.devices(), now_ms);
         match->advance(now_ms, keys);

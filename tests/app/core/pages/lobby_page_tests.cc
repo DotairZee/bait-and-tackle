@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <match/bot_teams.hh>
 #include <pages/lobby_page.hh>
 #include <pages/lobby_rounds.hh>
 
+#include <wh/game/match/match_teams.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/protocol/lobby/client.hh>
@@ -370,6 +372,53 @@ TEST_CASE("the lobby's open team shows its colour, worms and handicap, and Down 
     // A place past the teams opens none.
     hosting(shown_open).open_team = std::size_t{4};
     CHECK_FALSE(flag(lobby_values(shown_open), "team_open"));
+}
+
+TEST_CASE("a team of the host's own shows who plays it, and a bot's its level and its name on the row", "[app]") {
+    using wh::app::BotTeam;
+    using wh::game::BotLevel;
+    using wh::game::BotPersonality;
+    LobbyShown lobby = shown(HostedStatus::OPEN);
+    const auto line = [&lobby](std::string_view column, std::size_t place) {
+        return std::get<std::string>(
+            std::get<PageRows>(lobby_values(lobby).at(std::string(column))).at(place).at("line"));
+    };
+    CHECK(line("left_places", 0) == "Ola · 4 worms");
+
+    // Robaki, the host's own, open: the player plays it.
+    hosting(lobby).open_team = std::size_t{0};
+    const PageValues own = lobby_values(lobby);
+    CHECK(flag(own, "open_own"));
+    CHECK(text(own, "open_player") == "You");
+    CHECK_FALSE(flag(own, "open_bot"));
+    CHECK(text(own, "open_difficulty").empty());
+
+    // Given to the bot.
+    std::vector<std::optional<BotTeam>> bots{
+        BotTeam{}, std::nullopt, std::nullopt,
+        BotTeam{.level = BotLevel::EXPERT, .personality = BotPersonality::VENGEFUL}};
+    hosting(lobby).bots = bots;
+    const PageValues medium = lobby_values(lobby);
+    CHECK(text(medium, "open_player") == "B&T bot");
+    CHECK(flag(medium, "open_bot"));
+    CHECK(text(medium, "open_difficulty") == "Medium");
+    CHECK(text(medium, "open_personality") == "Balanced");
+    CHECK_FALSE(flag(medium, "easiest_level"));
+    CHECK_FALSE(flag(medium, "hardest_level"));
+    CHECK(line("left_places", 0) == "B&T bot · 4 worms");
+    CHECK(line("left_places", 1) == "Ewa · 1 worm");
+    CHECK(line("right_places", 0) == "B&T bot · 3 worms");
+    bots.at(0) = BotTeam{.level = BotLevel::EASY};
+    CHECK(flag(lobby_values(lobby), "easiest_level"));
+    hosting(lobby).open_team = std::size_t{3};
+    CHECK(flag(lobby_values(lobby), "hardest_level"));
+    CHECK(text(lobby_values(lobby), "open_difficulty") == "Expert");
+    CHECK(text(lobby_values(lobby), "open_personality") == "Vengeful");
+
+    // Another player's team has no such controls.
+    hosting(lobby).open_team = std::size_t{1};
+    CHECK_FALSE(flag(lobby_values(lobby), "open_own"));
+    CHECK_FALSE(flag(lobby_values(lobby), "open_bot"));
 }
 
 TEST_CASE("the lobby's Teams controls ask for Match setup's steps, a team by its slot", "[app]") {

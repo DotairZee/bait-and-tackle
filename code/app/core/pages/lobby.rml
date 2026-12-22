@@ -174,7 +174,7 @@ a lock line under the map says when they open again (`lock_line`).
 </div>
 </div>
 </div>
-<div class="well team-controls lobby-team-controls" data-if="team_open">
+<div class="well team-controls lobby-team-controls" data-if="team_open" data-class-own-team="open_own">
 <div class="setting" focus-lights="">
 <div class="setting-text">Colour</div>
 <div id="lobby-team-colour" class="face stepper" data-style-nav-up="open_row" focus-shows="lobby.about=team-colour" blur-shows="lobby.about=" action="lobby:team:colour:up" step-left="lobby:team:colour:down" step-right="lobby:team:colour:up">
@@ -199,6 +199,30 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="step-arrow" action="lobby:team:handicap:up">›</div>
 </div>
 </div>
+<div class="setting" focus-lights="" data-if="open_own">
+<div class="setting-text">Played by</div>
+<div id="lobby-team-player" class="face stepper" focus-shows="lobby.about=team-player" blur-shows="lobby.about=" action="lobby:team:player:up" step-left="lobby:team:player:down" step-right="lobby:team:player:up">
+<div class="step-arrow" action="lobby:team:player:down">‹</div>
+<div class="step-value">{{ open_player }}</div>
+<div class="step-arrow" action="lobby:team:player:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="" data-if="open_bot">
+<div class="setting-text">Difficulty</div>
+<div id="lobby-team-difficulty" class="face stepper" focus-shows="lobby.about=team-difficulty" blur-shows="lobby.about=" data-attr-action="hardest_level ? '' : 'lobby:team:difficulty:up'" data-attr-step-left="easiest_level ? '' : 'lobby:team:difficulty:down'" data-attr-step-right="hardest_level ? '' : 'lobby:team:difficulty:up'">
+<div class="step-arrow" data-class-end="easiest_level" data-attr-action="easiest_level ? '' : 'lobby:team:difficulty:down'" data-attr-sound="easiest_level ? 'refused' : 'click'">‹</div>
+<div class="step-value">{{ open_difficulty }}</div>
+<div class="step-arrow" data-class-end="hardest_level" data-attr-action="hardest_level ? '' : 'lobby:team:difficulty:up'" data-attr-sound="hardest_level ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="" data-if="open_bot">
+<div class="setting-text">Personality</div>
+<div id="lobby-team-personality" class="face stepper" focus-shows="lobby.about=team-personality" blur-shows="lobby.about=" action="lobby:team:personality:up" step-left="lobby:team:personality:down" step-right="lobby:team:personality:up">
+<div class="step-arrow" action="lobby:team:personality:down">‹</div>
+<div class="step-value">{{ open_personality }}</div>
+<div class="step-arrow" action="lobby:team:personality:up">›</div>
+</div>
+</div>
 <div class="setting remove-line"><div id="lobby-team-remove" class="face small-face remove-face" action="lobby:team:remove" focus-shows="lobby.about=team-remove" blur-shows="lobby.about=">Take {{ open_name }} out</div></div>
 </div>
 </div>
@@ -214,7 +238,7 @@ a lock line under the map says when they open again (`lock_line`).
 </div>
 <div class="chat-say" data-if="say_shows">
 <div class="chat-say-name">Say</div>
-<input id="lobby-say" class="name-field chat-field" type="text" placeholder="Type a message" data-attr-maxlength="say_length" data-attr-value="typed" action="lobby:say" send-action="lobby:send" focus-shows="lobby.about=say" blur-shows="lobby.about="/>
+<input id="lobby-say" class="name-field chat-field" type="text" data-style-nav-up="team_open ? '#lobby-team-remove' : 'auto'" placeholder="Type a message" data-attr-maxlength="say_length" data-attr-value="typed" action="lobby:say" send-action="lobby:send" focus-shows="lobby.about=say" blur-shows="lobby.about="/>
 </div>
 </div>
 </div>
@@ -337,6 +361,9 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="help" data-if="about == 'team-colour'">Teams of one colour play as allies.</div>
 <div class="help" data-if="about == 'team-worms'">How many of the team's worms play.</div>
 <div class="help" data-if="about == 'team-handicap'">The team's worms start with a quarter less energy, or a quarter more.</div>
+<div id="lobby-team-player-help" class="help" data-if="about == 'team-player'">You, or the B&amp;T bot on this computer. The chat tells the others of the bot.</div>
+<div class="help" data-if="about == 'team-difficulty'">Easy and Medium go for damage, Hard and Expert for the kill. Each misses less, and Expert never.</div>
+<div class="help" data-if="about == 'team-personality'">Reckless: damage. Tactical: health and cover. Vengeful: who hurt them last. Knock-off artist: worms in the water.</div>
 <div class="help" data-if="about == 'team-remove'">The team leaves the game, and stays in its player's saved teams.</div>
 <div class="help" data-if="about == 'add-team'">Bring one of your saved teams into the game.</div>
 <div id="lobby-own-team-help" class="help" data-if="about == 'own-team'">Your team in the game. A press takes it back out; it stays in your saved teams.</div>
@@ -369,7 +396,7 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="hint" data-if="about == 'add-team'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose a team</div></div>
 <div class="hint" data-if="hosting &amp;&amp; about == 'team'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Show or hide</div></div>
 <div id="lobby-own-team-hint" class="hint" data-if="about == 'own-team'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Take it back</div></div>
-<div class="hint" data-if="about == 'team-colour' || about == 'team-worms' || about == 'team-handicap'"><div class="glyph">‹ ›</div><div>Change</div></div>
+<div class="hint" data-if="about == 'team-colour' || about == 'team-worms' || about == 'team-handicap' || about == 'team-player' || about == 'team-difficulty' || about == 'team-personality'"><div class="glyph">‹ ›</div><div>Change</div></div>
 <div class="hint" data-if="about == 'bt-weapons' &amp;&amp; bt_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div id="lobby-map-hint" class="hint" data-if="about == 'map' &amp;&amp; map_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change the map</div></div>
 <div id="lobby-map-window-hint" class="hint" data-if="map_window"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <match/bot_teams.hh>
 #include <online/game_schemes.hh>
 #include <online/host_place.hh>
+#include <online/lobby_bots.hh>
 #include <online/lobby_game.hh>
 #include <overlays/toast.hh>
 
@@ -91,6 +93,13 @@ public:
     void step_colour(std::int32_t step, rmlui::UI& ui);
     void step_worms(std::int32_t step, rmlui::UI& ui);
     void step_handicap(std::int32_t step, rmlui::UI& ui);
+    // The open team given to the bot, or taken back, and the bot's level on
+    // it and its personality a step: on the host's own teams alone, as the host's machine plays
+    // them. The other players' lobbies have no place to show it, so the
+    // host's chat says it, and says it again as another player comes in.
+    void step_player(rmlui::UI& ui);
+    void step_difficulty(std::int32_t step, rmlui::UI& ui);
+    void step_personality(std::int32_t step, rmlui::UI& ui);
     // The open team out of the lobby, as WA.exe's host may take any team
     // out. The id of the control to light then: the place it left, which the
     // next team or Add your team takes. None with no team open.
@@ -163,6 +172,9 @@ public:
     // played (wormnet::HostedLobby::round()).
     [[nodiscard]] const wormnet::LobbyRound* round() const override { return lobby_ ? lobby_->round() : nullptr; }
 
+    // The teams of the round the player gave the bot.
+    [[nodiscard]] BotTeams round_bots() const override;
+
     // Whether the lobby page shows the end screen or the match-over screen.
     [[nodiscard]] bool between_rounds() const override;
 
@@ -200,6 +212,13 @@ private:
     };
 
     [[nodiscard]] std::optional<OpenTeam> opened_team() const;
+    // The open team, when it is the host's own.
+    [[nodiscard]] std::optional<OpenTeam> opened_own_team() const;
+    // The host's nick, as its row and its teams' rows have it.
+    [[nodiscard]] std::string host_nick() const;
+    // Says which teams the bot plays once a player came into the lobby since
+    // the last frame.
+    void tell_newcomers();
     void close();
     // Logs each player the lobby turned away, and what a toast says of the
     // last.
@@ -231,6 +250,10 @@ private:
     // holds one team of a name. Its place on the Teams panel, as shown last.
     std::optional<std::string> open_team_;
     std::size_t open_place_ = 0;
+    // The teams the bot plays, and the nicks of the players in the lobby at
+    // the last frame, who were told of them.
+    LobbyBots bots_;
+    std::vector<std::string> told_;
     std::size_t most_players_ = 0;
     // Whether the log told the game is open, and the toast why it isn't.
     bool open_told_ = false;

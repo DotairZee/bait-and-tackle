@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <match/bot_teams.hh>
 #include <overlays/toast.hh>
 
 #include <wh/assets/game_files/team.hh>
@@ -43,6 +44,10 @@ public:
     // The round the game started, once the lobby hands it over, until it is
     // played.
     [[nodiscard]] virtual const wormnet::LobbyRound* round() const = 0;
+    // The teams of that round this machine's bot plays: those the player gave
+    // it in a game it hosts, and none in a game joined, whatever its host's
+    // bot plays.
+    [[nodiscard]] virtual BotTeams round_bots() const = 0;
     // Whether the lobby page shows the end screen or the match-over screen.
     [[nodiscard]] virtual bool between_rounds() const = 0;
     // The round is played, its match's session gone: the lobby goes on to

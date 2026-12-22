@@ -6751,8 +6751,10 @@ TEST_CASE(
         const auto teams = ewa.client().teams();
         return !teams.empty() && teams.front().data[wh::protocol::lobby::team::COLOUR] == 0;
     }));
-    // Down to Take out, and Enter: 2-UP leaves the game.
+    // Down past Worms, Handicap and Played by to Take out, and Enter: 2-UP
+    // leaves the game.
     hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN},
+                  {SDL_SCANCODE_DOWN, SDLK_DOWN},
                   {SDL_SCANCODE_DOWN, SDLK_DOWN},
                   {SDL_SCANCODE_DOWN, SDLK_DOWN},
                   {SDL_SCANCODE_RETURN, SDLK_RETURN}});
@@ -7579,9 +7581,10 @@ void quit_through_menu(const std::function<void()>& escape, const std::function<
 // The app's game on the local network, on one of the map library's image
 // landscapes, with the app's team 2-UP and Ewa's Robaki, Ewa joined from
 // this machine: both ready, and the round F7 started handed over on both
-// machines, the app's on a match's screen, Ewa's played by `match`.
+// machines, the app's on a match's screen, Ewa's played by `match`. With
+// `bot`, the app's player gave 2-UP to the bot.
 struct HostedRound {
-    HostedRound() {
+    explicit HostedRound(bool bot = false) {
         save_teams(game, {"1-UP", "2-UP"});
         install_image_landscapes(game);
         // Up twice from the game lit is the local network's head; Enter is
@@ -7597,6 +7600,15 @@ struct HostedRound {
         REQUIRE(hosting.page() == MenuPage::ADD_TEAM);
         hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
         REQUIRE(hosting.page() == MenuPage::LOBBY);
+        if (bot) {
+            // Enter on 2-UP's row shows its controls, lit on Colour: Down to
+            // Played by, and Right to the bot.
+            hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN},
+                          {SDL_SCANCODE_DOWN, SDLK_DOWN},
+                          {SDL_SCANCODE_DOWN, SDLK_DOWN},
+                          {SDL_SCANCODE_DOWN, SDLK_DOWN},
+                          {SDL_SCANCODE_RIGHT, SDLK_RIGHT}});
+        }
 
         ewa.emplace(wh::wormnet::JoinedLobbyOptions{.address = "127.0.0.1",
                                                     .port = hosting.game_port,
@@ -8095,6 +8107,26 @@ TEST_CASE(
                          {SDL_SCANCODE_DOWN, SDLK_DOWN},
                          {SDL_SCANCODE_RETURN, SDLK_RETURN}});
     CHECK(logged(hosted.hosting.logs, "the game Ola's game goes back to the lobby") == 1);
+    CHECK(only_no_sounds(hosted.hosting.logs));
+}
+
+TEST_CASE("a team the host gave the bot in the lobby is the bot's in the round, and the host's recording says so",
+          "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    HostedRound hosted(true);
+    CHECK(logged(hosted.hosting.logs, "the bot plays the team 2-UP in the game Ola's game") == 1);
+    // Ewa, who joined after, was told in the chat.
+    const std::vector<wh::wormnet::LobbyChatLine> chat = hosted.ewa.value().chat();
+    CHECK(std::ranges::count(chat, "Ola lets the B&T bot (a computer player) play 2-UP",
+                             &wh::wormnet::LobbyChatLine::text) == 1);
+
+    wh::controls::Devices devices;
+    REQUIRE(hosted.play_both(devices));
+    CHECK(hosted.hosting.page() == MenuPage::LOBBY);
+    CHECK(recordings_named(hosted.game, "[Online] @Ola (B&T bot), Ewa") == 1);
     CHECK(only_no_sounds(hosted.hosting.logs));
 }
 

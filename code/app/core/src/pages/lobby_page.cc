@@ -79,8 +79,16 @@ constexpr std::string_view OWN_MAP_NAME = "Your map";
 // (team_step) after it.
 constexpr std::string_view LOBBY_ACTION = "lobby:";
 // The open team's controls, Colour to Take out.
-constexpr std::array<std::string_view, 4> OPEN_TEAM_CONTROLS{OPEN_TEAM_COLOUR_ID, "lobby-team-worms",
-                                                             "lobby-team-handicap", "lobby-team-remove"};
+constexpr std::array<std::string_view, 7> OPEN_TEAM_CONTROLS{
+    OPEN_TEAM_COLOUR_ID,     "lobby-team-worms",       "lobby-team-handicap", "lobby-team-player",
+    "lobby-team-difficulty", "lobby-team-personality", "lobby-team-remove"};
+// Who plays a team of the host's own, and the bot's levels, as Match setup
+// says them (match_setup_page.cc).
+constexpr std::string_view OWN_PLAYER = "You";
+constexpr std::string_view BOT_PLAYER = "B&T bot";
+constexpr std::array<std::string_view, 4> BOT_LEVELS{"Easy", "Medium", "Hard", "Expert"};
+constexpr std::array<std::string_view, 5> BOT_PERSONALITIES{"Balanced", "Reckless", "Tactical", "Vengeful",
+                                                            "Knock-off artist"};
 // What a press on a team of the player's own in a game joined asks for:
 // the team in a slot taken back.
 constexpr std::string_view TAKE_BACK_ACTION = "lobby:take-back:";
@@ -254,8 +262,17 @@ std::string match_left(std::size_t teams, std::size_t players) {
     return players == 0 ? std::string(NO_NAVIGATION) : std::format("#{}0", PLAYER_ID);
 }
 
-std::string team_line(const wormnet::LobbyTeamRow& team) {
-    return team.owner.empty() ? worms_text(team.worms) : std::format("{} · {}", team.owner, worms_text(team.worms));
+// A team the host gave the bot names it in the host's place.
+std::string team_line(const wormnet::LobbyTeamRow& team, bool bot) {
+    const std::string_view player = bot ? BOT_PLAYER : std::string_view(team.owner);
+    return player.empty() ? worms_text(team.worms) : std::format("{} · {}", player, worms_text(team.worms));
+}
+
+// How the bot plays the team at `place`: none for one it doesn't,
+// and in a game joined.
+std::optional<BotTeam> bot_team(const LobbyShown& shown, std::size_t place) {
+    const LobbyHosting* hosting = host_side(shown);
+    return hosting != nullptr && place < hosting->bots.size() ? hosting->bots[place] : std::nullopt;
 }
 
 // What the footer tells about a place as it is lit: Add your team, a team
@@ -310,7 +327,7 @@ rmlui::PageFields team_place(std::size_t place, const wormnet::LobbyTeamRow* tea
     fields.merge(place_wins(shown, team));
     if (team != nullptr) {
         fields["name"] = team->name;
-        fields["line"] = team_line(*team);
+        fields["line"] = team_line(*team, bot_team(shown, place).has_value());
         fields["handicap"] = std::string(handicap_mark(team->handicap));
         if (team->colour < game::TEAM_COLOURS) {
             fields["colour"] = std::format("team-{}", team->colour);
@@ -500,20 +517,41 @@ rmlui::PageValues open_team_values(const LobbyShown& shown) {
     const std::size_t place = open_team(shown).value_or(shown.teams.size());
     const wormnet::LobbyTeamRow* open = place < shown.teams.size() ? &shown.teams[place] : nullptr;
     if (open == nullptr) {
-        return {{"team_open", false},          {"open_row", std::string(AUTO_NAVIGATION)},
-                {"open_name", std::string()},  {"open_colour", std::string()},
-                {"open_worms", std::string()}, {"fewest_worms", false},
-                {"most_worms", false},         {"open_handicap", std::string()}};
+        return {{"team_open", false},
+                {"open_row", std::string(AUTO_NAVIGATION)},
+                {"open_name", std::string()},
+                {"open_colour", std::string()},
+                {"open_worms", std::string()},
+                {"fewest_worms", false},
+                {"most_worms", false},
+                {"open_handicap", std::string()},
+                {"open_own", false},
+                {"open_player", std::string()},
+                {"open_bot", false},
+                {"open_difficulty", std::string()},
+                {"easiest_level", false},
+                {"hardest_level", false},
+                {"open_personality", std::string()}};
     }
 
-    return {{"team_open", true},
-            {"open_row", std::format("#{}", lobby_team_id(place))},
-            {"open_name", open->name},
-            {"open_colour", std::string(colour_name(open->colour))},
-            {"open_worms", std::to_string(open->worms)},
-            {"fewest_worms", open->worms <= 1},
-            {"most_worms", open->worms >= game::MOST_WORMS},
-            {"open_handicap", std::string(handicap_text(open->handicap))}};
+    const std::optional<BotTeam> bot = bot_team(shown, place);
+
+    return {
+        {"team_open", true},
+        {"open_row", std::format("#{}", lobby_team_id(place))},
+        {"open_name", open->name},
+        {"open_colour", std::string(colour_name(open->colour))},
+        {"open_worms", std::to_string(open->worms)},
+        {"fewest_worms", open->worms <= 1},
+        {"most_worms", open->worms >= game::MOST_WORMS},
+        {"open_handicap", std::string(handicap_text(open->handicap))},
+        {"open_own", open->owner == shown.host},
+        {"open_player", std::string(bot ? BOT_PLAYER : OWN_PLAYER)},
+        {"open_bot", bot.has_value()},
+        {"open_difficulty", std::string(bot ? BOT_LEVELS.at(static_cast<std::size_t>(bot->level)) : "")},
+        {"easiest_level", bot && bot->level == game::BotLevel::EASY},
+        {"hardest_level", bot && bot->level == game::BotLevel::EXPERT},
+        {"open_personality", std::string(bot ? BOT_PERSONALITIES.at(static_cast<std::size_t>(bot->personality)) : "")}};
 }
 
 // The players not ready, the host's row as "you".

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <match/bot_teams.hh>
 #include <online/game_schemes.hh>
 #include <online/lobby_game.hh>
 #include <online/password_window.hh>
@@ -51,6 +52,9 @@ public:
     // The round the host started, once the player is in it, until it is
     // played (wormnet::JoinedLobby::round()).
     [[nodiscard]] const wormnet::LobbyRound* round() const override { return lobby_ ? lobby_->round() : nullptr; }
+
+    // None: the bot plays only for the player who hosts a game.
+    [[nodiscard]] BotTeams round_bots() const override { return {}; }
 
     // Whether the lobby page shows the end screen or the match-over screen.
     [[nodiscard]] bool between_rounds() const override;

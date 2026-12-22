@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <match/bot_teams.hh>
 #include <online/game_schemes.hh>
 #include <online/host_game.hh>
 #include <overlays/toast.hh>
@@ -24,6 +25,7 @@
 #include <wh/assets/maps/map.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/maps/match_map.hh>
+#include <wh/game/match/match_teams.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/menu/menu_action.hh>
@@ -44,6 +46,7 @@
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/game_list.hh>
+#include <wh/wormnet/lobby/lobby_rows.hh>
 
 #include <support/builtin_schemes_folder.hh>
 #include <support/builtin_schemes_program.hh>
@@ -57,6 +60,7 @@
 #include <support/waiting.hh>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <spdlog/spdlog.h>
 
@@ -1046,6 +1050,114 @@ TEST_CASE("once the game started, a team's row opens nothing, and Take out takes
     CHECK(game.teams() == std::vector<wh::wormnet::LobbyTeamRow>{team});
     CHECK(logged(hosting.logs, "the team Robaki leaves the game Ola's game") == 0);
     CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("the host gives its own team to the bot, which the chat tells the players, and no other's", "[app]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    // With no game, no team changes hands.
+    game.step_player(hosting.ui);
+    game.step_difficulty(1, hosting.ui);
+    game.step_personality(1, hosting.ui);
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    wh::assets::Team robaki;
+    robaki.name = wh::assets::make_team_name("Robaki");
+    REQUIRE(hosting.run(game, [&] { return game.bring_team(0, robaki, hosting.ui).has_value(); }));
+    LobbyPlayer& ewa = hosting.join_locally("Ewa", options.game_at.port, std::nullopt);
+    REQUIRE(hosting.settle(game, ewa));
+    REQUIRE(ewa.client().step() == lobby::Step::LOBBY);
+    REQUIRE(ewa.client().bring_team(1, stored_team("Glisty")));
+    REQUIRE(hosting.run(game, [&] { return ewa.client().teams().size() == 2; }));
+    const std::vector<wh::wormnet::LobbyTeamRow> teams = game.teams();
+    const auto as_ewa_sees = ewa.client().teams();
+    const auto shows = [&](std::string_view id) {
+        hosting.ui.update({.width = WIDE, .height = TALL});
+        return hosting.shows(id);
+    };
+
+    // The host's own team shows who plays it, and its level once the bot
+    // does.
+    REQUIRE(game.open_team(teams.at(0).slot, hosting.ui).has_value());
+    CHECK(shows("lobby-team-player"));
+    CHECK_FALSE(shows("lobby-team-difficulty"));
+    game.step_player(hosting.ui);
+    CHECK(shows("lobby-team-difficulty"));
+    CHECK(shows("lobby-team-personality"));
+    game.step_difficulty(1, hosting.ui);
+    REQUIRE(hosting.run(game, [&] { return ewa.client().chat().size() == 1; }));
+    CHECK(ewa.client().chat().front().type == "SYS");
+    CHECK(ewa.client().chat().front().text == "Ola lets the B&T bot (a computer player) play Robaki");
+
+    // Ewa's team is hers: the host has no such control of it.
+    REQUIRE(game.open_team(teams.at(1).slot, hosting.ui).has_value());
+    CHECK_FALSE(shows("lobby-team-player"));
+    game.step_player(hosting.ui);
+    CHECK_FALSE(shows("lobby-team-difficulty"));
+
+    // A player who comes in later is told too, once it is in the lobby.
+    LobbyPlayer& jan = hosting.join_locally("Jan", options.game_at.port, std::nullopt);
+    REQUIRE(hosting.settle(game, jan));
+    REQUIRE(hosting.run(game, [&] { return jan.client().chat().size() == 1; }));
+    CHECK(jan.client().chat().front().text == "Ola lets the B&T bot (a computer player) play Robaki");
+
+    // Nothing but the chat went to the players: the teams are as they were.
+    CHECK(std::ranges::equal(ewa.client().teams(), as_ewa_sees, [](const auto& now, const auto& before) {
+        return now.slot == before.slot && now.data == before.data;
+    }));
+
+    // Taken back, the chat says so, and nobody new hears of a bot.
+    REQUIRE(game.open_team(teams.at(0).slot, hosting.ui).has_value());
+    game.step_player(hosting.ui);
+    CHECK_FALSE(shows("lobby-team-difficulty"));
+    REQUIRE(hosting.run(game, [&] { return jan.client().chat().size() == 2; }));
+    CHECK(jan.client().chat().back().text == "Ola plays Robaki again, not the B&T bot");
+    CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("the round a hosted game starts has the host's bot teams, and none once the team was taken out", "[app]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    wh::assets::Team robaki;
+    robaki.name = wh::assets::make_team_name("Robaki");
+    const bool taken_out = GENERATE(false, true);
+    REQUIRE(hosting.run(game, [&] { return game.bring_team(0, robaki, hosting.ui).has_value(); }));
+    REQUIRE(game.open_team(game.teams().front().slot, hosting.ui).has_value());
+    game.step_player(hosting.ui);
+    game.step_difficulty(1, hosting.ui);
+    game.step_difficulty(1, hosting.ui);
+    game.step_personality(-1, hosting.ui);
+    if (taken_out) {
+        // Out and in again, it is a new team of the player's.
+        REQUIRE(game.take_out_team(hosting.ui).has_value());
+        REQUIRE(game.bring_team(0, robaki, hosting.ui).has_value());
+    }
+
+    // No round, no bot in it.
+    CHECK(game.round_bots() == wh::app::BotTeams{});
+    game.start({}, ANY_RANDOM, hosting.ui);
+    REQUIRE(hosting.run(game, [&] { return game.round() != nullptr; }));
+    wh::app::BotTeams expected;
+    if (!taken_out) {
+        expected.at(0) = wh::app::BotTeam{.level = wh::game::BotLevel::EXPERT,
+                                          .personality = wh::game::BotPersonality::KNOCK_OFF_ARTIST};
+    }
+
+    CHECK(game.round_bots() == expected);
 }
 
 TEST_CASE("the host's line from Say goes to the players, and shows in the chat", "[app]") {
