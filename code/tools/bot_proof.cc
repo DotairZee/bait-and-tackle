@@ -6,7 +6,7 @@
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N]
 //                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1]
-//                [--rules NAME] [--scheme NAME]
+//                [--rules NAME] [--scheme NAME] [--land SIZE]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
@@ -41,7 +41,11 @@
 // With --bt 1 the match is a Bait & Tackle match, with its own weapons'
 // starting stock; a drill of one of them (boomerang, sentry-gun and so on)
 // is a Bait & Tackle match with nine of it and none of the others, and its
-// recording is a .BTgame.
+// recording is a .BTgame. A match of more than six teams is one whatever
+// --bt says; the tenth team is A where a team is named by its number.
+//
+// With --land the match is on a land the Map editor's generator makes, of the
+// size named: small, classic, large, huge, giant, wide or tall.
 //
 // NAME is the item the bot drills each turn, any of the game's 70 or
 // Bait & Tackle's 8, named in ITEMS below: bazooka (the default), grenade, aqua-sheep, crate-spy and so
@@ -95,6 +99,7 @@
 #include <wh/controls/panel/weapon_panel.hh>
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/maps/landscape.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/frame_clock.hh>
 #include <wh/game/match/match.hh>
@@ -663,6 +668,37 @@ wh::game::MatchMapSource cavern_map(std::uint32_t seed) {
     return header;
 }
 
+// The lands --land names.
+constexpr std::array<std::pair<std::string_view, wh::game::LandscapeSize>, 7> LANDS{{
+    {"small", wh::game::LandscapeSize::SMALL},
+    {"classic", wh::game::LandscapeSize::CLASSIC},
+    {"large", wh::game::LandscapeSize::LARGE},
+    {"huge", wh::game::LandscapeSize::VERY_LARGE},
+    {"giant", wh::game::LandscapeSize::GIANT},
+    {"wide", wh::game::LandscapeSize::WIDE},
+    {"tall", wh::game::LandscapeSize::TALL},
+}};
+
+// The map `seed` rolls, of the size named.
+std::expected<wh::game::MatchMapSource, std::string> sized_map(std::uint32_t seed, wh::game::LandscapeSize size,
+                                                               const std::filesystem::path& game_dir) {
+    const wh::assets::MapHeader header = wh::game::map_header(wh::game::seeded_map(seed)).value();
+    wh::game::Landscape land = wh::game::new_landscape(header, {});
+    land.size = size;
+    wh::game::fit_landscape(land, {});
+    return wh::game::landscape_thm(land, game_dir).transform([](std::vector<std::uint8_t>&& thm) {
+        return wh::game::MatchMapSource(wh::game::MapFile{std::move(thm)});
+    });
+}
+
+// A team as an option names it, 1 to 9 and A.
+std::optional<std::size_t> team_named(char name) {
+    constexpr std::string_view NAMES = "123456789A";
+    static_assert(NAMES.size() == MOST_TEAMS);
+    const std::size_t at = NAMES.find(name);
+    return at == std::string_view::npos ? std::nullopt : std::optional(at + 1);
+}
+
 // The words for a turn under the community schemes' rules: whether it
 // attacks, the crates it takes, and the rule it breaks.
 struct RuledTurns {
@@ -759,6 +795,8 @@ int main(int argc, char** argv) {
     // is played on, those rules' own unless --scheme says.
     std::optional<wh::bot::SchemeRules> rules;
     std::optional<wh::bot::SchemeRules> settings;
+    // The size of land --land names.
+    std::optional<wh::game::LandscapeSize> land;
     std::size_t workers = 1;
     ItemName item = ITEMS[0];
     // With --rules, none, shopper, roper, fort or bng, the arsenal teams keep to
@@ -789,6 +827,9 @@ int main(int argc, char** argv) {
             const auto kind = wh::tools::value_named(wh::tools::SCHEME_RULES, value);
             understood = understood && kind.has_value();
             (args[index] == "--rules" ? rules : settings) = kind;
+        } else if (args[index] == "--land") {
+            land = wh::tools::value_named(LANDS, value);
+            understood = understood && land.has_value();
         } else if (args[index] == "--misses" && count) {
             misses = *count != 0;
         } else if (args[index] == "--seed" && count) {
@@ -813,11 +854,11 @@ int main(int argc, char** argv) {
             think_frames = static_cast<std::int64_t>(*count) * THINK_UNIT;
         } else if (args[index] == "--arsenal" || args[index] == "--replies" || args[index] == "--rope") {
             auto& named_teams = args[index] == "--arsenal" ? arsenal : args[index] == "--replies" ? replies : rope;
-            for (const char digit : value) {
-                const auto team = static_cast<std::size_t>(digit - '0');
-                understood = understood && digit >= '1' && team < named_teams.size();
-                if (understood) {
-                    named_teams.at(team) = true;
+            for (const char name : value) {
+                const std::optional<std::size_t> team = team_named(name);
+                understood = understood && team.has_value();
+                if (team) {
+                    named_teams.at(*team) = true;
                 }
             }
         } else if ((args[index] == "--training" || args[index] == "--mission") && count) {
@@ -839,7 +880,7 @@ int main(int argc, char** argv) {
                      "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
                      "TEAMS] [--think N] "
                      "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--rules NAME] "
-                     "[--scheme NAME] [--training N | --mission N]");
+                     "[--scheme NAME] [--land SIZE] [--training N | --mission N]");
         return 2;
     }
 
@@ -921,9 +962,17 @@ int main(int argc, char** argv) {
 
         machines.push_back(std::make_unique<Machine>(std::move(made).value()));
     } else {
+        std::expected<wh::game::MatchMapSource, std::string> map = land     ? sized_map(seed, *land, game_dir)
+                                                                   : roofed ? cavern_map(seed)
+                                                                            : wh::game::seeded_map(seed);
+        if (!map) {
+            std::println(stderr, "the land isn't made: {}", map.error());
+            return 1;
+        }
+
         wh::game::LocalChoices choices{.scheme = scheme,
                                        .teams = {},
-                                       .map = roofed ? cavern_map(seed) : wh::game::seeded_map(seed),
+                                       .map = std::move(*map),
                                        .rolling_seed = seed * SEED_SPREAD,
                                        .bt = bt_choice(bt, item.weapon, !any_arsenal)};
         for (std::uint32_t team = 0; team < teams; ++team) {
