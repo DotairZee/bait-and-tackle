@@ -31,10 +31,10 @@ using wh::match_setup::test::SyntheticGame;
 using wh::testing::TempFolder;
 
 // An offline match on a map of 1920 x 696, whose land above the water takes
-// the columns from 32 to 446 of the picture, in the middle.
+// the columns from 65 to 892 of the picture, in the middle.
 const std::filesystem::path RECORDING = WH_PROTOCOL_DATASET_DIR "/offline-500-short.WAgame";
-constexpr std::int32_t LAND_LEFT = 32;
-constexpr std::int32_t LAND_RIGHT = 446;
+constexpr std::int32_t LAND_LEFT = 65;
+constexpr std::int32_t LAND_RIGHT = 892;
 constexpr std::uint8_t OPAQUE = 0xFF;
 constexpr std::size_t RGBA = 4;
 // The most a file read whole may hold.

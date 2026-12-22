@@ -70,7 +70,7 @@ of its own, and RmlUi's models don't nest.
 </div>
 </div>
 <div data-if="card">
-<div class="card-map" data-if="card_map_box" data-class-blank="!card_map"><img src="picture:replay-map" width="480" height="160"/></div>
+<div class="card-map" data-if="card_map_box" data-class-blank="!card_map"><img src="picture:replay-map" width="960" height="320"/></div>
 <div class="eyebrow caps">{{ card_when }}</div>
 <div class="about-title">{{ card_title }}</div>
 <div class="about-text card-old" data-if="card_old"><span class="old-tag">TOO OLD</span><span class="old-words"> An older WA made it, so it can't be played.</span></div>

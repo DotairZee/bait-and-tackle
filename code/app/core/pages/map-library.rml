@@ -42,7 +42,7 @@ first. Back goes to the page that opened it (`back_hint`).
 </div>
 <div data-for="row : rows">
 <div data-if="row.key == lit">
-<div class="card-map" data-class-blank="!map_shown"><img src="picture:match-map" width="480" height="160"/></div>
+<div class="card-map" data-class-blank="!map_shown"><img src="picture:match-map" width="960" height="320"/></div>
 <div class="eyebrow" data-if="!row.cavern">ISLAND</div>
 <div class="eyebrow" data-if="row.cavern">CAVERN</div>
 <div class="about-title">{{ row.name }}</div>

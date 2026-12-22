@@ -11,8 +11,8 @@
 namespace wh::game {
 
 // A map picture's size, whatever the map's: the land keeps its shape inside.
-inline constexpr std::int32_t MAP_PICTURE_WIDTH = 480;
-inline constexpr std::int32_t MAP_PICTURE_HEIGHT = 160;
+inline constexpr std::int32_t MAP_PICTURE_WIDTH = 960;
+inline constexpr std::int32_t MAP_PICTURE_HEIGHT = 320;
 
 // A picture of a map: RGBA rows, not premultiplied, the land above the
 // water in its own colours, standing in the middle on the picture's foot,
