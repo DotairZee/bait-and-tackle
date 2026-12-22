@@ -129,8 +129,8 @@ struct FlameSettings {
 
 static_assert(StreamBlock<FlameSettings>);
 
-// The bit of a gun's layers, no list's, that makes its bullets bounce off the
-// land: Bait & Tackle's Luzi (weapons/ricochet.hh).
+// The bit of a gun's layers, no list's, that has it fire bolts that bounce off
+// the land: Bait & Tackle's Luzi (weapons/luzi.hh).
 inline constexpr std::uint32_t BULLETS_BOUNCE = 0x80000000U;
 
 // The guns: a burst of bullets, each a fan of pellets.

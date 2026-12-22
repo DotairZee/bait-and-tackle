@@ -147,6 +147,12 @@ TEST_CASE("the tags: the name, the team's name and the health, each a row above 
     CHECK(std::get<WorldImage>(wide_rows.records.front()).blit_flags == 0x4000000);
 }
 
+TEST_CASE("the tags of a worm marked for death are over its storm cloud", "[worm-tags][bt art]") {
+    WormScene worm = tagged();
+    worm.marked = true;
+    CHECK(ys_of(tags_of(worm).records) == std::vector<std::int32_t>{158 - 18, 142 - 18, 175 - 18});
+}
+
 TEST_CASE("the tags ease to their height between steps", "[worm-tags]") {
     WormScene worm = tagged();
     worm.between_steps = 0x10000;

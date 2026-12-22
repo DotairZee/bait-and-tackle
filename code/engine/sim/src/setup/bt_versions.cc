@@ -95,11 +95,13 @@ void nuclear_bomb(WeaponDef& weapon) {
     change_weapon_settings<NuclearTestSettings>(weapon, [](NuclearTestSettings& settings) { settings.poison = 0; });
 }
 
-// Its bullets bounce off the land, go exactly where they are aimed and push
-// nothing. They hurt as much.
+// It fires bolts that bounce off the land, go exactly where they are aimed and
+// push nothing, one each quarter of a second. They hurt as much.
 void luzi(WeaponDef& weapon) {
+    constexpr std::int32_t BOLT_GAP_MS = 250;
     change_weapon_settings<GunSettings>(weapon, [](GunSettings& gun) {
         gun.layers |= BULLETS_BOUNCE;
+        gun.burst_delay_ms = BOLT_GAP_MS;
         gun.push_percent = 0;
         gun.damage_spread = 0;
         gun.wobble_degrees = 0;

@@ -167,7 +167,8 @@ void draw_turn_arrow(const WormScene& worm, renderer::DrawList& list);
 // Knock-Out put to sleep.
 void draw_shield_and_stars(const WormScene& worm, renderer::DrawList& list);
 
-// Bait & Tackle's Marked for Death: the mark over a marked worm's tags.
+// Bait & Tackle's Marked for Death: the storm cloud over a marked worm's
+// head, under its tags.
 void draw_death_mark(const WormScene& worm, renderer::DrawList& list);
 
 }  // namespace wh::renderer::match_view

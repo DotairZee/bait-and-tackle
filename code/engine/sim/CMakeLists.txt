@@ -341,6 +341,8 @@ add_library(wh-sim STATIC
     src/weapons/bt_hazards.cc
     src/weapons/bunker_buster.cc
     src/weapons/bunker_buster.hh
+    src/weapons/chain.cc
+    src/weapons/chain.hh
     src/weapons/close_quarters.cc
     src/weapons/close_quarters.hh
     src/weapons/comet.cc
@@ -361,10 +363,10 @@ add_library(wh-sim STATIC
     src/weapons/gunfire.hh
     src/weapons/homing_shot.cc
     src/weapons/homing_shot.hh
-    src/weapons/lash.cc
-    src/weapons/lash.hh
     src/weapons/launch.cc
     src/weapons/launch.hh
+    src/weapons/luzi.cc
+    src/weapons/luzi.hh
     src/weapons/melee.cc
     src/weapons/melee.hh
     src/weapons/orbital_laser.cc
@@ -381,8 +383,6 @@ add_library(wh-sim STATIC
     src/weapons/projectile.hh
     src/weapons/projectile_sound.cc
     src/weapons/projectile_sound.hh
-    src/weapons/ricochet.cc
-    src/weapons/ricochet.hh
     src/weapons/rope_sheep.cc
     src/weapons/rope_sheep.hh
     src/weapons/sentry_gun.cc

@@ -52,7 +52,7 @@ enum class BtSound : std::uint16_t {
     CHARM = 536,  // a Worm Charm works
     FLARE_BURN = 537,  // a flare burns (a loop)
     DRONE_FLY = 538,  // it flies (a loop)
-    TONGUE_LASH = 539,  // a tongue shoots out
+    TONGUE_LASH = 539,  // the Tasty Worm Lick's or the Worm Stinger's chain shoots out
     STING = 540,  // a stinger pricks a worm
     ROCKET_FALL = 541,  // the W1 comes down
     CAN_CLATTER = 542,  // a can hits something

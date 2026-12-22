@@ -68,8 +68,8 @@ static_assert(NAMES.size() + 1 == ids::HELD_POSES.size());
 
 // bt.dir's strip for each of ids::HELD_OVERLAYS.
 constexpr std::array<std::string_view, ids::HELD_OVERLAYS.size()> OVERLAY_STRIPS{
-    "teleport-gun-draw", "teleport-gun-aim", "stinger-draw",  "stinger-aim",    "tongue-draw",
-    "tongue-aim",        "chainsaw-draw",    "chainsaw-hold", "chainsaw-swing", "chainsaw-back",
+    "teleport-gun-draw", "teleport-gun-aim", "stinger-draw",  "stinger-aim",    "lick-draw",
+    "lick-aim",          "chainsaw-draw",    "chainsaw-hold", "chainsaw-swing", "chainsaw-back",
     "glove-draw",        "glove-out",        "glove-back",    "spade-draw",     "spade-out",
     "spade-back",        "cracker-draw",     "cracker-out",   "cracker-back",   "virus-draw",
     "virus-out",         "virus-back",       "luzi-draw",     "luzi-aim",       "luzi-aim",
@@ -338,8 +338,6 @@ std::expected<bool, SpriteLoadFailure> make_poses(const assets::DirArchive& bt, 
 // The frame of a pose of `frames` under an overlay's frame.
 std::size_t frame_under(ids::PoseOrder order, std::size_t frame, std::size_t frames) {
     switch (order) {
-    case ids::PoseOrder::FIRST:
-        return 0;
     case ids::PoseOrder::LAST:
         return frames - 1;
     case ids::PoseOrder::BACK:
@@ -352,7 +350,7 @@ std::size_t frame_under(ids::PoseOrder order, std::size_t frame, std::size_t fra
 // The pose an overlay's strip is drawn over, a frame for each of the strip's
 // and as wide as it, the pose in the middle; none when they don't fit.
 std::optional<PoseFrames> pose_under(const PoseFrames& pose, ids::PoseOrder order, const PoseFrames& strip) {
-    const bool one = order == ids::PoseOrder::FIRST || order == ids::PoseOrder::LAST;
+    const bool one = order == ids::PoseOrder::LAST;
     const std::size_t frames = strip.frames.size();
     if (pose.frames.empty() || (!one && pose.frames.size() != frames) || strip.width < pose.width ||
         strip.height != pose.height) {

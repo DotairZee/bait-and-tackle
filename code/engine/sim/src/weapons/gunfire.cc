@@ -5,8 +5,8 @@
 #include <match/draws.hh>
 #include <match/send.hh>
 #include <teams/team_records.hh>
+#include <weapons/luzi.hh>
 #include <weapons/melee.hh>
-#include <weapons/ricochet.hh>
 #include <weapons/weapon_settings.hh>
 #include <world/entities.hh>
 #include <world/line.hh>
@@ -196,7 +196,7 @@ void fire_gun(MatchDelivery& delivery, const WeaponDef& weapon, const LaunchPara
         fanned.speed_y =
             Fixed::from_raw(wrapping_add(times(speed_y, cosine), times(speed_x, math::wrapping_neg(sine))));
         if ((gun.layers & BULLETS_BOUNCE) != 0) {
-            fire_ricochet(delivery, gun, fanned);
+            fire_luzi(delivery, gun, fanned);
             continue;
         }
 

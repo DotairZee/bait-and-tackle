@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/match_view.hh>
 
+#include <weapons/bt_shot_draw.hh>
+
 #include <wh/math/wrapping.hh>
 #include <wh/renderer/match_view/effects/thrown_effects.hh>
 #include <wh/renderer/match_view/world/debris_draw.hh>
+#include <wh/sim/state/bt_shot_poses.hh>
 
 #include <algorithm>
 #include <array>
@@ -488,12 +491,15 @@ void MatchView::draw_shot(const sim::MatchState& match, sim::ObjectId id, const 
                           sim::LookAhead& ahead, const FrameInput& input, MatchPictures& pictures,
                           renderer::DrawList& list, FrameRefusals& refusals) {
     const HudLook& look = input.look;
-    const sim::EntityBlock drawn =
-        projectile_drawn_ahead(shot)
-            ? ahead.advance(id, math::Fixed::from_raw(look.between_steps), shot.block.phase == sim::WalkPhase::FLYING)
-                  .value()
-                  .entity.block
-            : shot.entity.block;
+    const auto drawn_at = [&](sim::ObjectId which, const sim::Projectile& projectile) {
+        return projectile_drawn_ahead(projectile) ? ahead
+                                                        .advance(which, math::Fixed::from_raw(look.between_steps),
+                                                                 projectile.block.phase == sim::WalkPhase::FLYING)
+                                                        .value()
+                                                        .entity.block
+                                                  : projectile.entity.block;
+    };
+    const sim::EntityBlock drawn = drawn_at(id, shot);
     const ObjectLabels labels = object_labels(match, settings_, look, input.labels);
     lean_ = math::wrapping_add(lean_, projectile_lean(shot, drawn, input.camera.x));
     ProjectileLook& shot_look = projectile_look(id, shot);
@@ -512,6 +518,17 @@ void MatchView::draw_shot(const sim::MatchState& match, sim::ObjectId id, const 
         if (const auto rope = rope_scene(shot.entity, look, turns)) {
             draw_rope(*rope, list);
         }
+    }
+
+    // One of a chain hangs on a cord from the one ahead.
+    if (const sim::ObjectId other = sim::chain_ahead(match, shot.block); other != sim::NO_OBJECT) {
+        const sim::EntityBlock to = drawn_at(other, match.objects.get<sim::Projectile>(other));
+        draw_cord({.from_x = drawn.x,
+                   .from_y = drawn.y,
+                   .to_x = to.x,
+                   .to_y = to.y,
+                   .stinger = shot.block.first_shot.flight == sim::Flight::STINGER},
+                  list);
     }
 
     if (!projectile_pointed_at(shot)) {

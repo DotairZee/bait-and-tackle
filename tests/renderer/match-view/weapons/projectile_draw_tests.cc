@@ -2,6 +2,8 @@
 // wh::renderer::match_view's projectiles: the shot's sprite by its spin mode,
 // walkers and burrowers, the fuse over it, and the pointer when it leaves the
 // map.
+#include <weapons/bt_shot_draw.hh>
+
 #include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/renderer/match_view/weapons/projectile_draw.hh>
@@ -731,8 +733,10 @@ TEST_CASE("each of Bait & Tackle's shots that stands or flies in its own way has
         CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::CHARM_EVIL));
     }
 
-    SECTION("a stinger falls point down, sways in the land and strikes") {
+    SECTION("a stinger points where it flies, sways in the land and strikes") {
         shot.flight = sim::Flight::STINGER;
+        shot.speed_x = {};
+        shot.speed_y = px(3);
         CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::STINGER_TIP));
         CHECK(bt_drawn(shot).phase == 0x8000);
         shot.flight = sim::Flight::STINGER_SET;
@@ -747,15 +751,15 @@ TEST_CASE("each of Bait & Tackle's shots that stands or flies in its own way has
         CHECK(bt_drawn(shot).phase == 0x8000);
     }
 
-    SECTION("a blob of the lick quivers, and bursts in its last moment") {
+    SECTION("a ball of the lick glistens, and swells in its last moment") {
         shot.flight = sim::Flight::STICKY;
-        shot.look.sprite = std::to_underlying(BtSprite::LICK_BLOB);
+        shot.look.sprite = std::to_underlying(BtSprite::LICK_BALL);
         shot.fuse_left_ms = 2000;
         shot.frame = 16;
-        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::LICK_BLOB));
-        // The first two thirds of its strip are the quiver.
+        CHECK(bt_drawn(shot).sprite == bt_sprite(BtSprite::LICK_BALL));
+        // The first two thirds of its strip are that.
         CHECK(bt_drawn(shot).phase < 0x10000 * 2 / 3);
-        shot.fuse_left_ms = sim::BLOB_BURSTS_MS / 2;
+        shot.fuse_left_ms = sim::BALL_SWELLS_MS / 2;
         CHECK(bt_drawn(shot).phase > 0x10000 * 2 / 3);
         shot.fuse_left_ms = 0;
         CHECK(bt_drawn(shot).phase == 0xFFFF);
@@ -787,33 +791,21 @@ TEST_CASE("each of Bait & Tackle's shots that stands or flies in its own way has
     }
 }
 
-TEST_CASE("a tongue and a tail are drawn link by link to their tip, as far as they are out",
-          "[weapons][projectile][bt art]") {
+TEST_CASE("the cord between two of a chain is drawn piece by piece", "[weapons][projectile][bt art]") {
     using wh::ids::BtSprite;
-    ProjectileScene shot = shell();
-    shot.flight = sim::Flight::LASH;
-    shot.bt.end_x = px(170);
-    shot.bt.end_y = px(200);
-    shot.bt.lashed = sim::LASH_WHOLE;
-    for (const auto& [tail, link, tip] : {std::tuple{false, BtSprite::TONGUE_LINK, BtSprite::TONGUE_TIP},
-                                          std::tuple{true, BtSprite::STINGER_LINK, BtSprite::STINGER_TIP}}) {
-        shot.bt.tail = tail;
-        const std::vector<WorldSprite> drawn = sprites_of(shot);
-        REQUIRE(drawn.size() == 11);
-        CHECK(drawn.front().sprite == bt_sprite(link));
-        CHECK(drawn.front().x == px(100));
-        CHECK(drawn.at(1).x == px(107));
-        CHECK(drawn.back().sprite == bt_sprite(tip));
-        CHECK(drawn.back().x == px(170));
-        // Its tip points right, a quarter turn from up.
-        CHECK(drawn.back().phase == 0x4000);
+    for (const bool stinger : {false, true}) {
+        wh::renderer::DrawList list;
+        wh::renderer::match_view::draw_cord(
+            {.from_x = px(100), .from_y = px(200), .to_x = px(100), .to_y = px(160), .stinger = stinger}, list);
+        REQUIRE(list.records().size() > 10);
+        const auto& first = std::get<WorldSprite>(list.records().front());
+        const auto& last = std::get<WorldSprite>(list.records().back());
+        CHECK(first.sprite == bt_sprite(stinger ? BtSprite::STINGER_CORD : BtSprite::LICK_CORD));
+        CHECK(first.y == px(200));
+        CHECK(last.x == px(100));
+        CHECK(last.y < px(165));
+        CHECK(last.y >= px(160));
     }
-
-    // Half out, and before it is out at all.
-    shot.bt.lashed = sim::LASH_WHOLE / 2;
-    CHECK(sprites_of(shot).back().x == px(135));
-    shot.bt.lashed = 0;
-    CHECK(sprites_of(shot).size() == 2);
 }
 
 TEST_CASE("what comes over the target is drawn there, not where its shot is", "[weapons][projectile][bt art]") {
@@ -849,22 +841,22 @@ TEST_CASE("what comes over the target is drawn there, not where its shot is", "[
         shot.bt.end_x = px(300);
         shot.bt.end_y = px(180);
         CHECK(sprites_of(shot).empty());
-        shot.bt.age = sim::MONKEY_ARRIVES_FRAMES - 10;
+        shot.bt.age = sim::MONKEY_ARRIVES_FRAMES - 25;
         const std::vector<WorldSprite> coming = sprites_of(shot);
         REQUIRE(coming.size() == 2);
-        CHECK(coming[0].sprite == std::to_underlying(wh::ids::Sprite::OILDRUM1));
-        CHECK(coming[0].x == px(240));
-        CHECK(coming[0].y == px(160));
-        CHECK(coming[1].sprite == bt_sprite(BtSprite::WINGED_MONKEY));
-        CHECK(coming[1].x == px(240));
-        CHECK(coming[1].y == px(160 - sim::MONKEY_DRUM_BELOW));
+        CHECK(coming[0].sprite == bt_sprite(BtSprite::WINGED_MONKEY));
+        CHECK(coming[0].x == px(300 - 75 - sim::MONKEY_DRUM_BEFORE));
+        CHECK(coming[0].y == px(180 - 35 - sim::MONKEY_DRUM_BELOW));
+        CHECK(coming[1].sprite == std::to_underlying(wh::ids::Sprite::OILDRUM1));
+        CHECK(coming[1].x == px(300 - 75));
+        CHECK(coming[1].y == px(180 - 35));
         // At the target the drum is the match's.
         shot.bt.age = sim::MONKEY_ARRIVES_FRAMES;
         CHECK(sprites_of(shot).size() == 1);
-        CHECK(bt_drawn(shot).x == px(300));
-        shot.bt.age += 10;
+        CHECK(bt_drawn(shot).x == px(300 - sim::MONKEY_DRUM_BEFORE));
+        shot.bt.age += 50;
         CHECK(sprites_of(shot).size() == 1);
-        CHECK(bt_drawn(shot).x == px(360));
+        CHECK(bt_drawn(shot).x == px(600 - sim::MONKEY_DRUM_BEFORE));
     }
 
     SECTION("the cows' plane is the strikes', facing the way it flies") {
@@ -930,32 +922,38 @@ TEST_CASE("a beam and a shock are lines, and what shows for a moment goes once t
     CHECK(sprites_of(shot).empty());
 }
 
-TEST_CASE("a Luzi's bolt flies along its part of the way and no farther", "[weapons][projectile][bt art]") {
+TEST_CASE("a Luzi's bolt is a line behind where it is, bent where it bounced", "[weapons][projectile][bt art]") {
     ProjectileScene shot = shell();
-    shot.flight = sim::Flight::SHOWN;
-    shot.look.sprite = std::to_underlying(wh::ids::BtSprite::LUZI_BOLT);
-    shot.target_x = px(196);
-    shot.target_y = px(200);
-    shot.bt.age = -1;
+    shot.flight = sim::Flight::LUZI;
+    shot.x = px(150);
+    shot.y = px(200);
+    // Let go here: it is no longer than its way so far.
+    shot.bt.end_x = px(150);
+    shot.bt.end_y = px(200);
+    shot.bt.before_x = px(150);
+    shot.bt.before_y = px(200);
     CHECK(sprites_of(shot).empty());
-    shot.bt.age = 0;
-    CHECK(sprites_of(shot).size() == 1);
-    // Two frames on its head is 48 pixels along, its tail 32 behind.
-    shot.bt.age = 2;
-    const std::vector<WorldSprite> bolt = sprites_of(shot);
-    REQUIRE(bolt.size() == 5);
-    CHECK(bolt.front().x == px(148));
-    CHECK(bolt.back().x == px(116));
-    CHECK(bolt.front().phase == 0);
-    // Only its tail is still short of the bounce.
-    shot.bt.age = 5;
-    CHECK(sprites_of(shot).size() == 2);
-    shot.bt.age = 6;
-    CHECK(sprites_of(shot).empty());
+    shot.bt.end_x = px(140);
+    shot.bt.before_x = px(140);
+    CHECK(sprites_of(shot).size() == 2 * 10);
 
-    // Down, a quarter of a turn on.
-    shot.bt.age = 1;
-    shot.target_x = px(100);
-    shot.target_y = px(260);
-    CHECK(bt_drawn(shot).phase == 0x4000);
+    // Its glow first, then its middle, each a full bolt long.
+    shot.bt.end_x = px(50);
+    shot.bt.before_x = px(50);
+    const std::vector<WorldSprite> bolt = sprites_of(shot);
+    REQUIRE(bolt.size() == 2 * static_cast<std::size_t>(sim::LUZI_BOLT_LENGTH));
+    CHECK(bolt.front().sprite == bt_sprite(wh::ids::BtSprite::LUZI_BOLT));
+    CHECK(bolt.front().x == px(150));
+    CHECK(bolt.front().phase == 0);
+    CHECK(bolt.back().x == px(150 - sim::LUZI_BOLT_LENGTH + 1));
+    CHECK(bolt.back().phase == 0x8000);
+
+    // Ten past a bounce, the rest of it is still on the way before.
+    shot.bt.end_x = px(140);
+    shot.bt.before_x = px(140);
+    shot.bt.before_y = px(100);
+    const std::vector<WorldSprite> bent = sprites_of(shot);
+    REQUIRE(bent.size() == bolt.size());
+    CHECK(bent.back().x == px(140));
+    CHECK(bent.back().y == px(200 - 29));
 }

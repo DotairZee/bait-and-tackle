@@ -14,6 +14,7 @@
 #include <teams/team_records.hh>
 #include <weapons/black_hole.hh>
 #include <weapons/bunker_buster.hh>
+#include <weapons/chain.hh>
 #include <weapons/comet.hh>
 #include <weapons/dice_bomb.hh>
 #include <weapons/drone.hh>
@@ -21,7 +22,7 @@
 #include <weapons/emp.hh>
 #include <weapons/flare.hh>
 #include <weapons/homing_shot.hh>
-#include <weapons/lash.hh>
+#include <weapons/luzi.hh>
 #include <weapons/orbital_laser.hh>
 #include <weapons/phone_battery.hh>
 #include <weapons/pointed.hh>
@@ -346,7 +347,7 @@ void explode_shot(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& deliv
     if (const std::int32_t strength = drawn_size(match, shot.explosion_size, shot.explosion_size_variance);
         strength != 0) {
         const std::int32_t drop = wrapping_mul(shot.explosion_drop_percent, shot.explosion_size) / 200;
-        match.bt.lick_bursts = is_lick_blob(shot);
+        match.bt.lick_bursts = is_lick_ball(shot);
         explode(delivery, x, y + Fixed::from_int(drop), shot.explosion_push_percent, strength, 1, block.launch.team);
         match.bt.lick_bursts = false;
     }
@@ -814,8 +815,8 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     entity.steps_past_walls = 0;
     entity.targetable = 1;
 
-    // Bait & Tackle's tongue and tail, and what is only shown, have no body.
-    if (shot.flight == Flight::LASH || shot.flight == Flight::SHOWN) {
+    // Bait & Tackle's bolts of light, and what is only shown, have no body.
+    if (shot.flight == Flight::LUZI || shot.flight == Flight::SHOWN) {
         entity.collides_with = 0;
     }
 
@@ -982,7 +983,7 @@ void call_out_fuse(Projectile& projectile, MatchDelivery& delivery) {
 // Bait & Tackle's shots at work, which nothing moves: a Bunker Buster drilling
 // or going off, a Termite digging, the OMG Strike's beam, a phone battery's
 // shocks, what acts on the cursor's target or comes from the sky for it, a
-// tongue or a tail, and what is only shown.
+// bolt of the Luzi, and what is only shown.
 bool keeps_to_itself(Flight flight) {
     constexpr std::array THEY{
         Flight::BUNKER_DRILLING,
@@ -1000,7 +1001,7 @@ bool keeps_to_itself(Flight flight) {
         Flight::CRATE_DROP,
         Flight::COW_PLANE,
         Flight::COMET,
-        Flight::LASH,
+        Flight::LUZI,
         Flight::SHOWN,
     };
     return std::ranges::contains(THEY, flight);
@@ -1032,8 +1033,8 @@ bool goes_on(Projectile& projectile, MatchDelivery& delivery) {
         return crate_strike_frame(projectile, delivery);
     case Flight::COW_PLANE:
         return blitz_frame(projectile, delivery);
-    case Flight::LASH:
-        return lash_frame(projectile, delivery);
+    case Flight::LUZI:
+        return luzi_frame(projectile, delivery);
     case Flight::SHOWN:
         return shown_frame(projectile);
     default:
@@ -1212,6 +1213,10 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         let_go_next(projectile, delivery);
     }
 
+    if (fragments_of(block) == Fragments::CHAIN) {
+        chain_frame(projectile, delivery);
+    }
+
     if (keeps_to_itself(shot.flight)) {
         step_on_its_own(projectile, delivery);
         return;
@@ -1234,7 +1239,7 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     }
 
     // A shot stuck to land keeps still, whatever pushes it.
-    if (shot.flight == Flight::STICKY && entity.settle_hold != 0) {
+    if (sticks_to_land(shot.flight) && entity.settle_hold != 0) {
         entity.speed_x = {};
         entity.speed_y = {};
     }
@@ -1364,7 +1369,7 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     case Flight::VOODOO:
     case Flight::BEACON:
     case Flight::STINGER:
-        if (entity.drowned == 0 && !physically_active(entity)) {
+        if (entity.drowned == 0 && !physically_active(entity) && chain_let_go(block)) {
             // Its time may be out on the frame it comes to rest.
             set_shot_state(entity, ProjectileState::FLYING);
             set_up(projectile, delivery);
@@ -1851,7 +1856,7 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
 
     // A sticky shot holds where it first touches land, as WA's arrows do,
     // until its fuse runs out.
-    if (shot.flight == Flight::STICKY && (hit_layer & layer_bit(Layer::LANDSCAPE)) != 0) {
+    if (sticks_to_land(shot.flight) && (hit_layer & layer_bit(Layer::LANDSCAPE)) != 0) {
         entity.speed_x = {};
         entity.speed_y = {};
         entity.settle_hold = 1;

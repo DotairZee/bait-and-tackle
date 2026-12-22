@@ -244,6 +244,8 @@ TEST_CASE("the Gas Pump lets out a cloud each shot, a little to either side, his
         below = below || aside > 0.0;
         CHECK(cloud.strength == 5);
         CHECK(cloud.team == 1);
+        // It shows as gas at once: a fifth swollen as it leaves the pump.
+        CHECK(cloud.age == Fixed::ONE_RAW / 5);
     }
 
     CHECK(above);

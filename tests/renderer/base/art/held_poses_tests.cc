@@ -158,12 +158,12 @@ constexpr std::array<std::string_view, 21> DRAWN{"boomerang",
                                                  "charm",
                                                  "drone"};
 
-// The strips drawn over a worm, but for the tongue's.
-constexpr std::array<std::string_view, 23> OVERLAID{
-    "teleport-gun-draw", "teleport-gun-aim", "stinger-draw",  "stinger-aim",  "tongue-draw", "chainsaw-draw",
-    "chainsaw-hold",     "chainsaw-swing",   "chainsaw-back", "glove-draw",   "glove-out",   "glove-back",
-    "spade-draw",        "spade-out",        "spade-back",    "cracker-draw", "cracker-out", "cracker-back",
-    "virus-draw",        "virus-out",        "virus-back",    "luzi-draw",    "luzi-aim"};
+// The strips drawn over a worm.
+constexpr std::array<std::string_view, 24> OVERLAID{
+    "teleport-gun-draw", "teleport-gun-aim", "stinger-draw",   "stinger-aim",   "lick-draw",    "lick-aim",
+    "chainsaw-draw",     "chainsaw-hold",    "chainsaw-swing", "chainsaw-back", "glove-draw",   "glove-out",
+    "glove-back",        "spade-draw",       "spade-out",      "spade-back",    "cracker-draw", "cracker-out",
+    "cracker-back",      "virus-draw",       "virus-out",      "virus-back",    "luzi-draw",    "luzi-aim"};
 
 // An overlay's strip is a pixel wider than the worm on each side, and draws
 // on its last.
@@ -177,7 +177,7 @@ std::vector<StoredRecord> strips() {
                                                      "whoopsie",    "flare",          "can",
                                                      "die",         "voodoo-doll",    "emp-grenade"};
     std::vector<StoredRecord> stored;
-    stored.reserve(DRAWN.size() + AIMED.size() + OVERLAID.size() + 1);
+    stored.reserve(DRAWN.size() + AIMED.size() + OVERLAID.size());
     for (const std::string_view name : DRAWN) {
         stored.push_back({.name = std::format("held\\{}-draw.spr", name),
                           .record = sprite_record(WIDTH, 1, {frame({0, 0, 0, 0}), frame({0, OURS, 0, 0})})});
@@ -195,7 +195,6 @@ std::vector<StoredRecord> strips() {
                           .record = sprite_record(WIDTH + 2, 1, {wide_frame(), wide_frame()})});
     }
 
-    stored.push_back({.name = "held\\tongue-aim.spr", .record = sprite_record(WIDTH + 2, 1, {wide_frame()})});
     return stored;
 }
 
@@ -295,13 +294,8 @@ TEST_CASE("each of Bait & Tackle's own weapons goes in the hand of the player's 
             const std::vector<std::uint8_t> first{0, BODY, 0, 0, 0, OURS};
             const std::vector<std::uint8_t> second{0, BODY, BODY, 0, 0, OURS};
             CHECK(drawn->sprite().animation_rate() == OVERLAID_RATE);
-            if (held.under == Sprite::WTHROW) {
-                CHECK(shown(sprites, id, 0) == std::vector<std::uint8_t>{0, BODY, HAND, 0, 0, OURS});
-                continue;
-            }
-
-            const bool starts_first = held.order == PoseOrder::EACH || held.order == PoseOrder::FIRST;
-            const bool ends_first = held.order == PoseOrder::BACK || held.order == PoseOrder::FIRST;
+            const bool starts_first = held.order == PoseOrder::EACH;
+            const bool ends_first = held.order == PoseOrder::BACK;
             CHECK(shown(sprites, id, 0) == (starts_first ? first : second));
             CHECK(shown(sprites, id, 1) == (ends_first ? first : second));
         }

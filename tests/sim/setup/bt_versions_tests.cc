@@ -135,6 +135,7 @@ TEST_CASE("W.M.D's six weapons do what its do", "[setup][bt weapons]") {
     CHECK(uzi(*wmd).layers == (uzi(*wa).layers | BULLETS_BOUNCE));
     CHECK(uzi(*wmd).push_percent == 0);
     CHECK(uzi(*wmd).wobble_degrees == 0);
+    CHECK(uzi(*wmd).burst_delay_ms == 250);
     CHECK(uzi(*wmd).damage == uzi(*wa).damage);
     CHECK(uzi(*wmd).burst == uzi(*wa).burst);
 

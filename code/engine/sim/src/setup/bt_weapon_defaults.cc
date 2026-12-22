@@ -6,11 +6,11 @@
 // the WA weapon nearest them.
 #include <setup/bt_weapon_defaults.hh>
 
+#include <weapons/chain.hh>
 #include <weapons/comet.hh>
 #include <weapons/drone.hh>
 #include <weapons/emp.hh>
 #include <weapons/homing_shot.hh>
-#include <weapons/lash.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/rope_sheep.hh>
 #include <weapons/sky_drops.hh>
@@ -676,8 +676,8 @@ WeaponDef bovine_blitz(const WeaponDef& air_strike) {
     return weapon;
 }
 
-// A shot of the Bazooka's that flies straight ahead at a fixed power, and does
-// no harm of its own.
+// A shot of the Bazooka's that flies straight ahead and does no harm of its own,
+// at a fixed power, or charged as the Bazooka is for a power of 0.
 WeaponDef straight_shot(const WeaponDef& bazooka, Flight flight, ids::BtSprite sprite, std::int32_t power_percent) {
     WeaponDef weapon = bazooka;
     change_weapon_settings<LaunchSettings>(weapon, [&](LaunchSettings& launch) {
@@ -706,48 +706,34 @@ WeaponDef teleport_gun(const WeaponDef& bazooka) {
     return weapon;
 }
 
-// The Tasty Worm Lick and the Worm Stinger (Worms W.M.D): each lashes out from
-// its worm (weapons/lash.hh).
-WeaponDef lash(const WeaponDef& bazooka, ids::BtSprite tip) {
-    WeaponDef weapon = straight_shot(bazooka, Flight::LASH, tip, FULL_PERCENT);
-    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+// The Tasty Worm Lick and the Worm Stinger (Worms W.M.D): each a chain launched
+// as the Bazooka's shell is (weapons/chain.hh). It flies through worms, and no
+// wind moves it.
+WeaponDef chain(const WeaponDef& bazooka, Flight flight, ids::BtSprite sprite, std::int32_t length) {
+    WeaponDef weapon = straight_shot(bazooka, flight, sprite, 0);
+    change_weapon_settings<LaunchSettings>(weapon, [length](LaunchSettings& launch) {
         ShotConfig& shot = launch.shots.first_shot;
         shot.hits = 0;
-        shot.extra_layers = 0;
+        shot.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
+        shot.gravity_percent = FULL_PERCENT;
         shot.fuse_ms = FALL_MS;
+        launch.shots.fragments = {};
+        launch.shots.fragments[fragment::KIND] = std::to_underlying(Fragments::CHAIN);
         launch.shots.fragments[fragment::SOUND] = table_sound_id(ids::bt_effect(ids::BtSound::TONGUE_LASH));
+        launch.shots.fragments[chain_fragment::LEFT] = length - 1;
     });
     return weapon;
 }
 
-// The Tasty Worm Lick's tongue leaves blobs, which fall, stick to the land and
-// go off.
 WeaponDef tasty_worm_lick(const WeaponDef& bazooka) {
-    WeaponDef weapon = lash(bazooka, ids::BtSprite::TONGUE_TIP);
-    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
-        ShotConfig& blob = launch.shots.second_shot;
-        blob = launch.shots.first_shot;
-        blob.flight = Flight::STICKY;
-        blob.sprite = std::to_underlying(ids::BtSprite::LICK_BLOB);
-        blob.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
-        blob.gravity_percent = FULL_PERCENT;
-        set_blast(blob, LICK_BLOB_BLAST, 0);
-    });
+    WeaponDef weapon = chain(bazooka, Flight::STICKY, ids::BtSprite::LICK_BALL, LICK_BALLS);
+    change_weapon_settings<LaunchSettings>(
+        weapon, [](LaunchSettings& launch) { set_blast(launch.shots.first_shot, LICK_BLAST, 0); });
     return weapon;
 }
 
-// The Worm Stinger's tail lets go its stingers, which fall and stick in the
-// land.
 WeaponDef worm_stinger(const WeaponDef& bazooka) {
-    WeaponDef weapon = lash(bazooka, ids::BtSprite::STINGER_TIP);
-    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
-        ShotConfig& stinger = launch.shots.second_shot;
-        stinger = launch.shots.first_shot;
-        stinger.flight = Flight::STINGER;
-        stinger.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
-        stinger.gravity_percent = FULL_PERCENT;
-    });
-    return weapon;
+    return chain(bazooka, Flight::STINGER, ids::BtSprite::STINGER_TIP, STINGERS);
 }
 
 // The weapons of close combat: the Prod with another blow

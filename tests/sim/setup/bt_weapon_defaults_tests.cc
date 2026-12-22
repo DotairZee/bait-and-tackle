@@ -4,6 +4,7 @@
 // & Tackle match.
 #include <setup/bt_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
+#include <weapons/chain.hh>
 #include <weapons/homing_shot.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
@@ -342,12 +343,12 @@ TEST_CASE("each weapon launched from the hand has its own shot, blast and turn",
             .weapon = Weapon::DRONE, .like = Weapon::DYNAMITE, .flight = Flight::DRONE, .blast = 0, .ends_turn = 0},
         Launched{.weapon = Weapon::TASTY_WORM_LICK,
                  .like = Weapon::BAZOOKA,
-                 .flight = Flight::LASH,
-                 .blast = 0,
+                 .flight = Flight::STICKY,
+                 .blast = 20,
                  .ends_turn = 1},
         Launched{.weapon = Weapon::WORM_STINGER,
                  .like = Weapon::BAZOOKA,
-                 .flight = Flight::LASH,
+                 .flight = Flight::STINGER,
                  .blast = 0,
                  .ends_turn = 1},
         Launched{.weapon = Weapon::CANNED_HEAT,
@@ -386,6 +387,23 @@ TEST_CASE("each weapon launched from the hand has its own shot, blast and turn",
         CHECK(shots_of(weapon).first_shot.explosion_size == each.blast);
         CHECK(weapon.ends_turn == each.ends_turn);
         CHECK(weapon.starts_retreat == each.ends_turn);
+    }
+}
+
+TEST_CASE("the Tasty Worm Lick and the Worm Stinger are chains charged as the Bazooka is", "[setup][bt weapons]") {
+    const Tables tables;
+    for (const auto& [kind, length] : {std::pair{Weapon::TASTY_WORM_LICK, 6}, std::pair{Weapon::WORM_STINGER, 4}}) {
+        CAPTURE(kind);
+        const WeaponDef& weapon = tables.bt_weapon(kind);
+        CHECK(weapon_traits(weapon).charges_power == 1);
+        CHECK(weapon_traits(weapon).shows_fuse == 0);
+        const ShotSet shots = shots_of(weapon);
+        CHECK(shots.fixed_power_percent == 0);
+        CHECK(shots.fragments[fragment::KIND] == std::to_underlying(Fragments::CHAIN));
+        CHECK(shots.fragments[chain_fragment::LEFT] == length - 1);
+        CHECK(shots.first_shot.hits == 0);
+        CHECK(shots.first_shot.wind_percent == 0);
+        CHECK(shots.first_shot.gravity_percent == 100);
     }
 }
 

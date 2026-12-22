@@ -127,6 +127,7 @@ std::expected<void, WormDrawError> draw_tags(const WormScene& worm, WormTextPict
     constexpr std::int32_t NAME_GAP = 25;
     constexpr std::int32_t COMPACT_TEAM_GAP = 24;
     constexpr std::int32_t TEAM_GAP = 12;
+    constexpr std::int32_t CLOUD_RAISES = 18;
     // How many tags the match leaves off: the team's name from 1, the name from
     // 2, the health from 3.
     constexpr std::int32_t TEAM_TAG_BELOW = 1;
@@ -173,7 +174,11 @@ std::expected<void, WormDrawError> draw_tags(const WormScene& worm, WormTextPict
     }
 
     const std::int32_t factor = eased_factor(worm.tag_factor, worm.tag_target, worm.between_steps);
-    const std::int32_t tags_y = wrapping_sub(scaled(wrapping_add(y, BASE_HEIGHT), factor), BASE_HEIGHT);
+    std::int32_t tags_y = wrapping_sub(scaled(wrapping_add(y, BASE_HEIGHT), factor), BASE_HEIGHT);
+    if (worm.marked) {
+        // Over the storm cloud, which is never in a WA match.
+        tags_y = wrapping_sub(tags_y, pixels(CLOUD_RAISES));
+    }
 
     if (!worm.team_names_hidden && !worm.team_passive) {
         const std::string_view hidden = "?";

@@ -549,6 +549,11 @@ void aimed_shot_sound(Worm& worm, const WeaponDef& weapon, MatchDelivery& delive
 
     switch (aimed_type(weapon)) {
     case AimedType::UZI:
+        if ((weapon_settings<GunSettings>(weapon).layers & BULLETS_BOUNCE) != 0) {
+            queue(ids::bt_effect(ids::BtSound::LASER_PEW));
+            return;
+        }
+
         restart_action(worm, delivery, ids::EffectSample::UZI_FIRE, true, true);
         return;
     case AimedType::THROWN:

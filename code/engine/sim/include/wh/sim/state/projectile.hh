@@ -191,15 +191,15 @@ enum class Flight : std::int32_t {
     // on its rope or off it, dig_frames the throws left; on the land it walks as
     // the Sheep does (weapons/rope_sheep.hh).
     ROPE_SHEEP = 51,
-    // Bait & Tackle's own, never in a WA match: the Tasty Worm Lick's tongue or
-    // the Worm Stinger's tail, lashing out to dig_x and dig_y
-    // (weapons/lash.hh).
-    LASH = 52,
-    // One of the tail's stingers, which sticks in the land it falls on...
+    // Bait & Tackle's own, never in a WA match: a bolt of the Luzi, surfaced its
+    // bounces so far, dig_x and dig_y where it last turned, and dig_speed_x and
+    // dig_speed_y where it turned before that (weapons/luzi.hh).
+    LUZI = 52,
+    // Bait & Tackle's own, never in a WA match: one of the Worm Stinger's chain
+    // (weapons/chain.hh), which sticks in the land it touches...
     STINGER = 53,
-    // ...and stings each worm that comes near it once, dig_speed_x and
-    // dig_speed_y the worms it has stung, once surfaced has counted down;
-    // dig_frames counts down after a sting.
+    // ...and stings, with the rest of its chain, what comes near once surfaced
+    // has counted down; dig_frames counts down after that.
     STINGER_SET = 54,
     // Bait & Tackle's own, never in a WA match: the W1 Rocket, waiting for its
     // turn, its block's heading (weapons/sky_drops.hh).
@@ -284,8 +284,11 @@ enum class Fragments : std::int32_t {
     MINES = 8,
     // ...the E.M.P. Grenade puts out what runs on current...
     PULSE = 9,
-    // ...and W.M.D's Electric Sheep shocks the worms near it.
+    // ...W.M.D's Electric Sheep shocks the worms near it...
     SHOCKS = 10,
+    // ...and what comes in a chain lets go the next while it flies
+    // (weapons/chain.hh).
+    CHAIN = 11,
 };
 
 // One of a weapon's two shots (0xA8 bytes each, in its definition): how its

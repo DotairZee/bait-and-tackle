@@ -44,7 +44,7 @@ enum class BtSprite : std::uint16_t {
     LIGHTNING_BOLT = 720,       // a stretch of the bolt
     PRESENT = 721,              // tumbling down
     PRESENT_TICKING = 722,      // at rest
-    DEATH_MARK = 723,           // over a marked worm
+    DEATH_MARK = 723,           // the storm cloud over a marked worm
     // A crate of parts, which only a match with crafting on drops.
     PARTS_CRATE = 724,            // standing or falling
     PARTS_CRATE_PARACHUTE = 725,  // swinging under its parachute
@@ -65,10 +65,10 @@ enum class BtSprite : std::uint16_t {
     FLARE = 740,  // burning where it stands
     FLARE_SPIN = 741,  // spinning in flight, and Hailey's Comet's marker
     DRONE = 742,  // flying
-    TONGUE_TIP = 743,  // the Tasty Worm Lick's end
-    TONGUE_LINK = 744,  // a piece of the tongue behind it
-    STINGER_TIP = 745,  // the Worm Stinger's end, and its stingers
-    STINGER_LINK = 746,  // a piece of the tail behind it
+    LUZI_SPARK = 743,  // where one of its bolts bounces
+    LICK_CORD = 744,  // a piece of the Tasty Worm Lick's cord
+    STINGER_TIP = 745,  // one of the Worm Stinger's, flying
+    STINGER_CORD = 746,  // a piece of its cord
     W1_ROCKET = 747,  // falling
     SUBMARINE = 748,  // the W1's submarine
     CANNED_HEAT = 749,  // spinning in flight
@@ -81,19 +81,18 @@ enum class BtSprite : std::uint16_t {
     EMP_BLAST = 756,  // its pulse
     VIRUS_PUFF = 757,  // a drifting puff
     ELECTRIC_SHEEP = 758,  // walking
-    LUZI_BOLT = 759,  // a bolt of the Luzi
-    GAS_PUFF = 760,  // a cloud of gas, from its start to its end
+    LUZI_BOLT = 759,  // a piece of a Luzi's bolt: its glow, then its middle
+    PUNCH_STAR = 760,  // where the Knock-Out's glove lands
     SATELLITE_CHARGE = 761,  // the same satellite, its lens brighter and brighter
     DRONE_FALLING = 762,  // tumbling and sparking
-    LICK_BLOB = 763,  // one of the Tasty Worm Lick's, and then bursting
+    LICK_BALL = 763,  // one of the Tasty Worm Lick's, and then swelling
     STINGER_SET = 764,  // a stinger in the land
     STINGER_STRIKE = 765,  // the same, stinging
     DIRT = 766,  // thrown up by the Gravedigger's spade
-    PUNCH_STAR = 767,  // where the Knock-Out's glove lands
 };
 
 inline constexpr std::uint16_t FIRST_BT_SPRITE = 697;
-inline constexpr std::uint16_t LAST_BT_SPRITE = 767;
+inline constexpr std::uint16_t LAST_BT_SPRITE = 766;
 
 // A worm drawing one of the kinds with its own art, and taking aim with it if
 // it is thrown: the game's own pose, the kind in its hand in place of the
@@ -180,7 +179,6 @@ inline constexpr std::uint16_t FIRST_OVERLAY_SPRITE = FIRST_HELD_SPRITE + 36 * H
 // or a worm with nothing in its hand.
 enum class PoseOrder : std::uint8_t {
     EACH,    // over each of the pose's frames
-    FIRST,   // all over its first
     LAST,    // all over its last
     BACK,    // over its frames from the last to the first
 };
@@ -197,11 +195,8 @@ inline constexpr std::array HELD_OVERLAYS{
     HeldOverlay{.weapon = Weapon::TELEPORT_GUN, .pose = Sprite::WBAZ, .under = Sprite::WHANDG},
     HeldOverlay{.weapon = Weapon::WORM_STINGER, .pose = Sprite::WBAZLNK, .under = Sprite::WHGNLNK},
     HeldOverlay{.weapon = Weapon::WORM_STINGER, .pose = Sprite::WBAZ, .under = Sprite::WHANDG},
-    HeldOverlay{.weapon = Weapon::TASTY_WORM_LICK,
-                .pose = Sprite::WBAZLNK,
-                .under = Sprite::WHGNLNK,
-                .order = PoseOrder::FIRST},
-    HeldOverlay{.weapon = Weapon::TASTY_WORM_LICK, .pose = Sprite::WBAZ, .under = Sprite::WTHROW},
+    HeldOverlay{.weapon = Weapon::TASTY_WORM_LICK, .pose = Sprite::WBAZLNK, .under = Sprite::WHGNLNK},
+    HeldOverlay{.weapon = Weapon::TASTY_WORM_LICK, .pose = Sprite::WBAZ, .under = Sprite::WHANDG},
     HeldOverlay{.weapon = Weapon::CHAINSAW, .pose = Sprite::WAXELNK, .under = Sprite::WHGNLNK},
     HeldOverlay{
         .weapon = Weapon::CHAINSAW, .pose = Sprite::WAXELK2, .under = Sprite::WHGNLNK, .order = PoseOrder::LAST},

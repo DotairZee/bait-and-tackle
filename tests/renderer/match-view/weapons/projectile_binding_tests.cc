@@ -180,6 +180,8 @@ TEST_CASE("a scene tells where a Bait & Tackle shot is in what it does", "[proje
     acting.block.surfaced = 4;
     acting.block.dig_x = Fixed::from_int(50);
     acting.block.dig_y = Fixed::from_int(60);
+    acting.block.dig_speed_x = Fixed::from_int(70);
+    acting.block.dig_speed_y = Fixed::from_int(80);
     const auto scene_of = [&](sim::Flight flight) {
         acting.block.shot.flight = flight;
         return wh::renderer::match_view::projectile_scene(*match, acting, acting.entity.block, look(), {}).bt;
@@ -190,11 +192,10 @@ TEST_CASE("a scene tells where a Bait & Tackle shot is in what it does", "[proje
     CHECK(plain.face == 4);
     CHECK(plain.end_x == Fixed::from_int(50));
     CHECK(plain.end_y == Fixed::from_int(60));
-    CHECK(plain.lashed == 0);
+    CHECK(plain.before_x == Fixed::from_int(70));
+    CHECK(plain.before_y == Fixed::from_int(80));
     CHECK(plain.sway == 0);
     CHECK(plain.turns == 0);
-    CHECK(scene_of(sim::Flight::LASH).lashed == sim::lash_out(acting.block));
-    CHECK(scene_of(sim::Flight::LASH).tail == sim::is_tail(acting.block));
     // What waits to be shown has an age below nought.
     acting.block.launch.fuse_ms = 10;
     CHECK(scene_of(sim::Flight::SHOWN).age == -3);

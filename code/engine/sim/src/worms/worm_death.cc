@@ -10,7 +10,7 @@
 #include <objects/crate.hh>
 #include <objects/gravestone.hh>
 #include <teams/team_records.hh>
-#include <weapons/lash.hh>
+#include <weapons/chain.hh>
 #include <weapons/pointed.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>

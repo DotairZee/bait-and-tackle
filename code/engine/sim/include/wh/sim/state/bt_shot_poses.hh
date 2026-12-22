@@ -21,10 +21,10 @@ inline constexpr std::int32_t PULSE_FRAMES = 26;
 inline constexpr std::int32_t STAR_FRAMES = 18;
 inline constexpr std::int32_t DIRT_FRAMES = 24;
 
-// The bolts of a Luzi's bullet are so long and go so far a frame, in pixels: one
-// for each part of its way, each after the one before.
+// A Luzi's bolt is this long, in pixels, and its spark where it bounces shows
+// for so many frames.
 inline constexpr std::int32_t LUZI_BOLT_LENGTH = 40;
-inline constexpr std::int32_t LUZI_BOLT_SPEED = 24;
+inline constexpr std::int32_t LUZI_SPARK_FRAMES = 12;
 
 // The OMG Strike's satellite is in its place, has charged, has fired and is
 // gone after so many frames.
@@ -42,19 +42,15 @@ inline constexpr std::int32_t LASER_FAR_SLOPE = 53530;
 // How far across it has gone, that far below the satellite.
 [[nodiscard]] std::int32_t laser_across(std::int32_t slope, std::int32_t below);
 
-// A stinger that stung shows it for this long.
-inline constexpr std::int32_t STING_FRAMES = 16;
+// A stinger that went off shows it for this long.
+inline constexpr std::int32_t STING_FRAMES = 24;
 
-// A blob the Tasty Worm Lick left bursts in its last moment.
-inline constexpr std::int32_t BLOB_BURSTS_MS = 120;
+// A ball of the Tasty Worm Lick swells in its last moment.
+inline constexpr std::int32_t BALL_SWELLS_MS = 200;
 
-// How far the Tasty Worm Lick's tongue or the Worm Stinger's tail is out, in
-// 256ths of its reach.
-inline constexpr std::int32_t LASH_WHOLE = 256;
-[[nodiscard]] std::int32_t lash_out(const ProjectileBlock& block);
-
-// Whether it is the Worm Stinger's tail.
-[[nodiscard]] bool is_tail(const ProjectileBlock& block);
+// The one a cord holds this one of a chain to, the Tasty Worm Lick's or the Worm
+// Stinger's; NO_OBJECT for the first, and where that one is gone.
+[[nodiscard]] ObjectId chain_ahead(const MatchState& match, const ProjectileBlock& block);
 
 // Where Boggy B's sight is, from the point its worm chose, in pixels; and how
 // long his grenade takes to land.
@@ -62,11 +58,12 @@ inline constexpr std::int32_t BOGGY_FALL_FRAMES = 2 * FRAMES_A_SECOND;
 [[nodiscard]] std::int32_t boggy_sway(const ProjectileBlock& block);
 
 // The Winged Monkey lets go of his oil drum over his target after a second, and
-// flies off. The drum hangs under him, its middle this far above the target
-// and this far below him, in pixels.
+// flies off. He holds the drum in front of him, its middle this far above the
+// target, and this far below his own and before it, in pixels.
 inline constexpr std::int32_t MONKEY_ARRIVES_FRAMES = FRAMES_A_SECOND;
 inline constexpr std::int32_t MONKEY_DRUM_LIFT = 70;
-inline constexpr std::int32_t MONKEY_DRUM_BELOW = 38;
+inline constexpr std::int32_t MONKEY_DRUM_BELOW = 36;
+inline constexpr std::int32_t MONKEY_DRUM_BEFORE = 12;
 
 // The turns a set W1 Rocket still waits.
 [[nodiscard]] std::int32_t rocket_turns_left(const MatchState& match, const ProjectileBlock& block);
