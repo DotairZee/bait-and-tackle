@@ -3,10 +3,14 @@
 // places a worm travels to.
 #include <bot_match.hh>
 
+#include <wh/bot/choice.hh>
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/position.hh>
+#include <wh/bot/rehearsal.hh>
+#include <wh/bot/turn_record.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/sim/match.hh>
 #include <wh/sim/state/crate.hh>
 #include <wh/sim/state/worm.hh>
@@ -102,6 +106,33 @@ TEST_CASE("every use but those that need a crate or a rope's catch has plans, ea
         const auto chosen = std::ranges::find(plan.steps, Do::SELECT, &Step::what);
         REQUIRE(chosen != plan.steps.end());
         CHECK(chosen->weapon == weapon);
+    }
+}
+
+TEST_CASE("each shot a gun or a bow is allowed a turn leaves it", "[plans]") {
+    const testing::BotMatch match;
+    const auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    const Weapon weapon = GENERATE(Weapon::SHOTGUN, Weapon::LONGBOW);
+    CAPTURE(weapon);
+    for (wh::sim::AllianceInventory& inventory : state->data.teams.inventories) {
+        inventory.counts[wh::ids::weapon_index(weapon)] = 2;
+    }
+
+    const TurnRecord begun = record_of(*state, match.turn);
+    const Moment live = match.moment();
+    const Moment from{
+        .state = *state, .input = live.input, .devices = live.devices, .now_ms = live.now_ms, .record = &begun};
+    const std::vector<Plan> plans = coarse_plans(weapon, use_of(*state, weapon), *state, match.turn);
+    REQUIRE_FALSE(plans.empty());
+    for (const Plan& plan : plans) {
+        INFO(plan.words);
+        const Rehearsed done = rehearse(from, plan, match.turn);
+        // A shot that hurts the worm itself ends its turn.
+        if (health_of(done.rehearsal->state(), match.turn.team, match.turn.worm) ==
+            health_of(*state, match.turn.team, match.turn.worm)) {
+            CHECK_FALSE(done.stopped);
+            CHECK(done.rehearsal->record()->shots.size() == 2);
+        }
     }
 }
 

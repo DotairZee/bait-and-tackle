@@ -110,6 +110,10 @@ struct Place {
 [[nodiscard]] Step wait_for(WormState state, std::int32_t frames);
 [[nodiscard]] Step wait_for_shot(std::int32_t frames);
 
+// The frames given a weapon's next shot of the turn, at most: a worm the last
+// one knocked away has come to rest by then.
+inline constexpr std::int32_t NEXT_SHOT_FRAMES = 1000;
+
 // "left" for a way below 0, else "right".
 [[nodiscard]] std::string_view way_name(std::int32_t way);
 

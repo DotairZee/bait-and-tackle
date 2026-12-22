@@ -1056,7 +1056,7 @@ std::vector<Plan> reply_plans(const sim::MatchState& state, Turn enemy, Place fr
             const std::int32_t degrees = std::clamp(straight + spread, LOWEST, HIGHEST);
             plans.push_back(
                 {.steps = {select(Weapon::SHOTGUN), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)), tap(Key::SPACE),
-                           wait_for(WormState::AIMING, 300), wait(KEY_GAP), tap(Key::SPACE)},
+                           wait_for_shot(NEXT_SHOT_FRAMES), wait(KEY_GAP), tap(Key::SPACE)},
                  .words = std::format("shotgun {}, aim {:+}°", way_name(way), degrees)});
         }
     }

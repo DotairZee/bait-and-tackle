@@ -66,10 +66,6 @@ std::vector<Plan> charged_plans(Weapon weapon, std::span<const std::int32_t> fus
     return plans;
 }
 
-// The frames a crafted weapon's hands wait for its next shot of the turn, at
-// most: a worm the last one knocked away has come to rest by then.
-constexpr std::int32_t NEXT_SHOT_FRAMES = 1000;
-
 // A shot the fire key fires at once (the guns, the Flame Thrower, the
 // Longbow), as many times as the weapon allows a turn.
 std::vector<Plan> shot_plans(Weapon weapon, std::int32_t shots, std::int32_t aim_step) {
@@ -80,8 +76,7 @@ std::vector<Plan> shot_plans(Weapon weapon, std::int32_t shots, std::int32_t aim
                 .steps = {select(weapon), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)), tap(Key::SPACE)},
                 .words = std::format("{}, aim {:+}°, {} shot{}", way_name(way), degrees, shots, shots == 1 ? "" : "s")};
             for (std::int32_t shot = 1; shot < shots; ++shot) {
-                plan.steps.push_back(wh::ids::crafted_weapon(weapon) ? wait_for_shot(NEXT_SHOT_FRAMES)
-                                                                     : wait_for(WormState::AIMING, 300));
+                plan.steps.push_back(wait_for_shot(NEXT_SHOT_FRAMES));
                 plan.steps.push_back(wait(KEY_GAP));
                 plan.steps.push_back(tap(Key::SPACE));
             }
