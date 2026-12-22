@@ -7075,7 +7075,10 @@ void check_open_team(int width, int height, bool own = false, bool bot = false) 
     // A stepper's arrows with a word between them.
     constexpr int NARROWEST_CONTROL = 60;
     const std::size_t open_team = own ? 0 : 1;
-    const std::vector<std::optional<wh::app::BotTeam>> bots{bot ? std::optional(wh::app::BotTeam{}) : std::nullopt};
+    const std::vector<std::optional<wh::app::BotTeam>> bots{
+        bot ? std::optional(wh::app::BotTeam{.level = wh::game::BotLevel::MEDIUM,
+                                             .personality = wh::game::BotPersonality::KNOCK_OFF_ARTIST})
+            : std::nullopt};
     const HiddenWindow window = hidden_window();
     UI ui = must(UI::create(window.device, window.swapchain));
     load_fonts(ui);

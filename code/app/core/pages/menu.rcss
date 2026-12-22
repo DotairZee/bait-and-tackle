@@ -4389,16 +4389,20 @@ body {
     display: none;
 }
 
-/* The host's own team has two more, who plays it and the bot's level: on a
-   window without the room they scroll, the lit one in sight, so Say keeps
-   its place. The arrow keys never cross the edge of what scrolls, so the
+/* The host's own team has up to three more, who plays it and the bot's level
+   and personality: on a window without the room they scroll, the lit one in
+   sight, so Say keeps its place. The arrow keys never cross the edge of what scrolls, so the
    ways past it are named, here and in lobby.rml. */
-@media (max-height: 719dp) {
+@media (max-height: 799dp) {
     .lobby-team-controls.own-team {
         display: block;
-        max-height: 132dp;
+        max-height: 192dp;
         overflow-y: auto;
     }
+}
+
+@media (max-height: 719dp) {
+    .lobby-team-controls.own-team { max-height: 132dp; }
 }
 
 #lobby-team-remove { nav-left: #lobby-ready; nav-right: #match-map; nav-down: #lobby-say; }
@@ -4597,7 +4601,7 @@ body {
     }
 
     .lobby-team-controls .setting-text {
-        flex: 0 0 64dp;
+        flex: 0 0 72dp;
         min-width: 0;
     }
 

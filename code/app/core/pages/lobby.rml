@@ -363,7 +363,7 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="help" data-if="about == 'team-handicap'">The team's worms start with a quarter less energy, or a quarter more.</div>
 <div id="lobby-team-player-help" class="help" data-if="about == 'team-player'">You, or the B&amp;T bot on this computer. The chat tells the others of the bot.</div>
 <div class="help" data-if="about == 'team-difficulty'">Easy and Medium go for damage, Hard and Expert for the kill. Each misses less, and Expert never.</div>
-<div class="help" data-if="about == 'team-personality'">Reckless: damage. Tactical: health and cover. Vengeful: who hurt them last. Knock-off artist: worms in the water.</div>
+<div class="help" data-if="about == 'team-personality'">What its worms care about most. Vengeful: whoever hurt them last.</div>
 <div class="help" data-if="about == 'team-remove'">The team leaves the game, and stays in its player's saved teams.</div>
 <div class="help" data-if="about == 'add-team'">Bring one of your saved teams into the game.</div>
 <div id="lobby-own-team-help" class="help" data-if="about == 'own-team'">Your team in the game. A press takes it back out; it stays in your saved teams.</div>
