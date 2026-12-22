@@ -96,6 +96,7 @@ struct WormFrame {
     const HudLook& look;
     const LabelSwitches& switches;
     std::int32_t drawn_part = 0;
+    bool held_poses = false;  // MatchViewSetup's
 };
 
 [[nodiscard]] WormScene worm_scene(const sim::MatchState& match, const sim::Worm& worm, const sim::EntityBlock& drawn,

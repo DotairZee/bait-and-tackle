@@ -14,6 +14,7 @@
 #include <wh/controls/panel/weapon_panel.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/game/world/picture_sizes.hh>
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/art/match_art.hh>
 #include <wh/renderer/driver/display_driver.hh>
@@ -132,7 +133,8 @@ MatchWorld::MatchWorld(MatchResources& resources, const sim::SettingsBlock& sett
                            .debris_parallax = Fixed::from_int(DEBRIS_PARALLAX)},
              .sky_gradient_column = resources.sky_column(),
              .weapon_names = resources.language().weapon_names(),
-             .ready_label = resources.language().ready_label()})
+             .ready_label = resources.language().ready_label(),
+             .held_poses = resources.art().sprites->kind(ids::FIRST_HELD_SPRITE) == renderer::SpriteKind::STATIC})
     , camera_view_(map_centre(match)) {
     const match_view::CameraPoint centre = map_centre(match);
     camera_ = {.x = centre.x, .y = centre.y, .anchor_x = centre.x, .anchor_y = centre.y};

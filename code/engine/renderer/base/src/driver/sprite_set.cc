@@ -47,6 +47,10 @@ std::expected<void, SpriteSetError> SpriteSet::add_device(std::uint32_t id, asse
     return claim(id).transform([&] { devices_[id] = std::make_shared<const assets::DeviceSprite>(std::move(sprite)); });
 }
 
+const StaticSprite* SpriteSet::find_static(std::uint32_t id) const {
+    return id < SPRITE_ID_LIMIT ? statics_[id].get() : nullptr;
+}
+
 SpriteKind SpriteSet::kind(std::uint32_t id) const {
     if (id >= SPRITE_ID_LIMIT) {
         return SpriteKind::NONE;

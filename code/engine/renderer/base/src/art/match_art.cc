@@ -9,6 +9,7 @@
 #include <wh/assets/sprites/sprite_table.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/renderer/art/bt_art.hh>
+#include <wh/renderer/art/held_poses.hh>
 #include <wh/renderer/art/loading_art.hh>
 
 #include <format>
@@ -179,6 +180,10 @@ std::expected<MatchArt, MatchArtError> build_match_art(const MatchArtFiles& file
     if (files.bt != nullptr) {
         if (auto bt = load_bt_art(*files.bt, art.banks.sprites, *art.sprites, art.panel); !bt) {
             return std::unexpected(bt.error());
+        }
+
+        if (const auto held = load_held_poses(*files.bt, art.banks.sprites, *art.sprites); !held) {
+            return std::unexpected(held.error());
         }
     }
 

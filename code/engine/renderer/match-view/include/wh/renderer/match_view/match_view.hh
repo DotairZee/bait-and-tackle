@@ -119,6 +119,9 @@ struct MatchViewSetup {
     // The frontend's larger text option, which the drowned worms' figures are
     // written in.
     bool large_text = false;
+    // The art has the poses of worms holding Bait & Tackle's own weapons
+    // (renderer/art/held_poses.hh).
+    bool held_poses = false;
 };
 
 // One frame's inputs from the frontend: the look, the labels' switches, how far
@@ -341,6 +344,7 @@ private:
     DebrisPool chips_;
     bool topmost_words_;
     bool large_text_;
+    bool held_poses_;
     // The popups' pictures handed out by number, forgotten as the popups go.
     std::uint32_t next_popup_picture_ = 0;
     std::set<std::uint32_t> popup_pictures_;

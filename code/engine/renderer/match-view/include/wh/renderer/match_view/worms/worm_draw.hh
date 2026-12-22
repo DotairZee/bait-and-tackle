@@ -9,6 +9,7 @@
 // needs; the caller gathers them.
 #pragma once
 
+#include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/list/draw_list.hh>
 #include <wh/sim/state/worm_state.hh>
@@ -60,6 +61,9 @@ struct WormScene {
     // The body's animation: its glyph and value, as the animation gives them.
     std::int32_t animation_glyph = 0;
     std::int32_t animation_value = 0;
+    // The weapon in its hand, where the art has the poses of worms holding
+    // Bait & Tackle's own (ids::held_pose); otherwise none.
+    ids::Weapon held = ids::Weapon::NONE;
     // The arrow over the worm (not in the stream): its height factor, 0 for no
     // arrow, and what it eases toward.
     std::int32_t arrow_factor = 0;

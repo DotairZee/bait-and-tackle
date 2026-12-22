@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/worms/worm_draw.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
@@ -286,6 +287,7 @@ std::expected<BodySprite, WormDrawError> body_sprite(const WormScene& worm) {
     glyph_spin(worm, sprite);
     sprite.glyph = lean_variant(sprite.glyph, worm);
     fly_frame(sprite);
+    sprite.glyph = ids::held_pose(sprite.glyph, worm.held);
 
     if (worm.facing > 0) {
         sprite.glyph ^= FLIP;

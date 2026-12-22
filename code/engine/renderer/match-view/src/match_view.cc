@@ -78,6 +78,7 @@ MatchView::MatchView(const MatchViewSetup& setup)
     , effects_(setup.settings.match_seed)
     , topmost_words_(setup.topmost_words)
     , large_text_(setup.large_text)
+    , held_poses_(setup.held_poses)
     , ready_label_(setup.ready_label) {}
 
 void MatchView::on_event(const sim::MatchEvent& event, BoardTexts& texts) {
@@ -535,9 +536,12 @@ void MatchView::draw_worm(const sim::MatchState& match, sim::ObjectId id, const 
     };
     const WormStrings strings = worm_strings(worm);
 
-    const WormScene scene =
-        worm_scene(match, worm, at.block, view, strings,
-                   {.settings = settings_, .look = look, .switches = input.labels, .drawn_part = input.drawn_part});
+    const WormScene scene = worm_scene(match, worm, at.block, view, strings,
+                                       {.settings = settings_,
+                                        .look = look,
+                                        .switches = input.labels,
+                                        .drawn_part = input.drawn_part,
+                                        .held_poses = held_poses_});
     WormPictures& texts = pictures.per_object.worms(id);
     pictured_.insert(id);
     draw_jet_pack_flames(scene, list);

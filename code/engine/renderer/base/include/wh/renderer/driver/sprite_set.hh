@@ -56,6 +56,9 @@ public:
     [[nodiscard]] std::expected<void, SpriteSetError> add_static(std::uint32_t id, StaticSprite sprite);
     [[nodiscard]] std::expected<void, SpriteSetError> add_device(std::uint32_t id, assets::DeviceSprite sprite);
 
+    // A static sprite, or null.
+    [[nodiscard]] const StaticSprite* find_static(std::uint32_t id) const;
+
     [[nodiscard]] SpriteKind kind(std::uint32_t id) const override;
     // The frame the driver picks for a static sprite.
     [[nodiscard]] std::optional<StaticFrame> static_frame(std::uint32_t id, std::int32_t phase) const override;

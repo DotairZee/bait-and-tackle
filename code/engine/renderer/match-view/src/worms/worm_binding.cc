@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/worms/worm_binding.hh>
 
+#include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
+#include <wh/sim/state/weapon_def.hh>
 
 #include <algorithm>
 #include <array>
@@ -335,6 +337,7 @@ WormScene worm_scene(const sim::MatchState& match, const sim::Worm& worm, const 
             .walk_direction = block.walk_direction,
             .animation_glyph = worm.animation.glyph,
             .animation_value = worm.animation.value,
+            .held = frame.held_poses ? sim::weapon_kind(block.weapon) : ids::Weapon::NONE,
             .arrow_factor = view.shown.aim_grow.value,
             .arrow_target = view.shown.aim_grow.target,
             .has_turn = block.has_turn != 0,

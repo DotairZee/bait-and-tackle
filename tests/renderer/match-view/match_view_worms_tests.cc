@@ -3,6 +3,9 @@
 // the eased values the view keeps (taken from the match after each step, eased
 // at each display tick), the weapon's icon in the worm's box, and what a
 // drowned or hidden worm leaves out.
+#include <wh/ids/bt_sprite_ids.hh>
+#include <wh/ids/sprite_ids.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/match_view/match_view.hh>
 
@@ -15,6 +18,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -95,6 +99,26 @@ TEST_CASE("a worm draws its body and its tags", "[match-view][worms]") {
     fixture.worm().entity.block.x = Fixed::from_int(-10);
     static_cast<void>(frame(view, fixture));
     CHECK(view.lean() == 100);
+}
+
+TEST_CASE("a worm holds Bait & Tackle's own weapon only where the art has it in its hand", "[match-view][worms]") {
+    Fixture fixture;
+    sim::Worm& worm = fixture.worm();
+    worm.block.weapon = static_cast<std::uint32_t>(wh::ids::Weapon::BUFFALO_OF_LIES);
+    worm.animation.glyph = std::to_underlying(wh::ids::Sprite::WCOWLNK);
+    const auto body = [&fixture](bool held_poses) {
+        MatchView view({.settings = *fixture.base.settings, .panel_wanted = true, .held_poses = held_poses});
+        const Drawn drawn = frame(view, fixture);
+        const auto found = std::ranges::find_if(drawn.list.records(), [](const auto& record) {
+            return std::holds_alternative<wh::renderer::WorldSprite>(record);
+        });
+        REQUIRE(found != drawn.list.records().end());
+        constexpr std::uint32_t FLIP = 0x40000;
+        return std::get<wh::renderer::WorldSprite>(*found).sprite & ~FLIP;
+    };
+    CHECK(body(false) == std::to_underlying(wh::ids::Sprite::WCOWLNK));
+    CHECK(body(true) ==
+          wh::ids::held_pose(std::to_underlying(wh::ids::Sprite::WCOWLNK), wh::ids::Weapon::BUFFALO_OF_LIES));
 }
 
 TEST_CASE("an idle worm's line is wh-sim's: the view's message PRESENTATION queues none", "[match-view][worms]") {

@@ -41,3 +41,29 @@ TEST_CASE("Bait & Tackle's sprites follow the game's, each held as its weapon's 
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::VORTEX)) == std::to_underlying(BtSprite::VORTEX));
     CHECK(wh::ids::held_sprite(GRENADE) == GRENADE);
 }
+
+TEST_CASE("a worm's pose has the weapon of Bait & Tackle's own art in its hand", "[sprite_ids]") {
+    using wh::ids::held_pose;
+    using wh::ids::Weapon;
+    constexpr std::uint32_t DRAW = std::to_underlying(Sprite::WGRNLNK);
+    constexpr std::uint32_t AIM = std::to_underlying(Sprite::WTHRGRN);
+    constexpr std::uint32_t FIRST = wh::ids::FIRST_HELD_SPRITE;
+    CHECK(held_pose(DRAW, Weapon::BOOMERANG) == FIRST);
+    CHECK(held_pose(DRAW + 2, Weapon::BOOMERANG) == FIRST + 2);
+    CHECK(held_pose(AIM, Weapon::BOOMERANG) == FIRST + 3);
+    CHECK(held_pose(AIM + 2, Weapon::BOOMERANG) == FIRST + 5);
+    CHECK(held_pose(DRAW, Weapon::STICKY_GRENADE) == FIRST + 6);
+    CHECK(held_pose(AIM + 1, Weapon::BLACK_HOLE_GRENADE) == FIRST + 16);
+    CHECK(held_pose(std::to_underlying(Sprite::WDYNLNK), Weapon::SENTRY_GUN) == FIRST + 18);
+    CHECK(held_pose(std::to_underlying(Sprite::WCOWLNKD), Weapon::BUFFALO_OF_LIES) == wh::ids::LAST_HELD_SPRITE);
+
+    // The game's own weapons, the kinds that look like them, and every other
+    // pose keep theirs.
+    CHECK(held_pose(DRAW, Weapon::GRENADE) == DRAW);
+    CHECK(held_pose(DRAW, Weapon::NONE) == DRAW);
+    CHECK(held_pose(AIM, Weapon::HOMING_CLUSTER_BOMB) == AIM);
+    CHECK(held_pose(DRAW - 1, Weapon::BOOMERANG) == DRAW - 1);
+    CHECK(held_pose(DRAW + 3, Weapon::BOOMERANG) == DRAW + 3);
+    CHECK(held_pose(AIM + 3, Weapon::BOOMERANG) == AIM + 3);
+    CHECK(held_pose(DRAW, Weapon::SENTRY_GUN) == DRAW);
+}

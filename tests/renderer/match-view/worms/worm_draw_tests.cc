@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::renderer::match_view's worm sprites: the body's sprite and its records,
 // the jet pack's flames, the lock cloud and the turn arrow.
+#include <wh/ids/bt_sprite_ids.hh>
+#include <wh/ids/sprite_ids.hh>
 #include <wh/renderer/match_view/worms/worm_draw.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -8,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <utility>
 #include <vector>
 
 using wh::math::Fixed;
@@ -50,6 +53,24 @@ std::vector<Record> drawn(const WormScene& worm, void (*draw)(const WormScene&, 
 }
 
 }  // namespace
+
+TEST_CASE("a worm holds the weapon of Bait & Tackle's own art, whichever way it stands", "[worm-draw]") {
+    WormScene worm = standing();
+    worm.animation_glyph = std::to_underlying(wh::ids::Sprite::WTHRGRN);
+    CHECK(sprite_of(worm).glyph == std::to_underlying(wh::ids::Sprite::WTHRGRN));
+
+    worm.held = wh::ids::Weapon::BOOMERANG;
+    constexpr std::uint32_t AIMING = wh::ids::FIRST_HELD_SPRITE + 3;
+    CHECK(sprite_of(worm).glyph == AIMING);
+    worm.facing = 1;
+    CHECK(sprite_of(worm).glyph == (AIMING ^ FLIP));
+    worm.slope_direction = wh::sim::SlopeStance::DOWNHILL;
+    CHECK(sprite_of(worm).glyph == ((AIMING + 2) ^ FLIP));
+
+    // Any other weapon is as the game draws it.
+    worm.held = wh::ids::Weapon::GRENADE;
+    CHECK(sprite_of(worm).glyph == ((std::to_underlying(wh::ids::Sprite::WTHRGRN) + 2U) ^ FLIP));
+}
 
 TEST_CASE("a worm sorts by its own handle while it holds a slot, else by the registry's", "[worm-draw]") {
     std::array<std::uint32_t, wh::renderer::match_view::HANDLE_SLOTS> handles{};
