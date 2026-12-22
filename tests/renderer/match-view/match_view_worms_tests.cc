@@ -178,6 +178,26 @@ TEST_CASE("a marked, a shielded and a sleeping worm show it in a Bait & Tackle m
         CHECK(shows(sprite));
     }
 
+    // The storm's lightning strikes in front of the worm; the shield is behind.
+    MatchView shown = fixture.view();
+    const Drawn drawn = frame(shown, fixture);
+    const auto key_of = [&drawn](BtSprite sprite) {
+        std::optional<wh::renderer::SortKey> found;
+        for (const auto& record : drawn.list.records()) {
+            const auto* world = std::get_if<wh::renderer::WorldSprite>(&record);
+            if (world != nullptr && world->sprite == std::to_underlying(sprite)) {
+                found = world->key;
+            }
+        }
+
+        return found;
+    };
+    const auto storm = key_of(BtSprite::DEATH_MARK);
+    const auto shield = key_of(BtSprite::BUBBLE_SHIELD);
+    REQUIRE(storm.has_value());
+    REQUIRE(shield.has_value());
+    CHECK(wh::renderer::compare_keys(*storm, *shield) < 0);
+
     match.bt.marks.at(0).at(0) = 0;
     match.bt.shields.at(0).at(0) = 0;
     match.bt.asleep.at(0).at(0) = 0;

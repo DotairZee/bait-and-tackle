@@ -150,7 +150,7 @@ TEST_CASE("the tags: the name, the team's name and the health, each a row above 
 TEST_CASE("the tags of a worm marked for death are over its storm cloud", "[worm-tags][bt art]") {
     WormScene worm = tagged();
     worm.marked = true;
-    CHECK(ys_of(tags_of(worm).records) == std::vector<std::int32_t>{158 - 18, 142 - 18, 175 - 18});
+    CHECK(ys_of(tags_of(worm).records) == std::vector<std::int32_t>{158 - 24, 142 - 24, 175 - 24});
 }
 
 TEST_CASE("the tags ease to their height between steps", "[worm-tags]") {

@@ -127,7 +127,7 @@ std::expected<void, WormDrawError> draw_tags(const WormScene& worm, WormTextPict
     constexpr std::int32_t NAME_GAP = 25;
     constexpr std::int32_t COMPACT_TEAM_GAP = 24;
     constexpr std::int32_t TEAM_GAP = 12;
-    constexpr std::int32_t CLOUD_RAISES = 18;
+    constexpr std::int32_t CLOUD_RAISES = 24;
     // How many tags the match leaves off: the team's name from 1, the name from
     // 2, the health from 3.
     constexpr std::int32_t TEAM_TAG_BELOW = 1;

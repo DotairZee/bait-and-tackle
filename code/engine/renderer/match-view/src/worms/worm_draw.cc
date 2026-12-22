@@ -412,10 +412,11 @@ void draw_shield_and_stars(const WormScene& worm, renderer::DrawList& list) {
 }
 
 void draw_death_mark(const WormScene& worm, renderer::DrawList& list) {
-    constexpr std::int32_t LAYER = 0xD0102;
-    // Right over its head: the cloud is the upper half of the picture.
-    constexpr std::int32_t LIFT = 17;
-    constexpr std::uint32_t LOOP_FRAMES = 72;
+    // In front of the worm, for its lightning to strike the head.
+    constexpr std::int32_t LAYER = 0xBFFFF;
+    // Over its head: the cloud is the upper half of the picture.
+    constexpr std::int32_t LIFT = 23;
+    constexpr std::uint32_t LOOP_FRAMES = 144;
     if (!worm.marked) {
         return;
     }
