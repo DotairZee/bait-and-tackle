@@ -390,6 +390,73 @@ TEST_CASE("an online round plays alike on the host's machine and a joined player
     CHECK_FALSE(host.finish_online(RANDOM));
 }
 
+TEST_CASE("a player with two teams in an online round plays both their turns at its own machine", "[game][online]") {
+    // Two people at the guest's computer, a team each, against the host's.
+    constexpr std::uint8_t COUCH_COLOUR = 4;
+    constexpr auto ROUND_SECONDS = static_cast<std::uint8_t>(-3);
+    Machines machines;
+    const auto started = [&machines](std::uint8_t local_slot) {
+        OnlineChoices choices = round_choices(local_slot);
+        choices.scheme.at(std::to_underlying(SchemeOption::ROUND_TIME)) = ROUND_SECONDS;
+        choices.teams[2] = human_team(GUEST_ROW, COUCH_COLOUR, "Couch team");
+        return machines.start(choices).value();
+    };
+    Match host = started(HOST_ROW);
+    Match guest = started(GUEST_ROW);
+
+    // Where each team's worms stand across the map, by the team, from 1.
+    const auto across = [](const Match& match) {
+        std::map<std::uint32_t, std::vector<std::int32_t>> places;
+        for (const auto& node : match.state().objects) {
+            if (const auto* worm = std::get_if<wh::sim::Worm>(&node.kind); worm != nullptr && !node.removed) {
+                places[worm->block.team].push_back(worm->entity.block.x.whole());
+            }
+        }
+
+        return places;
+    };
+
+    // The guest's machine alone has a key held, Right, all round long.
+    Devices host_keys;
+    Devices guest_keys;
+    guest_keys.apply(wh::controls::KeyEvent{.key = wh::controls::Key::RIGHT, .down = true});
+    host.advance(0, host_keys);
+    guest.advance(0, guest_keys);
+    const auto before = across(host);
+    REQUIRE(before.size() == 3);
+    std::set<std::uint32_t> walked;
+    Checksums host_states;
+    Checksums guest_states;
+    for (std::uint64_t now = FrameClock::FRAME_MS; !(host.end() && guest.end()); now += FrameClock::FRAME_MS) {
+        REQUIRE(now <= MOST_TIME_MS);
+        host.advance(now, host_keys);
+        guest.advance(now, guest_keys);
+        host_states.try_emplace(host.steps(), host.checksum());
+        guest_states.try_emplace(guest.steps(), guest.checksum());
+        for (const auto& [team, places] : across(host)) {
+            if (places != before.at(team)) {
+                walked.insert(team);
+            }
+        }
+    }
+
+    // Both of the guest's teams walked on the host's machine too, in turns of
+    // their own, and the host's, whose keys nobody pressed, stayed.
+    CHECK(walked.size() == 2);
+    std::size_t compared = 0;
+    for (const auto& [step, checksum] : host_states) {
+        if (const auto seen = guest_states.find(step); seen != guest_states.end()) {
+            CHECK(seen->second == checksum);
+            ++compared;
+        }
+    }
+    CHECK(compared > 100);
+    const PlayedRound hosted = host.finish_online(RANDOM).value().played.value();
+    const PlayedRound joined = guest.finish_online(RANDOM).value().played.value();
+    CHECK(hosted.results.teams.size() == 3);
+    CHECK(alike(hosted.results) == alike(joined.results));
+}
+
 TEST_CASE("each machine saves an online round's recording as WA does, its own player marked, and it plays back",
           "[game][online]") {
     Machines machines;

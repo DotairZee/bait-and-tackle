@@ -4,6 +4,7 @@
 #include <wh/assets/pictures/rgb.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/teams/new_team.hh>
+#include <wh/game/teams/random_names.hh>
 
 #include <support/paletted_bmp.hh>
 #include <support/temp_folder.hh>
@@ -12,7 +13,10 @@
 
 #include <array>
 #include <cstdint>
+#include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 using wh::assets::Team;
 using wh::filesystem::GameFolder;
@@ -62,4 +66,26 @@ TEST_CASE("a new team has no names, the default voice and fanfare, Gravestone 1 
     const Team flagless = wh::game::new_team(GameFolder(empty_root.root()));
     CHECK(wh::assets::team_text(flagless.flag_file) == "United Kingdom");
     CHECK(flagless.flag == Team().flag);
+}
+
+TEST_CASE("a team made ready to play has the first free number from 2, and eight worms' names of their own",
+          "[new-team]") {
+    const TempFolder root("wh-named-team");
+    const GameFolder folder(root.root());
+    std::vector<Team> saved(3);
+    saved[0].name = wh::assets::make_team_name("Robaki");
+    CHECK(wh::assets::team_text(wh::game::named_team(folder, saved, 0).name) == "Team 2");
+    saved[1].name = wh::assets::make_team_name("Team 3");
+    saved[2].name = wh::assets::make_team_name("Team 2");
+    // The last draw, and round to the list's first name.
+    const auto last = static_cast<std::uint32_t>(wh::game::random_names().size() - 1);
+    const Team team = wh::game::named_team(folder, saved, last);
+    CHECK(wh::assets::team_text(team.name) == "Team 4");
+    std::set<std::string> worms;
+    for (const wh::assets::TeamName& worm : team.worm_names) {
+        CHECK_FALSE(wh::assets::team_text(worm).empty());
+        worms.insert(wh::assets::team_text(worm));
+    }
+    CHECK(worms.size() == team.worm_names.size());
+    CHECK(wh::assets::team_text(team.speech_bank) == "English");
 }

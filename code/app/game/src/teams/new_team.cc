@@ -4,10 +4,15 @@
 #include <wh/assets/game_files/team.hh>
 #include <wh/assets/sound/sound_tables.hh>
 #include <wh/filesystem/game_folder.hh>
+#include <wh/game/teams/random_names.hh>
 #include <wh/game/teams/team_flags.hh>
 #include <wh/match_setup/team_speech.hh>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <format>
+#include <span>
 
 namespace wh::game {
 
@@ -29,6 +34,23 @@ assets::Team new_team(const filesystem::GameFolder& folder) {
         if (const auto read = assets::read_flag_picture(*bytes)) {
             team.flag = read->picture;
         }
+    }
+
+    return team;
+}
+
+assets::Team named_team(const filesystem::GameFolder& folder, std::span<const assets::Team> saved, std::uint32_t draw) {
+    assets::Team team = new_team(folder);
+    std::size_t number = 1;
+    do {
+        ++number;
+        team.name = assets::make_team_name(std::format("Team {}", number));
+    } while (std::ranges::any_of(saved, [&team](const assets::Team& other) {
+        return assets::team_text(other.name) == assets::team_text(team.name);
+    }));
+
+    for (assets::TeamName& worm : team.worm_names) {
+        worm = assets::make_team_name(random_name(draw++));
     }
 
     return team;
