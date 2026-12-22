@@ -8,8 +8,8 @@
 // written as one line of JSON beside what the player did:
 //
 //   wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] [--difficulty LEVEL]
-//                [--deadline-ms N] [--workers N]
-//                OUT-DIR FILE.WAgame|DIRECTORY...
+//                [--deadline-ms N] [--workers N] [--as-app]
+//                OUT-DIR FILE.WAgame|FILE.BTgame|DIRECTORY...
 //
 // OUT-DIR/NAME.jsonl gets a line for each turn: the turn's number (counted
 // as wh-sim-replay --facts counts them), its team and worm, the teams'
@@ -23,12 +23,18 @@
 // thought after that many milliseconds of the clock on the wall, as the
 // app's player stops it when its turn's keys are due, and paces the plan as
 // the app's does; each line then also says how long the thought took.
-// --workers is the threads each thought rehearses on (1 by default). The
+// --workers is the threads each thought rehearses on (1 by default). With
+// --as-app each turn is thought through as the app's player thinks it: from
+// the match wh::bot::PLAYER_THINK_STEPS after the turn starts, where its
+// hands will find it, with the luck it guesses (not foreseen), so that a
+// turn of a match against the app's bot is thought again as it was. The
 // game's folder is --game-dir's, else the current folder.
 #include <wh/bot/arsenal.hh>
+#include <wh/bot/hands.hh>
 #include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
+#include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
@@ -56,6 +62,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <print>
@@ -165,14 +172,15 @@ private:
 class TurnThinker {
 public:
     TurnThinker(std::ofstream& out, std::int64_t think_frames, std::size_t most_turns, bool rope,
-                wh::bot::Difficulty difficulty, std::int64_t deadline_ms, std::size_t workers)
+                wh::bot::Difficulty difficulty, std::int64_t deadline_ms, std::size_t workers, bool as_app)
         : out_(out)
         , think_frames_(think_frames)
         , most_turns_(most_turns)
         , rope_(rope)
         , difficulty_(difficulty)
         , deadline_ms_(deadline_ms)
-        , workers_(workers) {}
+        , workers_(workers)
+        , as_app_(as_app) {}
 
     void after_step(const wh::sim::MatchState& state, const Players& players) {
         ++step_;
@@ -208,7 +216,24 @@ private:
                                      .devices = devices,
                                      .now_ms = step_ * wh::bot::FRAME_MS,
                                      .timing = {},
-                                     .online = state.setup.network};
+                                     .online = state.setup.network,
+                                     .luck = as_app_ ? wh::bot::luck_after(state.data.frame.frame, turn_.team) : 0};
+        // As the app's player thinks: from the match as its hands will find
+        // it, PLAYER_THINK_STEPS on, with luck of its own.
+        std::unique_ptr<wh::bot::Rehearsal> ahead;
+        std::optional<wh::bot::Moment> later;
+        if (as_app_) {
+            ahead = std::make_unique<wh::bot::Rehearsal>(moment);
+            wh::bot::Hands idle({}, turn_);
+            for (std::uint32_t step = 0; step < wh::bot::PLAYER_THINK_STEPS; ++step) {
+                ahead->frame(idle);
+            }
+
+            later.emplace(ahead->moment());
+            later->luck = wh::bot::luck_after(moment.luck, 1);
+        }
+
+        const wh::bot::Moment& from = later ? *later : moment;
         std::atomic<bool> stop = false;
         std::mutex lock;
         std::condition_variable_any woken;
@@ -243,7 +268,7 @@ private:
         };
 
         const Deadline deadline(started, deadline_ms_);
-        const wh::bot::Thought thought = wh::bot::think(moment, turn_,
+        const wh::bot::Thought thought = wh::bot::think(from, turn_,
                                                         {.most_frames = think_frames_,
                                                          .stop = deadline_ms_ > 0 ? &stop : nullptr,
                                                          .clock = deadline_ms_ > 0 ? &deadline : nullptr,
@@ -279,6 +304,7 @@ private:
     wh::bot::Difficulty difficulty_;
     std::int64_t deadline_ms_;
     std::size_t workers_;
+    bool as_app_;
     std::uint64_t step_ = 0;
     std::size_t number_ = 0;
     std::size_t thought_turns_ = 0;
@@ -366,6 +392,7 @@ int main(int argc, char** argv) {
     wh::bot::Difficulty difficulty = wh::bot::Difficulty::MEDIUM;
     std::int64_t deadline_ms = 0;
     std::size_t workers = 1;
+    bool as_app = false;
     std::vector<fs::path> paths;
     bool understood = true;
     for (std::size_t index = 0; index < arguments.size(); ++index) {
@@ -373,6 +400,8 @@ int main(int argc, char** argv) {
         const bool valued = index + 1 < arguments.size();
         if (argument == "--rope") {
             rope = true;
+        } else if (argument == "--as-app") {
+            as_app = true;
         } else if (argument == "--difficulty" && valued) {
             const std::string_view level = arguments[++index];
             understood = understood && (level == "easy" || level == "medium" || level == "hard");
@@ -403,10 +432,10 @@ int main(int argc, char** argv) {
     }
 
     if (!understood || paths.size() < 2) {
-        std::println(
-            std::cerr,
-            "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] "
-            "[--difficulty easy|medium|hard] [--deadline-ms N] [--workers N] OUT-DIR FILE.WAgame|DIRECTORY...");
+        std::println(std::cerr,
+                     "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] "
+                     "[--difficulty easy|medium|hard] [--deadline-ms N] [--workers N] [--as-app] "
+                     "OUT-DIR FILE.WAgame|DIRECTORY...");
         return 2;
     }
 
@@ -415,7 +444,7 @@ int main(int argc, char** argv) {
     for (auto it = std::next(paths.begin()); it != paths.end(); ++it) {
         if (fs::is_directory(*it)) {
             for (const auto& entry : fs::directory_iterator(*it)) {
-                if (entry.path().extension() == ".WAgame") {
+                if (entry.path().extension() == ".WAgame" || entry.path().extension() == ".BTgame") {
                     replays.push_back(entry.path());
                 }
             }
@@ -429,7 +458,8 @@ int main(int argc, char** argv) {
     fs::create_directories(out_dir);
     for (const fs::path& path : replays) {
         std::ofstream out(out_dir / path.filename().replace_extension(".jsonl"));
-        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope, difficulty, deadline_ms, workers);
+        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope, difficulty, deadline_ms, workers,
+                            as_app);
         std::println("{}: {}", path.filename().string(), play(path, folder, thinker));
     }
 
