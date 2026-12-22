@@ -267,7 +267,7 @@ TEST_CASE("a kill goes to the shot before it, not to one after", "[find_moments]
 TEST_CASE("a team the match does not have is no one's ally", "[find_moments]") {
     Facts facts = two_teams();
     facts.uses = {use(10, Weapon::BAZOOKA)};
-    facts.hits = {hit(20, 40, 9), hit(25, 10, 0)};
+    facts.hits = {hit(20, 40, 11), hit(25, 10, 0)};
 
     const auto shots = highlights::find_moments(facts).shots;
 

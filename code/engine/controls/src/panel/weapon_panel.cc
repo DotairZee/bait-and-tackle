@@ -22,6 +22,8 @@ namespace {
 constexpr std::int32_t GRID_LEFT = 33;
 constexpr std::int32_t GRID_TOP = 0;
 constexpr std::int32_t ALLIANCE_ROW_HEIGHT = 23;
+// The alliances' cells start this far left of the grid.
+constexpr std::int32_t TABS_LEFT = 32;
 // The panel's drawing buffer, which bounds it: WA's 256 by 480, and as much
 // more below as a Bait & Tackle match's own rows may take.
 constexpr std::int32_t BUFFER_WIDTH = 256;
@@ -97,12 +99,9 @@ std::int32_t WeaponPanel::active_alliance(std::int32_t index) const {
 
 PanelCell WeaponPanel::cell_at(std::int32_t x, std::int32_t y) const {
     if (multiple_alliances_ && y >= height_ - ALLIANCE_ROW_HEIGHT) {
-        std::int32_t column = (x - grid_x_ + 32) / CELL_SIZE;
-        if (std::bit_cast<std::uint32_t>(column) > 5U) {
-            column = column < 0 ? 0 : 5;
-        }
-
-        return {.column = column, .row = ALLIANCE_ROW};
+        constexpr std::int32_t WA_TABS = 6;
+        return {.column = bounded((x - grid_x_ + TABS_LEFT) / tab_pitch(), std::max(active_count_, WA_TABS)),
+                .row = ALLIANCE_ROW};
     }
 
     const std::int32_t column = (x - grid_x_ + 2) / CELL_SIZE;
@@ -297,8 +296,7 @@ void WeaponPanel::move_cursor(std::int32_t x, std::int32_t y) {
 
 void WeaponPanel::point_at(PanelCell cell) {
     if (multiple_alliances_ && cell.row == ALLIANCE_ROW) {
-        // The alliances' cells start 32 pixels left of the grid (cell_at).
-        const std::int32_t x = grid_x_ - 32 + (CELL_SIZE * cell.column) + (CELL_SIZE / 2);
+        const std::int32_t x = grid_x_ - TABS_LEFT + (tab_pitch() * cell.column) + (tab_pitch() / 2);
         move_cursor(to_fixed(x), to_fixed(height_ - (ALLIANCE_ROW_HEIGHT / 2)));
     } else {
         const auto middle = cell_center(cell);

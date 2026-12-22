@@ -20,6 +20,7 @@
 #include <wh/controls/engine/local_action.hh>
 #include <wh/controls/focus/focus_stacks.hh>
 #include <wh/controls/panel/weapon_panel.hh>
+#include <wh/ids/teams.hh>
 #include <wh/sim/events/cursor.hh>
 #include <wh/sim/events/local_request.hh>
 #include <wh/sim/events/weapon_chosen.hh>
@@ -98,7 +99,7 @@ inline constexpr std::int32_t CHAT_WAITING_PHASE = 2;
 class MatchInput final : public sim::MatchObserver {
 public:
     // The teams of a match, numbered from 1.
-    static constexpr std::size_t TEAM_SLOTS = 6;
+    static constexpr std::size_t TEAM_SLOTS = ids::MOST_TEAMS;
 
     // The pointer's buttons are the mouse's and the controls the reader's
     // bindings give POINTER_PRIMARY, POINTER_SECONDARY and POINTER_TERTIARY.

@@ -136,11 +136,14 @@ TEST_CASE("the stock a team can use now") {
     stock(match).counts[static_cast<std::size_t>(bazooka)] = 1;
     stock(match).flags[static_cast<std::size_t>(bazooka)] = 1;
     CHECK(available_ammo(match.state, 1, sim::Weapon::BAZOOKA) == 0);
-    // The sixth team's alliance is after the records.
-    match.state.data.teams.last_team_alliance_group = 1;
+    // A team's alliance is in the next one's record.
+    match.state.data.teams.teams[6].previous_alliance_group = 1;
     match.state.data.teams.inventories[1].counts[static_cast<std::size_t>(bazooka)] = 3;
     CHECK(alliance_of(match.state, 6) == 1);
     CHECK(available_ammo(match.state, 6, sim::Weapon::BAZOOKA) == 3);
+    // The tenth team's is after the records.
+    match.state.data.teams.last_team_alliance_group = 1;
+    CHECK(alliance_of(match.state, 10) == 1);
 }
 
 TEST_CASE("the Select Worm needs a second living worm from rules -2") {
@@ -161,7 +164,7 @@ TEST_CASE("the Select Worm needs a second living worm from rules -2") {
 TEST_CASE("a team's records and worms, found the way WA.exe finds them") {
     InputMatch match(2);
     CHECK(worm_record(match.state, 0, 1) == nullptr);
-    CHECK(worm_record(match.state, 7, 1) == nullptr);
+    CHECK(worm_record(match.state, 11, 1) == nullptr);
     CHECK(worm_record(match.state, 1, 0) == nullptr);
     CHECK(worm_record(match.state, 1, 9) == nullptr);
     CHECK(worm_record(match.state, 2, 8) == &match.state.data.teams.teams[1].worms[7]);

@@ -14,6 +14,7 @@
 
 #include <wh/controls/focus/focus_handle.hh>
 #include <wh/controls/focus/focus_stack.hh>
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <array>
@@ -87,7 +88,7 @@ class WeaponPanel {
 public:
     static constexpr std::int32_t ALLIANCE_ROW = 16;
     static constexpr std::int32_t CELL_SIZE = 29;
-    static constexpr std::size_t MAX_ALLIANCES = 6;
+    static constexpr std::size_t MAX_ALLIANCES = ids::MOST_TEAMS;
 
     // The alliances this machine's player sees, every one while it plays a
     // recording (`playback`). `line_height` is the panel font's (font 15's
@@ -107,6 +108,13 @@ public:
     [[nodiscard]] std::int32_t active_alliance(std::int32_t index) const;
 
     [[nodiscard]] bool multiple_alliances() const { return multiple_alliances_; }
+
+    // How far apart the alliances' tabs are: a cell, and with more than WA.exe's
+    // six as far as fits them all in the six's width.
+    [[nodiscard]] std::int32_t tab_pitch() const {
+        constexpr auto WA_TABS = static_cast<std::int32_t>(ids::WA_TEAMS);
+        return active_count_ <= WA_TABS ? CELL_SIZE : WA_TABS * CELL_SIZE / active_count_;
+    }
 
     [[nodiscard]] const WeaponGrid& grid() const { return grid_; }
 

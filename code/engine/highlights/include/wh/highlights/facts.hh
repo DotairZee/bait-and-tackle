@@ -7,6 +7,7 @@
 // match's own records do; a step is one engine frame (50 a second).
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 
 #include <array>
@@ -18,7 +19,7 @@
 namespace wh::highlights {
 
 inline constexpr std::size_t STEPS_PER_SECOND = 50;
-inline constexpr std::size_t MAX_TEAMS = 6;
+inline constexpr std::size_t MAX_TEAMS = ids::MOST_TEAMS;
 
 // A weapon (or a utility) put to use: the match's WeaponUsed. A burst (a
 // gun's bullets, a flame thrower's stream) is one use, from its first shot.

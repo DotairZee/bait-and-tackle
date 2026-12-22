@@ -53,7 +53,7 @@ TEST_CASE("the panel shows the alliances its player has a team in, and every one
     CHECK(panel.alliance_index() == 0);
     CHECK(panel.active_count() == 2);
     CHECK(panel.active_alliance(1) == 2);
-    CHECK(panel.active_alliance(7) == -1);
+    CHECK(panel.active_alliance(11) == -1);
     CHECK(panel.active_alliance(-1) == -1);
     CHECK(panel.multiple_alliances());
     CHECK(panel.stale());
@@ -73,17 +73,17 @@ TEST_CASE("the panel shows the alliances its player has a team in, and every one
     match.state.settings.alliance_count = 1;
     panel.start(match.state, 9, true, LINE_HEIGHT);
     CHECK_FALSE(panel.multiple_alliances());
-    // Never more than the six it has room for.
-    match.state.settings.alliance_count = 9;
+    // Never more than the ten it has room for.
+    match.state.settings.alliance_count = 12;
     panel.start(match.state, 9, true, LINE_HEIGHT);
-    CHECK(panel.active_count() == 6);
-    CHECK(panel.active_alliance(5) == 5);
+    CHECK(panel.active_count() == 10);
+    CHECK(panel.active_alliance(9) == 9);
 }
 
-TEST_CASE("a roster alliance past the six is not shown") {
+TEST_CASE("a roster alliance past the ten is not shown") {
     InputMatch match(2);
     match.state.settings.roster[1].player = 0;
-    match.state.settings.roster[1].alliance = 9;
+    match.state.settings.roster[1].alliance = 10;
     WeaponPanel panel;
     panel.start(match.state, 0, false, LINE_HEIGHT);
     CHECK(panel.active_count() == 1);
@@ -168,6 +168,25 @@ TEST_CASE("cells by the panel's pixels, held to the grid, and the alliances' row
     CHECK(panel.cell_center({.column = 1, .row = 1}) == std::array{(33 + 29 + 18) * PIXEL, (29 + 25) * PIXEL});
     CHECK(panel.cell_center({.column = -1, .row = 9}) == std::array{(33 + 18) * PIXEL, (29 + 25) * PIXEL});
     CHECK(panel.cell_center({.column = 9, .row = -2}) == std::array{(33 + 4 * 29 + 18) * PIXEL, 25 * PIXEL});
+}
+
+TEST_CASE("ten alliances' cells are narrower, so each is under the cursor in the six's width") {
+    InputMatch match(2);
+    match.state.settings.alliance_count = 6;
+    stock(match, BAZOOKA, 1);
+    WeaponPanel panel;
+    panel.start(match.state, sim::SPECTATOR_PLAYER, true, LINE_HEIGHT);
+    CHECK(panel.tab_pitch() == 29);
+    match.state.settings.alliance_count = 10;
+    panel.start(match.state, sim::SPECTATOR_PLAYER, true, LINE_HEIGHT);
+    CHECK(panel.tab_pitch() == 17);
+    panel.rebuild(match.state, sim::SPECTATOR_PLAYER, true);
+
+    for (std::int32_t alliance = 0; alliance < 10; ++alliance) {
+        panel.point_at({.column = alliance, .row = WeaponPanel::ALLIANCE_ROW});
+        CHECK(panel.hovered_cell() == PanelCell{.column = alliance, .row = WeaponPanel::ALLIANCE_ROW});
+        CHECK(panel.alliance_under_cursor() == alliance);
+    }
 }
 
 TEST_CASE("the alliance under the cursor, and the weapon") {

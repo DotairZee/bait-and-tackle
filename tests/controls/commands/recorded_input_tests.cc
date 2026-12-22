@@ -261,7 +261,7 @@ Outcome play(std::string_view name, const std::filesystem::path& script) {
     }
 
     // Whether WA.exe recorded the match: then the chat line is the console.
-    constexpr std::size_t RECORDS_OFFSET = offsetof(sim::SettingsBlock, records_game);
+    constexpr std::size_t RECORDS_OFFSET = offsetof(sim::WaSettingsBlock, records_game);
     const std::vector<std::uint8_t>& scheme = match.value().scheme;
     const EngineFrame engine{.records = scheme.size() > RECORDS_OFFSET && scheme[RECORDS_OFFSET] != 0};
 

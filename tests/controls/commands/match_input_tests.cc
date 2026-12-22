@@ -42,19 +42,19 @@ TEST_CASE("another machine's team takes no places") {
     CHECK_FALSE(match.input.team(2).turn.held());
 }
 
-TEST_CASE("what the match tells of teams not in it, or numbered past six, changes nothing") {
+TEST_CASE("what the match tells of teams not in it, or numbered past ten, changes nothing") {
     InputMatch match;
     match.state.objects.remove(match.worm_id());
     match.input.on_event(sim::TurnStarts{.team = 4});
     match.input.on_event(sim::Flash{});
     sim::Team stray{};
-    stray.block.team = 7;
+    stray.block.team = 11;
     stray.block.has_turn = 1;
     static_cast<void>(match.state.objects.add(match.state.objects.root(), stray));
     sim::Team zero{};
     zero.block.has_turn = 1;
     static_cast<void>(match.state.objects.add(match.state.objects.root(), zero));
-    match.input.on_event(sim::TurnStarts{.team = 7});
+    match.input.on_event(sim::TurnStarts{.team = 11});
     match.input.on_event(sim::TurnStarts{.team = 0});
     match.key(Key::RETURN, true);
     CHECK(match.produce().empty());
@@ -172,7 +172,7 @@ TEST_CASE("objects that are not teams, and removed teams, are passed over") {
     match.start_turn();
     match.key(Key::RETURN, true);
     sim::Team stray{};
-    stray.block.team = 7;
+    stray.block.team = 11;
     static_cast<void>(match.state.objects.add(match.state.objects.root(), stray));
     sim::Team zero{};
     static_cast<void>(match.state.objects.add(match.state.objects.root(), zero));

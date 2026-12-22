@@ -431,7 +431,7 @@ Outcome play(std::string_view name, const std::filesystem::path& script, bool to
     // Whether WA.exe recorded the match: only then is the
     // chat line the console, which holds the match while open. The scripted
     // matches record none, so their chat line holds nothing.
-    constexpr std::size_t RECORDS_OFFSET = offsetof(sim::SettingsBlock, records_game);
+    constexpr std::size_t RECORDS_OFFSET = offsetof(sim::WaSettingsBlock, records_game);
     outcome.records = match.scheme.size() > RECORDS_OFFSET && match.scheme[RECORDS_OFFSET] != 0;
     const bool records = outcome.records;
 
