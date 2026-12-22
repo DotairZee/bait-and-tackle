@@ -171,7 +171,7 @@ gate's `format` part checks it.
 | `wh-app-rmlui` | `wh::rmlui` | RmlUi: pages, layers, data models, drawn through SDL_GPU | `wh-app-sdl`, `wh-app-ui`, RmlUi with its SDL_GPU renderer, spdlog |
 | `wh-app-game` | `wh::game` | A match in the app: setting it up, stepping it, its input (`match/`), its rounds (`rounds/`), the world it draws (`world/`), its resources (`resources/`); the teams (`teams/`), maps (`maps/`), recordings (`replays/`), schemes (`schemes/`) and files (`files/`) in the game folder; the menu's scene (`menu/`) | `wh-app-sdl`, `wh-app-sound`, `wh-app-utils`, spdlog, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-ids`, `wh-match-engine`, `wh-match-setup`, `wh-math`, `wh-protocol`, `wh-renderer`, `wh-renderer-cpu`, `wh-renderer-match-view`, `wh-renderer-gpu`, `wh-sim` |
 | `wh-app-gpu` | `wh::gpu` | The match drawn by the GPU from `wh-renderer-gpu`'s ops, and a picture of the screen shown again through a lens (the modern ways into a match and out of it) | `wh-renderer`, `wh-renderer-gpu`, `wh-app-sdl`, `wh-assets` |
-| `wh-app-core` | `wh::app` | `App` and its loop, the screens and the ways into and out of a match (`screens/`), the pages' logic (`pages/`), the toast and the pages over the others (`overlays/`), the Controls page's questions (`controls/`), an offline match between its rounds and the bot that plays its teams (`match/`), the online flow of hosting and joining (`online/`), settings, the command line | `wh-app-bot`, `wh-app-crash`, `wh-app-game`, `wh-app-menu`, `wh-app-network`, `wh-app-gpu`, `wh-app-rmlui`, `wh-app-sdl`, `wh-app-sound`, `wh-app-steam`, `wh-app-ui`, `wh-app-updates`, `wh-app-utils`, `wh-app-wormnet`, cxxopts, spdlog, toml++, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-match-setup`, `wh-protocol`, `wh-renderer`, `wh-renderer-gpu`, `wh-sim` |
+| `wh-app-core` | `wh::app` | `App` and its loop, the screens and the ways into and out of a match (`screens/`), the pages' logic (`pages/`), the toast and the pages over the others (`overlays/`), the Controls page's questions (`controls/`), an offline match between its rounds and the bot, which plays teams of it and of the games the player hosts (`match/`), the online flow of hosting and joining (`online/`), settings, the command line | `wh-app-bot`, `wh-app-crash`, `wh-app-game`, `wh-app-menu`, `wh-app-network`, `wh-app-gpu`, `wh-app-rmlui`, `wh-app-sdl`, `wh-app-sound`, `wh-app-steam`, `wh-app-ui`, `wh-app-updates`, `wh-app-utils`, `wh-app-wormnet`, cxxopts, spdlog, toml++, and from `code/engine`: `wh-assets`, `wh-audio`, `wh-controls`, `wh-filesystem`, `wh-match-setup`, `wh-protocol`, `wh-renderer`, `wh-renderer-gpu`, `wh-sim` |
 | `wormhead` | | The executable: `main.cc` only | `wh-app-core`, `wh-app-crash`, `wh-app-game`, `wh-app-network`, `wh-app-sdl`, `wh-app-steam`, `wh-app-updates`, `wh-app-utils`, `wh-app-wormnet`, `wh-controls`, `wh-protocol`, spdlog; `wh-app-windows` on Windows |
 
 What must stay true:
@@ -194,6 +194,14 @@ What must stay true:
   match it plays is recorded as a player's match. It never gives the match a
   command of its own. It stays plain C++ over the engine, so a tool and the
   app both use it.
+- **Online, the bot plays only for the player who hosts the game.** The host
+  gives it teams of its own in the lobby, and the host's machine presses their
+  keys, so its commands go out in the host's steps as a player's do. A guest's
+  app never plays a bot. No message has a place to say that a bot plays, so
+  the host's lobby says it in an ordinary chat line, and says it again to each
+  player who comes in. The bot thinks on a thread of its own and the session
+  never waits for it; a turn that isn't as it foresaw costs it its plan, never
+  the match its checksum.
 - **`wh-app-menu` and `wh-app-sound` stay plain C++**, so their logic is tested
   without a window.
 - Logging (spdlog), settings (toml++) and the command line (cxxopts) are app

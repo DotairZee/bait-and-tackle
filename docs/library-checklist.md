@@ -219,6 +219,11 @@ are that library's own and are written only here.
       moves. It sends the match no command of its own.
 - [ ] A plan played on the match leaves the match its rehearsal said it
       would, down to the checksum, and a test plays it again to show it.
+- [ ] It never makes the app's frame wait: a thought is let go, not waited
+      for, as an online match's other players wait for this machine's steps.
+- [ ] A change to its online play is tried with the host's match and a
+      guest's compared (`tests/app/core/match/online_bot_tests.cc`, or
+      `wh-bot-proof --online 1 --display-hz 50`).
 - [ ] Still plain C++ over the engine: neither SDL nor `wh-app-game`.
 
 ### `wh-app-rmlui`
