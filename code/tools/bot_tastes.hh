@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The bot's difficulties and personalities by name, as the tools take them.
+// The bot's difficulties and personalities, and the community schemes whose
+// rules it knows, by name, as the tools take them.
 #pragma once
 
 #include <wh/bot/judge.hh>
+#include <wh/bot/rules.hh>
 
 #include <algorithm>
 #include <array>
@@ -26,6 +28,14 @@ inline constexpr std::array<std::pair<std::string_view, bot::Personality>, 5> PE
     {"tactical", bot::Personality::TACTICAL},
     {"vengeful", bot::Personality::VENGEFUL},
     {"knock-off", bot::Personality::KNOCK_OFF_ARTIST},
+}};
+
+inline constexpr std::array<std::pair<std::string_view, bot::SchemeRules>, 5> SCHEME_RULES{{
+    {"none", bot::SchemeRules::NONE},
+    {"shopper", bot::SchemeRules::SHOPPER},
+    {"roper", bot::SchemeRules::ROPER},
+    {"fort", bot::SchemeRules::FORT},
+    {"bng", bot::SchemeRules::BNG},
 }};
 
 // The value `names` gives `name`; none for another.

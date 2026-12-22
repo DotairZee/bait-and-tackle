@@ -6,6 +6,7 @@
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N]
 //                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1]
+//                [--rules NAME] [--scheme NAME]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
@@ -80,6 +81,8 @@
 #include <wh/bot/player.hh>
 #include <wh/bot/position.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/bot/rules.hh>
+#include <wh/bot/turn_record.hh>
 #include <wh/controls/commands/cursor.hh>
 #include <wh/controls/commands/match_input.hh>
 #include <wh/controls/commands/weapon_keys.hh>
@@ -592,6 +595,118 @@ std::string kills_of(const Machine& machine, std::uint32_t team) {
     return std::format("enemy worms knocked off {}, killed otherwise {}", knocked, other);
 }
 
+// The settings of a match like a community scheme's: Intermediate's bytes
+// with the scheme's turn, health, crates, land and items put in, the items
+// not named left out. A Roper's and a BnG's are what the league games play
+// with; a Shopper's and a Fort's are of what players say of them.
+wh::game::MatchScheme community_scheme(const wh::assets::BuiltinSchemes& builtins, wh::bot::SchemeRules kind) {
+    using wh::assets::SchemeOption;
+    using wh::assets::SchemeWeapon;
+    using wh::bot::SchemeRules;
+
+    constexpr std::size_t VALUE_SIZE = 4;
+    constexpr std::size_t CRATES = 3;
+    constexpr std::uint8_t ENDLESS = 10;
+    constexpr std::uint8_t ALWAYS = 100;
+    constexpr std::uint8_t LEAGUE_TURN = 15;
+    constexpr std::uint8_t SHOPPER_TURN = 45;
+    constexpr std::uint8_t LEAGUE_HEALTH = 200;
+    const wh::game::MatchScheme intermediate(builtins);
+    std::array<std::uint8_t, wh::game::MATCH_SCHEME_SIZE> bytes{};
+    std::ranges::copy(intermediate.bytes(), bytes.begin());
+    const auto set = [&bytes](SchemeOption option, std::uint8_t value) { bytes[std::to_underlying(option)] = value; };
+    const bool shopper = kind == SchemeRules::SHOPPER;
+    const bool roper = kind == SchemeRules::ROPER;
+    const bool league = roper || kind == SchemeRules::BNG;
+    set(SchemeOption::TEAM_WEAPONS, 0);
+    set(SchemeOption::SUPER_WEAPONS, 0);
+    set(SchemeOption::WEAPON_CRATE_PROBABILITY, shopper ? ALWAYS : 0);
+    set(SchemeOption::HEALTH_CRATE_PROBABILITY, roper ? ALWAYS : 0);
+    set(SchemeOption::UTILITY_CRATE_PROBABILITY, 0);
+    set(SchemeOption::INDESTRUCTIBLE_LAND, shopper || roper ? 1 : 0);
+    set(SchemeOption::TURN_TIME, league ? LEAGUE_TURN : SHOPPER_TURN);
+    set(SchemeOption::ARTILLERY_MODE, kind == SchemeRules::BNG ? 1 : 0);
+    if (league) {
+        set(SchemeOption::INITIAL_WORM_ENERGY, LEAGUE_HEALTH);
+    }
+
+    std::vector<SchemeWeapon> endless{SchemeWeapon::BAZOOKA, SchemeWeapon::GRENADE};
+    if (shopper) {
+        endless.insert(endless.end(), {SchemeWeapon::SHOTGUN, SchemeWeapon::FIRE_PUNCH, SchemeWeapon::PROD,
+                                       SchemeWeapon::NINJA_ROPE, SchemeWeapon::PARACHUTE});
+    } else if (roper) {
+        endless.insert(endless.end(), {SchemeWeapon::MINE, SchemeWeapon::NINJA_ROPE, SchemeWeapon::PARACHUTE});
+    } else if (kind == SchemeRules::BNG) {
+        endless.insert(endless.end(), {SchemeWeapon::TELEPORT, SchemeWeapon::LOW_GRAVITY});
+    } else {
+        endless.insert(endless.end(), {SchemeWeapon::SHOTGUN, SchemeWeapon::TELEPORT, SchemeWeapon::GIRDER});
+    }
+
+    for (std::size_t index = 0; index < wh::assets::SCHEME_WEAPON_COUNT; ++index) {
+        const std::size_t at = wh::assets::SCHEME_WEAPONS_OFFSET + (VALUE_SIZE * index);
+        const bool given = std::ranges::contains(endless, static_cast<SchemeWeapon>(index));
+        // Its ammunition and its delay; its power and its share of the
+        // crates stay Intermediate's, one of a crate's at least.
+        bytes[at] = given ? ENDLESS : 0;
+        bytes[at + 2] = 0;
+        bytes[at + CRATES] = given ? 0 : std::max<std::uint8_t>(bytes[at + CRATES], 1);
+    }
+
+    return {wh::game::MatchScheme::CUSTOM, false, bytes};
+}
+
+// The map `seed` rolls, with a cavern's roof for the rope.
+wh::game::MatchMapSource cavern_map(std::uint32_t seed) {
+    wh::assets::MapHeader header = wh::game::map_header(wh::game::seeded_map(seed)).value();
+    header.cavern = 1;
+    return header;
+}
+
+// The words for a turn under the community schemes' rules: whether it
+// attacks, the crates it takes, and the rule it breaks.
+struct RuledTurns {
+    std::size_t turns = 0;
+    std::size_t attacks = 0;
+    std::size_t took_crate = 0;
+    std::size_t broken = 0;
+    std::size_t hurt = 0;
+};
+
+std::string_view breach_name(wh::bot::Breach breach) {
+    constexpr std::array<std::string_view, 9> NAMES{"no crate first",     "not from the rope", "not the leader",
+                                                    "only the last team", "over the middle",   "a sitting grenade",
+                                                    "a straight bazooka", "a close teleport",  "the fuse"};
+    return NAMES.at(static_cast<std::size_t>(std::to_underlying(breach)));
+}
+
+// `plan` played once more from `from` with its record kept, counted in
+// `counted` and put in words.
+std::string ruled_turn(Moment from, const Plan& plan, Turn turn, const wh::bot::RuleSet& rules, RuledTurns& counted) {
+    const wh::bot::TurnRecord begun = wh::bot::record_of(from.state, turn);
+    from.record = &begun;
+    const wh::bot::Rehearsed done = wh::bot::rehearse(from, plan, turn);
+    const wh::bot::TurnRecord& record = *done.rehearsal->record();
+    const std::optional<wh::bot::Breach> broken = wh::bot::breach(rules, record, done.rehearsal->state());
+    const std::vector<std::int32_t> lost = wh::bot::lost_since(record, done.rehearsal->state());
+    std::int32_t hurt = 0;
+    for (std::size_t team = 0; team < lost.size(); ++team) {
+        hurt += team + 1 == turn.team ? 0 : std::max(lost[team], 0);
+    }
+
+    const bool attacked =
+        std::ranges::any_of(record.shots, [](const auto& shot) { return wh::bot::is_attack(shot.weapon); });
+    ++counted.turns;
+    counted.attacks += attacked ? 1 : 0;
+    counted.hurt += attacked && hurt > 0 ? 1 : 0;
+    counted.took_crate += record.crates.empty() ? 0 : 1;
+    counted.broken += broken ? 1 : 0;
+    return std::format(
+        "{}, {} crates taken of {} asked for on the map, {} health off the enemy, {}",
+        attacked ? "attacks" : "does not attack", record.crates.size(),
+        wh::bot::crates_asked_for(from.state, rules.crate).size(), hurt,
+        broken ? std::format("BREAKS A RULE: {}", breach_name(*broken)) : std::string("keeps the rules"));
+}
+
 // `names`, one for every team or one for each with commas between, put in
 // `teams`. False if one of them is not in `known`.
 template <typename Value, std::size_t KNOWN>
@@ -639,8 +754,20 @@ int main(int argc, char** argv) {
     std::array<bool, MOST_TEAMS + 1> replies{};
     // The arsenal teams that try the rope's turns.
     std::array<bool, MOST_TEAMS + 1> rope{};
+    // The rules the arsenal teams keep to, and the community scheme the match
+    // is played on, those rules' own unless --scheme says.
+    std::optional<wh::bot::SchemeRules> rules;
+    std::optional<wh::bot::SchemeRules> settings;
     std::size_t workers = 1;
     ItemName item = ITEMS[0];
+    // With --rules, none, shopper, roper, fort or bng, the arsenal teams keep to
+    // the rules players agree on for that community scheme (wh::bot::RuleSet),
+    // and the match is played on settings like the scheme's, a Shopper and a
+    // Roper in a cavern for the rope to hold on to. --scheme names the settings
+    // alone, for a match of them without the rules. Each turn then says whether
+    // it attacked, the crates it took and the rule it broke, and the tool ends
+    // with how many turns did.
+    //
     // With --training or --mission, the lesson or mission played from its
     // .wam file; team 1 is the player's.
     std::optional<wh::assets::MissionKind> mission_kind;
@@ -657,6 +784,10 @@ int main(int argc, char** argv) {
             understood = understood && name_each(wh::tools::DIFFICULTIES, value, difficulties);
         } else if (args[index] == "--personality") {
             understood = understood && name_each(wh::tools::PERSONALITIES, value, personalities);
+        } else if (args[index] == "--rules" || args[index] == "--scheme") {
+            const auto kind = wh::tools::value_named(wh::tools::SCHEME_RULES, value);
+            understood = understood && kind.has_value();
+            (args[index] == "--rules" ? rules : settings) = kind;
         } else if (args[index] == "--misses" && count) {
             misses = *count != 0;
         } else if (args[index] == "--seed" && count) {
@@ -702,12 +833,12 @@ int main(int argc, char** argv) {
     // Online, the host's machine and a guest's play a team each.
     understood = understood && (online == 0 || teams == ONLINE_MACHINES);
     if (!understood) {
-        std::println(
-            stderr,
-            "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N] "
-            "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
-            "TEAMS] [--think N] "
-            "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--training N | --mission N]");
+        std::println(stderr,
+                     "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N] "
+                     "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
+                     "TEAMS] [--think N] "
+                     "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--rules NAME] "
+                     "[--scheme NAME] [--training N | --mission N]");
         return 2;
     }
 
@@ -718,10 +849,19 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // A match the arsenal planner plays is Intermediate as it is.
+    // A match the arsenal planner plays is Intermediate as it is, or like a
+    // community scheme's.
     const bool any_arsenal = std::ranges::contains(arsenal, true);
-    const wh::game::MatchScheme scheme =
-        any_arsenal ? wh::game::MatchScheme(*builtins) : drill_scheme(*builtins, item.weapon);
+    const wh::bot::SchemeRules played = settings.value_or(rules.value_or(wh::bot::SchemeRules::NONE));
+    const wh::bot::RuleSet kept_rules = wh::bot::rules_of(rules.value_or(wh::bot::SchemeRules::NONE));
+    // What a turn is counted against: the rules of the scheme played, kept
+    // to or not.
+    const wh::bot::RuleSet asked = wh::bot::rules_of(played);
+    RuledTurns ruled;
+    const bool roofed = played == wh::bot::SchemeRules::SHOPPER || played == wh::bot::SchemeRules::ROPER;
+    const wh::game::MatchScheme scheme = played != wh::bot::SchemeRules::NONE ? community_scheme(*builtins, played)
+                                         : any_arsenal                        ? wh::game::MatchScheme(*builtins)
+                                                                              : drill_scheme(*builtins, item.weapon);
     // Over a network, the two machines' ends of their connection, which the
     // matches hold until they end.
     std::array<PipeEnd, ONLINE_MACHINES> ends;
@@ -782,7 +922,7 @@ int main(int argc, char** argv) {
     } else {
         wh::game::LocalChoices choices{.scheme = scheme,
                                        .teams = {},
-                                       .map = wh::game::seeded_map(seed),
+                                       .map = roofed ? cavern_map(seed) : wh::game::seeded_map(seed),
                                        .rolling_seed = seed * SEED_SPREAD,
                                        .bt = bt_choice(bt, item.weapon, !any_arsenal)};
         for (std::uint32_t team = 0; team < teams; ++team) {
@@ -907,11 +1047,17 @@ int main(int argc, char** argv) {
                                                              .weigh_replies = replies.at(turn.team),
                                                              .rope = rope.at(turn.team),
                                                              .misses = misses,
-                                                             .workers = workers});
+                                                             .workers = workers,
+                                                             .rules = kept_rules});
             const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
             std::println("turn {} (team {}, arsenal): health {}; {} plans, {} frames in {:.1f} s; {}: {}, value {}",
                          turns, turn.team, joined(healths(match.state())), thought.plans_tried, thought.frames, took,
                          item_name(thought.weapon), thought.plan.words, thought.value);
+            if (asked.any()) {
+                std::println("  {}",
+                             ruled_turn(moment_of(match, machine.devices, now), thought.plan, turn, asked, ruled));
+            }
+
             if (thought.plan.steps.empty()) {
                 return;
             }
@@ -1152,6 +1298,11 @@ int main(int argc, char** argv) {
         std::println("result: worms {}, health {}; {}", joined(alive), joined(health),
                      winner == std::numeric_limits<std::size_t>::max() ? std::string("a draw")
                                                                        : std::format("team {} wins", winner));
+    }
+
+    if (asked.any()) {
+        std::println("rules: {} turns, {} took a crate, {} attacked, {} of them hurting an enemy, {} broke a rule",
+                     ruled.turns, ruled.took_crate, ruled.attacks, ruled.hurt, ruled.broken);
     }
 
     for (auto& machine : machines) {
