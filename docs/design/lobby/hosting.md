@@ -462,3 +462,21 @@ machine, as WA.exe's player does. Two things differ from WA.exe:
   the round started. The client sends it only to a host whose record names B&T's
   rules, so a WA.exe host never gets it; there the teams stay allies until the
   host steps them.
+
+## 16. Inviting a friend
+
+A game on WormNET can be joined by a link of WA.exe's own form,
+`wa://ADDRESS:PORT?gameid=ID&game=NAME&host=NICK`: the address the players of
+the list connect to, the proxy's for a game hosted through WormNAT2, and the id
+WormNET gave it. WormNET's web page starts WA.exe with such links, so a link of
+a game that plays WA's rules works for a WA.exe player too.
+
+- The host's lobby copies the link while the game is open on WormNET
+  (`HostedGame::invite`). The WormNET page joins by a link in the clipboard,
+  alone or with words around it, and the app by one on its command line. Both
+  join as from the list (`invited_game`).
+- A game on the local network alone has none: its address means nothing
+  elsewhere.
+- Steam carries the same link. The app does not link with Steam: a helper
+  program beside it does, and the two talk in lines of text
+  (`wh/steam/friends.hh`). Without the helper, the link is copied.

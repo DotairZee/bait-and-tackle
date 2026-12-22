@@ -72,6 +72,7 @@
 #include <wh/match_setup/game_schemes.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/menu/menu_page.hh>
+#include <wh/protocol/lobby/invite_link.hh>
 #include <wh/rmlui/page_layer.hh>
 #include <wh/rmlui/shown_text.hh>
 #include <wh/sdl/clock.hh>
@@ -79,12 +80,14 @@
 #include <wh/sdl/files/programs.hh>
 #include <wh/sdl/gpu/frame.hh>
 #include <wh/sdl/gpu/gpu.hh>
+#include <wh/sdl/input/clipboard.hh>
 #include <wh/sdl/input/text_input.hh>
 #include <wh/sdl/messages.hh>
 #include <wh/sdl/random.hh>
 #include <wh/sdl/screens/saved_screen.hh>
 #include <wh/sdl/screens/screens.hh>
 #include <wh/sdl/window/window.hh>
+#include <wh/steam/friends.hh>
 #include <wh/ui/sound.hh>
 #include <wh/utils/utf8.hh>
 #include <wh/wormnet/game_list.hh>
@@ -382,11 +385,18 @@ RunningApp::RunningApp(sdl::Video&& video, sdl::Gamepads&& gamepads, sdl::Window
     , match_mark_(pages_folder / MATCH_MARK_PAGE)
     , please_wait_("please-wait", pages_folder / PLEASE_WAIT_PAGE, rmlui::PageLayer::DIALOG)
     , loading_spinner_("loading-spinner", pages_folder / LOADING_SPINNER_PAGE, rmlui::PageLayer::OVERLAY)
-    , sound_(std::move(sound)) {}
+    , sound_(std::move(sound)) {
+    if (settings_.new_games.bt_weapons) {
+        match_choices_.turn_bt_weapons(true);
+        if (auto* menu = std::get_if<MenuScreen>(&screen_)) {
+            menu->turn_bt_weapons(true, ui_);
+        }
+    }
+}
 
 std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) {
-    auto [settings, game_folder, visibility, match, first_run, wormnet_options, hosting, updates, crash_reports] =
-        std::move(options);
+    auto [settings, game_folder, visibility, match, first_run, wormnet_options, hosting, updates, crash_reports, invite,
+          steam_helper] = std::move(options);
     // A file's volumes are in range already; ones given from code are held
     // there before the page shows them or a step starts from them.
     Settings checked = settings;
@@ -592,6 +602,11 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     }
 
     app.crash_reports_ = std::move(crash_reports);
+    app.invite_ = std::move(invite);
+    if (!steam_helper.empty()) {
+        app.steam_.start(steam_helper);
+    }
+
     if (updates) {
         app.updater_ = std::make_unique<updates::Updater>(std::move(*updates));
     }
@@ -1235,24 +1250,103 @@ void RunningApp::host_at(std::size_t row) {
 void RunningApp::join_at(std::size_t row) {
     auto* menu = std::get_if<MenuScreen>(&screen_);
     const std::optional<wormnet::ListedGame> game = join_games_.game_at(row);
-    if (menu == nullptr || menu->page() != menu::MenuPage::JOIN_GAME || !game) {
-        return;
+    if (menu != nullptr && menu->page() == menu::MenuPage::JOIN_GAME && game) {
+        join(*game);
     }
+}
 
+void RunningApp::join(const wormnet::ListedGame& game) {
     const auto& builtins = game_builtins();
     if (!builtins) {
-        spdlog::info("couldn't join the game {}: {}", game->name, unread_schemes_text(builtins.error()));
+        spdlog::info("couldn't join the game {}: {}", game.name, unread_schemes_text(builtins.error()));
         toast_.show(
-            ui_, {.heading = "You couldn't join", .name = game->name, .reason = unread_schemes_text(builtins.error())});
+            ui_, {.heading = "You couldn't join", .name = game.name, .reason = unread_schemes_text(builtins.error())});
         return;
     }
 
-    if (const auto refused = joined_game_.join(*game, settings_.player.name, *builtins, sdl::random_bits(), ui_)) {
+    if (const auto refused = joined_game_.join(game, settings_.player.name, *builtins, sdl::random_bits(), ui_)) {
         toast_.show(ui_, *refused);
         return;
     }
 
-    carry_out(menu->apply_action(menu::OPEN_LOBBY, ui_));
+    if (auto* menu = std::get_if<MenuScreen>(&screen_)) {
+        carry_out(menu->apply_action(menu::OPEN_LOBBY, ui_));
+    }
+}
+
+void RunningApp::join_invite(std::string_view text) {
+    const auto link = protocol::lobby::read_link(text);
+    if (!link) {
+        toast_.show(ui_, {.heading = "No invite to join by",
+                          .name = "",
+                          .reason = "Copy the link a friend sent you, then try again."});
+        return;
+    }
+
+    const wormnet::ListedGame game = wormnet::invited_game(*link);
+    auto* menu = std::get_if<MenuScreen>(&screen_);
+    if (menu == nullptr || !menu->go_to_wormnet(ui_)) {
+        spdlog::info("the invitation to {} waits for nothing: a game is on", game.name);
+        toast_.show(ui_, {.heading = "You couldn't join",
+                          .name = game.name,
+                          .reason = "Leave the game you are in, then join again."});
+        return;
+    }
+
+    join(game);
+}
+
+void RunningApp::copy_invite() {
+    const std::string link = host_game_.invite();
+    if (link.empty()) {
+        return;
+    }
+
+    if (const auto copied = sdl::set_clipboard_text(link); !copied) {
+        spdlog::warn("the invite isn't copied: {}", copied.error());
+        toast_.show(ui_, {.heading = "The invite wasn't copied", .name = "", .reason = copied.error()});
+        return;
+    }
+
+    toast_.show(ui_, {.heading = "Invite copied",
+                      .name = "",
+                      .reason = "Paste it to a friend in any chat. They copy it, then press Join by invite on the "
+                                "WormNET page."});
+}
+
+void RunningApp::invite_friends() {
+    auto* menu = std::get_if<MenuScreen>(&screen_);
+    if (menu != nullptr && steam_.ready() && !host_game_.invite().empty()) {
+        show_friends(ui_, steam_.friends().friends());
+        menu->switch_friends_window(true, ui_);
+        return;
+    }
+
+    copy_invite();
+}
+
+void RunningApp::follow_steam(std::uint64_t now_ms) {
+    const std::string link = host_game_.invite();
+    auto* menu = std::get_if<MenuScreen>(&screen_);
+    const bool listing = menu != nullptr && menu->friends_window();
+    if (listing && (link.empty() || !steam_.ready())) {
+        menu->switch_friends_window(false, ui_);
+    }
+
+    const std::vector<steam::Friend> before = steam_.friends().friends();
+    steam_.follow(link, listing, now_ms);
+    if (listing && steam_.friends().friends() != before) {
+        show_friends(ui_, steam_.friends().friends());
+    }
+
+    if (const auto accepted = steam_.friends().take_join()) {
+        join_invite(*accepted);
+    }
+
+    // The command line's, once the menu is there.
+    if (!invite_.empty() && menu != nullptr) {
+        join_invite(std::exchange(invite_, {}));
+    }
 }
 
 void RunningApp::play_replay(std::size_t row) {
@@ -1319,16 +1413,11 @@ void RunningApp::start_match() {
     const game::PlayedRound* last = menu->rounds() && offline_ ? offline_->last() : nullptr;
     const bool next_round = last != nullptr;
     if (!next_round) {
-        offline_.emplace(
-            game::LocalChoices{.scheme = choices.scheme,
-                               .teams = choices.teams,
-                               .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
-                               .rolling_seed = sdl::random_bits(),
-                               .bt = {.on = choices.bt_weapons || choices.sudden_death != sim::SuddenDeathRule{},
-                                      .rows = choices.bt_rows,
-                                      .versions = choices.bt_versions,
-                                      .weapons = choices.bt_weapons,
-                                      .sudden_death = choices.sudden_death}});
+        offline_.emplace(game::LocalChoices{.scheme = choices.match_scheme(),
+                                            .teams = choices.teams,
+                                            .map = choices.map.value_or(game::seeded_map(sdl::random_bits())),
+                                            .rolling_seed = sdl::random_bits(),
+                                            .bt = choices.bt_choice()});
     }
 
     const OfflineMatch& offline = offline_.value();
@@ -1608,6 +1697,12 @@ void RunningApp::leave_match() {
         lessons_page = count_quick_cpu();
     }
     std::optional<MatchRounds> rounds = live && !lessons_page ? count_offline_round(std::move(saved)) : std::nullopt;
+    // Past a match's last round the next one is a new game.
+    const bool between_rounds = rounds && !rounds->played.match_over;
+    if (settings_.new_games.bt_weapons && !between_rounds) {
+        match_choices_.turn_bt_weapons(true);
+    }
+
     auto menu = MenuScreen::create(ui_, {.folder = pages_folder_,
                                          .tab = live ? menu::MenuTab::GAME : menu::MenuTab::REPLAYS,
                                          .on_match_setup = live && !lessons_page,
@@ -2108,6 +2203,8 @@ void RunningApp::advance(std::uint64_t now_ms) {
             joined->game_ended(ui_);
         }
     }
+
+    follow_steam(now_ms);
 
     if (auto* holding = std::get_if<MenuScreen>(&screen_); holding != nullptr && lobby_kept) {
         holding->follow_lobby_teams(lobby_game().teams(), ui_);
@@ -2613,6 +2710,11 @@ void RunningApp::handle_ui_requests() {
             continue;
         }
 
+        if (const auto on = new_games_bt_chosen(action)) {
+            set_new_games_bt(*on);
+            continue;
+        }
+
         if (const auto asked = control_asked(action)) {
             ask_control(*asked);
             continue;
@@ -2635,6 +2737,29 @@ void RunningApp::handle_ui_requests() {
 
         if (action == READ_GAMES_ACTION) {
             join_games_.read_pressed();
+            continue;
+        }
+
+        if (action == JOIN_INVITE_ACTION) {
+            join_invite(sdl::clipboard_text());
+            continue;
+        }
+
+        if (action == INVITE_ACTION) {
+            invite_friends();
+            continue;
+        }
+
+        if (action == COPY_INVITE_ACTION) {
+            copy_invite();
+            continue;
+        }
+
+        if (const auto row = friend_invited(action)) {
+            if (const auto& friends = steam_.friends().friends(); *row < friends.size()) {
+                steam_.friends().invite(friends[*row].id);
+            }
+
             continue;
         }
 
@@ -2721,13 +2846,21 @@ void RunningApp::handle_ui_requests() {
             continue;
         }
 
+        if (const auto* menu = std::get_if<MenuScreen>(&screen_); menu != nullptr && action == LOBBY_SCHEME_ACTION) {
+            host_game_.play_match_setup(menu->choices().match_scheme(), menu->choices().bt_choice(), ui_);
+            continue;
+        }
+
+        if (action == LOBBY_SCHEME_DOWN_ACTION || action == LOBBY_SCHEME_UP_ACTION) {
+            step_lobby_scheme(action == LOBBY_SCHEME_UP_ACTION ? match_setup::StepWay::UP : match_setup::StepWay::DOWN);
+            continue;
+        }
+
         // As Match setup has them for an offline match: the same stock, delays,
         // crates and versions.
         if (action == LOBBY_BT_WEAPONS_ACTION) {
             if (const auto* menu = std::get_if<MenuScreen>(&screen_)) {
-                const MatchChoices& choices = menu->choices();
-                host_game_.switch_bt_weapons({.on = true, .rows = choices.bt_rows, .versions = choices.bt_versions},
-                                             ui_);
+                host_game_.switch_bt_weapons(menu->choices().bt_choice(), ui_);
             }
 
             continue;
@@ -2764,6 +2897,10 @@ void RunningApp::handle_ui_requests() {
             }
 
             host_game_.open(settings_.player.name, game_folder_, *builtins, sdl::random_bits(), ui_);
+            if (settings_.new_games.bt_weapons) {
+                host_game_.start_with_bt_weapons(menu->choices().bt_choice());
+            }
+
             carry_out(menu->apply_action(menu::OPEN_LOBBY, ui_));
             continue;
         }
@@ -3044,8 +3181,28 @@ void RunningApp::step_scheme() {
     }
 
     const std::vector<game::UserScheme> files = game::read_user_schemes(game_folder_);
+    tell_passed_schemes(menu->step_scheme(*builtins, files, ui_), files);
+}
+
+void RunningApp::step_lobby_scheme(match_setup::StepWay way) {
+    const auto* menu = std::get_if<MenuScreen>(&screen_);
+    if (menu == nullptr) {
+        return;
+    }
+
+    const auto& builtins = game_builtins();
+    if (!builtins) {
+        spdlog::warn("the lobby's scheme isn't stepped: {}", unread_schemes_text(builtins.error()));
+        return;
+    }
+
+    const std::vector<game::UserScheme> files = game::read_user_schemes(game_folder_);
+    tell_passed_schemes(host_game_.step_scheme(*builtins, way, files, menu->choices().bt_choice(), ui_), files);
+}
+
+void RunningApp::tell_passed_schemes(std::span<const std::string> passed, std::span<const game::UserScheme> files) {
     // A toast for each file passed over, the last one staying.
-    for (const std::string& name : menu->step_scheme(*builtins, files, ui_)) {
+    for (const std::string& name : passed) {
         const auto file = std::ranges::find(files, name, &game::UserScheme::file);
         const std::string reason = file->scheme.error_or(std::string());
         spdlog::warn("the scheme {} is passed over: {}", name, reason);
@@ -3630,6 +3787,18 @@ void RunningApp::set_match_look(const game::MatchLook& look) {
     show_settings(ui_, shown_settings());
 }
 
+void RunningApp::set_new_games_bt(bool on) {
+    spdlog::info("new games start {} Bait & Tackle's weapons", on ? "with" : "without");
+    settings_.new_games.bt_weapons = on;
+    settings_changed_ = true;
+    match_choices_.turn_bt_weapons(on);
+    if (auto* menu = std::get_if<MenuScreen>(&screen_)) {
+        menu->turn_bt_weapons(on, ui_);
+    }
+
+    show_settings(ui_, shown_settings());
+}
+
 void RunningApp::reset_settings() {
     spdlog::info("settings reset");
     const Settings fresh = settings_.reset();
@@ -3648,6 +3817,10 @@ void RunningApp::reset_settings() {
 
     set_sound_in_background(fresh.sound.in_background);
     set_match_look(fresh.match);
+    if (fresh.new_games.bt_weapons != settings_.new_games.bt_weapons) {
+        set_new_games_bt(fresh.new_games.bt_weapons);
+    }
+
     set_bindings(fresh.controls.bindings);
     set_renderer(fresh.window.backend, fresh.window.gpu_driver);
 }

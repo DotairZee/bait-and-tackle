@@ -7,6 +7,7 @@
 #include <match/registry.hh>
 #include <match/send.hh>
 #include <objects/fire.hh>
+#include <objects/gas_cloud.hh>
 #include <objects/mine.hh>
 #include <objects/timed_charge.hh>
 #include <teams/team_records.hh>
@@ -20,11 +21,13 @@
 #include <weapons/weapon_settings.hh>
 #include <world/entity_sound.hh>
 #include <world/girder.hh>
+#include <worms/emergency_teleport.hh>
 #include <worms/worm.hh>
 #include <worms/worm_sound.hh>
 #include <worms/worm_teleport.hh>
 #include <worms/worm_tools.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/math/wrapping.hh>
 #include <wh/sim/messages/earthquake.hh>
 #include <wh/sim/messages/flash.hh>
@@ -128,6 +131,23 @@ void flame_sounds(const Worm& worm, MatchDelivery& delivery) {
     restart_action(worm, delivery, ids::EffectSample::FLAME_THROWER_LOOP, true, true);
 }
 
+// Bait & Tackle's Gas Pump: every fourth shot of its burst lets out a cloud
+// of Reloaded's poison, 5 health a turn, at a third of a flame's speed. The
+// pump's hiss lasts as long as it pumps.
+constexpr std::int32_t GAS_PUMP_TICKS = 4;
+constexpr std::int32_t GAS_PUMP_POISON = 5;
+constexpr std::int32_t GAS_PUMP_SLOWER = 3;
+
+void pump_gas(MatchDelivery& delivery, const Worm& worm, const LaunchParams& launch) {
+    restart_action(worm, delivery, ids::bt_effect(ids::BtSound::GAS_HISS), true, true);
+    if (worm.block.burst_shots % GAS_PUMP_TICKS != 1) {
+        return;
+    }
+
+    release_gas_cloud(delivery, launch.x, launch.y, math::Fixed::from_raw(launch.speed_x.raw() / GAS_PUMP_SLOWER),
+                      math::Fixed::from_raw(launch.speed_y.raw() / GAS_PUMP_SLOWER), GAS_PUMP_POISON, launch.team);
+}
+
 // The Armageddon's rain: a hundred of the weapon, one each 166 ms; by the
 // rules, or from a worm still firing, the camera looks at the map's
 // middle.
@@ -180,6 +200,11 @@ void launch_shot(MatchDelivery& delivery, const WeaponDef& weapon, const LaunchP
 
     switch (weapon.aim_style) {
     case AimStyle::AIMED:
+        if (firing_mode(weapon) == FiringMode::GAS_STREAM) {
+            pump_gas(delivery, match.objects.get<Worm>(delivery.self()), launch);
+            return;
+        }
+
         if (weapon.options < 1 || weapon.options > 4) {
             return;
         }
@@ -290,6 +315,9 @@ void launch_shot(MatchDelivery& delivery, const WeaponDef& weapon, const LaunchP
             break;
         case InPlaceType::SCALES:
             scales(delivery, match.objects.get<Worm>(delivery.self()));
+            break;
+        case InPlaceType::EMERGENCY_TELEPORT:
+            teleport_team(match.objects.get<Worm>(delivery.self()), delivery);
             break;
         case InPlaceType::BUNGEE:
         case InPlaceType::PARACHUTE:

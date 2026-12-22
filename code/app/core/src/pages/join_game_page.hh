@@ -22,6 +22,9 @@ namespace wh::app {
 inline constexpr std::string_view JOIN_GAME_MODEL = "join";
 // What the page's X asks for: WormNET's games read again now.
 inline constexpr std::string_view READ_GAMES_ACTION = "join:read";
+// What the page's Y asks for: the game joined whose link a friend sent, from
+// the clipboard.
+inline constexpr std::string_view JOIN_INVITE_ACTION = "join:invite";
 
 // How WormNET's side of the list stands, as the page's status line tells it.
 struct JoinGameStatus {

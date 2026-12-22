@@ -60,6 +60,8 @@ add_library(wh-app-core STATIC
     src/online/password_window.hh
     src/online/refusal_text.cc
     src/online/refusal_text.hh
+    src/online/steam_invites.cc
+    src/online/steam_invites.hh
     src/overlays/match_mark.cc
     src/overlays/match_mark.hh
     src/overlays/shown_page.cc

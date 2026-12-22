@@ -19,7 +19,9 @@ TEST_CASE("Bait & Tackle's kinds follow WA's: 71 on, each with its place in thei
     STATIC_CHECK(wh::ids::bt_weapon(Weapon::BLACK_HOLE_GRENADE));
     STATIC_CHECK_FALSE(wh::ids::bt_weapon(static_cast<Weapon>(ALL_WEAPON_COUNT)));
     STATIC_CHECK(wh::ids::bt_weapon_index(Weapon::HOMING_CLUSTER_BOMB) == 0);
-    STATIC_CHECK(wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE) == BT_WEAPON_COUNT - 1);
+    STATIC_CHECK(wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE) == 7);
+    STATIC_CHECK(wh::ids::bt_weapon_index(Weapon::OMG_STRIKE) == 15);
+    STATIC_CHECK(wh::ids::bt_weapon_index(Weapon::EMERGENCY_TELEPORT) == BT_WEAPON_COUNT - 1);
 }
 
 TEST_CASE("a Bait & Tackle match reads its own kinds' definitions from its own table, WA's from WA's", "[bt match]") {

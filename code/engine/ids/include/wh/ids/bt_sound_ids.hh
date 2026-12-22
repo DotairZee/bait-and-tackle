@@ -26,10 +26,24 @@ enum class BtSound : std::uint16_t {
     SENTRY_SHOT = 510,  // a bullet
     SENTRY_OFF = 511,  // a black hole switches it off
     BUFFALO_SNORT = 512,  // it charges on
+    GAS_HISS = 513,       // the Gas Pump pumps (a loop)
+    GAS_BURST = 514,      // a canister or a Gas Grenade lets its gas out
+    FERRET_CHATTER = 515,  // one is let go
+    TERMITE_GNAW = 516,   // one digs (a loop)
+    LASER_CHARGE = 517,   // the beam is on its way
+    LASER_BEAM = 518,     // it burns (a loop)
+    TOTEM_CHANT = 519,    // it is set up, and each time it works
+    MAGNET_ON = 520,      // it is switched on
+    BATTERY_FIZZ = 521,   // it is about to go off, and shocks (a loop)
+    BATTERY_ZAP = 522,    // a shock
+    PRESENT_TICK = 523,   // it is left where it rests
+    MARK_SET = 524,       // a worm is marked
+    STEAL = 525,          // something is stolen
+    LIGHTNING = 526,      // the bolt strikes
 };
 
 inline constexpr std::uint16_t FIRST_BT_SOUND = 500;
-inline constexpr std::uint16_t LAST_BT_SOUND = 512;
+inline constexpr std::uint16_t LAST_BT_SOUND = 526;
 
 // The sample a match's sound cue names for `sound`: the number past the
 // game's own, carried as an effect's.

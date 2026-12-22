@@ -9,11 +9,21 @@
 #include <match/registry.hh>
 #include <match/send.hh>
 #include <objects/fire.hh>
+#include <objects/gas_cloud.hh>
 #include <teams/team_records.hh>
 #include <weapons/black_hole.hh>
+#include <weapons/bunker_buster.hh>
+#include <weapons/electromagnet.hh>
 #include <weapons/homing_shot.hh>
+#include <weapons/orbital_laser.hh>
+#include <weapons/phone_battery.hh>
+#include <weapons/pointed.hh>
+#include <weapons/present.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/sentry_gun.hh>
+#include <weapons/set_down.hh>
+#include <weapons/termite.hh>
+#include <weapons/totem.hh>
 #include <weapons/traits.hh>
 #include <weapons/walking_shot.hh>
 #include <weapons/weapon_load.hh>
@@ -108,6 +118,9 @@ constexpr std::uint32_t WORM_LAYERS = layer_bit(Layer::STANDING_WORMS) | layer_b
 // harm, as the Prod pushes; its worm catches it within 12 pixels each way.
 constexpr std::int32_t BOOMERANG_PUSH_SHARE = 2;
 constexpr std::int32_t CATCH_PIXELS = 12;
+// Bait & Tackle's Gas Grenade throws each cloud up to 3 pixels a frame across
+// and up.
+constexpr std::int32_t GAS_CLOUD_SPEED = 3;
 // Stuck in land, the Boomerang becomes landscape: a low arch 12 pixels wide
 // that worms can walk across.
 constexpr std::array<std::string_view, 3> BOOMERANG_PICTURE{
@@ -232,6 +245,19 @@ void scatter_fragments(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& 
     }
 }
 
+// The Gas Grenade's clouds, thrown out from (x, y) across and up, two match
+// draws each.
+void throw_gas(const ProjectileBlock& block, Fixed x, Fixed y, MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    for (std::int32_t cloud = 0; cloud < block.fragments[gas_fragment::CLOUDS]; ++cloud) {
+        const auto across = static_cast<std::int32_t>(draw_match_random(match) & 0xFFFFU) - (Fixed::ONE_RAW / 2);
+        const auto up = static_cast<std::int32_t>(draw_match_random(match) & 0xFFFFU);
+        release_gas_cloud(delivery, x, y, Fixed::from_raw(2 * GAS_CLOUD_SPEED * across),
+                          Fixed::from_raw(-GAS_CLOUD_SPEED * up), block.fragments[gas_fragment::AMOUNT],
+                          block.launch.team);
+    }
+}
+
 // The shot's explosion at (x, y), lowered by
 // its drop; some shots then scatter fragments. Sprite 74's first smashes a
 // vase, heard from the shot.
@@ -261,8 +287,55 @@ void explode_shot(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& deliv
         throw_fire_fragments(match, x, y, block.fragments, block.launch.team);
         queue_sound_at_point(delivery, x, y, ids::EffectSample::PETROL, SHOT_SOUND_PRIORITY);
         return;
+    case Fragments::POISON:
+        poison_near(delivery, x, y, block.fragments[poison_fragment::REACH], block.fragments[poison_fragment::AMOUNT],
+                    block.launch.team);
+        queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::GAS_BURST);
+        return;
+    case Fragments::GAS:
+        throw_gas(block, x, y, delivery);
+        queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::GAS_BURST);
+        return;
     default:
         return;
+    }
+}
+
+// The worm who fired the shot, while it is in the match.
+ObjectId thrower_of(const MatchState& match, const ProjectileBlock& block) {
+    if (block.launch.team == 0 || block.launch.worm == 0) {
+        return NO_OBJECT;
+    }
+
+    return find_worm(match.objects, block.launch.team, block.launch.worm);
+}
+
+// One of a pack lets go the next, from its worm, or from where it was let go
+// itself once its worm is gone. It is let go once: the next carries the rest.
+void let_go_next(Projectile& projectile, MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    ProjectileBlock& block = projectile.block;
+    if (fragments_of(block) != Fragments::PACK || block.fragments[pack_fragment::LEFT] == 0) {
+        return;
+    }
+
+    ShotSet next = shot_set_of(block);
+    --next.fragments[pack_fragment::LEFT];
+    ++next.fragments[pack_fragment::PLACE];
+    block.fragments[pack_fragment::LEFT] = 0;
+    LaunchParams launch = block.launch;
+    // As when it fires a shot, its worm is out of the shot's way meanwhile.
+    const ObjectId thrower = thrower_of(match, block);
+    EntityBase* const worm = thrower != NO_OBJECT ? entity_of(match, thrower) : nullptr;
+    if (worm != nullptr) {
+        launch.x = worm->block.x;
+        launch.y = worm->block.y;
+        worm->block.targetable = 0;
+    }
+
+    drop_projectile(delivery, find_registered(match.objects, 0, RegistryKind::LAUNCHER), next, launch);
+    if (worm != nullptr) {
+        entity_of(match, thrower)->block.targetable = 1;
     }
 }
 
@@ -272,6 +345,7 @@ void explode_shot(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& deliv
 void destroy_projectile(Projectile& projectile, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
     const ProjectileBlock& block = projectile.block;
+    let_go_next(projectile, delivery);
     match.transient.weapon_load = wrapping_sub(match.transient.weapon_load, PROJECTILE_WEIGHT);
 
     if (block.launch.team != 0) {
@@ -335,15 +409,6 @@ CollisionMask boomerang_picture() {
     }
 
     return picture;
-}
-
-// The worm who threw the Boomerang, while it is in the match.
-ObjectId thrower_of(const MatchState& match, const ProjectileBlock& block) {
-    if (block.launch.team == 0 || block.launch.worm == 0) {
-        return NO_OBJECT;
-    }
-
-    return find_worm(match.objects, block.launch.team, block.launch.worm);
 }
 
 // The Boomerang stuck in land: its picture becomes landscape where it is,
@@ -583,6 +648,12 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::BOOMERANG:
     case Flight::BLACK_HOLE:
     case Flight::SENTRY:
+    case Flight::BUNKER_BUSTER:
+    case Flight::TERMITE:
+    case Flight::TOTEM:
+    case Flight::MAGNET:
+    case Flight::BATTERY:
+    case Flight::PRESENT:
         entity.bounce_y = percent(shot.bounce_percent);
 
         if (settings.friction_from_percent) {
@@ -664,6 +735,12 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     case Flight::BOOMERANG:
     case Flight::BLACK_HOLE:
     case Flight::SENTRY:
+    case Flight::BUNKER_BUSTER:
+    case Flight::TERMITE:
+    case Flight::TOTEM:
+    case Flight::MAGNET:
+    case Flight::BATTERY:
+    case Flight::PRESENT:
         entity.collides_with = shot.extra_layers | shot.hits;
         break;
     case Flight::BURROWING:
@@ -785,6 +862,101 @@ void call_out_fuse(Projectile& projectile, MatchDelivery& delivery) {
     call_out_near_shot(delivery, projectile.entity.block, FUSE_LINES.at(((draw >> 16) & 0xFF) % lines), reach);
 }
 
+// Bait & Tackle's shots at work, which nothing moves: a Bunker Buster drilling
+// or going off, a Termite digging, the OMG Strike's beam, a phone battery's
+// shocks and what acts on the cursor's target.
+bool keeps_to_itself(Flight flight) {
+    return flight == Flight::BUNKER_DRILLING || flight == Flight::BUNKER_BLASTS || flight == Flight::TERMITE_DIGGING ||
+           flight == Flight::LASER || flight == Flight::BATTERY_LIVE || flight == Flight::LIGHTNING ||
+           flight == Flight::MARK || flight == Flight::STEAL;
+}
+
+// Whether one of them, other than the Bunker Buster, goes on after a frame.
+bool goes_on(Projectile& projectile, MatchDelivery& delivery) {
+    switch (projectile.block.shot.flight) {
+    case Flight::TERMITE_DIGGING:
+        return termite_frame(projectile, delivery);
+    case Flight::BATTERY_LIVE:
+        return battery_frame(projectile, delivery);
+    case Flight::LIGHTNING:
+        return lightning_frame(projectile, delivery);
+    case Flight::MARK:
+        return mark_frame(projectile, delivery);
+    case Flight::STEAL:
+        return steal_frame(projectile, delivery);
+    default:
+        return laser_frame(projectile, delivery);
+    }
+}
+
+// A frame of one of them, and its end.
+void step_on_its_own(Projectile& projectile, MatchDelivery& delivery) {
+    DrillStep step = DrillStep::GONE;
+    switch (projectile.block.shot.flight) {
+    case Flight::BUNKER_DRILLING:
+        step = drill_frame(projectile, delivery);
+        break;
+    case Flight::BUNKER_BLASTS:
+        step = side_blast_frame(projectile, delivery);
+        break;
+    default:
+        step = goes_on(projectile, delivery) ? DrillStep::GOES_ON : DrillStep::GONE;
+        break;
+    }
+
+    if (step == DrillStep::GOES_ON) {
+        return;
+    }
+
+    if (step == DrillStep::EXPLODES) {
+        explode_shot(projectile, projectile.entity.block.x, projectile.entity.block.y, delivery);
+    }
+
+    hold_physics(delivery.context(), 12);
+    destroy_projectile(projectile, delivery);
+}
+
+// One of Bait & Tackle's shots that stay has come to rest, or its time to fall
+// is up: it is set up where it is.
+void set_up(Projectile& projectile, MatchDelivery& delivery) {
+    switch (projectile.block.shot.flight) {
+    case Flight::TOTEM:
+        raise_totem(projectile, delivery);
+        return;
+    case Flight::MAGNET:
+        switch_on_magnet(projectile, delivery);
+        return;
+    case Flight::BATTERY:
+        short_circuit(projectile, delivery);
+        return;
+    default:
+        leave_present(projectile, delivery);
+        return;
+    }
+}
+
+// A frame of one that stands. False once it is gone.
+bool stands_on(Projectile& projectile, MatchDelivery& delivery) {
+    switch (projectile.block.shot.flight) {
+    case Flight::TOTEM_STANDING:
+        return totem_frame(projectile, delivery);
+    case Flight::MAGNET_STANDING:
+        return magnet_frame(projectile, delivery);
+    default:
+        return present_frame(projectile, delivery);
+    }
+}
+
+// Harm to one that stands: the totem breaks, the magnet loses health, and the
+// present waits on.
+void harm_standing(Projectile& projectile, std::int32_t harm) {
+    if (projectile.block.shot.flight == Flight::MAGNET_STANDING) {
+        hurt_magnet(projectile, harm);
+    } else if (projectile.block.shot.flight == Flight::TOTEM_STANDING && harm > 0) {
+        go_off(projectile);
+    }
+}
+
 // Message FRAME: its frame.
 void frame(Projectile& projectile, const Message& message, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
@@ -815,6 +987,26 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
             destroy_projectile(projectile, delivery);
         }
 
+        return;
+    }
+
+    // So does a totem, an Electromagnet or a present.
+    if (stands_for_turns(shot.flight)) {
+        if (!stands_on(projectile, delivery)) {
+            destroy_projectile(projectile, delivery);
+        }
+
+        return;
+    }
+
+    // One of a pack lets go the next a moment after it.
+    if (fragments_of(block) == Fragments::PACK &&
+        wrapping_sub(shot.fuse_ms, block.fuse_left_ms) >= block.fragments[pack_fragment::GAP_MS]) {
+        let_go_next(projectile, delivery);
+    }
+
+    if (keeps_to_itself(shot.flight)) {
+        step_on_its_own(projectile, delivery);
         return;
     }
 
@@ -949,6 +1141,16 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         }
 
         break;
+    case Flight::TOTEM:
+    case Flight::MAGNET:
+    case Flight::BATTERY:
+    case Flight::PRESENT:
+        if (entity.drowned == 0 && !physically_active(entity)) {
+            set_up(projectile, delivery);
+            return;
+        }
+
+        break;
     default:
         break;
     }
@@ -973,6 +1175,13 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
     if (shot.flight == Flight::SENTRY && entity.drowned == 0 && shot_state(entity) != ProjectileState::FLYING) {
         set_shot_state(entity, ProjectileState::FLYING);
         arm_sentry_gun(projectile, delivery);
+        return;
+    }
+
+    // And whatever else stays.
+    if (comes_to_rest(shot.flight) && entity.drowned == 0 && shot_state(entity) != ProjectileState::FLYING) {
+        set_shot_state(entity, ProjectileState::FLYING);
+        set_up(projectile, delivery);
         return;
     }
 
@@ -1099,6 +1308,14 @@ void fire_key(Projectile& projectile, const Message& message, MatchDelivery& del
         shot.flight = Flight::BOOMERANG_BACK;
         block.homing_started = 0;
         return;
+    case Detonation::SPREADS:
+        // The Super Bunker Buster goes off along its path once it drills.
+        if (shot.flight == Flight::BUNKER_DRILLING) {
+            shot.detonation = Detonation::NONE;
+            start_side_blasts(projectile, delivery);
+        }
+
+        return;
     default:
         return;
     }
@@ -1179,15 +1396,22 @@ void receive(Projectile& projectile, const Message& message, MatchDelivery& deli
             return;
         }
 
+        if (stands_for_turns(block.shot.flight)) {
+            harm_standing(projectile, blast_on(projectile, message, delivery));
+            return;
+        }
+
         hit_by_explosion(projectile, message, delivery);
         return;
     case MessageId::DETONATE:
         fire_key(projectile, message, delivery);
         return;
     case MessageId::PUSH:
-        // Only a standing Sentry Gun feels a blow; it costs it health.
+        // Only what stands feels a blow; it costs a Sentry Gun health.
         if (block.shot.flight == Flight::SENTRY_ARMED) {
             sentry_gun_struck(projectile, message);
+        } else if (stands_for_turns(block.shot.flight)) {
+            harm_standing(projectile, decode<Push>(message).damage);
         }
 
         return;
@@ -1298,6 +1522,19 @@ bool projectile_confirm_hit(Projectile& projectile, ObjectId other, HitSide dire
         if (pushes_worm && shot.flight == Flight::BOOMERANG_BACK && other == thrower_of(match, block)) {
             entity.speed_x = {};
             entity.speed_y = {};
+            return true;
+        }
+    }
+
+    // The Bunker Buster drills and the Termite digs where they touch land.
+    if ((hit_layer & layer_bit(Layer::LANDSCAPE)) != 0) {
+        if (shot.flight == Flight::BUNKER_BUSTER) {
+            start_drilling(projectile, delivery);
+            return true;
+        }
+
+        if (shot.flight == Flight::TERMITE) {
+            start_digging(projectile, delivery);
             return true;
         }
     }

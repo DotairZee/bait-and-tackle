@@ -297,4 +297,11 @@ TEST_CASE("a Bait & Tackle match's art adds bt.dir's sprites and icons; one that
     REQUIRE_FALSE(refused.has_value());
     CHECK(std::get<wh::renderer::SpriteLoadFailure>(refused.error()).id ==
           std::to_underlying(wh::ids::BtSprite::BOOMERANG));
+
+    // So does a held weapon's strip.
+    const auto broken_strip = test_archive({{.name = "held\\boomerang-draw.spr", .record = {1, 2, 3}}});
+    with_bt.bt = &broken_strip;
+    const auto no_strip = wh::renderer::build_match_art(with_bt, {.logic_version = 300});
+    REQUIRE_FALSE(no_strip.has_value());
+    CHECK(std::get<wh::renderer::SpriteLoadFailure>(no_strip.error()).id == wh::ids::FIRST_HELD_SPRITE);
 }

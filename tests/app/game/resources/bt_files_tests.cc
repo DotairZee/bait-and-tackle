@@ -40,8 +40,8 @@ void write(const std::filesystem::path& file, std::span<const std::uint8_t> byte
 }
 
 // The least of an icon's 24 x 24 pixels in a panel's cell that are behind its
-// weapon: the Buffalo, the largest, leaves 67.
-constexpr int LEAST_BLACK = 60;
+// weapon: Worship's totem, the largest, leaves 48.
+constexpr int LEAST_BLACK = 45;
 
 // How many of the pixels a panel's cell draws of an icon are `index`.
 int count_in_cell(const wh::assets::Image& icon, std::uint8_t index) {

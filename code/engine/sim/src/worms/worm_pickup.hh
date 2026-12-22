@@ -26,4 +26,9 @@ CrateKind collect_crate(Worm& worm, MatchDelivery& delivery, bool* double_time);
 CrateKind collect_crate(MatchDelivery& delivery, const EntityBlock& at, std::uint32_t team, std::uint32_t slot,
                         bool* double_time);
 
+// The side of worm `slot` of `team` gets `amount` of a weapon, and hears of it, as
+// from a crate.
+void receive_weapon(MatchDelivery& delivery, std::uint32_t team, std::uint32_t slot, std::int32_t amount,
+                    ids::Weapon weapon);
+
 }  // namespace wh::sim

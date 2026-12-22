@@ -274,6 +274,7 @@ TEST_CASE("the round has the B&T rules the host chose on every machine, and WA's
     wh::sim::setup::BtChoice rules{.on = true, .rows = wh::sim::setup::bt_starting_rows()};
     rules.versions.at(0) = wh::sim::WeaponVersion::WORMS2;
     rules.sudden_death = {.start = wh::sim::SuddenDeathStart::TEAM_TURNS, .turns = 10, .water_by_round = true};
+    rules.counts = {3, 2, 3, 6, 20};
     CHECK_FALSE(game.joined.bt_choice().on);
     game.hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
     CHECK(game.hosted.bt_choice().on);
@@ -294,6 +295,7 @@ TEST_CASE("a host's B&T rules no match could play are bounded, alike on every ma
         {.on = true,
          .sentry_guns_on_land = HUGE_COUNT,
          .rows = rows,
+         .counts = {200, 0, 1, 20, 21},
          .sudden_death = {.start = wh::sim::SuddenDeathStart::STALEMATE, .turns = HUGE_COUNT}}));
     REQUIRE(game.start());
     rows[0] = {.ammo = 127, .delay = 127, .crates = 5};
@@ -302,6 +304,7 @@ TEST_CASE("a host's B&T rules no match could play are bounded, alike on every ma
         .on = true,
         .sentry_guns_on_land = 100,
         .rows = rows,
+        .counts = {20, 0, 1, 20, 20},
         .sudden_death = {.start = wh::sim::SuddenDeathStart::STALEMATE, .turns = 99}};
     CHECK(game.joined.round()->choices.bt == bounded);
     CHECK(game.hosted.round()->choices.bt == bounded);

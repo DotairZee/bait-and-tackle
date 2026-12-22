@@ -37,15 +37,23 @@ constexpr std::array DRAWS{Sprite::WGRNLNK, Sprite::WCLSLNK, Sprite::WBANLNK, Sp
                            Sprite::WHGRLNK, Sprite::WDYNLNK, Sprite::WVASLNK, Sprite::WMINLNK};
 constexpr std::array AIMS{Sprite::WTHRGRN, Sprite::WTHRCLS, Sprite::WTHRBAN, Sprite::WTHRPBM, Sprite::WTHRHGR};
 
-// bt.dir's name for each kind.
+// bt.dir's name for each kind but the Gas Pump, which is the game's own Flame
+// Thrower turned green.
 constexpr std::array NAMES{
     std::pair{Weapon::BOOMERANG, std::string_view("boomerang")},
     std::pair{Weapon::STICKY_GRENADE, std::string_view("sticky-grenade")},
     std::pair{Weapon::BLACK_HOLE_GRENADE, std::string_view("black-hole-grenade")},
     std::pair{Weapon::SENTRY_GUN, std::string_view("sentry-gun")},
     std::pair{Weapon::BUFFALO_OF_LIES, std::string_view("buffalo")},
+    std::pair{Weapon::GAS_GRENADE, std::string_view("gas-grenade")},
+    std::pair{Weapon::FERRETS, std::string_view("ferret")},
+    std::pair{Weapon::TERMITES, std::string_view("termite")},
+    std::pair{Weapon::WORSHIP, std::string_view("totem")},
+    std::pair{Weapon::ELECTROMAGNET, std::string_view("electromagnet")},
+    std::pair{Weapon::UNWANTED_PRESENT, std::string_view("present")},
+    std::pair{Weapon::PHONE_BATTERY, std::string_view("phone-battery")},
 };
-static_assert(NAMES.size() == ids::HELD_POSES.size());
+static_assert(NAMES.size() + 1 == ids::HELD_POSES.size());
 
 using Colours = std::array<bool, INDICES>;
 
@@ -235,11 +243,11 @@ std::vector<std::uint8_t> pose_record(const PoseFrames& pose, const assets::Spri
     return record.take();
 }
 
-std::expected<StaticSprite, assets::SpriteError> pose_sprite(const PoseFrames& pose, const StaticSprite& like,
-                                                             assets::PaletteRegistry& bank) {
-    return assets::read_sprite(pose_record(pose, like.sprite(), bank), bank).and_then([&like](assets::Sprite sprite) {
-        return StaticSprite::decode(std::move(sprite), like.rounding());
-    });
+std::expected<StaticSprite, SpriteLoadError> pose_sprite(const PoseFrames& pose, const StaticSprite& like,
+                                                         assets::PaletteRegistry& bank) {
+    return assets::read_sprite(pose_record(pose, like.sprite(), bank), bank)
+        .and_then([&like](assets::Sprite sprite) { return StaticSprite::decode(std::move(sprite), like.rounding()); })
+        .transform_error([](assets::SpriteError error) { return SpriteLoadError(error); });
 }
 
 // bt.dir's strip of the kind in the pose's frames; none when it lacks it.
@@ -282,7 +290,7 @@ void lay_over(PoseFrames& pose, const PoseFrames& strip) {
 
 struct PoseSprite {
     std::uint16_t id;
-    StaticSprite sprite;
+    std::expected<StaticSprite, SpriteLoadError> sprite;
 };
 
 // The poses of one of the kind's two strips, one for each stance; false when
@@ -308,12 +316,50 @@ std::expected<bool, SpriteLoadFailure> make_poses(const assets::DirArchive& bt, 
 
         lay_over(*pose, **strip);
         const auto id = static_cast<std::uint16_t>(first + stance);
-        auto sprite = pose_sprite(*pose, *find_pose(sprites, family.front(), stance), bank);
-        if (!sprite) {
-            return std::unexpected(SpriteLoadFailure{.id = id, .error = sprite.error()});
+        made.push_back({.id = id, .sprite = pose_sprite(*pose, *find_pose(sprites, family.front(), stance), bank)});
+    }
+
+    return true;
+}
+
+// Whether a colour is a red of the Flame Thrower's: more than half as much
+// again of it as of green.
+bool red_metal(const assets::Rgb& colour) {
+    return 2 * int{colour.red} > 3 * int{colour.green} && colour.red > colour.blue;
+}
+
+// The Flame Thrower's poses from `from` on with the weapon's reds as greens of
+// the same strength, for the Gas Pump; false when one is missing.
+std::expected<bool, SpriteLoadFailure> make_green_poses(assets::PaletteRegistry& bank, const SpriteSet& sprites,
+                                                        Sprite from, std::uint16_t first,
+                                                        std::vector<PoseSprite>& made) {
+    for (std::uint16_t stance = 0; stance < ids::HELD_STANCES; ++stance) {
+        const auto worm = worm_colours(sprites, stance);
+        const StaticSprite* game = find_pose(sprites, from, stance);
+        if (!worm || game == nullptr) {
+            return false;
         }
 
-        made.push_back({.id = id, .sprite = std::move(*sprite)});
+        std::array<std::uint8_t, INDICES> turned{};
+        for (std::size_t index = 0; index < INDICES; ++index) {
+            turned[index] = static_cast<std::uint8_t>(index);
+            const assets::Rgb colour = bank.colour(static_cast<std::uint8_t>(index));
+            if ((*worm)[index] || !red_metal(colour)) {
+                continue;
+            }
+
+            if (const auto green = bank.find_nearest({.red = colour.green, .green = colour.red, .blue = colour.blue})) {
+                turned[index] = green->index;
+            }
+        }
+
+        PoseFrames pose = pose_frames(*game);
+        for (auto& frame : pose.frames) {
+            std::ranges::transform(frame, frame.begin(), [&](std::uint8_t index) { return turned[index]; });
+        }
+
+        const auto id = static_cast<std::uint16_t>(first + stance);
+        made.push_back({.id = id, .sprite = pose_sprite(pose, *game, bank)});
     }
 
     return true;
@@ -375,10 +421,12 @@ std::expected<bool, SpriteLoadFailure> load_held_poses(const assets::DirArchive&
                                                        SpriteSet& sprites) {
     std::vector<PoseSprite> made;
     for (const ids::HeldPose& held : ids::HELD_POSES) {
-        const std::string_view name =
-            std::ranges::find(NAMES, held.weapon, &std::pair<Weapon, std::string_view>::first)->second;
+        const auto named = std::ranges::find(NAMES, held.weapon, &std::pair<Weapon, std::string_view>::first);
+        const bool drawn = named != NAMES.end();
+        const std::string_view name = drawn ? named->second : std::string_view{};
         const auto draws =
-            make_poses(bt, bank, sprites, std::format("held\\{}-draw.spr", name), DRAWS, held.first, made);
+            drawn ? make_poses(bt, bank, sprites, std::format("held\\{}-draw.spr", name), DRAWS, held.first, made)
+                  : make_green_poses(bank, sprites, held.draw, held.first, made);
         if (!draws || !*draws) {
             return draws;
         }
@@ -387,15 +435,22 @@ std::expected<bool, SpriteLoadFailure> load_held_poses(const assets::DirArchive&
             continue;
         }
 
-        const auto aims = make_poses(bt, bank, sprites, std::format("held\\{}-aim.spr", name), AIMS,
-                                     static_cast<std::uint16_t>(held.first + ids::HELD_STANCES), made);
+        const auto first_aim = static_cast<std::uint16_t>(held.first + ids::HELD_STANCES);
+        const auto aims =
+            drawn ? make_poses(bt, bank, sprites, std::format("held\\{}-aim.spr", name), AIMS, first_aim, made)
+                  : make_green_poses(bank, sprites, *held.aim, first_aim, made);
         if (!aims || !*aims) {
             return aims;
         }
     }
 
     for (PoseSprite& pose : made) {
-        if (const auto added = sprites.add_static(pose.id, std::move(pose.sprite)); !added) {
+        const auto added = std::move(pose.sprite).and_then([&](StaticSprite sprite) {
+            return sprites.add_static(pose.id, std::move(sprite)).transform_error([](SpriteSetError error) {
+                return SpriteLoadError(error);
+            });
+        });
+        if (!added) {
             return std::unexpected(SpriteLoadFailure{.id = pose.id, .error = added.error()});
         }
     }

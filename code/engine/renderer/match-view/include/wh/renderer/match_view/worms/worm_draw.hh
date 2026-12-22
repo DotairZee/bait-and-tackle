@@ -43,6 +43,7 @@ struct WormScene {
     std::int32_t roll_factor = 0;     // how much its speed spins it; 0 for no roll
     std::int32_t team_colour = 0;     // its team's colour (and voice)
     bool poisoned = false;            // drawn sick
+    bool marked = false;              // Bait & Tackle's Marked for Death waits for it
     std::int32_t handle = 0;          // draw_handle() of the worm's handle
     std::int32_t teleport_progress = 0;
     std::int32_t facing = 0;             // -1 left, 1 right
@@ -159,5 +160,8 @@ void draw_lock_cloud(const WormScene& worm, renderer::DrawList& list);
 
 // The arrow over the worm, its height easing toward its target between steps.
 void draw_turn_arrow(const WormScene& worm, renderer::DrawList& list);
+
+// Bait & Tackle's Marked for Death: the mark over a marked worm's tags.
+void draw_death_mark(const WormScene& worm, renderer::DrawList& list);
 
 }  // namespace wh::renderer::match_view

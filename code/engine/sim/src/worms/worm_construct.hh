@@ -3,6 +3,7 @@
 #pragma once
 
 #include <match/handlers.hh>
+#include <worms/worm_placement.hh>
 
 #include <wh/sim/setup/setup_stop.hh>
 #include <wh/sim/state/settings_block.hh>
@@ -24,5 +25,12 @@ namespace wh::sim {
 [[nodiscard]] std::expected<ObjectId, setup::SetupStop> construct_worm(MatchStage& stage, ObjectId team_object,
                                                                        const SettingsBlock& settings, std::int32_t team,
                                                                        std::int32_t slot);
+
+// The part of it that needs no message: the worm from its records, in the world
+// at `placement` and dropped from there to the ground, in no state yet. A
+// Bait & Tackle match builds a worm raised from its grave with it too.
+[[nodiscard]] ObjectId build_worm(MatchState& match, ObjectId team_object, const RosterRecord& roster,
+                                  const RosterWorm& record, std::int32_t team, std::int32_t slot,
+                                  const WormPlacement& placement);
 
 }  // namespace wh::sim

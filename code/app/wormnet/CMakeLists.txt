@@ -18,6 +18,7 @@ add_library(wh-app-wormnet STATIC
     src/lan_games.hh
     src/lan_record.cc
     src/lan_record.hh
+    src/listed_game.cc
     src/lobby/hosted_lobby.cc
     src/lobby/hosted_round.cc
     src/lobby/hosted_round.hh

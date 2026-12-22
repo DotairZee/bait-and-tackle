@@ -26,7 +26,9 @@
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/menu/menu_stage.hh>
+#include <wh/game/schemes/match_scheme.hh>
 #include <wh/game/schemes/user_schemes.hh>
+#include <wh/game/schemes/weapon_games.hh>
 #include <wh/game/schemes/worms2_modes.hh>
 #include <wh/game/teams/own_grave.hh>
 #include <wh/game/teams/random_names.hh>
@@ -419,6 +421,25 @@ std::optional<game::TeamSample> sample_stepped(const assets::Team& before, const
 
 }  // namespace
 
+game::MatchScheme MatchChoices::match_scheme() const { return game::scheme_of_games(scheme, games); }
+
+sim::setup::BtChoice MatchChoices::bt_choice() const {
+    return {.on = bt_weapons || sudden_death != sim::SuddenDeathRule{},
+            .rows = game::bt_rows_of_games(bt_rows, games),
+            .versions = bt_versions,
+            .counts = bt_counts,
+            .weapons = bt_weapons,
+            .sudden_death = sudden_death};
+}
+
+void MatchChoices::turn_bt_weapons(bool on) {
+    if (bt_before_mode) {
+        bt_before_mode->weapons = on;
+    } else {
+        bt_weapons = on;
+    }
+}
+
 MenuScreen::MenuScreen(const std::filesystem::path& folder) : folder_(folder) {}
 
 std::expected<MenuScreen, std::string> MenuScreen::create(rmlui::UI& ui, const MenuScreenOptions& options) {
@@ -774,14 +795,20 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     if (action == BT_WEAPONS_ACTION) {
         choices_.bt_weapons = !choices_.bt_weapons;
         choices_.bt_before_mode.reset();
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
         return ScreenRequest::NONE;
     }
 
     if (const auto weapon = bt_version_chosen(action)) {
         turn_bt_version(choices_.bt_versions, *weapon);
         choices_.bt_before_mode.reset();
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
+        return ScreenRequest::NONE;
+    }
+
+    if (change_weapon_games(choices_.games, action)) {
+        show_scheme_weapons(ui, choices_.scheme, choices_.games, weapon_value_, weapon_lit_);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
         return ScreenRequest::NONE;
     }
 
@@ -961,9 +988,9 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
             // A Bait & Tackle weapon's step changes the match's rows, not
             // the scheme, and all but its Power.
             if (const auto* bt = std::get_if<BtWeaponStep>(&*change)) {
-                if (change_bt_weapons(choices_.bt_rows, *bt, weapon_value_)) {
+                if (change_bt_weapons(choices_.bt_rows, choices_.games, *bt, weapon_value_)) {
                     choices_.bt_before_mode.reset();
-                    show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
+                    show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
                 }
 
                 return ScreenRequest::NONE;
@@ -971,8 +998,8 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
 
             // As the weapon window's clicks. A tile that's off takes none,
             // and its press and X's hint say so as they sound.
-            if (change_weapons(choices_.scheme, *change, weapon_value_)) {
-                show_scheme_weapons(ui, choices_.scheme, weapon_value_, weapon_lit_);
+            if (change_weapons(choices_.scheme, choices_.games, *change, weapon_value_)) {
+                show_scheme_weapons(ui, choices_.scheme, choices_.games, weapon_value_, weapon_lit_);
             }
 
             return ScreenRequest::NONE;
@@ -1130,6 +1157,10 @@ menu::MenuRequest MenuScreen::apply(const menu::MenuAction& action, rmlui::UI& u
     // lobby's lit control.
     if (lobby_window_ && next.page() != menu::MenuPage::LOBBY) {
         switch_lobby_window(std::nullopt, ui);
+    }
+
+    if (friends_window_ && next.page() != menu::MenuPage::LOBBY) {
+        switch_friends_window(false, ui);
     }
 
     if (remove_asked_ && next.page() != menu::MenuPage::LOBBY) {
@@ -1882,18 +1913,29 @@ std::vector<std::string> MenuScreen::step_scheme(const assets::BuiltinSchemes& b
                 .weapons = choices_.bt_weapons, .rows = choices_.bt_rows, .versions = choices_.bt_versions};
         }
 
-        choices_.bt_weapons = true;
-        choices_.bt_rows = game::worms2_mode_bt_rows(*mode);
-        choices_.bt_versions.fill(sim::WeaponVersion::WORMS2);
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
+        const sim::setup::BtChoice bt = game::worms2_mode_bt_choice(*mode);
+        choices_.bt_weapons = bt.on;
+        choices_.bt_rows = bt.rows.value_or(choices_.bt_rows);
+        choices_.bt_versions = bt.versions;
+        choices_.bt_counts = bt.counts;
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
     } else if (const auto kept = std::exchange(choices_.bt_before_mode, std::nullopt)) {
         choices_.bt_weapons = kept->weapons;
         choices_.bt_rows = kept->rows;
         choices_.bt_versions = kept->versions;
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
+    }
+
+    if (!choices_.scheme.worms2_mode()) {
+        choices_.bt_counts = {};
     }
 
     return passed;
+}
+
+void MenuScreen::turn_bt_weapons(bool on, rmlui::UI& ui) {
+    choices_.turn_bt_weapons(on);
+    show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
 }
 
 void MenuScreen::read_builtin_scheme(const assets::BuiltinSchemes& builtins, rmlui::UI& ui) {
@@ -2062,7 +2104,7 @@ void MenuScreen::show_rule_group(match_setup::RuleGroup group, rmlui::UI& ui) {
 
 void MenuScreen::show_weapon_value(match_setup::WeaponValue value, rmlui::UI& ui) {
     weapon_value_ = value;
-    show_scheme_weapons(ui, choices_.scheme, weapon_value_, weapon_lit_);
+    show_scheme_weapons(ui, choices_.scheme, choices_.games, weapon_value_, weapon_lit_);
 }
 
 void MenuScreen::follow_focus(const rmlui::UI& ui) {
@@ -2090,7 +2132,7 @@ void MenuScreen::follow_lit_weapon(rmlui::UI& ui) {
     }
 
     weapon_lit_ = std::move(lit);
-    show_lit_weapon(ui, choices_.scheme, weapon_lit_);
+    show_lit_weapon(ui, choices_.scheme, choices_.games, weapon_lit_);
 }
 
 void MenuScreen::follow_typing(rmlui::UI& ui) {
@@ -2158,7 +2200,7 @@ bool MenuScreen::switch_window(const menu::MenuAction& action, rmlui::UI& ui) {
 
 void MenuScreen::press(const menu::MenuAction& action, rmlui::UI& ui) {
     if (switch_window(action, ui) || ask_leave(action, ui) || close_lobby_window(action, ui) ||
-        close_remove_window(action, ui) || back_between_rounds(action, ui)) {
+        close_friends_window(action, ui) || close_remove_window(action, ui) || back_between_rounds(action, ui)) {
         return;
     }
 
@@ -2287,6 +2329,58 @@ bool MenuScreen::close_lobby_window(const menu::MenuAction& action, rmlui::UI& u
     return true;
 }
 
+void MenuScreen::switch_friends_window(bool shown, rmlui::UI& ui) {
+    const bool on_lobby = menu_.page() == menu::MenuPage::LOBBY;
+    if (friends_window_ == (shown && on_lobby)) {
+        return;
+    }
+
+    friends_window_ = shown && on_lobby;
+    show_friends_window(ui, friends_window_);
+    if (!on_lobby) {
+        return;
+    }
+
+    // The page shows the window, or hides it, first. Invite friends is gone
+    // once nobody can be invited.
+    ui.refresh();
+    if (!focus(ui, shown ? COPY_INVITE_ID : INVITE_ID) && !focus(ui, GAME_TAB_ID)) {
+        spdlog::warn("the lobby's {} takes no focus", GAME_TAB_ID);
+    }
+}
+
+bool MenuScreen::close_friends_window(const menu::MenuAction& action, rmlui::UI& ui) {
+    if (!friends_window_ || menu_.page() != menu::MenuPage::LOBBY) {
+        return false;
+    }
+
+    if (std::holds_alternative<menu::GoBack>(action)) {
+        switch_friends_window(false, ui);
+        sounds_.push_back(ui::Sound::CLICK);
+    }
+
+    return true;
+}
+
+bool MenuScreen::go_to_wormnet(rmlui::UI& ui) {
+    // More than any page is from the Game page.
+    constexpr int MOST_STEPS = 8;
+    if (menu_.holds_lobby()) {
+        return false;
+    }
+
+    apply(menu::ChooseTab{.tab = menu::MenuTab::GAME}, ui);
+    for (int step = 0; step < MOST_STEPS && menu_.page() != menu::MenuPage::JOIN_GAME; ++step) {
+        if (menu_.page() == menu::MenuPage::GAME) {
+            apply(menu::OpenJoinGame{}, ui);
+        } else {
+            press(menu::GoBack{}, ui);
+        }
+    }
+
+    return menu_.page() == menu::MenuPage::JOIN_GAME;
+}
+
 void MenuScreen::show_remove_window(std::optional<std::string>&& nick, rmlui::UI& ui) {
     const bool shown = nick.has_value();
     std::string lit = shown ? focused(ui) : std::exchange(before_remove_, {});
@@ -2368,8 +2462,8 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
     }
 
     if (page == menu::MenuPage::SCHEME_WEAPONS) {
-        show_scheme_weapons(ui, choices_.scheme, weapon_value_, weapon_lit_);
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions);
+        show_scheme_weapons(ui, choices_.scheme, choices_.games, weapon_value_, weapon_lit_);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
     }
 
     // The page opens on the scheme.

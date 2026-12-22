@@ -3,6 +3,7 @@
 
 #include <manager/lines.hh>
 #include <match/send.hh>
+#include <weapons/pointed.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
 #include <world/entities.hh>
@@ -371,6 +372,10 @@ bool use_while_hanging(Worm& worm, MatchDelivery& delivery) {
         mark_turn_ready(match);
         return drop_placed_weapon(worm, delivery);
     case AimStyle::TARGETED:
+        if (points_at_nothing(match, *weapon, worm.block)) {
+            return false;
+        }
+
         mark_turn_ready(match);
         fire_targeted_in_flight(worm, delivery);
         return true;
@@ -393,6 +398,7 @@ bool use_while_hanging(Worm& worm, MatchDelivery& delivery) {
         case InPlaceType::UTILITY:
         case InPlaceType::EARTH_QUAKE:
         case InPlaceType::SCALES:
+        case InPlaceType::EMERGENCY_TELEPORT:
         case InPlaceType::ARMAGEDDON:
             mark_turn_ready(match);
             use_in_place_in_flight(worm, delivery);

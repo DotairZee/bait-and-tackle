@@ -10,6 +10,7 @@ add_library(wh-protocol STATIC
     include/wh/protocol/lobby/chat_box.hh
     include/wh/protocol/lobby/client.hh
     include/wh/protocol/lobby/host.hh
+    include/wh/protocol/lobby/invite_link.hh
     include/wh/protocol/lobby/messages.hh
     include/wh/protocol/lobby/round_over.hh
     include/wh/protocol/lobby/version_info.hh
@@ -33,6 +34,7 @@ add_library(wh-protocol STATIC
     src/lobby/chat_box.cc
     src/lobby/client.cc
     src/lobby/host.cc
+    src/lobby/invite_link.cc
     src/lobby/messages.cc
     src/lobby/version_info.cc
     src/lzss.cc

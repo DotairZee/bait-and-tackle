@@ -21,11 +21,6 @@ namespace {
 constexpr std::int32_t FAST_CURSOR_FACTOR = 4;
 constexpr std::int32_t FIRST_KIND = 1;
 constexpr std::int32_t LAST_KIND = 70;
-// Bait & Tackle's own kinds, which only its matches hold.
-constexpr std::array BT_KINDS{sim::Weapon::HOMING_CLUSTER_BOMB, sim::Weapon::HOMING_AIR_STRIKE,
-                              sim::Weapon::CLONED_SHEEP,        sim::Weapon::BOOMERANG,
-                              sim::Weapon::STICKY_GRENADE,      sim::Weapon::SENTRY_GUN,
-                              sim::Weapon::BUFFALO_OF_LIES,     sim::Weapon::BLACK_HOLE_GRENADE};
 constexpr PointerButtons BOTH_CLICKS = PointerButtons::from_bits(3);
 constexpr PointerButtons SECOND_CLICK = PointerButtons::from_bits(2);
 constexpr PointerButtons FIRST_CLICK = PointerButtons::from_bits(1);
@@ -51,9 +46,19 @@ public:
             }
         }
 
-        return !context_.match.setup.bt.on || std::ranges::none_of(BT_KINDS, [this](sim::Weapon weapon) {
-            return available_ammo(context_.match, team_.block.team, weapon) != 0;
-        });
+        if (!context_.match.setup.bt.on) {
+            return true;
+        }
+
+        // Bait & Tackle's own kinds, which only its matches hold.
+        for (std::size_t index = 0; index < ids::BT_WEAPON_COUNT; ++index) {
+            const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
+            if (available_ammo(context_.match, team_.block.team, weapon) != 0) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     [[nodiscard]] bool activation_blocked() override {

@@ -20,15 +20,17 @@ namespace wh::test {
 // this machine, and WA.exe's join and client lobby on it.
 class LobbyPlayer {
 public:
-    // `schemes` must outlive the player.
+    // `schemes` must outlive the player. `bt_rules` is the version of Bait &
+    // Tackle's rules its game plays, none for WA.exe.
     LobbyPlayer(std::string_view nick, std::string_view game_id, std::uint16_t port,
-                const protocol::lobby::SchemeSource& schemes, std::optional<std::string> password = std::nullopt)
+                const protocol::lobby::SchemeSource& schemes, std::optional<std::string> password = std::nullopt,
+                std::uint8_t bt_rules = 0)
         : connection_("127.0.0.1", port)
         , client_({.nick = std::string(nick),
                    .game_id = std::string(game_id),
                    .password = std::move(password),
                    .flag = FLAG,
-                   .version = {},
+                   .version = {.bt_rules = bt_rules},
                    .seed = JOIN_SEED},
                   schemes, 0) {}
 

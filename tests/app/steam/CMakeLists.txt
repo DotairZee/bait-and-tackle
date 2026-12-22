@@ -2,6 +2,7 @@
 add_executable(wh-app-steam-tests
     app_folders_tests.cc
     bottles_tests.cc
+    friends_tests.cc
     vdf_tests.cc
 )
 # The VDF reader and the bottles' search are the library's own, in src/.

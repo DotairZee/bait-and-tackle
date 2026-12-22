@@ -5,6 +5,7 @@
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/match_setup/scheme_weapons.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
 
 #include <support/builtin_schemes_program.hh>
@@ -234,10 +235,30 @@ TEST_CASE("Worms 2's Homing Cluster Bomb and Homing Air Strike are crate-only in
 TEST_CASE("Worms 2 had none of the later games' kinds, so a mode gives them nothing", "[app][worms2][bt weapons]") {
     for (const Worms2Mode mode : wh::game::WORMS2_MODES) {
         const auto rows = wh::game::worms2_mode_bt_rows(mode);
-        for (const wh::ids::Weapon kind :
-             {wh::ids::Weapon::CLONED_SHEEP, wh::ids::Weapon::BOOMERANG, wh::ids::Weapon::STICKY_GRENADE,
-              wh::ids::Weapon::SENTRY_GUN, wh::ids::Weapon::BUFFALO_OF_LIES, wh::ids::Weapon::BLACK_HOLE_GRENADE}) {
-            CHECK(rows.at(wh::ids::bt_weapon_index(kind)) == wh::sim::BtWeaponRow{});
+        for (std::size_t index = 0; index < rows.size(); ++index) {
+            if (index != wh::ids::bt_weapon_index(wh::ids::Weapon::HOMING_CLUSTER_BOMB) &&
+                index != wh::ids::bt_weapon_index(wh::ids::Weapon::HOMING_AIR_STRIKE)) {
+                CAPTURE(index);
+                CHECK(rows.at(index) == wh::sim::BtWeaponRow{});
+            }
+        }
+    }
+}
+
+TEST_CASE("a Worms 2 mode turns Bait & Tackle's weapons on with its stock, Worms 2's versions and its shots",
+          "[app][worms2][bt weapons]") {
+    using Counts = wh::sim::BtCounts;
+    const std::array<Counts, 5> expected{Counts{3, 2, 3, 6, 20}, Counts{1, 1, 3, 3, 10}, Counts{3, 2, 3, 3, 20},
+                                         Counts{1, 1, 3, 3, 10}, Counts{3, 2, 3, 6, 20}};
+    for (std::size_t index = 0; index < expected.size(); ++index) {
+        CAPTURE(index);
+        const Worms2Mode mode = wh::game::WORMS2_MODES.at(index);
+        const wh::sim::setup::BtChoice choice = wh::game::worms2_mode_bt_choice(mode);
+        CHECK(choice.on);
+        CHECK(choice.rows == wh::game::worms2_mode_bt_rows(mode));
+        CHECK(choice.counts == expected.at(index));
+        for (const wh::sim::WeaponVersion version : choice.versions) {
+            CHECK(version == wh::sim::WeaponVersion::WORMS2);
         }
     }
 }

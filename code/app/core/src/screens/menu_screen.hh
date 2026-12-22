@@ -20,6 +20,7 @@
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/schemes/match_scheme.hh>
+#include <wh/game/schemes/weapon_games.hh>
 #include <wh/game/teams/own_grave.hh>
 #include <wh/game/teams/team_edit.hh>
 #include <wh/game/teams/team_flags.hh>
@@ -81,6 +82,17 @@ struct MatchChoices {
     // What starts sudden death: WA's rule leaves the match WA's, and any other
     // makes it Bait & Tackle's.
     sim::SuddenDeathRule sudden_death{};
+    // How often some of WA's weapons fire, as a Worms 2 mode has them: a
+    // scheme past the modes takes WA's again.
+    sim::BtCounts bt_counts{};
+    // The Worms games whose weapons are in the match, of the scheme's and of
+    // Bait & Tackle's.
+    game::WeaponGames games{};
+
+    // What the match plays: the scheme and Bait & Tackle's choice, each with
+    // the weapons of the games chosen alone.
+    [[nodiscard]] game::MatchScheme match_scheme() const;
+    [[nodiscard]] sim::setup::BtChoice bt_choice() const;
 
     // What the weapons' three were before the scheme stepped onto one of Worms 2's
     // modes, which brings its own: stepping off puts them back, unless the
@@ -94,6 +106,10 @@ struct MatchChoices {
     };
 
     std::optional<BtBefore> bt_before_mode;
+
+    // The next match has Bait & Tackle's weapons, or not; one of Worms 2's
+    // modes keeps its own, and the scheme stepped onto past it has this.
+    void turn_bt_weapons(bool on);
 
     bool operator==(const MatchChoices&) const = default;
 };
@@ -292,6 +308,16 @@ public:
     // the player away (ScreenRequest::REMOVE_PLAYER). The window goes as the
     // player does, or as the lobby is left for another tab.
     void follow_removable_players(std::vector<std::string>&& nicks, rmlui::UI& ui);
+
+    // The lobby's Friends window opens, lit on Copy the link, or goes, and
+    // Invite friends is lit again. Off the lobby it only goes.
+    void switch_friends_window(bool shown, rmlui::UI& ui);
+
+    [[nodiscard]] bool friends_window() const { return friends_window_; }
+
+    // From any page of the menu to the WormNET page, for a game to be joined
+    // from outside its list. False from a lobby, which it doesn't leave.
+    [[nodiscard]] bool go_to_wormnet(rmlui::UI& ui);
     // The player REMOVE last asked to send away, once a call.
     [[nodiscard]] std::string take_player_removed();
 
@@ -300,6 +326,9 @@ public:
     // names of the files that couldn't be read, passed over.
     [[nodiscard]] std::vector<std::string> step_scheme(const assets::BuiltinSchemes& builtins,
                                                        std::span<const game::UserScheme> files, rmlui::UI& ui);
+    // Every new game's B&T weapons are turned on or off in Settings, the next
+    // match's with them (MatchChoices::turn_bt_weapons).
+    void turn_bt_weapons(bool on, rmlui::UI& ui);
     // The scheme, if a built-in not stepped, takes the game's `builtins`'
     // bytes (game::MatchScheme::read_builtin).
     void read_builtin_scheme(const assets::BuiltinSchemes& builtins, rmlui::UI& ui);
@@ -577,6 +606,7 @@ private:
     // `action` went to it.
     void switch_lobby_window(std::optional<LobbyWindow> window, rmlui::UI& ui);
     [[nodiscard]] bool close_lobby_window(const menu::MenuAction& action, rmlui::UI& ui);
+    [[nodiscard]] bool close_friends_window(const menu::MenuAction& action, rmlui::UI& ui);
     // The window that asks before a player is sent away shows, for `nick`,
     // lit on its CANCEL, or with none goes, and the control lit before is lit
     // again. Back while it shows puts it away, and the menu's other keys do
@@ -673,6 +703,7 @@ private:
     std::optional<LobbyWindow> lobby_window_;
     // The number of teams Match setup's map last said.
     std::size_t shown_teams_ = 0;
+    bool friends_window_ = false;
     // The players the host may send away, the player the window asks about
     // while it shows, the control lit before it, and the player REMOVE sent
     // away, until the app takes it.

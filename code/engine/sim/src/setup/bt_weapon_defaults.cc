@@ -17,6 +17,7 @@
 #include <wh/ids/weapon.hh>
 #include <wh/math/wrapping.hh>
 #include <wh/sim/state/air_strike.hh>
+#include <wh/sim/state/layer.hh>
 #include <wh/sim/state/projectile.hh>
 #include <wh/sim/state/shot_looks.hh>
 
@@ -77,6 +78,52 @@ constexpr std::int32_t BLACK_HOLE_OPENS_MS = 10000;
 // ten seconds; destroyed, it blows up with Worms 3's blast of 20.
 constexpr std::int32_t SENTRY_STANDS_MS = 10000;
 constexpr std::int32_t SENTRY_BLAST = 20;
+
+// The Bunker Busters' blasts do up to 30 damage; a weapon called down on a
+// point falls from straight above it.
+constexpr std::int32_t BUNKER_BLAST = 30;
+constexpr std::int32_t ONE_DROP = 1;
+// They hit worms, crates and oil drums; land they touch, they drill.
+constexpr std::uint32_t LANDSCAPE_LAYER = layer_bit(Layer::LANDSCAPE);
+constexpr std::uint32_t WATER_LAYER = layer_bit(Layer::WATER);
+
+// The Gas Pump pumps for 100 frames, Reloaded's fuel.
+constexpr std::int32_t GAS_PUMP_FUEL = 100;
+// The Poison Strike's five canisters each do 5 damage, and poison the worms
+// within 47 pixels (Reloaded's 15 units) for 5 health a turn.
+constexpr std::int32_t CANISTER_BLAST = 5;
+constexpr std::int32_t CANISTER_POISON = 5;
+constexpr std::int32_t CANISTER_REACH = 47;
+// The Gas Grenade's blast does up to 45 damage and lets out 20 clouds.
+constexpr std::int32_t GAS_GRENADE_BLAST = 45;
+constexpr std::int32_t GAS_GRENADE_CLOUDS = 20;
+constexpr std::int32_t GAS_GRENADE_POISON = 5;
+
+// The Ferrets and the Termites come in threes, half a second apart.
+constexpr std::int32_t PACK_AFTER_FIRST = 2;
+constexpr std::int32_t PACK_GAP_MS = 500;
+// A Ferret runs for 12 seconds, half as fast again as WA's animals, up steps
+// of 6 pixels, hops where it is stuck and off ledges, and does up to 10
+// damage.
+constexpr std::int32_t FERRET_RUN_MS = 12000;
+constexpr std::int32_t FERRET_BLAST = 10;
+constexpr std::int32_t FERRET_SPEED_PERCENT = 150;
+constexpr std::int32_t FERRET_CLIMB = 6;
+constexpr ShotJump FERRET_HOP{.degrees = 45, .power = 20};
+constexpr ShotJump FERRET_LEAP{.degrees = 25, .power = 100};
+constexpr std::int32_t FERRET_HOTKEY_GROUP = 11;
+// A Termite falls for up to ten seconds until it finds land.
+constexpr std::int32_t TERMITE_FALL_MS = 10000;
+
+// What is set down for turns, and the phone battery, fall for up to ten
+// seconds before they are set up where they are.
+constexpr std::int32_t FALL_MS = 10000;
+// The phone battery bounces as low as W.M.D's.
+constexpr std::int32_t BATTERY_BOUNCE_PERCENT = 30;
+// The totem breaks with a dead worm's blast and the Electromagnet with a
+// larger one; the present's own grows with the turns it waits.
+constexpr std::int32_t TOTEM_BLAST = 25;
+constexpr std::int32_t MAGNET_BLAST = 45;
 
 // A weapon's Crates byte times 20, kept as a byte, is its weight among a
 // crate's weapons.
@@ -238,6 +285,232 @@ WeaponDef sentry_gun(const WeaponDef& dynamite) {
     return weapon;
 }
 
+// The Bunker Buster (Worms 2: Armageddon, Worms Reloaded): called down on a
+// point as an air strike of one, it drills straight down through the land it
+// falls on (weapons/bunker_buster.hh).
+WeaponDef bunker_buster(const WeaponDef& air_strike) {
+    WeaponDef weapon = air_strike;
+    change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
+        strike.one_by_one = 0;
+        strike.spacing = 0;
+        strike.drop_speed = 0;
+        strike.drops = ONE_DROP;
+        ShotSet shots = drop_shots(strike);
+        ShotConfig& buster = shots.first_shot;
+        buster.flight = Flight::BUNKER_BUSTER;
+        buster.sprite = std::to_underlying(ids::BtSprite::BUNKER_BUSTER);
+        buster.hits &= ~LANDSCAPE_LAYER;
+        buster.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
+        set_blast(buster, BUNKER_BLAST, 0);
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// The Super Bunker Buster: its worm's fire key sets it off as it drills, with
+// blasts to both sides.
+WeaponDef super_bunker_buster(const WeaponDef& air_strike) {
+    WeaponDef weapon = bunker_buster(air_strike);
+    change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        shots.first_shot.sprite = std::to_underlying(ids::BtSprite::SUPER_BUNKER_BUSTER);
+        shots.first_shot.detonation = Detonation::SPREADS;
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// The Gas Pump (Worms 2: Armageddon, Worms Reloaded): aimed and held as the
+// Flame Thrower is, it lets out a stream of poison gas.
+WeaponDef gas_pump(const WeaponDef& flame_thrower) {
+    WeaponDef weapon = flame_thrower;
+    weapon.kept = 0;
+    change_weapon_settings<FlameSettings>(weapon, [](FlameSettings& pump) {
+        pump.mode = std::to_underlying(FiringMode::GAS_STREAM);
+        pump.burst = GAS_PUMP_FUEL;
+    });
+    return weapon;
+}
+
+// The Poison Strike (Worms 2: Armageddon, Worms Reloaded): the Air Strike's
+// five drops as canisters that hurt little and poison the worms near them.
+WeaponDef poison_strike(const WeaponDef& air_strike) {
+    WeaponDef weapon = air_strike;
+    change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        set_blast(shots.first_shot, CANISTER_BLAST, 0);
+        shots.first_shot.sprite = std::to_underlying(ids::BtSprite::POISON_CANISTER);
+        shots.fragments[fragment::KIND] = std::to_underlying(Fragments::POISON);
+        shots.fragments[poison_fragment::AMOUNT] = CANISTER_POISON;
+        shots.fragments[poison_fragment::REACH] = CANISTER_REACH;
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// A shot let go in threes.
+void make_pack(ShotSet& shots) {
+    shots.fragments[fragment::KIND] = std::to_underlying(Fragments::PACK);
+    shots.fragments[pack_fragment::LEFT] = PACK_AFTER_FIRST;
+    shots.fragments[pack_fragment::GAP_MS] = PACK_GAP_MS;
+}
+
+// The Ferrets (Worms 2: Armageddon, Worms Reloaded): three let go one after
+// another as the Sheep is, which run along the land, pick up crates and blow
+// up on the first worm they touch.
+WeaponDef ferrets(const WeaponDef& sheep) {
+    WeaponDef weapon = sheep;
+    weapon.hotkey_group = FERRET_HOTKEY_GROUP;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& ferret = launch.shots.first_shot;
+        ferret.sprite = std::to_underlying(ids::BtSprite::FERRET);
+        ferret.detonation = Detonation::NONE;
+        ferret.fuse_ms = FERRET_RUN_MS;
+        set_blast(ferret, FERRET_BLAST, 0);
+        set_walk_lift(ferret, 0);
+        set_walk_speed_percent(ferret, FERRET_SPEED_PERCENT);
+        set_climb_pixels(ferret, FERRET_CLIMB);
+        set_drop_jump(ferret, FERRET_HOP);
+        set_stuck_jump(ferret, FERRET_LEAP);
+        launch.shots.fragments[fragment::SOUND] = table_sound_id(ids::bt_effect(ids::BtSound::FERRET_CHATTER));
+        make_pack(launch.shots);
+    });
+    return weapon;
+}
+
+// The Termites (Worms 2: Armageddon, Worms Reloaded): three let go one after
+// another in front of the worm, each digging a tunnel (weapons/termite.hh).
+WeaponDef termites(const WeaponDef& dynamite) {
+    WeaponDef weapon = dynamite;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& termite = launch.shots.first_shot;
+        termite.flight = Flight::TERMITE;
+        termite.sprite = std::to_underlying(ids::BtSprite::TERMITE);
+        termite.hits = 0;
+        termite.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
+        termite.explosion_size = 0;
+        termite.fuse_ms = TERMITE_FALL_MS;
+        termite.fuse_shown_ms = 0;
+        termite.flight_sound = 0;
+        launch.shots.fuse_ticks = 0;
+        make_pack(launch.shots);
+    });
+    return weapon;
+}
+
+// The Gas Grenade (Worms W.M.D): the Grenade with a smaller blast, which lets
+// out clouds of poison gas.
+WeaponDef gas_grenade(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& gas = launch.shots.first_shot;
+        gas.sprite = std::to_underlying(ids::BtSprite::GAS_GRENADE);
+        gas.explosion_size = GAS_GRENADE_BLAST;
+        launch.shots.fragments[fragment::KIND] = std::to_underlying(Fragments::GAS);
+        launch.shots.fragments[gas_fragment::CLOUDS] = GAS_GRENADE_CLOUDS;
+        launch.shots.fragments[gas_fragment::AMOUNT] = GAS_GRENADE_POISON;
+    });
+    return weapon;
+}
+
+// The OMG Strike (Worms W.M.D): a beam called down on a point
+// (weapons/orbital_laser.hh).
+WeaponDef omg_strike(const WeaponDef& air_strike) {
+    WeaponDef weapon = bunker_buster(air_strike);
+    change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        ShotConfig& beam = shots.first_shot;
+        beam.flight = Flight::LASER;
+        beam.sprite = std::to_underlying(ids::BtSprite::LASER);
+        beam.hits = 0;
+        beam.extra_layers = 0;
+        beam.explosion_size = 0;
+        beam.gravity_percent = 0;
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// A weapon set down in front of its worm as Dynamite is, which stays where it
+// comes to rest.
+WeaponDef set_down(const WeaponDef& dynamite, Flight flight, ids::BtSprite sprite, std::int32_t blast) {
+    WeaponDef weapon = dynamite;
+    change_weapon_settings<LaunchSettings>(weapon, [&](LaunchSettings& launch) {
+        ShotConfig& shot = launch.shots.first_shot;
+        shot.flight = flight;
+        shot.sprite = std::to_underlying(sprite);
+        shot.detonation = Detonation::NONE;
+        shot.explosion_size = blast;
+        shot.fuse_ms = FALL_MS;
+        shot.fuse_shown_ms = 0;
+        shot.flight_sound = 0;
+        shot.trail_kind = 0;
+        launch.shots.fuse_ticks = 0;
+    });
+    return weapon;
+}
+
+// Worship (Worms 2: Armageddon, Worms Reloaded): a totem (weapons/totem.hh).
+WeaponDef worship(const WeaponDef& dynamite) {
+    return set_down(dynamite, Flight::TOTEM, ids::BtSprite::TOTEM, TOTEM_BLAST);
+}
+
+// The Electromagnet (Worms: Open Warfare 2, Worms Reloaded, Worms W.M.D):
+// its worm's bounce setting chooses whether it draws or pushes away
+// (weapons/electromagnet.hh).
+WeaponDef electromagnet(const WeaponDef& dynamite) {
+    WeaponDef weapon = set_down(dynamite, Flight::MAGNET, ids::BtSprite::MAGNET_ATTRACT, MAGNET_BLAST);
+    change_weapon_settings<LaunchSettings>(weapon,
+                                           [](LaunchSettings& launch) { launch.shots.first_shot.bounce_percent = 0; });
+    return weapon;
+}
+
+// The Unwanted Present (Worms W.M.D): its worm's fuse setting chooses how many
+// turns it waits (weapons/present.hh).
+WeaponDef unwanted_present(const WeaponDef& dynamite) {
+    WeaponDef weapon = set_down(dynamite, Flight::PRESENT, ids::BtSprite::PRESENT, 0);
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) { launch.shots.first_shot.fuse_ms = 0; });
+    return weapon;
+}
+
+// The Dodgy Phone Battery (Worms W.M.D): thrown as the Grenade is, it shocks
+// worms where it comes to rest (weapons/phone_battery.hh).
+WeaponDef phone_battery(const WeaponDef& grenade) {
+    WeaponDef weapon = grenade;
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& battery = launch.shots.first_shot;
+        battery.flight = Flight::BATTERY;
+        battery.sprite = std::to_underlying(ids::BtSprite::PHONE_BATTERY);
+        battery.detonation = Detonation::NONE;
+        battery.explosion_size = 0;
+        battery.fuse_ms = FALL_MS;
+        battery.fuse_shown_ms = 0;
+        battery.bounce_percent = BATTERY_BOUNCE_PERCENT;
+    });
+    return weapon;
+}
+
+// Marked for Death, Steal and the Lightning Strike (Worms 2: Armageddon, Worms
+// Reloaded): each acts on what the cursor points at (weapons/pointed.hh).
+WeaponDef pointed_weapon(const WeaponDef& air_strike, Flight flight, ids::BtSprite sprite) {
+    WeaponDef weapon = omg_strike(air_strike);
+    change_strike_settings(weapon, [&](AirStrikeWeapon& strike) {
+        ShotSet shots = drop_shots(strike);
+        shots.first_shot.flight = flight;
+        shots.first_shot.sprite = std::to_underlying(sprite);
+        set_drop_shots(strike, shots);
+    });
+    return weapon;
+}
+
+// The Emergency Teleport (Worms 2: Armageddon, Worms Reloaded): used where the
+// worm is, it takes its whole team (worms/emergency_teleport.hh).
+WeaponDef emergency_teleport(const WeaponDef& teleport) {
+    WeaponDef weapon = teleport;
+    weapon.type = std::to_underlying(InPlaceType::EMERGENCY_TELEPORT);
+    return weapon;
+}
+
 }  // namespace
 
 void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa,
@@ -253,6 +526,26 @@ void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std
     weapons[ids::bt_weapon_index(Weapon::BUFFALO_OF_LIES)] = buffalo_of_lies(wa_weapon(wa, Weapon::SHEEP));
     weapons[ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)] = black_hole_grenade(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::SENTRY_GUN)] = sentry_gun(wa_weapon(wa, Weapon::DYNAMITE));
+    weapons[ids::bt_weapon_index(Weapon::BUNKER_BUSTER)] = bunker_buster(wa_weapon(wa, Weapon::AIR_STRIKE));
+    weapons[ids::bt_weapon_index(Weapon::SUPER_BUNKER_BUSTER)] = super_bunker_buster(wa_weapon(wa, Weapon::AIR_STRIKE));
+    weapons[ids::bt_weapon_index(Weapon::GAS_PUMP)] = gas_pump(wa_weapon(wa, Weapon::FLAME_THROWER));
+    weapons[ids::bt_weapon_index(Weapon::POISON_STRIKE)] = poison_strike(wa_weapon(wa, Weapon::AIR_STRIKE));
+    weapons[ids::bt_weapon_index(Weapon::FERRETS)] = ferrets(wa_weapon(wa, Weapon::SHEEP));
+    weapons[ids::bt_weapon_index(Weapon::TERMITES)] = termites(wa_weapon(wa, Weapon::DYNAMITE));
+    weapons[ids::bt_weapon_index(Weapon::GAS_GRENADE)] = gas_grenade(wa_weapon(wa, Weapon::GRENADE));
+    weapons[ids::bt_weapon_index(Weapon::OMG_STRIKE)] = omg_strike(wa_weapon(wa, Weapon::AIR_STRIKE));
+
+    weapons[ids::bt_weapon_index(Weapon::WORSHIP)] = worship(wa_weapon(wa, Weapon::DYNAMITE));
+    weapons[ids::bt_weapon_index(Weapon::ELECTROMAGNET)] = electromagnet(wa_weapon(wa, Weapon::DYNAMITE));
+    weapons[ids::bt_weapon_index(Weapon::PHONE_BATTERY)] = phone_battery(wa_weapon(wa, Weapon::GRENADE));
+    weapons[ids::bt_weapon_index(Weapon::UNWANTED_PRESENT)] = unwanted_present(wa_weapon(wa, Weapon::DYNAMITE));
+    weapons[ids::bt_weapon_index(Weapon::MARKED_FOR_DEATH)] =
+        pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::MARK, ids::BtSprite::DEATH_MARK);
+    weapons[ids::bt_weapon_index(Weapon::STEAL)] =
+        pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::STEAL, ids::BtSprite::DEATH_MARK);
+    weapons[ids::bt_weapon_index(Weapon::LIGHTNING_STRIKE)] =
+        pointed_weapon(wa_weapon(wa, Weapon::AIR_STRIKE), Flight::LIGHTNING, ids::BtSprite::LIGHTNING_BOLT);
+    weapons[ids::bt_weapon_index(Weapon::EMERGENCY_TELEPORT)] = emergency_teleport(wa_weapon(wa, Weapon::TELEPORT));
 
     for (std::size_t kind = 0; kind < BT_WEAPON_COUNT; ++kind) {
         weapons[kind].drop_weight = math::wrapping_mul(rows[kind].crates, CRATE_WEIGHT_PER_STEP) & CRATE_WEIGHT_MASK;

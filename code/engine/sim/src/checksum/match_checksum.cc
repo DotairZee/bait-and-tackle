@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace wh::sim {
@@ -40,8 +41,11 @@ std::uint32_t match_checksum(const MatchState& state) {
     return state.setup.bt.on ? checksum + bt_checksum(state) : checksum;
 }
 
-// Each count and delay of each alliance in turn, and under a sudden death rule
-// of B&T's what it counted, four bytes each, lowest first.
+// Each alliance's counts and delays of the first eight kinds in turn, four
+// bytes each, lowest first; then, for each other kind an alliance has a count
+// or a delay of, the alliance, the kind, the count and the delay; then each
+// marked worm; and under a sudden death rule of B&T's what it counted. A match
+// without the later kinds so has the checksum it had before there were any.
 std::uint32_t bt_checksum(const MatchState& state) {
     std::vector<std::uint8_t> bytes;
     const auto add = [&bytes](std::int32_t value) {
@@ -51,9 +55,35 @@ std::uint32_t bt_checksum(const MatchState& state) {
         }
     };
 
+    constexpr std::size_t FIRST_KINDS = 8;
     for (const BtInventory& inventory : state.bt.inventories) {
-        std::ranges::for_each(inventory.counts, add);
-        std::ranges::for_each(inventory.delays, add);
+        std::ranges::for_each(std::span(inventory.counts).first(FIRST_KINDS), add);
+        std::ranges::for_each(std::span(inventory.delays).first(FIRST_KINDS), add);
+    }
+
+    for (std::size_t alliance = 0; alliance < state.bt.inventories.size(); ++alliance) {
+        const BtInventory& inventory = state.bt.inventories.at(alliance);
+        for (std::size_t kind = FIRST_KINDS; kind < BT_WEAPON_COUNT; ++kind) {
+            if (inventory.counts.at(kind) != 0 || inventory.delays.at(kind) != 0) {
+                add(static_cast<std::int32_t>(alliance));
+                add(static_cast<std::int32_t>(kind));
+                add(inventory.counts.at(kind));
+                add(inventory.delays.at(kind));
+            }
+        }
+    }
+
+    // The marked worms. Whose each grave is follows from the worms and the
+    // gravestones, which the stream has.
+    for (std::size_t team = 0; team < BT_TEAMS; ++team) {
+        for (std::size_t slot = 0; slot < BT_WORMS; ++slot) {
+            const std::int32_t mark = state.bt.marks.at(team).at(slot);
+            if (mark != 0) {
+                add(static_cast<std::int32_t>(team));
+                add(static_cast<std::int32_t>(slot));
+                add(mark);
+            }
+        }
     }
 
     if (state.setup.bt.sudden_death != SuddenDeathRule{}) {

@@ -90,6 +90,34 @@ std::string_view bt_sound_path(ids::BtSound sound) {
         return "wav\\sentry-off.wav";
     case ids::BtSound::BUFFALO_SNORT:
         return "wav\\buffalo-snort.wav";
+    case ids::BtSound::GAS_HISS:
+        return "wav\\gas-hiss.wav";
+    case ids::BtSound::GAS_BURST:
+        return "wav\\gas-burst.wav";
+    case ids::BtSound::FERRET_CHATTER:
+        return "wav\\ferret-chatter.wav";
+    case ids::BtSound::TERMITE_GNAW:
+        return "wav\\termite-gnaw.wav";
+    case ids::BtSound::LASER_CHARGE:
+        return "wav\\laser-charge.wav";
+    case ids::BtSound::LASER_BEAM:
+        return "wav\\laser-beam.wav";
+    case ids::BtSound::TOTEM_CHANT:
+        return "wav\\totem-chant.wav";
+    case ids::BtSound::MAGNET_ON:
+        return "wav\\magnet-on.wav";
+    case ids::BtSound::BATTERY_FIZZ:
+        return "wav\\battery-fizz.wav";
+    case ids::BtSound::BATTERY_ZAP:
+        return "wav\\battery-zap.wav";
+    case ids::BtSound::PRESENT_TICK:
+        return "wav\\present-tick.wav";
+    case ids::BtSound::MARK_SET:
+        return "wav\\mark-set.wav";
+    case ids::BtSound::STEAL:
+        return "wav\\steal.wav";
+    case ids::BtSound::LIGHTNING:
+        return "wav\\lightning.wav";
     }
 
     return {};

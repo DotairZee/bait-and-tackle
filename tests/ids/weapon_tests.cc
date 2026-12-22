@@ -22,5 +22,5 @@ TEST_CASE("Bait & Tackle's kinds come after WA.exe's, each with its place in the
     CHECK(wh::ids::bt_weapon(wh::ids::Weapon::BLACK_HOLE_GRENADE));
     CHECK_FALSE(wh::ids::bt_weapon(static_cast<wh::ids::Weapon>(wh::ids::ALL_WEAPON_COUNT)));
     CHECK(wh::ids::bt_weapon_index(wh::ids::Weapon::HOMING_CLUSTER_BOMB) == 0);
-    CHECK(wh::ids::bt_weapon_index(wh::ids::Weapon::BLACK_HOLE_GRENADE) == wh::ids::BT_WEAPON_COUNT - 1);
+    CHECK(wh::ids::bt_weapon_index(wh::ids::Weapon::EMERGENCY_TELEPORT) == wh::ids::BT_WEAPON_COUNT - 1);
 }

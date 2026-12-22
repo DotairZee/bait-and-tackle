@@ -18,6 +18,9 @@ using ids::BT_WEAPON_COUNT;
 
 // The alliances a match keeps inventories for, as WA's TeamRegion does.
 inline constexpr std::size_t BT_ALLIANCES = 6;
+// The teams of a match and the worms of a team.
+inline constexpr std::size_t BT_TEAMS = 6;
+inline constexpr std::size_t BT_WORMS = 8;
 
 // A Bait & Tackle kind's ammunition and delay as the match starts, the same
 // for every alliance; as in WA's rows, a negative count is endless. Its
@@ -46,6 +49,17 @@ inline constexpr std::array VERSIONED_WEAPONS{
 
 // Each one's version, in that order.
 using BtVersions = std::array<WeaponVersion, VERSIONED_WEAPONS.size()>;
+
+// WA's weapons that Worms 2's modes let a worm use a different number of times:
+// how often one use of the first three fires in a turn, and the bullets in the
+// guns' burst.
+inline constexpr std::array COUNTED_WEAPONS{
+    ids::Weapon::CLUSTER_BOMB, ids::Weapon::PETROL_BOMB, ids::Weapon::BLOW_TORCH,
+    ids::Weapon::HANDGUN,      ids::Weapon::MINIGUN,
+};
+
+// Each one's count, in that order: 0 for WA's.
+using BtCounts = std::array<std::uint8_t, COUNTED_WEAPONS.size()>;
 
 // When a round's sudden death starts. WA counts the scheme's round time on the
 // clock, however many worms play; each other way gives a round of many worms
@@ -95,6 +109,8 @@ struct BtSetup {
     std::int32_t sentry_guns_on_land = 0;
     // WA's weapons that play as another game's.
     BtVersions versions{};
+    // And how often some of them fire.
+    BtCounts counts{};
     SuddenDeathRule sudden_death{};
 
     friend bool operator==(const BtSetup&, const BtSetup&) = default;
@@ -128,6 +144,12 @@ struct SuddenDeathCount {
 // What a Bait & Tackle match keeps that changes as it plays.
 struct BtState {
     std::array<BtInventory, BT_ALLIANCES> inventories{};
+    // Per team and worm, for Marked for Death: 0, or one more than the turn it
+    // was marked in, or, once hit, that of the hit's turn, negative.
+    std::array<std::array<std::int32_t, BT_WORMS>, BT_TEAMS> marks{};
+    // Per team and worm, for the Lightning Strike: the id of the gravestone it
+    // lies under, 0 for none.
+    std::array<std::array<std::uint32_t, BT_WORMS>, BT_TEAMS> graves{};
     SuddenDeathCount sudden_death{};
 
     friend bool operator==(const BtState&, const BtState&) = default;

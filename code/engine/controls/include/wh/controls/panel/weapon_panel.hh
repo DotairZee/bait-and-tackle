@@ -26,19 +26,23 @@
 namespace wh::controls {
 
 struct WeaponGrid {
+    // WA's columns, and those of a Bait & Tackle match whose own kinds would
+    // take more than two of its rows.
     static constexpr std::int32_t COLUMNS = 5;
+    static constexpr std::int32_t MOST_COLUMNS = 7;
     // WA's thirteen rows, one a function-key group, and in a Bait & Tackle
-    // match two more for its own kinds.
+    // match up to four more for its own kinds.
     static constexpr std::size_t WA_ROWS = 13;
-    static constexpr std::size_t MAX_ROWS = WA_ROWS + 2;
+    static constexpr std::size_t BT_ROWS = 4;
+    static constexpr std::size_t MAX_ROWS = WA_ROWS + BT_ROWS;
     // The group the Bait & Tackle rows are shown as.
     static constexpr std::int32_t BT_GROUP = 13;
 
-    // Five once built, and the rows that have a weapon.
+    // Five or seven once built, and the rows that have a weapon.
     std::int32_t column_count = 0;
     std::int32_t row_count = 0;
     // The weapon kinds, NONE for an empty cell.
-    std::array<std::array<sim::Weapon, COLUMNS>, MAX_ROWS> cells{};
+    std::array<std::array<sim::Weapon, MOST_COLUMNS>, MAX_ROWS> cells{};
     // Each row's function-key group.
     std::array<std::int32_t, MAX_ROWS> row_groups{};
 

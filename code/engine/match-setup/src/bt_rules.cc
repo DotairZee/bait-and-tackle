@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <optional>
 
 namespace wh::match_setup {
 
@@ -16,18 +15,27 @@ namespace setup = sim::setup;
 // on land as 32 bits. From version 2 a byte follows, 1 when the choice names
 // its rows, and then each kind's ammunition and delay as 32 bits each, and
 // from version 3 its crates as 32 bits after them. Version 4 ends with a byte
-// for each of WA's weapons that has another version, 1 for Worms 2's. Bytes of
-// version 1 or 2 have no crates: they read as 0, so no kind comes in a crate,
-// as when they were made. From version 5 the sudden death rule follows: a byte
-// for how it starts, one of flags (whether the water rises by the round, and
-// whether B&T's own weapons are left out), and its turns as 32 bits. Every
-// number is least significant byte first.
+// for each of WA's weapons that has another version, 1 for Worms 2's. From
+// version 5 the sudden death rule follows: a byte for how it starts, one of
+// flags (whether the water rises by the round, and whether B&T's own weapons
+// are left out), and its turns as 32 bits. From version 6 the rows are always
+// there and their byte is how many: the kinds come one after another in their
+// order, so a later build with more kinds reads the first ones and knows the
+// rest were not in the match. It ends with a byte for each of WA's weapons
+// whose shots a match can count, 0 for WA's count. The versions before it had
+// the first eight kinds, which a choice naming no rows stocked as
+// bt_starting_rows() does. Bytes of version 1 or 2 have no crates: they read
+// as 0, so no kind comes in a crate, as when they were made. Every number is
+// least significant byte first.
 constexpr std::array<std::uint8_t, 4> MARK{'B', '&', 'T', 0};
 constexpr std::uint8_t FIRST_VERSION = 1;
 constexpr std::uint8_t ROWS_VERSION = 2;
 constexpr std::uint8_t CRATES_VERSION = 3;
 constexpr std::uint8_t VERSIONS_VERSION = 4;
-constexpr std::uint8_t VERSION = 5;
+constexpr std::uint8_t RULE_VERSION = 5;
+constexpr std::uint8_t COUNTED_VERSION = 6;
+constexpr std::uint8_t VERSION = COUNTED_VERSION;
+constexpr std::size_t FIRST_KINDS = 8;
 constexpr std::size_t FIRST_SIZE = MARK.size() + 1 + 1 + 4;
 constexpr std::size_t WORD = 4;
 constexpr std::size_t RULE_SIZE = 1 + 1 + WORD;
@@ -54,18 +62,25 @@ std::int32_t word_at(std::span<const std::uint8_t> bytes, std::size_t at) {
     return static_cast<std::int32_t>(word);
 }
 
-// The rows after the byte that says whether there are any, or none when the
-// choice named none or the bytes end first.
-std::optional<Rows> rows_of(std::span<const std::uint8_t> bytes, std::uint8_t version) {
-    const std::size_t row_words = version >= CRATES_VERSION ? ROW_WORDS : OLD_ROW_WORDS;
-    if (version < ROWS_VERSION || bytes.size() < FIRST_SIZE + 1 + (sim::BT_WEAPON_COUNT * row_words * WORD) ||
-        bytes[FIRST_SIZE] == 0) {
-        return std::nullopt;
+// How many rows the bytes keep: 0 when they name none or end first.
+std::size_t rows_kept(std::span<const std::uint8_t> bytes, std::uint8_t version) {
+    if (version < ROWS_VERSION || bytes.size() <= FIRST_SIZE) {
+        return 0;
     }
 
+    if (version >= COUNTED_VERSION) {
+        return bytes[FIRST_SIZE];
+    }
+
+    return bytes[FIRST_SIZE] != 0 ? FIRST_KINDS : 0;
+}
+
+// The first `count` kinds' rows, which the bytes hold in whole.
+Rows rows_of(std::span<const std::uint8_t> bytes, std::uint8_t version, std::size_t count) {
+    const std::size_t row_words = version >= CRATES_VERSION ? ROW_WORDS : OLD_ROW_WORDS;
     Rows rows{};
     std::size_t at = FIRST_SIZE + 1;
-    for (sim::BtWeaponRow& row : rows) {
+    for (sim::BtWeaponRow& row : std::span(rows).first(count)) {
         row.ammo = word_at(bytes, at);
         row.delay = word_at(bytes, at + WORD);
         row.crates = version >= CRATES_VERSION ? word_at(bytes, at + (2 * WORD)) : 0;
@@ -75,15 +90,26 @@ std::optional<Rows> rows_of(std::span<const std::uint8_t> bytes, std::uint8_t ve
     return rows;
 }
 
-// Where the versions start.
-std::size_t versions_at(bool rows_named) {
-    return FIRST_SIZE + 1 + (rows_named ? sim::BT_WEAPON_COUNT * ROW_WORDS * WORD : 0);
+// The rows a choice of an older version that names none was played with.
+Rows first_starting_rows(std::uint8_t version) {
+    Rows rows = setup::bt_starting_rows();
+    std::ranges::fill(std::span(rows).subspan(FIRST_KINDS), sim::BtWeaponRow{});
+    if (version < CRATES_VERSION) {
+        for (sim::BtWeaponRow& row : rows) {
+            row.crates = 0;
+        }
+    }
+
+    return rows;
 }
 
+// Where the versions start, after `rows` rows.
+std::size_t versions_at(std::size_t rows) { return FIRST_SIZE + 1 + (rows * ROW_WORDS * WORD); }
+
 // The versions after the rows; WA's where the bytes end first.
-sim::BtVersions versions_of(std::span<const std::uint8_t> bytes, bool rows_named) {
+sim::BtVersions versions_of(std::span<const std::uint8_t> bytes, std::size_t rows) {
     sim::BtVersions versions{};
-    const std::size_t at = versions_at(rows_named);
+    const std::size_t at = versions_at(rows);
     if (bytes.size() < at + versions.size()) {
         return versions;
     }
@@ -94,11 +120,11 @@ sim::BtVersions versions_of(std::span<const std::uint8_t> bytes, bool rows_named
     return versions;
 }
 
-// The sudden death rule and the weapons' flag, the bytes' last, taken into
+// The sudden death rule and the weapons' flag, after the versions, taken into
 // `choice`: WA's rule, and the weapons in, where the bytes end first or name a
 // start this build doesn't know.
-void take_rule(std::span<const std::uint8_t> bytes, bool rows_named, setup::BtChoice& choice) {
-    const std::size_t at = versions_at(rows_named) + choice.versions.size();
+void take_rule(std::span<const std::uint8_t> bytes, std::size_t rows, setup::BtChoice& choice) {
+    const std::size_t at = versions_at(rows) + choice.versions.size();
     if (bytes.size() < at + RULE_SIZE || bytes[at] >= sim::SUDDEN_DEATH_STARTS) {
         return;
     }
@@ -109,6 +135,17 @@ void take_rule(std::span<const std::uint8_t> bytes, bool rows_named, setup::BtCh
                            .water_by_round = (bytes[at + 1] & WATER_BY_ROUND) != 0};
 }
 
+// The shots of WA's weapons, after the rule; WA's where the bytes end first.
+sim::BtCounts counts_of(std::span<const std::uint8_t> bytes, std::size_t rows) {
+    sim::BtCounts counts{};
+    const std::size_t at = versions_at(rows) + sim::VERSIONED_WEAPONS.size() + RULE_SIZE;
+    if (bytes.size() >= at + counts.size()) {
+        std::ranges::copy(bytes.subspan(at, counts.size()), counts.begin());
+    }
+
+    return counts;
+}
+
 }  // namespace
 
 std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
@@ -116,13 +153,12 @@ std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
     bytes.push_back(VERSION);
     bytes.push_back(static_cast<std::uint8_t>(choice.on));
     push_word(bytes, choice.sentry_guns_on_land);
-    bytes.push_back(static_cast<std::uint8_t>(choice.rows.has_value()));
-    if (choice.rows) {
-        for (const sim::BtWeaponRow& row : *choice.rows) {
-            push_word(bytes, row.ammo);
-            push_word(bytes, row.delay);
-            push_word(bytes, row.crates);
-        }
+    const Rows rows = choice.rows.value_or(setup::bt_starting_rows());
+    bytes.push_back(static_cast<std::uint8_t>(rows.size()));
+    for (const sim::BtWeaponRow& row : rows) {
+        push_word(bytes, row.ammo);
+        push_word(bytes, row.delay);
+        push_word(bytes, row.crates);
     }
 
     for (const sim::WeaponVersion version : choice.versions) {
@@ -133,6 +169,7 @@ std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
     bytes.push_back(static_cast<std::uint8_t>((choice.sudden_death.water_by_round ? WATER_BY_ROUND : 0) |
                                               (choice.weapons ? 0 : NO_WEAPONS)));
     push_word(bytes, choice.sudden_death.turns);
+    bytes.insert(bytes.end(), choice.counts.begin(), choice.counts.end());
     return bytes;
 }
 
@@ -146,23 +183,30 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
         return {};
     }
 
-    setup::BtChoice choice{.on = bytes[MARK.size() + 1] != 0,
-                           .sentry_guns_on_land = word_at(bytes, MARK.size() + 2),
-                           .rows = rows_of(bytes, version)};
-    const bool rows_named = bytes.size() > FIRST_SIZE && bytes[FIRST_SIZE] != 0;
-    if (version >= VERSION) {
-        take_rule(bytes, rows_named, choice);
+    const std::size_t rows = rows_kept(bytes, version);
+    if (rows > sim::BT_WEAPON_COUNT) {
+        return {};
     }
 
+    const std::size_t row_words = version >= CRATES_VERSION ? ROW_WORDS : OLD_ROW_WORDS;
+    const bool rows_held = rows != 0 && bytes.size() >= FIRST_SIZE + 1 + (rows * row_words * WORD);
+    if (version >= COUNTED_VERSION && !rows_held) {
+        return {};
+    }
+
+    setup::BtChoice choice{.on = bytes[MARK.size() + 1] != 0,
+                           .sentry_guns_on_land = word_at(bytes, MARK.size() + 2),
+                           .rows = rows_held ? rows_of(bytes, version, rows) : first_starting_rows(version)};
     if (version >= VERSIONS_VERSION) {
-        choice.versions = versions_of(bytes, rows_named);
-    } else if (version < CRATES_VERSION && !choice.rows) {
-        // Made before crates, and naming no rows: the stock it started with,
-        // and no kind in a crate.
-        choice.rows = setup::bt_starting_rows();
-        for (sim::BtWeaponRow& row : *choice.rows) {
-            row.crates = 0;
-        }
+        choice.versions = versions_of(bytes, rows);
+    }
+
+    if (version >= RULE_VERSION) {
+        take_rule(bytes, rows, choice);
+    }
+
+    if (version >= COUNTED_VERSION) {
+        choice.counts = counts_of(bytes, rows);
     }
 
     return choice;

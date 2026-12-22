@@ -5,6 +5,7 @@
 
 #include <manager/turn.hh>
 #include <match/draws.hh>
+#include <match/registry.hh>
 #include <match/send.hh>
 #include <world/entities.hh>
 
@@ -43,29 +44,6 @@ constexpr std::int32_t GAS_POISON = 1;
 // A random push of up to half a pixel either way, from a draw's low word.
 std::int32_t jitter(std::uint32_t draw) { return static_cast<std::int32_t>(static_cast<std::uint16_t>(draw)) - 0x8000; }
 
-// Every worm entity whose whole-pixel
-// distance across plus down is at most `reach` takes the poison.
-void poison_near(GasCloud& cloud, std::int32_t reach, MatchDelivery& delivery) {
-    MatchState& match = delivery.context();
-    const Poisoned poison{.amount = cloud.block.strength, .bit = GAS_POISON, .source_team = cloud.block.team};
-
-    // The list is read again after each worm, as a worm poisoned may leave
-    // it.
-    for (std::size_t index = 0; index < match.world.entities.size(); ++index) {
-        const ObjectId target = match.world.entities[index];
-        const EntityBase* const entity = entity_of(match, target);
-        if (entity == nullptr || ((1U << (std::to_underlying(entity->block.layer) & 31U)) & POISONED_LAYERS) == 0) {
-            continue;
-        }
-
-        const std::int32_t across = (cloud.block.x - entity->block.x).whole();
-        const std::int32_t down = (cloud.block.y - entity->block.y).whole();
-        if (wrapping_add(math::wrapping_abs(across), math::wrapping_abs(down)) <= reach) {
-            send_to(delivery, target, poison);
-        }
-    }
-}
-
 // Message FRAME.
 void frame(GasCloud& cloud, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
@@ -97,13 +75,36 @@ void frame(GasCloud& cloud, MatchDelivery& delivery) {
     if (match.data.frame.frame % POISON_PERIOD == 0) {
         const std::int32_t swell =
             math::wrapping_mul(block.age, math::wrapping_sub(block.largest, block.smallest)) >> 16;
-        poison_near(cloud, wrapping_add(wrapping_add(swell, block.smallest), REACH_BORDER), delivery);
+        poison_near(delivery, block.x, block.y, wrapping_add(wrapping_add(swell, block.smallest), REACH_BORDER),
+                    block.strength, block.team);
     }
 
     hold_physics(match, HELD_PHYSICS_FRAMES);
 }
 
 }  // namespace
+
+void poison_near(MatchDelivery& delivery, Fixed x, Fixed y, std::int32_t reach, std::int32_t amount,
+                 std::int32_t team) {
+    MatchState& match = delivery.context();
+    const Poisoned poison{.amount = amount, .bit = GAS_POISON, .source_team = team};
+
+    // The list is read again after each worm, as a worm poisoned may leave
+    // it.
+    for (std::size_t index = 0; index < match.world.entities.size(); ++index) {
+        const ObjectId target = match.world.entities[index];
+        const EntityBase* const entity = entity_of(match, target);
+        if (entity == nullptr || ((1U << (std::to_underlying(entity->block.layer) & 31U)) & POISONED_LAYERS) == 0) {
+            continue;
+        }
+
+        const std::int32_t across = (x - entity->block.x).whole();
+        const std::int32_t down = (y - entity->block.y).whole();
+        if (wrapping_add(math::wrapping_abs(across), math::wrapping_abs(down)) <= reach) {
+            send_to(delivery, target, poison);
+        }
+    }
+}
 
 ObjectId construct_gas_cloud(MatchState& match, ObjectId owner, Fixed x, Fixed y, std::int32_t strength,
                              std::int32_t team) {
@@ -121,6 +122,20 @@ ObjectId construct_gas_cloud(MatchState& match, ObjectId owner, Fixed x, Fixed y
     block.rise = CLOUD_RISE;
     block.team = team;
     return match.objects.add(owner, GasCloud{.keys = {}, .block = block});
+}
+
+void release_gas_cloud(MatchDelivery& delivery, Fixed x, Fixed y, Fixed speed_x, Fixed speed_y, std::int32_t strength,
+                       std::int32_t team) {
+    MatchState& match = delivery.context();
+    const ObjectId owner = find_registered(match.objects, 0, RegistryKind::LAUNCHER);
+    if (owner == NO_OBJECT) {
+        match.unported.note("a cloud of gas without its launcher");
+        return;
+    }
+
+    GasCloudBlock& cloud = match.objects.get<GasCloud>(construct_gas_cloud(match, owner, x, y, strength, team)).block;
+    cloud.speed_x = speed_x;
+    cloud.speed_y = speed_y;
 }
 
 void receive(GasCloud& cloud, const Message& message, MatchDelivery& delivery) {

@@ -52,6 +52,9 @@ struct wh::app::test::AppAccess {
 
     [[nodiscard]] static ResetStep reset_step(const App& app) { return app.running_->reset_step(); }
 
+    // The app started with a friend's link, as the command line gives it.
+    static void start_with_invite(App& app, std::string&& link) { app.running_->invite_ = std::move(link); }
+
     [[nodiscard]] static const rmlui::UI& ui(const App& app) { return app.running_->ui_; }
 
     [[nodiscard]] static const game::GameInput& game_input(const App& app) { return app.running_->game_input(); }
@@ -59,6 +62,11 @@ struct wh::app::test::AppAccess {
     // Whether the app holds the game folder's teams as it read them, which
     // it reads again when it doesn't.
     [[nodiscard]] static bool holds_team_store(const App& app) { return app.running_->team_store_.has_value(); }
+
+    // What Match setup has chosen for the next match, with the menu shown.
+    [[nodiscard]] static const MatchChoices& menu_choices(const App& app) {
+        return std::get<MenuScreen>(app.running_->screen_).choices();
+    }
 
     // Match setup's map and scheme, as its Map library and scheme stepper
     // would choose them, without opening their pages: the quicker way to a

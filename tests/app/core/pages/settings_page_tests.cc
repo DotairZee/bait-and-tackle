@@ -89,6 +89,7 @@ TEST_CASE(
                                                     {"see_through_tags", false},
                                                     {"replay_info", true},
                                                     {"drop_shadow", true},
+                                                    {"new_games_bt", false},
                                                     {"cpu_draws", false}});
 }
 
@@ -487,7 +488,7 @@ TEST_CASE(
     "[app]") {
     const auto [file_name, controls] =
         GENERATE(std::pair("settings-sound.rml", Settings::Sound::VOLUMES.size() + 1),
-                 std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{4}),
+                 std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{5}),
                  std::pair("settings-general.rml", std::size_t{10}));
     CAPTURE(file_name);
     const auto base = wh::sdl::base_folder();
@@ -537,4 +538,14 @@ TEST_CASE("the General section's Change hint shows on the folder's button alone,
     }
 
     CHECK(shown_when == std::vector<std::string>{"about == 'game-folder'"});
+}
+
+TEST_CASE("the Match section's last stepper turns Bait & Tackle's weapons on for every new game", "[app]") {
+    Settings settings;
+    settings.new_games.bt_weapons = true;
+    CHECK(settings_values(settings).at("new_games_bt") == PageValue{true});
+    CHECK(wh::app::new_games_bt_chosen("settings:new-games:bt-weapons:on") == true);
+    CHECK(wh::app::new_games_bt_chosen("settings:new-games:bt-weapons:off") == false);
+    CHECK_FALSE(wh::app::new_games_bt_chosen("settings:new-games:bt-weapons:").has_value());
+    CHECK_FALSE(wh::app::new_games_bt_chosen("settings:match:drop-shadow:on").has_value());
 }

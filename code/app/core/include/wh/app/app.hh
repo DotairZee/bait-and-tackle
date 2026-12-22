@@ -70,6 +70,12 @@ struct AppOptions {
     // Where a crash report is made from. None, as a test's app has, makes
     // none.
     std::optional<CrashReports> crash_reports{};
+    // The link of a game to join as the run starts, as a friend's
+    // invitation gives it; empty for none.
+    std::string invite{};
+    // The Steam helper's program (online/steam_invites.hh); empty, as a
+    // test's app has it, starts none.
+    std::filesystem::path steam_helper{};
 };
 
 class App {

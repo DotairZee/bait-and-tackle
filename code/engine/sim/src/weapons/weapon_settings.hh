@@ -57,6 +57,26 @@ inline constexpr std::size_t LASTING = 5;
 inline constexpr std::size_t UNKNOWN_6 = 6;
 }  // namespace fire_fragment
 
+// ...or as Bait & Tackle's own shots read them: a canister's poison
+// (Fragments::POISON)...
+namespace poison_fragment {
+inline constexpr std::size_t AMOUNT = 2;  // of poison, health a turn
+inline constexpr std::size_t REACH = 3;   // pixels, across plus down
+}  // namespace poison_fragment
+
+// ...a Gas Grenade's gas (Fragments::GAS)...
+namespace gas_fragment {
+inline constexpr std::size_t CLOUDS = 2;
+inline constexpr std::size_t AMOUNT = 3;  // of each cloud's poison
+}  // namespace gas_fragment
+
+// ...and one of a pack (Fragments::PACK).
+namespace pack_fragment {
+inline constexpr std::size_t LEFT = 2;    // still to be let go after it
+inline constexpr std::size_t GAP_MS = 3;  // until the next is
+inline constexpr std::size_t PLACE = 4;   // its own place in the pack, from 0
+}  // namespace pack_fragment
+
 static_assert(StreamBlock<ShotSet>);
 
 // A charged aimed weapon and a dropped placed one: the launchers, the thrown
@@ -92,7 +112,7 @@ static_assert(StreamBlock<PlacedChargeSettings>);
 
 // The Flame Thrower: a burst of fires, each thrown as the Petrol Bomb's are.
 struct FlameSettings {
-    std::int32_t mode;  // FiringMode::STREAM
+    std::int32_t mode;  // FiringMode::STREAM, or GAS_STREAM for the Gas Pump
     std::int32_t burst;
     std::int32_t generations;
     std::int32_t spread_ms;

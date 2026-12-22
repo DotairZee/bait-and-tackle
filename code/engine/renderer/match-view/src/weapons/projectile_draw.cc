@@ -47,6 +47,23 @@ constexpr std::uint32_t VORTEX_LOOP_FRAMES = 48;
 constexpr std::uint32_t GUARD_LOOP_FRAMES = 64;
 constexpr std::uint32_t BURST_LOOP_FRAMES = 12;
 constexpr std::uint32_t CHARGE_LOOP_FRAMES = 24;
+constexpr std::uint32_t DRILL_LOOP_FRAMES = 8;
+constexpr std::uint32_t RUN_LOOP_FRAMES = 20;
+constexpr std::uint32_t GNAW_LOOP_FRAMES = 18;
+constexpr std::uint32_t BEAM_LOOP_FRAMES = 8;
+constexpr std::uint32_t TOTEM_LOOP_FRAMES = 60;
+constexpr std::uint32_t MAGNET_LOOP_FRAMES = 30;
+constexpr std::uint32_t FIZZ_LOOP_FRAMES = 12;
+constexpr std::uint32_t TICK_LOOP_FRAMES = 50;
+constexpr std::uint32_t SPARK_LOOP_FRAMES = 8;
+constexpr std::uint32_t BOLT_LOOP_FRAMES = 12;
+// The Lightning Strike's bolt is drawn in pieces this tall, up past the sky's
+// top, and a shock's spark every so many pixels of its way.
+constexpr std::int32_t BOLT_PIECE = 64;
+constexpr std::int32_t SPARK_GAP = 10;
+// The OMG Strike's beam is drawn in pieces this tall, up past the sky's top.
+constexpr std::int32_t BEAM_PIECE = 64;
+constexpr std::int32_t BEAM_ABOVE = 256;
 constexpr std::int32_t QUARTER_TURN = 0x4000;
 constexpr std::int32_t THREE_QUARTERS = 0xC000;
 
@@ -60,15 +77,18 @@ struct LoopLook {
     std::int32_t phase = 0;
 };
 
-// An open Black Hole and a set Sentry Gun keep their health where a shot
+// An open Black Hole, a set Sentry Gun and an Electromagnet keep their health where a shot
 // keeps its fuse; it is no fuse, and no label shows it.
 bool keeps_health(sim::Flight flight) {
-    return flight == sim::Flight::BLACK_HOLE_OPEN || flight == sim::Flight::SENTRY_ARMED;
+    return flight == sim::Flight::BLACK_HOLE_OPEN || flight == sim::Flight::SENTRY_ARMED ||
+           flight == sim::Flight::MAGNET_STANDING;
 }
 
 // Bait & Tackle's own looks, which no shot of a WA match takes: the Sticky
 // Grenade stuck, the Black Hole's open vortex, the Sentry Gun, and the
-// Buffalo of Lies charging, each running through its frames as time passes.
+// Buffalo of Lies charging, a Bunker Buster falling and drilling, a Ferret
+// running, a Termite falling and digging, a totem, an Electromagnet, a phone
+// battery and a present, each running through its frames as time passes.
 // Under water each draws as its shot would.
 std::optional<LoopLook> bt_look(const ProjectileScene& shot) {
     if (shot.drowned) {
@@ -103,7 +123,35 @@ std::optional<LoopLook> bt_look(const ProjectileScene& shot) {
         return LoopLook{.sprite = sprite_of(ids::BtSprite::SENTRY) | facing,
                         .phase = looped(shot.frame, GUARD_LOOP_FRAMES)};
     }
+    case sim::Flight::BUNKER_BUSTER:
+    case sim::Flight::BUNKER_DRILLING:
+        return LoopLook{.sprite = sprite_of(shot.look.sprite), .phase = looped(shot.frame, DRILL_LOOP_FRAMES)};
+    case sim::Flight::TERMITE:
+        return LoopLook{.sprite = sprite_of(shot.look.sprite) | (shot.speed_x.raw() < 0 ? MIRRORED : 0U), .phase = 0};
+    case sim::Flight::TERMITE_DIGGING:
+        return LoopLook{.sprite = sprite_of(shot.look.sprite) | (shot.direction < 0 ? MIRRORED : 0U),
+                        .phase = looped(shot.frame, GNAW_LOOP_FRAMES)};
+    case sim::Flight::TOTEM:
+    case sim::Flight::TOTEM_STANDING:
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::TOTEM), .phase = looped(shot.frame, TOTEM_LOOP_FRAMES)};
+    case sim::Flight::MAGNET:
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::MAGNET_ATTRACT), .phase = 0};
+    case sim::Flight::MAGNET_STANDING:
+        return LoopLook{
+            .sprite = sprite_of(shot.direction < 0 ? ids::BtSprite::MAGNET_REPEL : ids::BtSprite::MAGNET_ATTRACT),
+            .phase = looped(shot.frame, MAGNET_LOOP_FRAMES)};
+    case sim::Flight::BATTERY_LIVE:
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::PHONE_BATTERY_LIVE),
+                        .phase = looped(shot.frame, FIZZ_LOOP_FRAMES)};
+    case sim::Flight::PRESENT_WAITING:
+        return LoopLook{.sprite = sprite_of(ids::BtSprite::PRESENT_TICKING),
+                        .phase = looped(shot.frame, TICK_LOOP_FRAMES)};
     case sim::Flight::WALKING:
+        if (shot.look.sprite == std::to_underlying(ids::BtSprite::FERRET)) {
+            return LoopLook{.sprite = sprite_of(ids::BtSprite::FERRET) | (shot.direction < 0 ? MIRRORED : 0U),
+                            .phase = looped(shot.frame, RUN_LOOP_FRAMES)};
+        }
+
         if (shot.look.sprite != std::to_underlying(ids::BtSprite::BUFFALO)) {
             return std::nullopt;
         }
@@ -112,6 +160,56 @@ std::optional<LoopLook> bt_look(const ProjectileScene& shot) {
                         .phase = looped(shot.frame, CHARGE_LOOP_FRAMES)};
     default:
         return std::nullopt;
+    }
+}
+
+// The OMG Strike's beam, from past the sky's top to where it has burnt down
+// to, which its heading keeps; nothing until it comes on.
+void draw_beam(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
+    const std::int32_t top = shot.y.whole();
+    if (shot.heading <= top) {
+        return;
+    }
+
+    for (std::int32_t bottom = shot.heading; bottom > top - BEAM_ABOVE; bottom -= BEAM_PIECE) {
+        static_cast<void>(list.push(renderer::WorldSprite{.key = key,
+                                                          .x = shot.x,
+                                                          .y = Fixed::from_int(bottom - (BEAM_PIECE / 2)),
+                                                          .sprite = sprite_of(ids::BtSprite::LASER),
+                                                          .phase = looped(shot.frame, BEAM_LOOP_FRAMES)}));
+    }
+}
+
+// The Lightning Strike's bolt, from past the sky's top to its target.
+void draw_bolt(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
+    const std::int32_t top = std::min(shot.y.whole(), shot.target_y.whole()) - BEAM_ABOVE;
+    std::uint32_t piece = 0;
+    for (std::int32_t bottom = shot.target_y.whole(); bottom > top; bottom -= BOLT_PIECE) {
+        static_cast<void>(list.push(renderer::WorldSprite{.key = key,
+                                                          .x = shot.target_x,
+                                                          .y = Fixed::from_int(bottom - (BOLT_PIECE / 2)),
+                                                          .sprite = sprite_of(ids::BtSprite::LIGHTNING_BOLT),
+                                                          .phase = looped(shot.frame + piece, BOLT_LOOP_FRAMES)}));
+        ++piece;
+    }
+}
+
+// A phone battery's shock: sparks along its way, each a little off it.
+void draw_shock(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
+    constexpr std::int32_t WANDER = 5;
+    const std::int32_t across = shot.shock_to_x.whole() - shot.shock_from_x.whole();
+    const std::int32_t down = shot.shock_to_y.whole() - shot.shock_from_y.whole();
+    const std::int32_t pieces = std::max(std::max(std::abs(across), std::abs(down)) / SPARK_GAP, 1);
+    for (std::int32_t piece = 0; piece <= pieces; ++piece) {
+        const auto step = static_cast<std::uint32_t>(piece);
+        const std::int32_t off = static_cast<std::int32_t>((step * 7 + shot.frame / 2 * 5) % (2 * WANDER + 1)) - WANDER;
+        const bool wide = std::abs(across) > std::abs(down);
+        static_cast<void>(list.push(renderer::WorldSprite{
+            .key = key,
+            .x = shot.shock_from_x + Fixed::from_int((across * piece / pieces) + (wide ? 0 : off)),
+            .y = shot.shock_from_y + Fixed::from_int((down * piece / pieces) + (wide ? off : 0)),
+            .sprite = sprite_of(ids::BtSprite::SPARK),
+            .phase = looped(shot.frame + (step * 3), SPARK_LOOP_FRAMES)}));
     }
 }
 
@@ -169,6 +267,30 @@ std::expected<void, ProjectileDrawError> draw_projectile(const ProjectileScene& 
                                                          .source_right = drawn->width,
                                                          .source_bottom = drawn->height,
                                                          .blit_flags = 0}));
+    }
+
+    // A Super Bunker Buster going off along its path is gone itself.
+    if (shot.flight == sim::Flight::BUNKER_BLASTS) {
+        return {};
+    }
+
+    if (shot.flight == sim::Flight::LASER) {
+        draw_beam(shot, sprite_key, list);
+        return {};
+    }
+
+    if (shot.flight == sim::Flight::LIGHTNING) {
+        draw_bolt(shot, sprite_key, list);
+        return {};
+    }
+
+    // The mark and the thief's hand are nowhere themselves.
+    if (shot.flight == sim::Flight::MARK || shot.flight == sim::Flight::STEAL) {
+        return {};
+    }
+
+    if (shot.shocking) {
+        draw_shock(shot, sprite_key, list);
     }
 
     if (const auto bt = bt_look(shot)) {

@@ -206,9 +206,27 @@ TEST_CASE("a Bait & Tackle match's checksum adds its own state's, which a WA mat
     // On, its counts and delays count, four bytes each, lowest first.
     match.state.setup.bt.on = true;
     CHECK(match_checksum(match.state) == wa + bt_checksum(match.state));
-    Bytes bytes(std::size_t{4} * 2 * BT_WEAPON_COUNT * BT_ALLIANCES, 0);
-    bytes[(std::size_t{4} * 2 * BT_WEAPON_COUNT) + (std::size_t{4} * 2)] = 5;
+    constexpr std::size_t FIRST_KINDS = 8;
+    Bytes bytes(std::size_t{4} * 2 * FIRST_KINDS * BT_ALLIANCES, 0);
+    bytes[(std::size_t{4} * 2 * FIRST_KINDS) + (std::size_t{4} * 2)] = 5;
     CHECK(bt_checksum(match.state) == hash_bytes(bytes));
+
+    // A later kind counts where an alliance has it or waits for it: the
+    // alliance, the kind, the count and the delay.
+    match.state.bt.inventories[1].counts[9] = 3;
+    match.state.bt.inventories[2].delays[8] = 4;
+    for (const std::uint8_t value : std::array<std::uint8_t, 8>{1, 9, 3, 0, 2, 8, 0, 4}) {
+        bytes.insert(bytes.end(), {value, 0, 0, 0});
+    }
+
+    CHECK(bt_checksum(match.state) == hash_bytes(bytes));
+
+    // A marked worm counts, and whose each grave is does not.
+    match.state.bt.graves[0][0] = 7;
+    CHECK(bt_checksum(match.state) == hash_bytes(bytes));
+    match.state.bt.marks[1][3] = 6;
+    CHECK(bt_checksum(match.state) != hash_bytes(bytes));
+    match.state.bt.marks[1][3] = 0;
     match.state.bt.inventories[1].delays[0] = -1;
     CHECK(bt_checksum(match.state) != hash_bytes(bytes));
 

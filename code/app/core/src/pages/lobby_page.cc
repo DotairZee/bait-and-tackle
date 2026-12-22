@@ -16,6 +16,7 @@
 #include <wh/protocol/lobby/chat_box.hh>
 #include <wh/protocol/lobby/messages.hh>
 #include <wh/protocol/wormnet/host_address.hh>
+#include <wh/steam/friends.hh>
 
 #include <spdlog/spdlog.h>
 
@@ -43,6 +44,7 @@ constexpr std::string_view ABOUT = "about";
 constexpr std::string_view LEAVE_ASKED = "leave_asked";
 constexpr std::string_view MAP_WINDOW = "map_window";
 constexpr std::string_view SUDDEN_DEATH_WINDOW = "sudden_death_window";
+constexpr std::string_view FRIENDS_WINDOW = "friends_window";
 constexpr std::string_view REMOVE_ASKED = "remove_asked";
 constexpr std::string_view REMOVE_TITLE = "remove_title";
 // What a player's row asks for, on the host's side in the lobby, with its
@@ -217,6 +219,12 @@ std::string player_down(const LobbyShown& shown, bool last) {
     return std::format("#{}", start_shows(shown.rounds) ? START_ID : BACK_TO_LOBBY_ID);
 }
 
+// Whether Invite friends shows: the host's, before the match.
+bool invites(const LobbyShown& shown) {
+    const LobbyHosting* host = host_side(shown);
+    return host != nullptr && host->can_invite && !shown.rounds;
+}
+
 rmlui::PageRows player_rows(const LobbyShown& shown, std::span<const wormnet::LobbyPlayer> players, std::size_t teams) {
     const bool back = everyone_back(players);
     rmlui::PageRows rows;
@@ -226,6 +234,7 @@ rmlui::PageRows player_rows(const LobbyShown& shown, std::span<const wormnet::Lo
         // The host sends a player away from the lobby, as WA.exe's host
         // does with a double click on its row; not once the game started.
         const LobbyHosting* host = host_side(shown);
+        const bool last = row + 1 == players.size();
         const bool removable = row > 0 && host != nullptr && host->stage == protocol::lobby::HostStage::LOBBY;
         rows.push_back({{"id", std::format("{}{}", PLAYER_ID, row)},
                         {"action", removable ? std::format("{}{}", ASK_REMOVE_ACTION, player.nick) : std::string()},
@@ -236,7 +245,7 @@ rmlui::PageRows player_rows(const LobbyShown& shown, std::span<const wormnet::Lo
                         {"chip", std::string(chip.chip)},
                         {"state", std::move(chip.state)},
                         {"right", player_right(row, teams)},
-                        {"down", player_down(shown, row + 1 == players.size())}});
+                        {"down", last && invites(shown) ? std::format("#{}", INVITE_ID) : player_down(shown, last)}});
     }
 
     return rows;
@@ -715,7 +724,11 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyHosting& hosti
         {"listed_privately", listed_privately(hosting)},
         {"back_hint", std::string(failed(hosting) ? "Back to Host a game" : "Close the game")},
         {"hosting", true},
+        {"can_invite", invites(shown)},
         {"map_action", std::string(takes_changes(hosting) && !shown.rounds ? MAP_WINDOW_ACTION : "")},
+        {"scheme_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_SCHEME_ACTION : "")},
+        {"scheme_down", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_SCHEME_DOWN_ACTION : "")},
+        {"scheme_up", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_SCHEME_UP_ACTION : "")},
         {"bt_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_BT_WEAPONS_ACTION : "")},
         {"sudden_death_action", std::string(takes_changes(hosting) && !shown.rounds ? SUDDEN_DEATH_WINDOW_ACTION : "")},
         {"start_shows", start_shows(shown.rounds)},
@@ -774,7 +787,11 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyJoin& join,
         {"listed_privately", false},
         {"back_hint", std::string(join_back_hint(join))},
         {"hosting", false},
+        {"can_invite", false},
         {"map_action", std::string()},
+        {"scheme_action", std::string()},
+        {"scheme_down", std::string()},
+        {"scheme_up", std::string()},
         {"bt_action", std::string()},
         {"sudden_death_action", std::string()},
         {"start_shows", false},
@@ -871,7 +888,9 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
         {"bt_weapons", std::string(shown.scheme ? (shown.bt_weapons ? "On" : "Off") : "")},
         {"sudden_death", shown.scheme ? sudden_death_text(shown.sudden_death) : std::string()},
         {"match_left", match_left(lobby_team_rows(shown), players.size())},
-        {"ready_up", ready_up(players.size())},
+        {"ready_up", invites(shown) ? std::format("#{}", INVITE_ID) : ready_up(players.size())},
+        {"invite_up", ready_up(players.size())},
+        {"invite_down", std::string(ready_shows(shown) ? READY_SWITCH : AUTO_NAVIGATION)},
         {"ready_shows", ready_shows(shown)},
         {"say_shows", say_shows(shown)},
         {"status_shows", !shown.rounds},
@@ -885,6 +904,10 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
     values.merge(shown.scheme ? scheme_values(game::MatchScheme(shown.scheme->builtin, shown.scheme->modified,
                                                                 shown.scheme->body))
                               : no_scheme_values());
+    if (!shown.scheme_name.empty()) {
+        values.insert_or_assign("scheme_name", shown.scheme_name);
+    }
+
     return values;
 }
 
@@ -899,6 +922,8 @@ std::expected<void, std::string> add_lobby_model(rmlui::UI& ui) {
     values.emplace(LEAVE_ASKED, false);
     values.emplace(MAP_WINDOW, false);
     values.emplace(SUDDEN_DEATH_WINDOW, false);
+    values.emplace(FRIENDS_WINDOW, false);
+    values.merge(friends_values({}));
     values.emplace(REMOVE_ASKED, false);
     values.emplace(REMOVE_TITLE, std::string());
     return ui.add_model(LOBBY_MODEL, values);
@@ -930,6 +955,46 @@ void show_leave_question(rmlui::UI& ui, bool shown) {
     if (const auto set = ui.set_value(LOBBY_MODEL, LEAVE_ASKED, shown); !set) {
         spdlog::error("the lobby page can't show {}: {}", LEAVE_ASKED, set.error());
     }
+}
+
+void show_friends_window(rmlui::UI& ui, bool shown) {
+    if (const auto set = ui.set_value(LOBBY_MODEL, FRIENDS_WINDOW, shown); !set) {
+        spdlog::error("the lobby page can't show {}: {}", FRIENDS_WINDOW, set.error());
+    }
+}
+
+rmlui::PageValues friends_values(std::span<const steam::Friend> friends) {
+    rmlui::PageRows rows;
+    rows.reserve(friends.size());
+    for (std::size_t row = 0; row < friends.size(); ++row) {
+        const steam::Friend& each = friends[row];
+        const std::string_view here = each.playing ? "In Bait & Tackle" : "Online";
+        rows.push_back({{"id", std::format("lobby-friend-{}", row)},
+                        {"name", each.name},
+                        {"state", std::string(each.invited ? "Invited" : here)},
+                        {"action", std::format("{}{}", INVITE_FRIEND_ACTION, row)}});
+    }
+
+    return {{"friends", std::move(rows)}, {"no_friends", friends.empty()}};
+}
+
+void show_friends(rmlui::UI& ui, std::span<const steam::Friend> friends) {
+    for (const auto& [name, value] : friends_values(friends)) {
+        if (const auto set = ui.set_value(LOBBY_MODEL, name, value); !set) {
+            spdlog::error("the lobby page can't show {}: {}", name, set.error());
+        }
+    }
+}
+
+std::optional<std::size_t> friend_invited(std::string_view action) {
+    if (!action.starts_with(INVITE_FRIEND_ACTION)) {
+        return std::nullopt;
+    }
+
+    action.remove_prefix(INVITE_FRIEND_ACTION.size());
+    std::size_t row = 0;
+    const auto [end, error] = std::from_chars(action.data(), action.data() + action.size(), row);
+    return error == std::errc{} && end == action.data() + action.size() ? std::optional(row) : std::nullopt;
 }
 
 LobbyWindowIds lobby_window_ids(LobbyWindow window) {

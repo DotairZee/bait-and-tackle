@@ -26,10 +26,27 @@ enum class BtSprite : std::uint16_t {
     BLACK_HOLE = 704,        // the container in flight
     VORTEX = 705,            // the open vortex
     BUFFALO = 706,           // charging
+    BUNKER_BUSTER = 707,        // falling and drilling
+    SUPER_BUNKER_BUSTER = 708,  // the same
+    POISON_CANISTER = 709,      // falling
+    FERRET = 710,               // running
+    TERMITE = 711,              // digging
+    GAS_GRENADE = 712,          // spinning in flight
+    LASER = 713,                // a stretch of the beam from above
+    TOTEM = 714,                // Worship's, falling and standing
+    MAGNET_ATTRACT = 715,       // an Electromagnet that draws metal
+    MAGNET_REPEL = 716,         // one that pushes it away
+    PHONE_BATTERY = 717,        // spinning in flight
+    PHONE_BATTERY_LIVE = 718,   // at rest, shorted out
+    SPARK = 719,                // a piece of its shock's way to a worm
+    LIGHTNING_BOLT = 720,       // a stretch of the bolt
+    PRESENT = 721,              // tumbling down
+    PRESENT_TICKING = 722,      // at rest
+    DEATH_MARK = 723,           // over a marked worm
 };
 
 inline constexpr std::uint16_t FIRST_BT_SPRITE = 697;
-inline constexpr std::uint16_t LAST_BT_SPRITE = 706;
+inline constexpr std::uint16_t LAST_BT_SPRITE = 723;
 
 // A worm drawing one of the kinds with its own art, and taking aim with it if
 // it is thrown: the game's own pose, the kind in its hand in place of the
@@ -57,9 +74,27 @@ inline constexpr std::array HELD_POSES{
              .first = FIRST_HELD_SPRITE + 4 * HELD_STANCES},
     HeldPose{.weapon = Weapon::SENTRY_GUN, .draw = Sprite::WDYNLNK, .first = FIRST_HELD_SPRITE + 6 * HELD_STANCES},
     HeldPose{.weapon = Weapon::BUFFALO_OF_LIES, .draw = Sprite::WCOWLNK, .first = FIRST_HELD_SPRITE + 7 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::GAS_GRENADE,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 8 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::FERRETS, .draw = Sprite::WCOWLNK, .first = FIRST_HELD_SPRITE + 10 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::TERMITES, .draw = Sprite::WCOWLNK, .first = FIRST_HELD_SPRITE + 11 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::GAS_PUMP,
+             .draw = Sprite::WFLMLNK,
+             .aim = Sprite::WFLM,
+             .first = FIRST_HELD_SPRITE + 12 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::WORSHIP, .draw = Sprite::WDYNLNK, .first = FIRST_HELD_SPRITE + 14 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::ELECTROMAGNET, .draw = Sprite::WDYNLNK, .first = FIRST_HELD_SPRITE + 15 * HELD_STANCES},
+    HeldPose{
+        .weapon = Weapon::UNWANTED_PRESENT, .draw = Sprite::WDYNLNK, .first = FIRST_HELD_SPRITE + 16 * HELD_STANCES},
+    HeldPose{.weapon = Weapon::PHONE_BATTERY,
+             .draw = Sprite::WGRNLNK,
+             .aim = Sprite::WTHRGRN,
+             .first = FIRST_HELD_SPRITE + 17 * HELD_STANCES},
 };
 
-inline constexpr std::uint16_t LAST_HELD_SPRITE = FIRST_HELD_SPRITE + 8 * HELD_STANCES - 1;
+inline constexpr std::uint16_t LAST_HELD_SPRITE = FIRST_HELD_SPRITE + 19 * HELD_STANCES - 1;
 
 // The sprite of a worm's pose `sprite` with `weapon` in its hand: `sprite`
 // itself for a weapon of the game's own art, and for a pose with no weapon.
@@ -92,10 +127,17 @@ inline constexpr std::uint16_t LAST_HELD_SPRITE = FIRST_HELD_SPRITE + 8 * HELD_S
     case std::to_underlying(BtSprite::BOOMERANG):
     case std::to_underlying(BtSprite::STICKY):
     case std::to_underlying(BtSprite::BLACK_HOLE):
+    case std::to_underlying(BtSprite::GAS_GRENADE):
+    case std::to_underlying(BtSprite::PHONE_BATTERY):
         return std::to_underlying(Sprite::GRENADE);
     case std::to_underlying(BtSprite::SENTRY):
+    case std::to_underlying(BtSprite::TOTEM):
+    case std::to_underlying(BtSprite::MAGNET_ATTRACT):
+    case std::to_underlying(BtSprite::PRESENT):
         return std::to_underlying(Sprite::DYNAMITE);
     case std::to_underlying(BtSprite::BUFFALO):
+    case std::to_underlying(BtSprite::FERRET):
+    case std::to_underlying(BtSprite::TERMITE):
         return std::to_underlying(Sprite::COWWALK);
     default:
         return sprite;

@@ -95,7 +95,7 @@ struct Fixture {
     std::vector<std::uint8_t> hovered = std::vector<std::uint8_t>(ICON_BYTES, HOVERED_INK);
     std::vector<WeaponIcons> icons = std::vector<WeaponIcons>(KINDS);
     std::array<bool, KINDS> unusable{};
-    std::array<std::array<Weapon, 5>, 2> cells{
+    std::array<std::array<Weapon, 7>, 2> cells{
         {{Weapon::BAZOOKA, Weapon::EARTH_QUAKE, Weapon::NONE, Weapon::JET_PACK, Weapon::SELECT_WORM},
          {Weapon::MORTAR, Weapon::NONE, Weapon::NONE, Weapon::NONE, Weapon::NONE}}};
     std::array<std::int32_t, 2> groups{1, 2};

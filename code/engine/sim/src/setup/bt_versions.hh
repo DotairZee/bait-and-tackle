@@ -14,5 +14,8 @@ namespace wh::sim::setup::weapon_defaults {
 // scheme's parameters have set WA's: its damage keeps the scheme's power, in
 // proportion.
 void apply_versions(std::array<WeaponDef, WEAPON_COUNT>& weapons, const BtVersions& versions);
+// How often the weapons of COUNTED_WEAPONS fire, where `counts` says: the shots
+// a turn allows, and a gun's bullets.
+void apply_counts(std::array<WeaponDef, WEAPON_COUNT>& weapons, const BtCounts& counts);
 
 }  // namespace wh::sim::setup::weapon_defaults

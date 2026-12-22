@@ -24,8 +24,10 @@ constexpr const char* WORMNAT = "wormnat";
 constexpr const char* VERSION = "version";
 // The file to play, which cxxopts takes as its positional argument.
 constexpr const char* REPLAY = "replay";
+// How a friend's link, given in its place, starts.
+constexpr std::string_view LINK_START = "wa://";
 constexpr const char* USAGE =
-    "bait-and-tackle [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame], or "
+    "bait-and-tackle [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame | wa://LINK], or "
     "bait-and-tackle --version";
 
 std::unexpected<std::string> refusal(const std::string& reason) {
@@ -114,7 +116,12 @@ std::expected<CommandLine, std::string> CommandLine::parse(int argc, const char*
     }
 
     if (result.count(REPLAY) == 1) {
-        command_line.replay = utils::utf8_path(result[REPLAY].as<std::string>());
+        const std::string& given = result[REPLAY].as<std::string>();
+        if (given.starts_with(LINK_START)) {
+            command_line.invite = given;
+        } else {
+            command_line.replay = utils::utf8_path(given);
+        }
     }
 
     return command_line;

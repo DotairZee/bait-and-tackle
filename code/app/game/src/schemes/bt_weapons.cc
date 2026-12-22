@@ -25,8 +25,30 @@ namespace {
 
 // By ids::bt_weapon_index.
 constexpr std::array<std::string_view, ids::BT_WEAPON_COUNT> BT_WEAPON_NAMES{
-    "Homing Cluster", "Homing Air Strike", "Cloned Sheep",    "Boomerang",
-    "Sticky Grenade", "Sentry Gun",        "Buffalo of Lies", "Black Hole Grenade",
+    "Homing Cluster",
+    "Homing Air Strike",
+    "Cloned Sheep",
+    "Boomerang",
+    "Sticky Grenade",
+    "Sentry Gun",
+    "Buffalo of Lies",
+    "Black Hole Grenade",
+    "Bunker Buster",
+    "Super Bunker Buster",
+    "Gas Pump",
+    "Poison Strike",
+    "Ferrets",
+    "Termites",
+    "Gas Grenade",
+    "OMG Strike",
+    "Worship",
+    "Electromagnet",
+    "Dodgy Phone Battery",
+    "Unwanted Present",
+    "Marked for Death",
+    "Steal",
+    "Lightning Strike",
+    "Emergency Teleport",
 };
 
 constexpr std::uint8_t OPAQUE = 0xFF;

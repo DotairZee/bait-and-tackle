@@ -10,7 +10,8 @@
 namespace wh::app {
 
 // What a run was started with: wormhead [--game-dir DIR] [--wormnet
-// HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame], or wormhead --version.
+// HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame | wa://LINK], or wormhead
+// --version.
 // None of it is saved.
 struct CommandLine {
     // A server named for the run, and its port when one is named.
@@ -30,6 +31,10 @@ struct CommandLine {
     std::optional<std::filesystem::path> game_folder;
     // A recorded match to play, from WA or the app.
     std::optional<std::filesystem::path> replay;
+    // The link of a friend's game to join (protocol::lobby::InviteLink), given
+    // in the recording's place: Steam starts the app with it as the player
+    // accepts an invitation there.
+    std::optional<std::string> invite;
     // In place of WormNET's server and of the WormNAT2 proxy, for this run:
     // a WormNET of one's own, or one on this machine to try a game on.
     std::optional<Server> wormnet;

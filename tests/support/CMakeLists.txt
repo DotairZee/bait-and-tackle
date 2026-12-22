@@ -17,6 +17,7 @@
 # library, so the linker keeps them).
 add_library(wh-test-support OBJECT
     include/support/archive_builder.hh
+    include/support/bt_field.hh
     include/support/builtin_schemes_folder.hh
     include/support/builtin_schemes_program.hh
     include/support/bytes_builder.hh

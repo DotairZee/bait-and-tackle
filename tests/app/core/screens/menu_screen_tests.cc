@@ -71,6 +71,7 @@
 #include <wh/sdl/window/window.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/steam/friends.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/hosted_game.hh>
@@ -660,14 +661,27 @@ TEST_CASE("in Settings > Display the arrows move between its controls, and never
          {{Key::DOWN, Key::DOWN, Key::UP}, {"settings:ui-scale:1x"}}});
 }
 
+TEST_CASE("a new game's B&T weapons leave one of Worms 2's modes its own", "[app]") {
+    wh::app::MatchChoices choices;
+    CHECK_FALSE(choices.bt_weapons);
+    choices.turn_bt_weapons(true);
+    CHECK(choices.bt_weapons);
+
+    // On a mode, only what the scheme past it goes back to changes.
+    choices.bt_before_mode = {.weapons = true, .rows = choices.bt_rows, .versions = {}};
+    choices.turn_bt_weapons(false);
+    CHECK(choices.bt_weapons);
+    CHECK_FALSE(choices.bt_before_mode.value().weapons);
+}
+
 TEST_CASE("in Settings > Match the arrows move between its controls, and never reach Quit", "[app]") {
     if (!gpu_available()) {
         SKIP("no video driver or GPU device");
     }
 
     // The detail level, at the most, steps down only, as Enter goes round to
-    // none; the tags, off, to on only, the replay info and the drop shadow,
-    // on, to off only.
+    // none; the tags and the new games' B&T weapons, off, to on only, the
+    // replay info and the drop shadow, on, to off only.
     SettingsArrows::check(
         "section:match",
         {{{}, {"settings:match:detail:0"}},
@@ -682,7 +696,8 @@ TEST_CASE("in Settings > Match the arrows move between its controls, and never r
          {{Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:drop-shadow:off"}},
          {{Key::DOWN, Key::DOWN, Key::DOWN, Key::LEFT},
           {"settings:match:drop-shadow:off", "settings:match:drop-shadow:off"}},
-         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:drop-shadow:off"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:new-games:bt-weapons:on"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:new-games:bt-weapons:on"}},
          {{Key::DOWN, Key::DOWN, Key::UP}, {"settings:match:see-through-tags:on"}}});
 }
 
@@ -2814,12 +2829,15 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     CHECK(std::ranges::all_of(screen.choices().bt_versions, [](wh::sim::WeaponVersion version) {
         return version == wh::sim::WeaponVersion::WORMS2;
     }));
+    // And how often some of them fire.
+    CHECK(screen.choices().bt_choice() == wh::game::worms2_mode_bt_choice(wh::game::Worms2Mode::TOURNAMENT));
     const auto tournament = stepper();
     CHECK(step("scheme:pick:up") == std::vector<std::string>{"Broken"});
     // Stepping off it puts back what the player had.
     CHECK_FALSE(screen.choices().bt_weapons);
     CHECK(screen.choices().bt_rows == wh::sim::setup::bt_starting_rows());
     CHECK(screen.choices().bt_versions == wh::sim::BtVersions{});
+    CHECK(screen.choices().bt_counts == wh::sim::BtCounts{});
     CHECK((stepper() == mine));
     CHECK(step("scheme:pick:up").empty());
     CHECK(screen.choices().scheme.name() == "Beginner");
@@ -5073,14 +5091,17 @@ TEST_CASE("a group of the scheme's rules chosen by its section steps as the othe
 
 namespace {
 
-// The Bazooka's tile, the first, on the Weapons page.
-constexpr float ON_BAZOOKA_X = 100.0F;
-constexpr float ON_FIRST_TILES_Y = 215.0F;
-
 // Match setup's Weapons page, and the weapon's value its scheme has.
 struct OnWeapons : OnMatchSetup {
     [[nodiscard]] std::int32_t value(wh::assets::SchemeWeapon weapon, wh::match_setup::WeaponValue shown) const {
         return wh::match_setup::weapon_value(screen.choices().scheme.bytes(), weapon, shown);
+    }
+
+    // The middle of the Bazooka's tile, the first.
+    [[nodiscard]] PointerMoved on_bazooka() const {
+        const auto tile = ui.box("menu", "weapon-0").value();
+        return {.x = static_cast<float>(tile.left) + (static_cast<float>(tile.width) / 2.0F),
+                .y = static_cast<float>(tile.top) + (static_cast<float>(tile.height) / 2.0F)};
     }
 };
 
@@ -5134,15 +5155,15 @@ TEST_CASE("Weapons opens the scheme's weapons, whose tiles step their values and
 
     // A right click takes one from the tile under the pointer, though the
     // keys lit another since the pointer came onto it.
-    CHECK(ui.apply(PointerMoved{.x = ON_BAZOOKA_X, .y = ON_FIRST_TILES_Y}));
+    const PointerMoved bazooka = weapons.on_bazooka();
+    CHECK(ui.apply(PointerMoved{bazooka}));
     CHECK(key(Key::RIGHT).empty());
     CHECK(key(Key::RIGHT).empty());
     CHECK(MenuScreen::focused(ui) == "weapon-2");
     const std::int32_t mortar = value(SchemeWeapon::MORTAR, WeaponValue::AMMO);
-    CHECK(ui.apply(
-        PointerButtonChanged{.button = PointerButton::RIGHT, .down = true, .x = ON_BAZOOKA_X, .y = ON_FIRST_TILES_Y}));
-    CHECK(ui.apply(
-        PointerButtonChanged{.button = PointerButton::RIGHT, .down = false, .x = ON_BAZOOKA_X, .y = ON_FIRST_TILES_Y}));
+    CHECK(ui.apply(PointerButtonChanged{.button = PointerButton::RIGHT, .down = true, .x = bazooka.x, .y = bazooka.y}));
+    CHECK(
+        ui.apply(PointerButtonChanged{.button = PointerButton::RIGHT, .down = false, .x = bazooka.x, .y = bazooka.y}));
     const std::vector<std::string> right = ui.take_actions();
     CHECK(right == std::vector<std::string>{"weapons:less:weapon-0"});
     for (const std::string& action : right) {
@@ -5162,12 +5183,13 @@ TEST_CASE("Weapons opens the scheme's weapons, whose tiles step their values and
     CHECK(MenuScreen::focus(ui, "weapon-0"));
     ui.update({.width = WIDE, .height = TALL});
 
-    // The arrows go through the tiles; up from the first row are the
-    // switches, up from them Show, and up from it the Game tab.
+    // The arrows go through the tiles; up from the first row are the two rows
+    // of the games, up from them the switches, up from them Show, and up from
+    // it the Game tab.
     CHECK(key(Key::RIGHT).empty());
     CHECK(MenuScreen::focused(ui) == "weapon-1");
     CHECK(key(Key::LEFT).empty());
-    for (const char* up : {"team-weapons", "weapon-show", "tab-game"}) {
+    for (const char* up : {"game-5", "game-0", "team-weapons", "weapon-show", "tab-game"}) {
         CHECK(key(Key::UP).empty());
         CHECK(MenuScreen::focused(ui) == up);
     }
@@ -5285,10 +5307,11 @@ TEST_CASE("the Weapons page's tiles step the value Show chooses, which the right
 
     // A middle click on a tile chooses the next value, Delay, and lights the
     // tile.
-    CHECK(ui.apply(PointerMoved{.x = ON_BAZOOKA_X, .y = ON_FIRST_TILES_Y}));
+    const PointerMoved bazooka = weapons.on_bazooka();
+    CHECK(ui.apply(PointerMoved{bazooka}));
     for (const bool down : {true, false}) {
-        CHECK(ui.apply(PointerButtonChanged{
-            .button = PointerButton::MIDDLE, .down = down, .x = ON_BAZOOKA_X, .y = ON_FIRST_TILES_Y}));
+        CHECK(ui.apply(
+            PointerButtonChanged{.button = PointerButton::MIDDLE, .down = down, .x = bazooka.x, .y = bazooka.y}));
     }
 
     const std::vector<std::string> middle = ui.take_actions();
@@ -6089,10 +6112,10 @@ TEST_CASE("the Weapons page draws WA.exe's icons on its tiles, and none once the
     };
     CHECK(std::ranges::count(draw().pixels, ICON_COLOUR) == 0);
 
-    // Each tile of the six rows the list shows at this size draws its
+    // Each tile of the five rows the list shows at this size draws its
     // weapon's icon whole, at its size, six to a row.
     constexpr std::size_t TILES_IN_A_ROW = 6;
-    constexpr std::size_t ROWS_IN_VIEW = 6;
+    constexpr std::size_t ROWS_IN_VIEW = 5;
     wh::app::show_weapon_icons(ui, wh::assets::test::weapon_icons_program());
     ui.update({.width = WIDE, .height = TALL});
     const std::map<std::uint32_t, std::size_t> rows = whole_icons(draw());
@@ -6262,7 +6285,11 @@ TEST_CASE("the lobby's four panels show at once on any window, and Left and Righ
     CHECK(press(Key::RIGHT) == "team-3");
     CHECK(press(Key::DOWN) == "team-3");
     CHECK(press(Key::RIGHT) == "match-scheme");
+    // There Left and Right go through the host's schemes; the row under it
+    // leads back.
     CHECK(press(Key::RIGHT) == "match-scheme");
+    CHECK(press(Key::LEFT) == "match-scheme");
+    CHECK(press(Key::DOWN) == "match-bt-weapons");
     CHECK(press(Key::LEFT) == "team-3");
     CHECK(press(Key::LEFT) == "team-0");
     CHECK(press(Key::LEFT) == "player-0");
@@ -6283,6 +6310,7 @@ TEST_CASE("the lobby's four panels show at once on any window, and Left and Righ
     ui.update({.width = width, .height = height});
     REQUIRE(MenuScreen::focus(ui, "player-1"));
     CHECK(press(Key::RIGHT) == "match-scheme");
+    CHECK(press(Key::DOWN) == "match-bt-weapons");
     CHECK(press(Key::LEFT) == "player-0");
     CHECK(logs.warnings().empty());
 }
@@ -6971,6 +6999,35 @@ TEST_CASE("Y or F5 on the lobby goes to Say, Enter sends its line, and Back goes
     CHECK(back(escape_down, escape_up) == "tab-game");
     CHECK(back(escape_down, escape_up) != "lobby-say");
     CHECK(screen.page() == MenuPage::HOST_GAME);
+    CHECK(logs.warnings().empty());
+}
+
+TEST_CASE("the arrows of the lobby's Scheme row step it at a click, and only the host's row has them", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    const CapturedLogs logs;
+    const MenuScreen screen = lobby_screen(ui);
+    show_ola_lobby(ui);
+    ui.update({.width = WIDE, .height = TALL});
+    std::ignore = ui.take_actions();
+    for (const auto& [id, action] : {std::pair{"match-scheme-down", wh::app::LOBBY_SCHEME_DOWN_ACTION},
+                                     std::pair{"match-scheme-up", wh::app::LOBBY_SCHEME_UP_ACTION}}) {
+        const wh::rmlui::PageBox box = ui.box("menu", id).value();
+        CHECK(click(ui, static_cast<float>(box.left) + (static_cast<float>(box.width) / 2.0F),
+                    static_cast<float>(box.top) + (static_cast<float>(box.height) / 2.0F)) ==
+              std::vector<std::string>{std::string(action)});
+    }
+
+    wh::rmlui::PageValues values;
+    wh::app::show_lobby(ui, wh::app::LobbyShown{}, values);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "match-scheme-down"));
+    CHECK_FALSE(shows(ui, "match-scheme-up"));
     CHECK(logs.warnings().empty());
 }
 
@@ -8409,6 +8466,82 @@ TEST_CASE("the host's Sudden death row opens a window of its rows, whose arrows 
     }
 
     CHECK(logs.warnings().empty());
+}
+
+TEST_CASE("the lobby's Friends window opens lit on the link, keeps the keys, and goes with Back or the lobby",
+          "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    const CapturedLogs logs;
+    MenuScreen screen = lobby_screen(ui);
+    must(ui.set_value(wh::app::LOBBY_MODEL, "can_invite", true));
+    must(ui.set_value(wh::app::LOBBY_MODEL, "status_shows", true));
+    wh::app::show_friends(ui, std::vector<wh::steam::Friend>{{.id = 7, .name = "Ewa", .playing = true},
+                                                             {.id = 9, .name = "Olek", .playing = false}});
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(shows(ui, "lobby-invite"));
+
+    screen.switch_friends_window(true, ui);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(screen.friends_window());
+    CHECK(shows(ui, "lobby-friends-title"));
+    CHECK_FALSE(shows(ui, "lobby-no-friends"));
+    CHECK(MenuScreen::focused(ui) == "lobby-copy-invite");
+    CHECK(shows(ui, "lobby-copy-invite-help"));
+    CHECK(pressed(ui, Key::DOWN) == "lobby-friend-0");
+    CHECK(shows(ui, "lobby-friend-help"));
+    CHECK(pressed(ui, Key::DOWN) == "lobby-friend-1");
+    CHECK(pressed(ui, Key::DOWN) == "lobby-friend-1");
+    std::ignore = screen.take_sounds();
+    CHECK(screen.apply_input(ActionChanged{.action = UIAction::NEXT_TAB, .down = true}, ui));
+    CHECK(screen.page() == MenuPage::LOBBY);
+    CHECK(screen.take_sounds().empty());
+
+    CHECK(screen.apply_input(ActionChanged{.action = UIAction::BACK, .down = true}, ui));
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(screen.friends_window());
+    CHECK_FALSE(shows(ui, "lobby-friends-title"));
+    CHECK(MenuScreen::focused(ui) == "lobby-invite");
+    CHECK(shows(ui, "lobby-invite-help"));
+    CHECK(screen.take_sounds() == std::vector<Sound>{Sound::CLICK});
+
+    // Left for another tab, it goes as well.
+    screen.switch_friends_window(true, ui);
+    CHECK(screen.apply_action("tab:settings", ui) == ScreenRequest::NONE);
+    CHECK_FALSE(screen.friends_window());
+    // Off the lobby it doesn't open.
+    screen.switch_friends_window(true, ui);
+    CHECK_FALSE(screen.friends_window());
+    CHECK(logs.warnings().empty());
+}
+
+TEST_CASE("the menu goes to the WormNET page from any page but a lobby's, which it stays in", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    {
+        MenuScreen screen = lobby_screen(ui);
+        CHECK_FALSE(screen.go_to_wormnet(ui));
+        CHECK(screen.page() == MenuPage::LOBBY);
+        // Host a game is a page under WormNET's.
+        CHECK(screen.apply_input(ActionChanged{.action = UIAction::BACK, .down = true}, ui));
+        REQUIRE(screen.page() == MenuPage::HOST_GAME);
+        CHECK(screen.go_to_wormnet(ui));
+        CHECK(screen.page() == MenuPage::JOIN_GAME);
+        CHECK(screen.go_to_wormnet(ui));
+        CHECK(screen.apply_action("tab:settings", ui) == ScreenRequest::NONE);
+        CHECK(screen.go_to_wormnet(ui));
+        CHECK(screen.page() == MenuPage::JOIN_GAME);
+    }
 }
 
 TEST_CASE(

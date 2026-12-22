@@ -21,11 +21,13 @@ namespace {
 // The grid's place in the panel and the alliances' row's height.
 constexpr std::int32_t GRID_LEFT = 33;
 constexpr std::int32_t GRID_TOP = 0;
-constexpr std::int32_t GRID_WIDTH = 144;
 constexpr std::int32_t ALLIANCE_ROW_HEIGHT = 23;
-// The panel's drawing buffer, which bounds it: 256 by 480.
+// The panel's drawing buffer, which bounds it: WA's 256 by 480, and as much
+// more below as a Bait & Tackle match's own rows may take.
 constexpr std::int32_t BUFFER_WIDTH = 256;
-constexpr std::int32_t BUFFER_HEIGHT = 480;
+constexpr std::int32_t BUFFER_HEIGHT = 544;
+// The most Bait & Tackle kinds shown in rows as wide as WA's.
+constexpr std::int32_t MOST_NARROW = 2 * WeaponGrid::COLUMNS;
 constexpr std::int32_t FIRST_KIND = 1;
 constexpr std::int32_t LAST_KIND = 70;
 // The stock's retreat and sudden-death amounts, kinds 67..70.
@@ -352,6 +354,7 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
     grid_y_ = GRID_TOP;
     grid_ = WeaponGrid{};
     std::int32_t rows = 0;
+    std::int32_t columns = WeaponGrid::COLUMNS;
     const sim::Settings& settings = match.settings;
 
     if ((playback && player == sim::SPECTATOR_PLAYER) || player_in_alliance(match, player, shown)) {
@@ -374,34 +377,36 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
         }
 
         // A Bait & Tackle match's own kinds, in kind order below WA's.
+        std::vector<sim::Weapon> own;
         if (match.setup.bt.on) {
-            std::int32_t count = 0;
             for (std::size_t index = 0; index < ids::BT_WEAPON_COUNT; ++index) {
                 const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
                 const auto at = static_cast<std::size_t>(shown);
-                if (sim::stock_count(match, at, weapon) == 0 ||
-                    (sim::stock_delay(match, at, weapon) < -1 && settings.rules().panel_hides_delayed())) {
-                    continue;
+                if (sim::stock_count(match, at, weapon) != 0 &&
+                    (sim::stock_delay(match, at, weapon) >= -1 || !settings.rules().panel_hides_delayed())) {
+                    own.push_back(weapon);
                 }
-
-                if (count == WeaponGrid::COLUMNS) {
-                    grid_.row_groups[static_cast<std::size_t>(rows++)] = WeaponGrid::BT_GROUP;
-                    count = 0;
-                }
-
-                grid_.cells[static_cast<std::size_t>(rows)][static_cast<std::size_t>(count++)] = weapon;
             }
+        }
 
-            if (count != 0) {
+        if (std::ssize(own) > MOST_NARROW) {
+            columns = WeaponGrid::MOST_COLUMNS;
+        }
+
+        for (std::size_t index = 0; index < own.size(); ++index) {
+            const std::size_t column = index % static_cast<std::size_t>(columns);
+            if (column == 0) {
                 grid_.row_groups[static_cast<std::size_t>(rows++)] = WeaponGrid::BT_GROUP;
             }
+
+            grid_.cells[static_cast<std::size_t>(rows - 1)][column] = own[index];
         }
     }
 
     grid_.row_count = rows;
-    grid_.column_count = WeaponGrid::COLUMNS;
+    grid_.column_count = columns;
     const std::int32_t below = multiple_alliances_ ? 27 : 6;
-    width_ = std::min(grid_x_ + GRID_WIDTH, BUFFER_WIDTH);
+    width_ = std::min(grid_x_ + (CELL_SIZE * columns) - 1, BUFFER_WIDTH);
     height_ = std::min(grid_y_ + line_height_ + CELL_SIZE * rows + below, BUFFER_HEIGHT);
 
     // An alliance shown that is not a live group leaves every row empty.

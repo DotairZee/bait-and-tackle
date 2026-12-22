@@ -9,6 +9,7 @@
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/lobby/host.hh>
 #include <wh/rmlui/page_values.hh>
+#include <wh/steam/friends.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
 
@@ -583,6 +584,27 @@ TEST_CASE("the host's Map row opens the Map window while the lobby takes changes
     CHECK(text(lobby_values(joined), "map_action").empty());
 }
 
+TEST_CASE(
+    "the host's Scheme row steps through the schemes and takes Match setup's on a press, as the lobby takes "
+    "changes, and no other player's does",
+    "[app][bt weapons]") {
+    LobbyShown lobby = shown(HostedStatus::OPEN);
+    CHECK(text(lobby_values(lobby), "scheme_action") == "lobby:scheme");
+    CHECK(text(lobby_values(lobby), "scheme_down") == "lobby:scheme:down");
+    CHECK(text(lobby_values(lobby), "scheme_up") == "lobby:scheme:up");
+    // The host's own name for it, as a Worms 2 mode's bytes have none.
+    lobby.scheme_name = "Worms 2: Original";
+    CHECK(text(lobby_values(lobby), "scheme_name") == "Worms 2: Original");
+
+    LobbyShown joined = shown(HostedStatus::OPEN);
+    joined.side = joined_at(Step::LOBBY);
+    for (const LobbyShown& still : {shown(HostedStatus::LISTING), joined}) {
+        CHECK(text(lobby_values(still), "scheme_action").empty());
+        CHECK(text(lobby_values(still), "scheme_down").empty());
+        CHECK(text(lobby_values(still), "scheme_up").empty());
+    }
+}
+
 TEST_CASE("the B&T weapons row says whether the game has them, and takes the host's press alone, in the lobby",
           "[app][bt weapons]") {
     LobbyShown lobby = shown(HostedStatus::OPEN);
@@ -1143,4 +1165,27 @@ TEST_CASE("a game joined sets every value the host's game sets, those of the hos
     CHECK(text(host_side, "password").empty());
     CHECK(text(host_side, "password_time").empty());
     CHECK(text(host_side, "country").empty());
+}
+
+TEST_CASE("the Friends window lists the friends online, says who plays and who was asked, and a row invites its own",
+          "[app]") {
+    const std::vector<wh::steam::Friend> friends{{.id = 7, .name = "Ewa", .playing = true},
+                                                 {.id = 9, .name = "Olek", .playing = false},
+                                                 {.id = 11, .name = "Zosia", .playing = false, .invited = true}};
+    const PageValues values = wh::app::friends_values(friends);
+    const auto& rows = std::get<wh::rmlui::PageRows>(values.at("friends"));
+    REQUIRE(rows.size() == 3);
+    CHECK(std::get<std::string>(rows[0].at("name")) == "Ewa");
+    CHECK(std::get<std::string>(rows[0].at("state")) == "In Bait & Tackle");
+    CHECK(std::get<std::string>(rows[1].at("state")) == "Online");
+    CHECK(std::get<std::string>(rows[1].at("id")) == "lobby-friend-1");
+    CHECK(std::get<std::string>(rows[2].at("state")) == "Invited");
+    CHECK(std::get<std::string>(rows[2].at("action")) == "lobby:invite-friend:2");
+    CHECK_FALSE(std::get<bool>(values.at("no_friends")));
+    CHECK(std::get<bool>(wh::app::friends_values({}).at("no_friends")));
+
+    CHECK(wh::app::friend_invited("lobby:invite-friend:2") == std::size_t{2});
+    CHECK_FALSE(wh::app::friend_invited("lobby:invite-friend:").has_value());
+    CHECK_FALSE(wh::app::friend_invited("lobby:invite-friend:2x").has_value());
+    CHECK_FALSE(wh::app::friend_invited("lobby:invite").has_value());
 }

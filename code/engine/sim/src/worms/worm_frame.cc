@@ -677,6 +677,7 @@ void show_weapon_icon(Worm& worm, const MatchState& match) {
             case InPlaceType::UTILITY:
             case InPlaceType::EARTH_QUAKE:
             case InPlaceType::SCALES:
+            case InPlaceType::EMERGENCY_TELEPORT:
             case InPlaceType::JET_PACK:
             case InPlaceType::ARMAGEDDON:
                 pop = 1;

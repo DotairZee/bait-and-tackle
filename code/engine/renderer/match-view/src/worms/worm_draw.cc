@@ -382,6 +382,23 @@ void draw_lock_cloud(const WormScene& worm, renderer::DrawList& list) {
 }
 
 // The arrow over the worm whose turn it is.
+void draw_death_mark(const WormScene& worm, renderer::DrawList& list) {
+    constexpr std::int32_t LAYER = 0xD0102;
+    constexpr std::int32_t LIFT = 88;
+    constexpr std::uint32_t LOOP_FRAMES = 48;
+    if (!worm.marked) {
+        return;
+    }
+
+    const auto turned = static_cast<std::uint32_t>(worm.frame_count) % LOOP_FRAMES;
+    list.push(renderer::WorldSprite{
+        .key = key(worm.handle, LAYER),
+        .x = worm.x,
+        .y = worm.y - Fixed::from_int(LIFT),
+        .sprite = std::to_underlying(ids::BtSprite::DEATH_MARK),
+        .phase = Fixed::from_int(static_cast<std::int32_t>(turned)).raw() / static_cast<std::int32_t>(LOOP_FRAMES)});
+}
+
 void draw_turn_arrow(const WormScene& worm, renderer::DrawList& list) {
     constexpr std::int32_t EASE = 0xCCC;     // a twentieth of the gap a step
     constexpr std::int32_t LEAST_STEP = 0x20C;

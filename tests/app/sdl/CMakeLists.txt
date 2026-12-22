@@ -4,6 +4,7 @@ add_executable(wh-app-sdl-tests
     audio_tests.cc
     folder_dialog_tests.cc
     gamepads_tests.cc
+    helper_program_tests.cc
     log_tests.cc
     picture_file_tests.cc
     picture_header_tests.cc

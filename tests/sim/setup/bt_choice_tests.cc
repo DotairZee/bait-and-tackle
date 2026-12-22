@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstddef>
 #include <memory>
 
 using namespace wh::sim;
@@ -18,9 +19,10 @@ TEST_CASE("a Bait & Tackle match starts with a little of each kind, the stronges
     CHECK(rows[wh::ids::bt_weapon_index(Weapon::BOOMERANG)] == BtWeaponRow{.ammo = 2, .delay = 0, .crates = 2});
     CHECK(rows[wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)] ==
           BtWeaponRow{.ammo = 1, .delay = 6, .crates = 1});
-    for (const BtWeaponRow& row : rows) {
-        CHECK(row.ammo > 0);
-        CHECK(row.crates > 0);
+    for (std::size_t kind = 0; kind < BT_WEAPON_COUNT; ++kind) {
+        // The OMG Strike comes in crates alone.
+        CHECK((rows.at(kind).ammo > 0) == (kind != wh::ids::bt_weapon_index(Weapon::OMG_STRIKE)));
+        CHECK(rows.at(kind).crates > 0);
     }
 }
 
@@ -41,6 +43,11 @@ TEST_CASE("the choice makes a match a Bait & Tackle match, or leaves a WA match 
     const auto named = std::make_unique<MatchSetup>();
     setup::apply_bt_choice(*named, {.on = true, .rows = rows});
     CHECK(named->bt.rows == rows);
+
+    // And the shots it counts.
+    const auto counted = std::make_unique<MatchSetup>();
+    setup::apply_bt_choice(*counted, {.on = true, .counts = {3, 2, 3, 6, 20}});
+    CHECK(counted->bt.counts == BtCounts{3, 2, 3, 6, 20});
 
     // And the versions of WA's weapons it names.
     BtVersions versions{};

@@ -88,6 +88,9 @@ constexpr std::string_view TAGS_ACTION = "settings:match:see-through-tags:";
 constexpr std::string_view REPLAY_INFO_ACTION = "settings:match:replay-info:";
 constexpr std::string_view DROP_SHADOW_ACTION = "settings:match:drop-shadow:";
 
+// The Match section's B&T weapons stepper's action, before "on" or "off".
+constexpr std::string_view NEW_GAMES_BT_ACTION = "settings:new-games:bt-weapons:";
+
 // The General section's Reset all settings button's action.
 constexpr std::string_view RESET_ACTION = "settings:reset";
 
@@ -221,6 +224,7 @@ rmlui::PageValues settings_values(const Settings& settings) {
     values.emplace("see_through_tags", settings.match.see_through_tags);
     values.emplace("replay_info", settings.match.replay_info);
     values.emplace("drop_shadow", settings.match.drop_shadow);
+    values.emplace("new_games_bt", settings.new_games.bt_weapons);
     values.emplace("cpu_draws", settings.window.backend == game::DrawBackend::CPU);
     return values;
 }
@@ -413,6 +417,8 @@ std::optional<bool> vsync_chosen(std::string_view action) { return switched(acti
 std::optional<bool> modern_loading_chosen(std::string_view action) { return switched(action, MODERN_LOADING_ACTION); }
 
 std::optional<bool> in_background_chosen(std::string_view action) { return switched(action, IN_BACKGROUND_ACTION); }
+
+std::optional<bool> new_games_bt_chosen(std::string_view action) { return switched(action, NEW_GAMES_BT_ACTION); }
 
 bool reset_pressed(std::string_view action) { return action == RESET_ACTION; }
 

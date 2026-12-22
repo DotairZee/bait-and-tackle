@@ -167,6 +167,15 @@ public:
         bool operator==(const Hosting&) const = default;
     };
 
+    // What every new game starts with: an offline match in Match setup, and a
+    // game hosted in its lobby. The player still changes it for that game.
+    struct NewGames {
+        // Bait & Tackle's own weapons besides WA's.
+        bool bt_weapons = false;
+
+        bool operator==(const NewGames&) const = default;
+    };
+
     // Whether the app looks for a new version of itself, as it starts and
     // every six hours after, and whether it downloads one it finds without
     // asking, to install as the app ends (wh::updates::Updater).
@@ -214,6 +223,7 @@ public:
     Game game;
     Player player;
     Hosting hosting;
+    NewGames new_games;
     Updates updates;
     // How a match is drawn: WA's display options and its chat's lines as WA
     // has them out of the box, and the drop shadow on, until the player sets

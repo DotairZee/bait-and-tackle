@@ -16,6 +16,7 @@
 #include <online/lobby_game.hh>
 #include <online/lobby_landscape.hh>
 #include <online/online_match.hh>
+#include <online/steam_invites.hh>
 #include <overlays/match_mark.hh>
 #include <overlays/shown_page.hh>
 #include <overlays/toast.hh>
@@ -65,6 +66,7 @@
 #include <wh/ui/ui_input.hh>
 #include <wh/updates/updater.hh>
 #include <wh/wormnet/game_list.hh>
+#include <wh/wormnet/listed_game.hh>
 #include <wh/wormnet/lobby/lobby_round.hh>
 
 #include <cstddef>
@@ -310,6 +312,15 @@ private:
     // A game on the WormNET page, the list's row `row`, was pressed, or JOIN
     // GAME with it lit: the player joins it, and its lobby shows.
     void join_at(std::size_t row);
+    void join(const wormnet::ListedGame& game);
+    // Joins the game whose link is in `text`: a friend's, from the clipboard,
+    // from Steam or from the command line. A toast says why it doesn't.
+    void join_invite(std::string_view text);
+    // What Invite friends does: Steam's friends in a window, or the link
+    // copied when Steam isn't there.
+    void invite_friends();
+    void copy_invite();
+    void follow_steam(std::uint64_t now_ms);
     // The match Match setup chose starts on a match's screen, its teams
     // played on this machine, or between its rounds its next round; one that
     // doesn't start stays on the page, and a toast says why.
@@ -424,6 +435,10 @@ private:
     // The Match setup's scheme stepped (ScreenRequest::STEP_SCHEME), through
     // the scheme files read now; a toast says which one couldn't be.
     void step_scheme();
+    // The hosted game's lobby steps its scheme `way`.
+    void step_lobby_scheme(match_setup::StepWay way);
+    // A toast for each scheme file passed over as a scheme was stepped.
+    void tell_passed_schemes(std::span<const std::string> passed, std::span<const game::UserScheme> files);
     // The game's built-in schemes, read from game_folder_'s WA.exe once a
     // folder, or why they don't read.
     [[nodiscard]] const std::expected<assets::BuiltinSchemes, assets::BuiltinSchemesFailure>& game_builtins();
@@ -512,6 +527,9 @@ private:
     // A match drawn with `look` from the next one played, kept, saved and
     // shown.
     void set_match_look(const game::MatchLook& look);
+    // Whether every new game starts with Bait & Tackle's weapons: the next
+    // match in Match setup goes with it at once.
+    void set_new_games_bt(bool on);
     // Settings::reset carried out: the window leaves fullscreen, and each
     // setting is set as its own control sets it.
     void reset_settings();
@@ -568,6 +586,9 @@ private:
     // connections.
     HostGame host_game_;
     JoinedGame joined_game_;
+    SteamInvites steam_;
+    // The command line's, until it is joined by.
+    std::string invite_;
     // After the interface it shows its pages on, so it goes before it.
     Screen screen_;
     // The lens of the modern ways into a match and out of it, or why the

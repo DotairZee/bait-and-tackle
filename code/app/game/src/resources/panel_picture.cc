@@ -36,7 +36,7 @@ namespace match_view = renderer::match_view;
 
 // The panel picture's size.
 constexpr std::int32_t PICTURE_WIDTH = 256;
-constexpr std::int32_t PICTURE_HEIGHT = 480;
+constexpr std::int32_t PICTURE_HEIGHT = 544;
 // The panel's hatch: the bank's colour nearest RGB(32, 32, 32).
 constexpr assets::Rgb HATCH_COLOUR{.red = 32, .green = 32, .blue = 32};
 // The panel's function-key labels, after its first group.
@@ -77,8 +77,9 @@ std::array<match_view::IndexShade, PALETTE_SIZE> shades_of(const assets::Palette
 
 // A cell's weapon, none off the grid.
 ids::Weapon weapon_at(const controls::WeaponGrid& grid, controls::PanelCell cell) {
-    if (cell.column < 0 || cell.row < 0 || cell.column >= std::min(grid.column_count, controls::WeaponGrid::COLUMNS) ||
-        cell.row >= grid.row_count || static_cast<std::size_t>(cell.row) >= grid.cells.size()) {
+    if (cell.column < 0 || cell.row < 0 ||
+        cell.column >= std::min(grid.column_count, controls::WeaponGrid::MOST_COLUMNS) || cell.row >= grid.row_count ||
+        static_cast<std::size_t>(cell.row) >= grid.cells.size()) {
         return ids::Weapon::NONE;
     }
 

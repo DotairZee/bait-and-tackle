@@ -362,6 +362,20 @@ WorldSprite bt_drawn(const ProjectileScene& shot) {
     return std::get<WorldSprite>(list.records().back());
 }
 
+// Every sprite it is drawn with, in order.
+std::vector<WorldSprite> sprites_of(const ProjectileScene& shot) {
+    ProjectileLook look;
+    FakePictures pictures;
+    wh::renderer::DrawList list;
+    REQUIRE(wh::renderer::match_view::draw_projectile(shot, look, pictures, list).has_value());
+    std::vector<WorldSprite> sprites;
+    for (const auto& record : list.records()) {
+        sprites.push_back(std::get<WorldSprite>(record));
+    }
+
+    return sprites;
+}
+
 std::uint32_t bt_sprite(wh::ids::BtSprite sprite) { return std::to_underlying(sprite); }
 
 constexpr std::uint32_t MIRRORED = 0x40000;
@@ -449,5 +463,66 @@ TEST_CASE("Bait & Tackle's own shots loop through their own frames as time passe
         CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::BUFFALO));
         shot.look.sprite = 153;
         CHECK(bt_drawn(shot).sprite != bt_sprite(wh::ids::BtSprite::BUFFALO));
+    }
+
+    SECTION("a Ferret runs its way, falling or not") {
+        shot.flight = sim::Flight::WALKING;
+        shot.look = {.sprite = std::to_underlying(wh::ids::BtSprite::FERRET), .spin = ShotSpin::ROLL};
+        shot.walk_phase = sim::WalkPhase::FLYING;
+        shot.frame = 5;
+        shot.direction = -1;
+        CHECK(bt_drawn(shot).sprite == (bt_sprite(wh::ids::BtSprite::FERRET) | MIRRORED));
+        CHECK(bt_drawn(shot).phase == 0x4000);
+        shot.direction = 1;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::FERRET));
+    }
+
+    SECTION("a Bunker Buster turns its drill as it falls and drills, and is gone once its blasts go off") {
+        shot.look = {.sprite = std::to_underlying(wh::ids::BtSprite::SUPER_BUNKER_BUSTER), .spin = ShotSpin::HEADING};
+        shot.frame = 2;
+        for (const sim::Flight flight : {sim::Flight::BUNKER_BUSTER, sim::Flight::BUNKER_DRILLING}) {
+            shot.flight = flight;
+            CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::SUPER_BUNKER_BUSTER));
+            CHECK(bt_drawn(shot).phase == 0x4000);
+        }
+
+        shot.flight = sim::Flight::BUNKER_BLASTS;
+        CHECK(sprites_of(shot).empty());
+    }
+
+    SECTION("a Termite falls its way and gnaws as it digs") {
+        shot.look = {.sprite = std::to_underlying(wh::ids::BtSprite::TERMITE), .spin = ShotSpin::HEADING};
+        shot.flight = sim::Flight::TERMITE;
+        shot.speed_x = px(-1);
+        CHECK(bt_drawn(shot).sprite == (bt_sprite(wh::ids::BtSprite::TERMITE) | MIRRORED));
+        shot.speed_x = px(1);
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::TERMITE));
+        shot.flight = sim::Flight::TERMITE_DIGGING;
+        shot.frame = 9;
+        shot.direction = -1;
+        CHECK(bt_drawn(shot).sprite == (bt_sprite(wh::ids::BtSprite::TERMITE) | MIRRORED));
+        CHECK(bt_drawn(shot).phase == 0x8000);
+        shot.direction = 1;
+        CHECK(bt_drawn(shot).sprite == bt_sprite(wh::ids::BtSprite::TERMITE));
+    }
+
+    SECTION("the OMG Strike's beam stands from past the sky's top down to where it has burnt") {
+        shot.flight = sim::Flight::LASER;
+        shot.x = px(300);
+        shot.y = px(-208);
+        shot.heading = -208;
+        shot.frame = 2;
+        CHECK(sprites_of(shot).empty());
+        shot.heading = 100;
+        const std::vector<WorldSprite> beam = sprites_of(shot);
+        // 308 pixels under the top and 256 over it, 64 a piece.
+        REQUIRE(beam.size() == 9);
+        CHECK(beam.front().y == px(68));
+        CHECK(beam.back().y == px(68 - (8 * 64)));
+        for (const WorldSprite& piece : beam) {
+            CHECK(piece.sprite == bt_sprite(wh::ids::BtSprite::LASER));
+            CHECK(piece.x == px(300));
+            CHECK(piece.phase == 0x4000);
+        }
     }
 }

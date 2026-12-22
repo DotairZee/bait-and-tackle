@@ -63,9 +63,22 @@ PoseFrames pose(std::vector<std::uint8_t> pixels) {
     return {.width = WIDTH, .height = 1, .frames = {std::move(pixels)}};
 }
 
+// The Flame Thrower's red in its own poses' files, which bring a green too:
+// the bank's tenth and eleventh colours.
+constexpr std::uint8_t RED_IN_FILE = 5;
+constexpr std::uint8_t RED = 10;
+constexpr std::uint8_t GREEN = 11;
+
 void add(SpriteSet& sprites, PaletteRegistry& bank, std::uint32_t id, const std::vector<FrameRecord>& frames,
-         std::uint32_t rate = 0x100) {
-    auto sprite = wh::assets::read_sprite(sprite_record(WIDTH, 1, frames, 1, 0, rate), bank);
+         std::uint32_t rate = 0x100, bool red = false) {
+    std::vector<std::uint8_t> record = sprite_record(WIDTH, 1, frames, 1, 0, rate);
+    if (red) {
+        constexpr std::size_t RED_AT = 12 + (3 * (RED_IN_FILE - 1));
+        std::ranges::copy(std::array<std::uint8_t, 6>{200, 20, 10, 25, 190, 10},
+                          record.begin() + static_cast<std::ptrdiff_t>(RED_AT));
+    }
+
+    auto sprite = wh::assets::read_sprite(record, bank);
     REQUIRE(sprite.has_value());
     auto decoded = StaticSprite::decode(std::move(*sprite), FrameRounding::ROUND);
     REQUIRE(decoded.has_value());
@@ -96,19 +109,28 @@ SpriteSet game_poses(PaletteRegistry& bank, std::optional<Sprite> without = std:
             each(first, {frame({BODY, weapon++, 0, HAND})});
         }
 
+        if (without != Sprite::WFLM) {
+            add(sprites, bank, std::to_underlying(Sprite::WFLM) + stance, {frame({BODY, RED_IN_FILE, 0, HAND})}, 0x100,
+                true);
+        }
+
+        add(sprites, bank, std::to_underlying(Sprite::WFLMLNK) + stance, {frame({BODY, RED_IN_FILE, HAND, 0})}, 0x100,
+            true);
         each(Sprite::WTHROW, {frame({BODY, HAND, 0, 0})});
     }
 
     return sprites;
 }
 
-constexpr std::array<std::string_view, 5> DRAWN{"boomerang", "sticky-grenade", "black-hole-grenade", "sentry-gun",
-                                                "buffalo"};
+constexpr std::array<std::string_view, 12> DRAWN{
+    "boomerang", "sticky-grenade", "black-hole-grenade", "sentry-gun", "buffalo",      "gas-grenade", "ferret",
+    "termite",   "totem",          "electromagnet",      "present",    "phone-battery"};
 
 // bt.dir's strips: the kind's own colour in the second pixel, past where a
 // game's weapon is in the first frame of drawing it.
 std::vector<StoredRecord> strips() {
-    constexpr std::array<std::string_view, 3> AIMED{"boomerang", "sticky-grenade", "black-hole-grenade"};
+    constexpr std::array<std::string_view, 5> AIMED{"boomerang", "sticky-grenade", "black-hole-grenade", "gas-grenade",
+                                                    "phone-battery"};
     std::vector<StoredRecord> stored;
     stored.reserve(DRAWN.size() + AIMED.size());
     for (const std::string_view name : DRAWN) {
@@ -181,6 +203,16 @@ TEST_CASE("each of Bait & Tackle's own weapons goes in the hand of the player's 
 
     for (const auto& held : HELD_POSES) {
         for (std::uint32_t stance = 0; stance < HELD_STANCES; ++stance) {
+            if (held.weapon == wh::ids::Weapon::GAS_PUMP) {
+                // The game's own Flame Thrower, its red turned green.
+                CHECK(shown(sprites, std::to_underlying(Sprite::WFLMLNK) + stance, 0) ==
+                      std::vector<std::uint8_t>{BODY, RED, HAND, 0});
+                CHECK(shown(sprites, held.first + stance, 0) == std::vector<std::uint8_t>{BODY, GREEN, HAND, 0});
+                CHECK(shown(sprites, held.first + HELD_STANCES + stance, 0) ==
+                      std::vector<std::uint8_t>{BODY, GREEN, 0, HAND});
+                continue;
+            }
+
             CAPTURE(held.first, stance);
             CHECK(shown(sprites, held.first + stance, 0) == std::vector<std::uint8_t>{BODY, BODY, 0, 0});
             CHECK(shown(sprites, held.first + stance, 1) == std::vector<std::uint8_t>{BODY, OURS, HAND, 0});
@@ -211,7 +243,13 @@ TEST_CASE("without a pose or a strip the worms hold what the game drew", "[held 
     };
     none_loaded(game_poses(bank, Sprite::WVASLNK), strips());
     none_loaded(game_poses(bank, Sprite::WTHRHGR), strips());
+    // Nor from a pose of no frames.
+    SpriteSet no_frames = game_poses(bank, Sprite::WGRNLNK);
+    add(no_frames, bank, std::to_underlying(Sprite::WGRNLNK), {});
+    none_loaded(std::move(no_frames), strips());
     none_loaded(game_poses(bank, Sprite::WTHROW), strips());
+    none_loaded(game_poses(bank, Sprite::WGRNLNK), strips());
+    none_loaded(game_poses(bank, Sprite::WFLM), strips());
     none_loaded(game_poses(bank), {});
 
     // No strip for the aim, and a strip of another length.

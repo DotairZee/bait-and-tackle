@@ -6,9 +6,16 @@
 #include <server/server_listing.hh>
 #include <wire_text.hh>
 
+#include <wh/protocol/lobby/invite_link.hh>
 #include <wh/protocol/wormnet/irc.hh>
 #include <wh/protocol/wormnet/listing.hh>
 
+#include <charconv>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace wh::wormnet {
@@ -137,6 +144,30 @@ std::string_view HostedGame::game_id() const {
         return {};
     }
     return listing_ ? std::string_view(listing_->listing().game_id()) : lan::GAME_ID;
+}
+
+std::optional<protocol::lobby::InviteLink> HostedGame::invite() const {
+    if (status_ != HostedStatus::OPEN || !listing_ || !wormnet_) {
+        return std::nullopt;
+    }
+
+    const std::string_view text = game_id();
+    std::int32_t id = 0;
+    if (std::from_chars(text.data(), text.data() + text.size(), id).ec != std::errc{}) {
+        return std::nullopt;
+    }
+
+    const std::optional<std::uint16_t> through = proxy_ ? proxy_->game_port() : std::nullopt;
+    if (wormnet_->proxy && !through) {
+        return std::nullopt;
+    }
+
+    return protocol::lobby::InviteLink{
+        .address = wormnet_->proxy ? wormnet_->proxy->host : std::string(listed_address()),
+        .port = through.value_or(port_),
+        .id = id,
+        .name = name_,
+        .host = nick_};
 }
 
 std::optional<HostedPlayer> HostedGame::take_player() {

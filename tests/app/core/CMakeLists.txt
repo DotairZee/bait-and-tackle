@@ -26,6 +26,7 @@ add_executable(wh-app-core-tests
     online/lobby_start_tests.cc
     online/online_match_tests.cc
     online/refusal_text_tests.cc
+    online/steam_invites_tests.cc
     overlays/match_mark_tests.cc
     overlays/toast_tests.cc
     pages/add_team_page_tests.cc
@@ -76,8 +77,8 @@ target_include_directories(wh-app-core-tests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_PROPERTY:wh-app-core,SOURCE_DIR>/src)
 target_link_libraries(wh-app-core-tests
     PRIVATE wh-app-bot wh-app-core wh-app-crash wh-app-gpu-test-support wh-app-menu wh-app-gpu wh-app-rmlui wh-app-ui
-            wh-app-utils wh-app-rmlui-test-support wh-app-wormnet-test-support wh-assets wh-audio wh-filesystem
-            wh-match-setup wh-renderer wh-renderer-gpu wh-test-support spdlog::spdlog)
+            wh-app-utils wh-app-rmlui-test-support wh-app-steam wh-app-wormnet-test-support wh-assets wh-audio
+            wh-filesystem wh-match-setup wh-renderer wh-renderer-gpu wh-test-support spdlog::spdlog)
 # The recordings the repository holds, which play on a game folder the tests
 # write, and the version the configure step read, which build_version() names.
 target_compile_definitions(wh-app-core-tests

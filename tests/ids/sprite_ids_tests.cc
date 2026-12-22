@@ -31,12 +31,17 @@ TEST_CASE("a file registered under a second number names it with the number", "[
 TEST_CASE("Bait & Tackle's sprites follow the game's, each held as its weapon's forerunner", "[sprite_ids]") {
     using wh::ids::BtSprite;
     CHECK(wh::ids::FIRST_BT_SPRITE == std::to_underlying(wh::ids::Sprite::WBZ5LNKD) + 1);
-    CHECK(wh::ids::LAST_BT_SPRITE == std::to_underlying(BtSprite::BUFFALO));
+    CHECK(wh::ids::LAST_BT_SPRITE == std::to_underlying(BtSprite::DEATH_MARK));
     constexpr auto GRENADE = std::to_underlying(wh::ids::Sprite::GRENADE);
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::BOOMERANG)) == GRENADE);
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::STICKY)) == GRENADE);
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::BLACK_HOLE)) == GRENADE);
+    CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::GAS_GRENADE)) == GRENADE);
+    CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::FERRET)) == std::to_underlying(wh::ids::Sprite::COWWALK));
+    CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::TERMITE)) == std::to_underlying(wh::ids::Sprite::COWWALK));
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::SENTRY)) == std::to_underlying(wh::ids::Sprite::DYNAMITE));
+    CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::TOTEM)) == std::to_underlying(wh::ids::Sprite::DYNAMITE));
+    CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::PHONE_BATTERY)) == GRENADE);
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::BUFFALO)) == std::to_underlying(wh::ids::Sprite::COWWALK));
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::VORTEX)) == std::to_underlying(BtSprite::VORTEX));
     CHECK(wh::ids::held_sprite(GRENADE) == GRENADE);
@@ -55,7 +60,17 @@ TEST_CASE("a worm's pose has the weapon of Bait & Tackle's own art in its hand",
     CHECK(held_pose(DRAW, Weapon::STICKY_GRENADE) == FIRST + 6);
     CHECK(held_pose(AIM + 1, Weapon::BLACK_HOLE_GRENADE) == FIRST + 16);
     CHECK(held_pose(std::to_underlying(Sprite::WDYNLNK), Weapon::SENTRY_GUN) == FIRST + 18);
-    CHECK(held_pose(std::to_underlying(Sprite::WCOWLNKD), Weapon::BUFFALO_OF_LIES) == wh::ids::LAST_HELD_SPRITE);
+    CHECK(held_pose(std::to_underlying(Sprite::WCOWLNKD), Weapon::BUFFALO_OF_LIES) == FIRST + 23);
+    CHECK(held_pose(DRAW, Weapon::GAS_GRENADE) == FIRST + 24);
+    CHECK(held_pose(AIM, Weapon::GAS_GRENADE) == FIRST + 27);
+    CHECK(held_pose(std::to_underlying(Sprite::WCOWLNK), Weapon::FERRETS) == FIRST + 30);
+    CHECK(held_pose(std::to_underlying(Sprite::WCOWLNKD), Weapon::TERMITES) == FIRST + 35);
+    CHECK(held_pose(std::to_underlying(Sprite::WFLMD), Weapon::GAS_PUMP) == FIRST + 41);
+    CHECK(held_pose(std::to_underlying(Sprite::WDYNLNK), Weapon::WORSHIP) == FIRST + 42);
+    CHECK(held_pose(std::to_underlying(Sprite::WDYNLNK), Weapon::ELECTROMAGNET) == FIRST + 45);
+    CHECK(held_pose(std::to_underlying(Sprite::WDYNLNK), Weapon::UNWANTED_PRESENT) == FIRST + 48);
+    CHECK(held_pose(DRAW, Weapon::PHONE_BATTERY) == FIRST + 51);
+    CHECK(held_pose(AIM + 2, Weapon::PHONE_BATTERY) == wh::ids::LAST_HELD_SPRITE);
 
     // The game's own weapons, the kinds that look like them, and every other
     // pose keep theirs.

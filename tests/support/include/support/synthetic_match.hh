@@ -187,12 +187,14 @@ struct SyntheticMatchOptions {
     bool traced = false;
     // A Bait & Tackle match, with its own weapons besides WA's.
     sim::setup::BtChoice bt{};
+    // How fast the sprites play: ENDLESS_SPRITES or QUICK_SPRITES.
+    std::uint32_t sprite_rate = ENDLESS_SPRITES;
 };
 
 // The game folder with the match set up from it.
 struct SyntheticMatch {
     explicit SyntheticMatch(const SyntheticMatchOptions& options = {}) {
-        install_match_files(game, options.sky);
+        install_match_files(game, options.sky, WindArrows::DRAWN, options.sprite_rate);
         match_setup::LiveRequest offline = offline_request(options.rolling_seed, options.worms_per_team);
         offline.request.bt = options.bt;
         auto set_up = match_setup::set_up_match(offline.request, offline.land, folder(), match_setup::GfxArchive::GFX,

@@ -84,7 +84,9 @@ TEST_CASE("Bait & Tackle's sounds load past the speech's numbers from bt.dir's r
     REQUIRE(whirl == wh::ids::FIRST_BT_SOUND);
     REQUIRE(bank->pcm(whirl.value()) != nullptr);
     CHECK(bank->pcm(whirl.value())->at(0, 0) == 33);
-    CHECK(bank->pcm(wh::ids::LAST_BT_SOUND)->at(0, 0) == 44);
+    const std::uint16_t snort = std::to_underlying(BtSound::BUFFALO_SNORT);
+    REQUIRE(bank->pcm(snort) != nullptr);
+    CHECK(bank->pcm(snort)->at(0, 0) == 44);
     // One bt.dir lacks is silent; the game's own stay.
     CHECK(bank->pcm(std::to_underlying(BtSound::SENTRY_SHOT)) == nullptr);
     CHECK(bank->pcm(std::to_underlying(EffectSample::EXPLOSION1))->at(0, 0) == 11);

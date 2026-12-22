@@ -46,8 +46,8 @@ constexpr unsigned char UTF8_CONTINUATION_BITS = 0xC0;
 constexpr unsigned char UTF8_CONTINUATION = 0x80;
 
 // The file's tables, each holding its own values.
-constexpr std::array<std::string_view, 9> TABLES{"window",  "sound", "ui",       "game",   "player",
-                                                 "hosting", "match", "controls", "updates"};
+constexpr std::array<std::string_view, 10> TABLES{"window",  "sound", "ui",       "game",    "player",
+                                                  "hosting", "match", "controls", "updates", "new_games"};
 
 // Each volume's name and where Settings::Sound keeps it.
 struct VolumeField {
@@ -412,6 +412,7 @@ Settings Settings::load(const std::filesystem::path& file) {
     settings.game.folder = folder(table, "game.folder");
     settings.player.name = cut_name(text(table, "player.name"));
     settings.hosting.wormnat2 = flag(table, "hosting.wormnat2", Hosting{}.wormnat2);
+    settings.new_games.bt_weapons = flag(table, "new_games.bt_weapons", NewGames{}.bt_weapons);
     settings.updates.check = flag(table, "updates.check", Updates{}.check);
     settings.updates.automatic = flag(table, "updates.automatic", Updates{}.automatic);
     const game::MatchLook look;
@@ -479,6 +480,7 @@ std::expected<void, std::string> Settings::save(const std::filesystem::path& fil
         },
         {"player", toml::table{{"name", player.name}}},
         {"hosting", toml::table{{"wormnat2", hosting.wormnat2}}},
+        {"new_games", toml::table{{"bt_weapons", new_games.bt_weapons}}},
         {"updates", toml::table{{"check", updates.check}, {"automatic", updates.automatic}}},
         {
             "match",

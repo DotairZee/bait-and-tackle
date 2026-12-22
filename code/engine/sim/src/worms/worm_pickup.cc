@@ -229,6 +229,12 @@ CrateKind take_crate(MatchDelivery& delivery, const Found& found, const EntityBl
 
 }  // namespace
 
+void receive_weapon(MatchDelivery& delivery, std::uint32_t team, std::uint32_t slot, std::int32_t amount,
+                    Weapon weapon) {
+    take_weapon(delivery, team, slot, amount, weapon);
+    announce(delivery, team, weapon, amount, false);
+}
+
 CrateKind collect_crate(Worm& worm, MatchDelivery& delivery, bool* double_time) {
     return collect_crate(delivery, worm.entity.block, worm.block.team, worm.block.slot, double_time);
 }

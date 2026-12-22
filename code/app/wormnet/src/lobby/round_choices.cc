@@ -21,12 +21,14 @@ namespace {
 
 // The most a host's rules may ask for, so that no host can ask for a match no
 // machine could play: the counts a scheme's own byte holds, its Crates bar's
-// five steps, and as many Sentry Guns as a scheme's mines.
+// five steps, as many Sentry Guns as a scheme's mines, and as many shots as
+// WA's Minigun fires.
 constexpr std::int32_t ENDLESS = -1;
 constexpr std::int32_t MOST_STOCK = 127;
 constexpr std::int32_t MOST_CRATES = 5;
 constexpr std::int32_t MOST_SENTRY_GUNS = 100;
 constexpr std::int32_t MOST_RULE_TURNS = 99;
+constexpr std::uint8_t MOST_SHOTS = 20;
 
 }  // namespace
 
@@ -40,6 +42,10 @@ sim::setup::BtChoice online_rules(std::span<const std::uint8_t> bytes) {
             row.delay = std::clamp(row.delay, 0, MOST_STOCK);
             row.crates = std::clamp(row.crates, 0, MOST_CRATES);
         }
+    }
+
+    for (std::uint8_t& count : choice.counts) {
+        count = std::min(count, MOST_SHOTS);
     }
 
     return choice;

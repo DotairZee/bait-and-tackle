@@ -141,3 +141,29 @@ TEST_CASE("a WA match has WA's weapons, whatever versions are chosen", "[setup][
     const auto chosen = match_with(false, all_worms2());
     CHECK(std::ranges::equal(plain->setup.weapons, chosen->setup.weapons));
 }
+
+TEST_CASE("a match counts the shots of some of WA's weapons, and a count of 0 is WA's", "[setup][bt weapons]") {
+    const auto counted = [](const wh::sim::BtCounts& counts) {
+        auto match = match_with(true, {});
+        wh::sim::setup::weapon_defaults::apply_counts(match->setup.weapons, counts);
+        return match;
+    };
+    const auto wa = match_with(true, {});
+    CHECK(std::ranges::equal(counted({})->setup.weapons, wa->setup.weapons));
+
+    const auto worms2 = counted({3, 2, 3, 6, 10});
+    const auto shots = [](const MatchState& match, Weapon weapon) {
+        return weapon_def(match.setup, weapon).shot_limit;
+    };
+    CHECK(shots(*wa, Weapon::CLUSTER_BOMB) == 1);
+    CHECK(shots(*worms2, Weapon::CLUSTER_BOMB) == 3);
+    CHECK(shots(*worms2, Weapon::PETROL_BOMB) == 2);
+    CHECK(shots(*worms2, Weapon::BLOW_TORCH) == 3);
+    const auto bullets = [](const MatchState& match, Weapon weapon) {
+        return weapon_settings<wh::sim::GunSettings>(weapon_def(match.setup, weapon)).burst;
+    };
+    CHECK(bullets(*worms2, Weapon::HANDGUN) == 6);
+    CHECK(bullets(*wa, Weapon::MINIGUN) == 20);
+    CHECK(bullets(*worms2, Weapon::MINIGUN) == 10);
+    CHECK(shots(*worms2, Weapon::MINIGUN) == 1);
+}

@@ -28,6 +28,7 @@ void read_shot(const ShotConfig& shot, WeaponTraits& traits) {
     case Flight::STICKY:
     case Flight::BLACK_HOLE:
     case Flight::SENTRY:
+    case Flight::MAGNET:
         if (shot.bounce_percent == 0) {
             traits.shows_bounce = 1;
         }

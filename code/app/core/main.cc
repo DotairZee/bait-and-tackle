@@ -104,6 +104,18 @@ void save_settings(const wh::app::Settings& settings, const std::filesystem::pat
     spdlog::info("settings saved");
 }
 
+// The Steam helper goes beside the program, by those who have it: the app
+// ships without it, as it is linked with Steam's own library.
+std::filesystem::path steam_helper() {
+#ifdef _WIN32
+    constexpr const char* HELPER = "bait-and-tackle-steam.exe";
+#else
+    constexpr const char* HELPER = "bait-and-tackle-steam";
+#endif
+    const auto beside = wh::sdl::base_folder();
+    return beside ? *beside / HELPER : std::filesystem::path();
+}
+
 // A run with no usable folder set opens on the Welcome page, offering the
 // one Steam has, when it has one.
 wh::app::FirstRun first_run() {
@@ -315,7 +327,9 @@ int main(int argc, char* argv[]) {
                                      .wormnet = std::move(wormnet_options),
                                      .hosting = std::move(hosting),
                                      .updates = update_options(folder, wh::app::build_version().number),
-                                     .crash_reports = crash_reports(folder, about)});
+                                     .crash_reports = crash_reports(folder, about),
+                                     .invite = command_line->invite.value_or(""),
+                                     .steam_helper = steam_helper()});
     if (!app) {
         return fail(app.error());
     }

@@ -11,6 +11,7 @@
 #include <match/send.hh>
 #include <teams/team_records.hh>
 #include <weapons/launch.hh>
+#include <weapons/pointed.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
@@ -156,6 +157,7 @@ std::int32_t aim_glyph(const WeaponDef& weapon) {
         case InPlaceType::UTILITY:
         case InPlaceType::EARTH_QUAKE:
         case InPlaceType::SCALES:
+        case InPlaceType::EMERGENCY_TELEPORT:
         case InPlaceType::JET_PACK:
         case InPlaceType::ARMAGEDDON:
             return 328;
@@ -356,6 +358,7 @@ void select_weapon(Worm& worm, Weapon kind, bool announce, MatchDelivery& delive
         case InPlaceType::FREEZE:
         case InPlaceType::EARTH_QUAKE:
         case InPlaceType::SCALES:
+        case InPlaceType::EMERGENCY_TELEPORT:
         case InPlaceType::JET_PACK:
         case InPlaceType::ARMAGEDDON:
             set_state(worm, WormState::AIMING, delivery);
@@ -680,6 +683,13 @@ void fire_from_aim(Worm& worm, MatchDelivery& delivery) {
         break;
     case AimStyle::TARGETED:
         next = Next::NEEDS_TARGET;
+
+        // Bait & Tackle's Marked for Death and Steal need an enemy worm there.
+        if (points_at_nothing(match, *weapon, block)) {
+            warning_beep(delivery, target_point(block));
+            next = Next::REFUSED;
+        }
+
         break;
     case AimStyle::IN_PLACE:
         switch (in_place_type(*weapon)) {
@@ -782,6 +792,7 @@ void fire_from_aim(Worm& worm, MatchDelivery& delivery) {
     case AimStyle::AIMED:
         switch (firing_mode(*weapon)) {
         case FiringMode::STREAM:
+        case FiringMode::GAS_STREAM:
         case FiringMode::GUNFIRE:
             block.burst_length = weapon->parameter;
             set_state(worm, WormState::FIRING, delivery);
@@ -861,6 +872,7 @@ void fire_from_aim(Worm& worm, MatchDelivery& delivery) {
         case InPlaceType::FREEZE:
         case InPlaceType::EARTH_QUAKE:
         case InPlaceType::SCALES:
+        case InPlaceType::EMERGENCY_TELEPORT:
         case InPlaceType::JET_PACK:
         case InPlaceType::ARMAGEDDON:
             set_state(worm, WormState::FIRING, delivery);
@@ -1119,6 +1131,7 @@ void fire_from(Worm& worm, const LaunchAim& aimed, MatchDelivery& delivery) {
     case AimStyle::AIMED:
         switch (firing_mode(weapon)) {
         case FiringMode::STREAM:
+        case FiringMode::GAS_STREAM:
             launch.speed_x = scaled(aimed.dx, 24);
             launch.speed_y = scaled(aimed.dy, 24);
             break;
@@ -1617,6 +1630,7 @@ void aim(Worm& worm, MatchDelivery& delivery) {
         case InPlaceType::FREEZE:
         case InPlaceType::EARTH_QUAKE:
         case InPlaceType::SCALES:
+        case InPlaceType::EMERGENCY_TELEPORT:
         case InPlaceType::JET_PACK:
         case InPlaceType::ARMAGEDDON:
             return;

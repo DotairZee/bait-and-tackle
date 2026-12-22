@@ -329,8 +329,12 @@ add_library(wh-sim STATIC
     src/weapons/black_hole.cc
     src/weapons/black_hole.hh
     src/weapons/bt_hazards.cc
+    src/weapons/bunker_buster.cc
+    src/weapons/bunker_buster.hh
     src/weapons/dragon_ball.cc
     src/weapons/dragon_ball.hh
+    src/weapons/electromagnet.cc
+    src/weapons/electromagnet.hh
     src/weapons/gunfire.cc
     src/weapons/gunfire.hh
     src/weapons/homing_shot.cc
@@ -339,6 +343,14 @@ add_library(wh-sim STATIC
     src/weapons/launch.hh
     src/weapons/melee.cc
     src/weapons/melee.hh
+    src/weapons/orbital_laser.cc
+    src/weapons/orbital_laser.hh
+    src/weapons/phone_battery.cc
+    src/weapons/phone_battery.hh
+    src/weapons/pointed.cc
+    src/weapons/pointed.hh
+    src/weapons/present.cc
+    src/weapons/present.hh
     src/weapons/prod.cc
     src/weapons/prod.hh
     src/weapons/projectile.cc
@@ -347,6 +359,12 @@ add_library(wh-sim STATIC
     src/weapons/projectile_sound.hh
     src/weapons/sentry_gun.cc
     src/weapons/sentry_gun.hh
+    src/weapons/set_down.cc
+    src/weapons/set_down.hh
+    src/weapons/termite.cc
+    src/weapons/termite.hh
+    src/weapons/totem.cc
+    src/weapons/totem.hh
     src/weapons/traits.cc
     src/weapons/traits.hh
     src/weapons/walking_shot.cc
@@ -381,6 +399,8 @@ add_library(wh-sim STATIC
     src/world/wind_field.hh
     src/worms/animation.cc
     src/worms/animation.hh
+    src/worms/emergency_teleport.cc
+    src/worms/emergency_teleport.hh
     src/worms/idle_animations.cc
     src/worms/idle_animations.hh
     src/worms/worm.cc
@@ -415,6 +435,8 @@ add_library(wh-sim STATIC
     src/worms/worm_placement.hh
     src/worms/worm_presentation.cc
     src/worms/worm_presentation.hh
+    src/worms/worm_revival.cc
+    src/worms/worm_revival.hh
     src/worms/worm_rope.cc
     src/worms/worm_rope.hh
     src/worms/worm_sound.cc

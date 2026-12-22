@@ -58,10 +58,12 @@
 #include <wh/protocol/lan/discovery.hh>
 #include <wh/protocol/lobby/client.hh>
 #include <wh/protocol/lobby/host.hh>
+#include <wh/protocol/lobby/invite_link.hh>
 #include <wh/protocol/lobby/messages.hh>
 #include <wh/rmlui/page_layer.hh>
 #include <wh/sdl/audio.hh>
 #include <wh/sdl/gpu/gpu.hh>
+#include <wh/sdl/input/clipboard.hh>
 #include <wh/sdl/screens/screens.hh>
 #include <wh/sdl/window/video.hh>
 #include <wh/sim/events/sound.hh>
@@ -5394,6 +5396,23 @@ TEST_CASE("the Match section's steppers change how a match is drawn, and it is s
     app.handle_events();
     CHECK_FALSE(app.settings().match.drop_shadow);
     CHECK(app.take_settings_changed());
+
+    // And the new games' B&T weapons, off out of the box: turned on, Match
+    // setup's next match has them at once, and turned off it has not.
+    CHECK_FALSE(AppAccess::menu_choices(app).bt_weapons);
+    for (const auto& [scancode, keycode, on] :
+         {std::tuple(SDL_SCANCODE_RETURN, SDLK_RETURN, true), std::tuple(SDL_SCANCODE_LEFT, SDLK_LEFT, false)}) {
+        if (on) {
+            press(SDL_SCANCODE_DOWN, SDLK_DOWN);
+            app.handle_events();
+        }
+
+        press(scancode, keycode);
+        app.handle_events();
+        CHECK(app.settings().new_games.bt_weapons == on);
+        CHECK(AppAccess::menu_choices(app).bt_weapons == on);
+        CHECK(app.take_settings_changed());
+    }
 }
 
 TEST_CASE("the Display section's V-sync stepper turns vsync off and on, saved at once", "[app]") {
@@ -5531,6 +5550,7 @@ TEST_CASE("Reset all settings asks to be pressed again, and puts back all but th
     settings.ui.scale = Settings::UI::Scale::X2;
     settings.sound = {.ui_audio = 10, .ui_music = 20, .game_volume = 30, .game_music = 40, .in_background = true};
     settings.match = {.detail = 2, .see_through_tags = true, .replay_info = false};
+    settings.new_games.bt_weapons = true;
     settings.controls.bindings.bind(wh::controls::Action::FIRE, {{.control = Key::A}});
     settings.window.backend = DrawBackend::CPU;
     App app = hidden_app(settings);
@@ -6663,6 +6683,25 @@ TEST_CASE("a room's head on the WormNET page hosts a game in the room, whose lob
     CHECK(hosting.logs.warnings().empty());
 }
 
+TEST_CASE("with B&T weapons in every new game, a game hosted has them from the start", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    for (const bool on : {false, true}) {
+        CAPTURE(on);
+        Settings settings;
+        settings.new_games.bt_weapons = on;
+        HostingApp hosting(std::nullopt, settings);
+        hosting.host_a_game();
+        hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
+        REQUIRE(hosting.page() == MenuPage::LOBBY);
+        REQUIRE(hosting.run([&] { return logged(hosting.logs, "the game Ola's game is open in #AnythingGoes") == 1; }));
+        CHECK(logged(hosting.logs, "the game Ola's game plays with Bait & Tackle's weapons") == (on ? 1 : 0));
+        CHECK(AppAccess::menu_choices(hosting.app).bt_weapons == on);
+    }
+}
+
 TEST_CASE(
     "Host a game's WormNAT2 switch, turned off and kept, hosts the room's game directly at this machine's "
     "address",
@@ -7132,6 +7171,75 @@ TEST_CASE("a game listed with an address too long stays on the WormNET page, and
     CHECK(AppAccess::toast(hosting.app).shown());
     CHECK(logged(hosting.logs, "couldn't join the game Garden: Its host's address is too long.") == 1);
     CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("Invite friends copies the game's link, and Join by invite on the WormNET page joins by one", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    HostingApp hosting;
+    OthersGame garden(hosting);
+    hosting.host_a_game();
+
+    // The game the player hosts: its status line's Invite friends, under
+    // the players, copies the link others join it by.
+    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    REQUIRE(hosting.page() == MenuPage::LOBBY);
+    REQUIRE(hosting.run([&] { return AppAccess::ui(hosting.app).box("menu", "lobby-invite").has_value(); }));
+    for (const std::string_view down : {"player-0", "lobby-invite"}) {
+        hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}});
+        CHECK(MenuScreen::focused(AppAccess::ui(hosting.app)) == down);
+    }
+
+    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    const auto link = wh::protocol::lobby::read_link(wh::sdl::clipboard_text()).value();
+    CHECK(link.port == hosting.proxy.game_port());
+    CHECK(link.id == 3410);
+    CHECK(link.host == "Ola");
+    CHECK(AppAccess::toast(hosting.app).shown());
+
+    // In a lobby, a link given joins nothing: a toast says to leave first.
+    AppAccess::start_with_invite(hosting.app, std::format("wa://127.0.0.1:{}?gameid=3410", garden.port));
+    hosting.frame();
+    CHECK(hosting.page() == MenuPage::LOBBY);
+    CHECK(garden.hosted.players().size() == 1);
+
+    // Out of it again, with nothing of a game's in the clipboard, a toast says
+    // so.
+    hosting.keys({{SDL_SCANCODE_ESCAPE, SDLK_ESCAPE}});
+    REQUIRE(hosting.page() == MenuPage::HOST_GAME);
+    REQUIRE(wh::sdl::set_clipboard_text("see you at eight").has_value());
+    hosting.keys({{SDL_SCANCODE_ESCAPE, SDLK_ESCAPE}});
+    REQUIRE(hosting.page() == MenuPage::JOIN_GAME);
+    hosting.keys({{SDL_SCANCODE_F5, SDLK_F5}});
+    CHECK(hosting.page() == MenuPage::JOIN_GAME);
+    CHECK(AppAccess::toast(hosting.app).shown());
+
+    // A friend's link, in the words it came with, joins the friend's game.
+    REQUIRE(wh::sdl::set_clipboard_text(
+                std::format("come along: wa://127.0.0.1:{}?gameid=3410&game=Garden&host=Ewa", garden.port))
+                .has_value());
+    hosting.keys({{SDL_SCANCODE_F5, SDLK_F5}});
+    REQUIRE(hosting.page() == MenuPage::LOBBY);
+    REQUIRE(hosting.run([&] { return garden.hosted.players().size() == 2; }));
+    CHECK(garden.nicks() == std::vector<std::string>{"Ewa", "Ola"});
+}
+
+TEST_CASE("a run started with a friend's link joins the friend's game from the menu", "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    HostingApp hosting;
+    OthersGame garden(hosting);
+    AppAccess::start_with_invite(hosting.app,
+                                 std::format("wa://127.0.0.1:{}?gameid=3410&game=Garden&host=Ewa", garden.port));
+    REQUIRE(hosting.run([&] { return garden.hosted.players().size() == 2; }));
+    CHECK(hosting.page() == MenuPage::LOBBY);
+    CHECK(garden.nicks() == std::vector<std::string>{"Ewa", "Ola"});
+    hosting.keys({{SDL_SCANCODE_ESCAPE, SDLK_ESCAPE}});
+    CHECK(hosting.page() == MenuPage::JOIN_GAME);
 }
 
 TEST_CASE("a quit while in a game joined leaves it, and its host sees the player go", "[app]") {

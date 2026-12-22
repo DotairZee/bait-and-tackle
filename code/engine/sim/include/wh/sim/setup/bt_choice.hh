@@ -2,8 +2,8 @@
 // What the front end chose of Bait & Tackle's own for a match: whether it is a
 // Bait & Tackle match at all, whether it has B&T's weapons, how many Sentry
 // Guns stand on the land at the start, each kind's ammunition, delay and
-// crates, which of WA's weapons play as Worms 2's, and when sudden death
-// starts. A WA match chooses nothing here.
+// crates, which of WA's weapons play as Worms 2's, how often some of them
+// fire, and when sudden death starts. A WA match chooses nothing here.
 #pragma once
 
 #include <wh/sim/state/match_setup.hh>
@@ -21,6 +21,7 @@ struct BtChoice {
     // none for bt_starting_rows().
     std::optional<std::array<BtWeaponRow, BT_WEAPON_COUNT>> rows{};
     BtVersions versions{};
+    BtCounts counts{};
     // Whether B&T's own weapons are in: off, no kind has ammunition or comes in
     // a crate, whatever the rows say, and WA's weapons are WA's, for a match
     // that is B&T's by its rules alone.

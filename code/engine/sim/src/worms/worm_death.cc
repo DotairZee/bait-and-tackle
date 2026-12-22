@@ -10,11 +10,13 @@
 #include <objects/crate.hh>
 #include <objects/gravestone.hh>
 #include <teams/team_records.hh>
+#include <weapons/pointed.hh>
 #include <weapons/traits.hh>
 #include <world/entity_sound.hh>
 #include <world/explosions.hh>
 #include <worms/worm.hh>
 #include <worms/worm_actions.hh>
+#include <worms/worm_revival.hh>
 #include <worms/worm_sound.hh>
 
 #include <wh/math/angle.hh>
@@ -185,7 +187,8 @@ void leave_remains(Worm& worm, MatchDelivery& delivery, Fixed x, Fixed y) {
         }
     }
 
-    spawn_gravestone(delivery, static_cast<std::int32_t>(worm.block.team), x, y, worm.block.facing);
+    remember_grave(match, worm,
+                   spawn_gravestone(delivery, static_cast<std::int32_t>(worm.block.team), x, y, worm.block.facing));
 }
 
 // The length of the worm's name as strlen takes it.
@@ -264,7 +267,8 @@ void hit_by_explosion(Worm& worm, const Message& message, MatchDelivery& deliver
     }
 
     shed_particles(delivery, hit, entry_x, entry_y, blast.x, blast.y);
-    spend_health(worm, hit, false, static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
+    spend_health(worm, marked_hit(match, worm.block, hit), false,
+                 static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
 
     if (entity.halve_impulse != 0) {
         return;
@@ -406,7 +410,8 @@ void struck(Worm& worm, const Message& message, MatchDelivery& delivery, Fixed e
         return;
     }
 
-    spend_health(worm, hit, false, static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
+    spend_health(worm, marked_hit(match, worm.block, hit), false,
+                 static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
 }
 
 void blow_up(Worm& worm, MatchDelivery& delivery) {

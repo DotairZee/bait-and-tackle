@@ -137,28 +137,15 @@ void drop_to_ground(MatchState& match, ObjectId id, const WormPlacement& placeme
 
 }  // namespace
 
-std::expected<ObjectId, setup::SetupStop> construct_worm(MatchStage& stage, ObjectId team_object,
-                                                         const SettingsBlock& settings, std::int32_t team,
-                                                         std::int32_t slot) {
-    MatchState& match = stage.context();
-    assert(team >= 1 && static_cast<std::size_t>(team) <= settings.roster.size());
-    const RosterRecord& roster = settings.roster[static_cast<std::size_t>(team - 1)];
-    assert(slot >= 1 && static_cast<std::size_t>(slot) <= roster.worms.size());
-    const RosterWorm& record = roster.worms[static_cast<std::size_t>(slot - 1)];
-    // Where it starts draws nothing from the world, so it is decided before
-    // the worm joins it; WA.exe joins first.
-    const auto placement = place_worm(match, settings, team, record);
-    if (!placement) {
-        return std::unexpected(placement.error());
-    }
-
+ObjectId build_worm(MatchState& match, ObjectId team_object, const RosterRecord& roster, const RosterWorm& record,
+                    std::int32_t team, std::int32_t slot, const WormPlacement& placement) {
     Worm worm{};
     worm.keys = {.first = static_cast<std::uint8_t>(16 * team + slot),
                  .second = static_cast<std::uint8_t>(std::to_underlying(RegistryKind::WORM))};
     worm.entity.block = new_entity_block(match, Layer::STANDING_WORMS, WORM_SHAPE);
     worm.block.no_player = roster.player < 0 ? 1 : 0;
     copy_roster_record(worm.block, record);
-    set_worm_fields(worm.block, match, roster, record, team, slot, *placement);
+    set_worm_fields(worm.block, match, roster, record, team, slot, placement);
     // The idle position starts unset and not yet used.
     worm.unhashed.captured = -1;
     const ObjectId id = match.objects.add(team_object, std::move(worm));
@@ -177,12 +164,12 @@ std::expected<ObjectId, setup::SetupStop> construct_worm(MatchStage& stage, Obje
         entity.collides_with = PLACING_LAYERS;
     }
 
-    move_to(match, id, placement->x, placement->y);
+    move_to(match, id, placement.x, placement.y);
     {
         Worm& placed = match.objects.get<Worm>(id);
         EntityBlock& entity = placed.entity.block;
         entity.collides_with = placed.block.saved_collides_with;
-        entity.buoyancy = buoyancy_at(*placement);
+        entity.buoyancy = buoyancy_at(placement);
         entity.bounce_x = Fixed::from_raw(0x9999);
         entity.bounce_y = {};
         entity.splash_factor = Fixed::from_int(2);
@@ -190,10 +177,29 @@ std::expected<ObjectId, setup::SetupStop> construct_worm(MatchStage& stage, Obje
         entity.targetable = 1;
     }
 
-    if (!placement->by_hand) {
-        drop_to_ground(match, id, *placement);
+    if (!placement.by_hand) {
+        drop_to_ground(match, id, placement);
     }
 
+    return id;
+}
+
+std::expected<ObjectId, setup::SetupStop> construct_worm(MatchStage& stage, ObjectId team_object,
+                                                         const SettingsBlock& settings, std::int32_t team,
+                                                         std::int32_t slot) {
+    MatchState& match = stage.context();
+    assert(team >= 1 && static_cast<std::size_t>(team) <= settings.roster.size());
+    const RosterRecord& roster = settings.roster[static_cast<std::size_t>(team - 1)];
+    assert(slot >= 1 && static_cast<std::size_t>(slot) <= roster.worms.size());
+    const RosterWorm& record = roster.worms[static_cast<std::size_t>(slot - 1)];
+    // Where it starts draws nothing from the world, so it is decided before
+    // the worm joins it; WA.exe joins first.
+    const auto placement = place_worm(match, settings, team, record);
+    if (!placement) {
+        return std::unexpected(placement.error());
+    }
+
+    const ObjectId id = build_worm(match, team_object, roster, record, team, slot, *placement);
     Worm& placed = match.objects.get<Worm>(id);
     MatchDelivery delivery(stage, id);
 

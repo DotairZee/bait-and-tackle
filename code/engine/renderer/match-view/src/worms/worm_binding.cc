@@ -320,6 +320,7 @@ WormScene worm_scene(const sim::MatchState& match, const sim::Worm& worm, const 
             .roll_factor = drawn.roll_factor,
             .team_colour = block.speech_bank,
             .poisoned = block.poison != 0,
+            .marked = match.setup.bt.on && match.bt.marks.at(team - 1).at(block.slot - 1) > 0,
             .handle = object_handle(match, block.handle_slot),
             .teleport_progress = block.teleport_progress,
             .facing = block.facing,

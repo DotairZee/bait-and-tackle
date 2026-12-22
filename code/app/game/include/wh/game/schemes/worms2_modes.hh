@@ -10,6 +10,7 @@
 #pragma once
 
 #include <wh/match_setup/scheme_rules.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
 
 #include <array>
@@ -42,5 +43,10 @@ inline constexpr std::array WORMS2_MODES{Worms2Mode::STANDARD, Worms2Mode::ORIGI
 // as the mode has them (crates only, as its crate weight halved and rounded
 // up), and none of the later games' kinds, which Worms 2 had none of.
 [[nodiscard]] std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> worms2_mode_bt_rows(Worms2Mode mode);
+
+// Bait & Tackle's choice for a match of the mode: on, with its rows, and WA's
+// weapons that Worms 2 had in another version as Worms 2's, firing as often
+// as the mode has them.
+[[nodiscard]] sim::setup::BtChoice worms2_mode_bt_choice(Worms2Mode mode);
 
 }  // namespace wh::game

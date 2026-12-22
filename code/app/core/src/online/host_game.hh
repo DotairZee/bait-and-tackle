@@ -15,6 +15,8 @@
 #include <wh/assets/maps/map.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/rounds/online_round.hh>
+#include <wh/game/schemes/match_scheme.hh>
+#include <wh/match_setup/quick_options.hh>
 #include <wh/network/endpoint.hh>
 #include <wh/network/name_lookup.hh>
 #include <wh/protocol/wormnat/control.hh>
@@ -30,6 +32,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -145,6 +148,25 @@ public:
     // game to the same players as Bait & Tackle's weapons do. Nothing outside
     // the lobby.
     void step_sudden_death(const SuddenDeathStep& step, rmlui::UI& ui);
+
+    // The game opened last plays with them from the start, as `choice` has
+    // them: they come on as soon as its lobby opens, which on WormNET is once
+    // the server lists it.
+    void start_with_bt_weapons(const sim::setup::BtChoice& choice) { bt_at_opening_ = choice; }
+
+    // The lobby's Scheme row stepped, as Match setup's goes through the game's
+    // built-ins, Worms 2's modes and the player's `files`: every player is sent
+    // the scheme, and every ready flag clears. One of Worms 2's modes turns
+    // Bait & Tackle's weapons on with its own stock, and a scheme past the modes
+    // takes them back to on, as `own` has them, or off, as they were. The names
+    // of the files passed over. Nothing outside the lobby.
+    [[nodiscard]] std::vector<std::string> step_scheme(const assets::BuiltinSchemes& builtins, match_setup::StepWay way,
+                                                       std::span<const game::UserScheme> files,
+                                                       const sim::setup::BtChoice& own, rmlui::UI& ui);
+    // The lobby plays by Match setup's scheme and weapons, as changed there:
+    // `scheme` and `choice`, as an offline match would. Nothing outside the
+    // lobby.
+    void play_match_setup(const game::MatchScheme& scheme, const sim::setup::BtChoice& choice, rmlui::UI& ui);
     // The lobby's map: its name in the map library, empty for a map file or
     // with no game, and the seed picked for it as it was set, until the game
     // starts.
@@ -203,6 +225,10 @@ public:
     // A game on the local network is gone as it closes.
     [[nodiscard]] bool hosting() const { return lobby_ != nullptr || !closing_.empty(); }
 
+    // The link a friend joins the game by, while players can join it on
+    // WormNET; empty otherwise.
+    [[nodiscard]] std::string invite() const;
+
 private:
     // Host a game for the place chosen.
     void show_choices(rmlui::UI& ui);
@@ -213,7 +239,7 @@ private:
     void show(rmlui::UI& ui);
     // The lobby plays by `rules`: WA's where they have none of Bait & Tackle's
     // weapons and WA's sudden death.
-    void play_by(sim::setup::BtChoice rules, rmlui::UI& ui);
+    void play_by(const sim::setup::BtChoice& rules, rmlui::UI& ui);
 
     // The open team's name, its slot and its place on the Teams panel, while
     // it is in the lobby.
@@ -231,6 +257,10 @@ private:
     // Says which teams the bot plays once a player came into the lobby since
     // the last frame.
     void tell_newcomers();
+    // The lobby's scheme is scheme_, and its Bait & Tackle rules `choice`'s:
+    // WA's where it has none of the weapons and WA's sudden death.
+    void send_scheme();
+    void set_bt_choice(sim::setup::BtChoice choice);
     void close();
     // Logs each player the lobby turned away, and what a toast says of the
     // last.
@@ -252,6 +282,12 @@ private:
     // The game hosted, by its name, and how many players its lobby takes.
     std::unique_ptr<wormnet::HostedLobby> lobby_;
     std::string name_;
+    // The scheme the host chose, which names it, and whether Bait & Tackle's
+    // weapons were on before it stepped onto one of Worms 2's modes.
+    game::MatchScheme scheme_;
+    std::optional<bool> bt_before_mode_;
+    // The Bait & Tackle's weapons its lobby opens with, until it has.
+    std::optional<sim::setup::BtChoice> bt_at_opening_;
     // The seed picked for the lobby's map as the host chose it.
     std::optional<std::uint32_t> map_seed_;
     // The last map file the host made in this game, as it made it.

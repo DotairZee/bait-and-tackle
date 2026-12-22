@@ -69,6 +69,16 @@ struct ProjectileScene {
     // burst is on (its gun's angle is the heading).
     sim::SentryMode sentry_mode = sim::SentryMode::GUARDING;
     bool sentry_firing = false;
+    // Bait & Tackle's phone battery's last shock, from one place to the other,
+    // while it shows.
+    bool shocking = false;
+    math::Fixed shock_from_x{};
+    math::Fixed shock_from_y{};
+    math::Fixed shock_to_x{};
+    math::Fixed shock_to_y{};
+    // Where a weapon called down on the cursor's target acts.
+    math::Fixed target_x{};
+    math::Fixed target_y{};
     std::uint32_t frame = 0;
     std::int32_t water_level = 0;
     std::int32_t frame_count = 0;      // the fuse blinks every 25

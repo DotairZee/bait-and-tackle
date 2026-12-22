@@ -14,7 +14,7 @@ namespace wh::ids {
 
 inline constexpr std::size_t WEAPON_COUNT = 71;
 // Bait & Tackle's own kinds, after WA.exe's.
-inline constexpr std::size_t BT_WEAPON_COUNT = 8;
+inline constexpr std::size_t BT_WEAPON_COUNT = 24;
 inline constexpr std::size_t ALL_WEAPON_COUNT = WEAPON_COUNT + BT_WEAPON_COUNT;
 
 // The weapon kinds, each definition's place in the table. Named as WA.exe
@@ -104,6 +104,22 @@ enum class Weapon : std::int32_t {
     SENTRY_GUN = 76,
     BUFFALO_OF_LIES = 77,
     BLACK_HOLE_GRENADE = 78,
+    BUNKER_BUSTER = 79,
+    SUPER_BUNKER_BUSTER = 80,
+    GAS_PUMP = 81,
+    POISON_STRIKE = 82,
+    FERRETS = 83,
+    TERMITES = 84,
+    GAS_GRENADE = 85,
+    OMG_STRIKE = 86,
+    WORSHIP = 87,
+    ELECTROMAGNET = 88,
+    PHONE_BATTERY = 89,
+    UNWANTED_PRESENT = 90,
+    MARKED_FOR_DEATH = 91,
+    STEAL = 92,
+    LIGHTNING_STRIKE = 93,
+    EMERGENCY_TELEPORT = 94,
 };
 
 // A kind's place in a table of weapon_count entries.

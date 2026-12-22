@@ -8,7 +8,8 @@
 // them covers with its weapon is its neighbours'. Over it goes the kind from
 // bt.dir, drawn for each of the pose's frames with room left for the hand in
 // front of it. bt.dir holds nothing of the game's: the worm is the player's own
-// files'.
+// files'. The Gas Pump needs no strip: it is the Flame Thrower in the game's own
+// poses, its reds turned green.
 #pragma once
 
 #include <wh/assets/dir_archive.hh>

@@ -44,8 +44,9 @@ inline constexpr std::string_view RESET_ABOUT = "reset";
 // match is drawn: `detail`, its detail level as text, with its stepper's
 // actions as the scale's, `detail_less`, `detail_more` and `detail_next`;
 // `see_through_tags`, `replay_info` and `drop_shadow`, whether they are on;
-// and `cpu_draws`, whether the CPU draws the worlds, which has no drop
-// shadow.
+// `cpu_draws`, whether the CPU draws the worlds, which has no drop shadow;
+// and `new_games_bt`, whether every new game starts with Bait & Tackle's
+// weapons.
 [[nodiscard]] rmlui::PageValues settings_values(const Settings& settings);
 
 // What the Display section's Screen stepper shows of the screens connected,
@@ -164,6 +165,10 @@ struct RendererChosen {
 // Whether `action` is a press of the General section's Reset all settings
 // button, which asks on its first press and resets on the one after.
 [[nodiscard]] bool reset_pressed(std::string_view action);
+
+// Whether every new game starts with Bait & Tackle's weapons, as an action of
+// the Match section's B&T weapons stepper has it.
+[[nodiscard]] std::optional<bool> new_games_bt_chosen(std::string_view action);
 
 // The look one of the Match section's steppers asks for: `now` with its
 // setting changed. None for any other action, and for a detail level out of

@@ -19,6 +19,7 @@ add_executable(wh-app-game-tests
     match/match_teams_tests.cc
     match/match_tests.cc
     match/sound_hooks_tests.cc
+    match/worms2_shots_tests.cc
     menu/menu_clouds_tests.cc
     menu/menu_scene_tests.cc
     menu/menu_stage_tests.cc
@@ -43,6 +44,7 @@ add_executable(wh-app-game-tests
     schemes/bt_weapons_tests.cc
     schemes/match_scheme_tests.cc
     schemes/user_schemes_tests.cc
+    schemes/weapon_games_tests.cc
     schemes/weapon_icons_tests.cc
     schemes/worms2_modes_tests.cc
     teams/new_team_tests.cc
@@ -66,10 +68,12 @@ add_executable(wh-app-game-tests
 target_include_directories(wh-app-game-tests
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_PROPERTY:wh-app-game,SOURCE_DIR>/src)
 # The match and art tests read the installed game (WA_GAME_DIR).
+# wh-app-bot's hands press the keys of the matches the tests play.
 # The map tests write PNG map files with zlib's compress2 and crc32.
 target_link_libraries(wh-app-game-tests
-    PRIVATE wh-app-game wh-app-sound wh-match-engine wh-match-setup wh-protocol wh-renderer wh-renderer-cpu
-            wh-renderer-gpu wh-renderer-match-view wh-assets wh-filesystem wh-ids wh-zlib wh-test-support spdlog::spdlog)
+    PRIVATE wh-app-bot wh-app-game wh-app-sound wh-controls wh-match-engine wh-match-setup wh-protocol wh-renderer
+            wh-renderer-cpu wh-renderer-gpu wh-renderer-match-view wh-assets wh-filesystem wh-ids wh-zlib
+            wh-test-support spdlog::spdlog)
 # The recordings the repository holds, which play on a game folder the tests write,
 # and the app's own files as the build copies them beside the program
 # (art\bt.dir).

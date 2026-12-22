@@ -223,6 +223,7 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
 
     if (setup.bt.on) {
         weapon_defaults::apply_versions(setup.weapons, setup.bt.versions);
+        weapon_defaults::apply_counts(setup.weapons, setup.bt.counts);
     }
 
     // Kinds 1..70: each one's `kept`.

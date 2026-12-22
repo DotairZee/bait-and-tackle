@@ -5,6 +5,7 @@
 #include <wh/ids/weapon.hh>
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/match_setup/scheme_weapons.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
 
 #include <algorithm>
@@ -116,6 +117,17 @@ constexpr std::array<Row<ids::Weapon>, 2> BT_WEAPONS{{
     {ids::Weapon::HOMING_AIR_STRIKE, {{{0, 0, 5}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 5}}}},
 }};
 
+// How often a mode's weapons fire, in sim::COUNTED_WEAPONS' order: the Cluster
+// Bombs, Petrol Bombs and Blow Torches a turn, and the Handgun's and the
+// Minigun's bullets. Every other weapon fires as often as in WA.
+constexpr std::array<sim::BtCounts, MODE_COUNT> COUNTS{{
+    {3, 2, 3, 6, 20},
+    {1, 1, 3, 3, 10},
+    {3, 2, 3, 3, 20},
+    {1, 1, 3, 3, 10},
+    {3, 2, 3, 6, 20},
+}};
+
 void set_weapon(match_setup::SchemeBytes body, std::size_t first, std::size_t weapon, const Stock& stock) {
     const std::size_t at = first + (WEAPON_SIZE * weapon);
     body[at + std::to_underlying(match_setup::WeaponValue::AMMO)] = stock.ammo;
@@ -138,6 +150,13 @@ std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> worms2_mode_bt_rows(Worms2Mod
     }
 
     return rows;
+}
+
+sim::setup::BtChoice worms2_mode_bt_choice(Worms2Mode mode) {
+    sim::setup::BtChoice choice{
+        .on = true, .rows = worms2_mode_bt_rows(mode), .versions = {}, .counts = COUNTS.at(std::to_underlying(mode))};
+    choice.versions.fill(sim::WeaponVersion::WORMS2);
+    return choice;
 }
 
 std::string_view worms2_mode_name(Worms2Mode mode) { return NAMES.at(std::to_underlying(mode)); }

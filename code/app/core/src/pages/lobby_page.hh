@@ -11,6 +11,7 @@
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/steam/friends.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
 #include <wh/wormnet/lobby/lobby_start.hh>
@@ -73,6 +74,22 @@ struct LobbyWindowIds {
 
 [[nodiscard]] LobbyWindowIds lobby_window_ids(LobbyWindow window);
 
+// The host's Invite friends, while the game is open on WormNET: the Friends
+// window with the player's friends on Steam, or without Steam the game's
+// link copied at once. In the window, Copy the link, lit as it opens, and a
+// friend's row, by its place.
+inline constexpr std::string_view INVITE_ACTION = "lobby:invite";
+inline constexpr std::string_view INVITE_ID = "lobby-invite";
+inline constexpr std::string_view COPY_INVITE_ACTION = "lobby:copy-invite";
+inline constexpr std::string_view COPY_INVITE_ID = "lobby-copy-invite";
+inline constexpr std::string_view INVITE_FRIEND_ACTION = "lobby:invite-friend:";
+
+// The host's Scheme row, in the lobby: a press takes Match setup's scheme and
+// weapons, and Left and Right go through the schemes as Match setup's row does.
+inline constexpr std::string_view LOBBY_SCHEME_ACTION = "lobby:scheme";
+inline constexpr std::string_view LOBBY_SCHEME_DOWN_ACTION = "lobby:scheme:down";
+inline constexpr std::string_view LOBBY_SCHEME_UP_ACTION = "lobby:scheme:up";
+
 // The host's B&T weapons row turned on or off.
 inline constexpr std::string_view LOBBY_BT_WEAPONS_ACTION = "lobby:bt-weapons";
 
@@ -87,6 +104,8 @@ struct LobbyHosting {
     // Where WormNET lists a game hosted directly, once it is asked to: the
     // address the players connect to. Empty through the proxy.
     std::string_view listed_at;
+    // Whether a friend can be sent a link to join by.
+    bool can_invite = false;
     // How many players the lobby takes.
     std::size_t most_players = 0;
     // The place of the team whose colour, worms and handicap show.
@@ -188,6 +207,9 @@ struct LobbyShown {
     // joined until the player is in, and the Match panel's values are empty
     // then. The name of its map.
     std::optional<protocol::lobby::HostedScheme> scheme;
+    // The scheme's name as its host chose it; empty in a game joined, whose
+    // scheme comes with its built-in's number alone.
+    std::string scheme_name{};
     std::string_view map;
     // Whether the match has Bait & Tackle's weapons.
     bool bt_weapons = false;
@@ -287,9 +309,11 @@ void light_place_left(rmlui::UI& ui, std::size_t place, std::size_t rows);
 // while there are none; and
 // Say's `typed` line and `say_length`, the most it takes. The Match panel's:
 // the scheme's as Match setup's
-// (scheme_values), `bt_weapons`, "On" or "Off", `bt_action`, what a press of
-// that row asks for, the host's alone, `sudden_death` with what its window's
-// rows show (sudden_death_values) and `sudden_death_action`, `map_name`, and `match_left`, where
+// (scheme_values), `scheme_action`, `scheme_down` and `scheme_up`, what a press
+// of its row, Left and Right ask for, the host's alone, `bt_weapons`, "On" or
+// "Off", `bt_action`, what a press of that row asks for, the host's alone,
+// `sudden_death` with what its window's rows show (sudden_death_values) and
+// `sudden_death_action`, `map_name`, and `match_left`, where
 // Left goes from its rows.
 // Under the players: the player's ready switch, `ready_on` while its row is
 // ready, `ready_takes` while a press turns it over, `ready_flash` while the
@@ -329,6 +353,19 @@ void show_leave_question(rmlui::UI& ui, bool shown);
 // The host's window over the lobby's panels shows (`map_window` or
 // `sudden_death_window`), or with none goes.
 void show_lobby_window(rmlui::UI& ui, std::optional<LobbyWindow> window);
+
+// The host's Friends window, over the lobby's panels, shows or goes
+// (`friends_window`).
+void show_friends_window(rmlui::UI& ui, bool shown);
+
+// The Friends window's rows (`friends`: `id`, `name`, `state`, `action`), and
+// the line in place of them with no friend online (`no_friends`).
+[[nodiscard]] rmlui::PageValues friends_values(std::span<const steam::Friend> friends);
+void show_friends(rmlui::UI& ui, std::span<const steam::Friend> friends);
+
+// The place in the list of the friend whose row was pressed; none for any
+// other action.
+[[nodiscard]] std::optional<std::size_t> friend_invited(std::string_view action);
 
 // The window that asks the host whether to send away the player `nick`
 // shows, or with none goes (`remove_asked`, `remove_title`).

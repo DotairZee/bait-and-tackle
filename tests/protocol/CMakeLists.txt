@@ -8,6 +8,7 @@ add_executable(wh-protocol-tests
     lobby/chat_box_tests.cc
     lobby/client_tests.cc
     lobby/host_tests.cc
+    lobby/invite_link_tests.cc
     lobby/messages_tests.cc
     lobby/version_info_tests.cc
     lzss_tests.cc

@@ -42,6 +42,7 @@ TEST_CASE("a file to play is the replay, in UTF-8, before or after the game fold
 
     const CommandLine both{.game_folder = std::filesystem::path("WA"),
                            .replay = std::filesystem::path("a.WAgame"),
+                           .invite = std::nullopt,
                            .wormnet = std::nullopt,
                            .wormnat = std::nullopt,
                            .version = false};
@@ -106,10 +107,18 @@ TEST_CASE("a server with no host, a port that isn't 1 to 65535, or named twice i
     CHECK(parse({"--wormnat", ":1"}).error().contains("--wormnat needs a host, or a host and a port"));
 }
 
+TEST_CASE("a friend's link in the recording's place is the game to join", "[app]") {
+    const CommandLine invited = parsed({"wa://192.0.2.7:17011?gameid=3410", "--game-dir", "worms"});
+    CHECK(invited.invite == "wa://192.0.2.7:17011?gameid=3410");
+    CHECK_FALSE(invited.replay.has_value());
+    CHECK_FALSE(parsed({"a.WAgame"}).invite.has_value());
+    CHECK(refused({"wa://192.0.2.7:17011", "a.WAgame"}));
+}
+
 TEST_CASE("a refusal says what the command line is", "[app]") {
     CHECK(parse({"--game"})
               .error()
-              .contains(
-                  "bait-and-tackle [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame]"));
+              .contains("bait-and-tackle [--game-dir DIR] [--wormnet HOST[:PORT]] [--wormnat HOST[:PORT]] [FILE.WAgame "
+                        "| wa://LINK]"));
     CHECK(parse({"a.WAgame", "b.WAgame"}).error().contains("unknown argument b.WAgame"));
 }

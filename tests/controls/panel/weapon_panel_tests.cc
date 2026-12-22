@@ -599,6 +599,49 @@ TEST_CASE("a Bait & Tackle match's own kinds fill rows of their own below WA's, 
     CHECK(built(match).grid().row_count == 3);
 }
 
+TEST_CASE("more than ten Bait & Tackle kinds make the grid seven wide", "[bt weapons]") {
+    InputMatch match;
+    for (std::int32_t kind = 1; kind <= 6; ++kind) {
+        stock(match, sim::weapon_kind(kind), 1);
+    }
+
+    match.state.setup.bt.on = true;
+    for (std::size_t kind = 0; kind < 10; ++kind) {
+        match.state.bt.inventories[0].counts.at(kind) = 1;
+    }
+
+    const WeaponPanel narrow = built(match);
+    CHECK(narrow.grid().column_count == 5);
+    CHECK(narrow.grid().row_count == 3);
+
+    match.state.bt.inventories[0].counts[10] = 1;
+    const WeaponPanel panel = built(match);
+    const WeaponGrid& grid = panel.grid();
+    CHECK(grid.column_count == 7);
+    CHECK(panel.width() == narrow.width() + (2 * WeaponPanel::CELL_SIZE));
+    REQUIRE(grid.row_count == 3);
+    // WA's rows keep five.
+    CHECK(grid.cells[0] == std::array{sim::weapon_kind(1), sim::weapon_kind(2), sim::weapon_kind(3),
+                                      sim::weapon_kind(4), sim::weapon_kind(5), sim::Weapon::NONE, sim::Weapon::NONE});
+    CHECK(grid.cells[1].front() == sim::Weapon::HOMING_CLUSTER_BOMB);
+    CHECK(grid.cells[1].back() == sim::Weapon::BUFFALO_OF_LIES);
+    CHECK(grid.cells[2].front() == sim::Weapon::BLACK_HOLE_GRENADE);
+    CHECK(grid.cells[2][3] == sim::Weapon::GAS_PUMP);
+    CHECK(grid.cells[2][4] == sim::Weapon::NONE);
+
+    // Every kind there is, over all of WA's rows, still fits.
+    match.state.bt.inventories[0].counts.fill(1);
+    for (std::int32_t group = 0; group < static_cast<std::int32_t>(WeaponGrid::WA_ROWS); ++group) {
+        stock(match, sim::weapon_kind(group + 1), group);
+    }
+
+    const WeaponPanel full = built(match);
+    constexpr std::size_t OWN_ROWS = (wh::ids::BT_WEAPON_COUNT + 6) / 7;
+    STATIC_CHECK(OWN_ROWS <= WeaponGrid::BT_ROWS);
+    CHECK(full.grid().row_count == static_cast<std::int32_t>(WeaponGrid::WA_ROWS + OWN_ROWS));
+    CHECK(full.height() == LINE_HEIGHT + (full.grid().row_count * WeaponPanel::CELL_SIZE) + 6);
+}
+
 TEST_CASE("a Bait & Tackle kind waiting out its delay cannot be chosen", "[bt weapons]") {
     InputMatch match;
     match.state.setup.bt.on = true;

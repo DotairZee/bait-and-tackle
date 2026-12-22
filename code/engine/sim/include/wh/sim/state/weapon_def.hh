@@ -67,6 +67,10 @@ enum class FiringMode : std::int32_t {
     GUNFIRE = 2,      // a burst of bullets, each with the weapon's spread: the guns
     CHARGED = 3,      // the fire key's hold sets the power, unless the weapon fixes it
     FIXED_SPEED = 4,  // one shot at once, at a fixed speed: the Longbow
+    // Bait & Tackle's own, never in a WA match: a stream of gas clouds, let out
+    // as a burst of `parameter` shots: the Gas Pump. Its number is far from the
+    // others, as a weapon with one they lack only takes aim.
+    GAS_STREAM = 100,
 };
 
 // What a placed weapon is (its type under AimStyle::PLACED).
@@ -109,6 +113,9 @@ enum class InPlaceType : std::int32_t {
     SCALES = 22,
     JET_PACK = 23,
     ARMAGEDDON = 24,
+    // Bait & Tackle's own, never in a WA match. Its number is far from the
+    // others, as WA.exe's go on past 24 in what it does with one it lacks.
+    EMERGENCY_TELEPORT = 100,
 };
 
 struct WeaponDef {

@@ -66,7 +66,7 @@ struct WeaponPanelPictureScene {
     std::int32_t column_count = 0;
     std::int32_t row_count = 0;
     // Each row's five weapons, NONE for an empty cell.
-    std::span<const std::array<ids::Weapon, 5>> cells{};
+    std::span<const std::array<ids::Weapon, 7>> cells{};
     std::span<const std::int32_t> row_groups{};
     // The alliances' tabs: shown with more than one, the shown one's index, and
     // each active alliance's colour number.

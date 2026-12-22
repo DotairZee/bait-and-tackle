@@ -567,6 +567,7 @@ void MatchView::draw_worm(const sim::MatchState& match, sim::ObjectId id, const 
     }
 
     refused(draw_tags(scene, texts, list));
+    draw_death_mark(scene, list);
     draw_crosshair(crosshair_scene(match, worm, at.block, look, team_seen_), view.crosshair, MatchLand(match), list);
     draw_turn_arrow(scene, list);
     std::vector<std::int32_t> turns;

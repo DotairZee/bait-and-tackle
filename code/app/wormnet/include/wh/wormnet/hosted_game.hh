@@ -5,6 +5,7 @@
 #include <wh/network/tcp_listener.hh>
 #include <wh/network/tcp_stream.hh>
 #include <wh/protocol/lan/discovery.hh>
+#include <wh/protocol/lobby/invite_link.hh>
 #include <wh/protocol/wormnat/control.hh>
 #include <wh/protocol/wormnet/http.hh>
 
@@ -153,6 +154,12 @@ public:
     // The id a player's join names, once the game is open: WormNET's for the
     // game, or the local network's for every game.
     [[nodiscard]] std::string_view game_id() const;
+
+    // The link a player joins the game by from outside its list, while it is
+    // open on WormNET: the proxy's address for a game through it. None for a
+    // game on the local network, which its own list shows everyone who can
+    // reach it.
+    [[nodiscard]] std::optional<protocol::lobby::InviteLink> invite() const;
 
     // The host's nick as the lists show it, made from the player's name.
     [[nodiscard]] const std::string& nick() const { return nick_; }

@@ -14,7 +14,8 @@ or the lit game's place among them; the lit row's `focus-shows` names it in
 `lit`, and the footer tells of its room. Under the list a line says how
 WormNET stands (`dot`, `status`) and when its games were read
 (`read_note`); REFRESH beside JOIN GAME, X, F6 or a click on the foot hint
-(marked `alternate`) reads them again. REFRESH says what it does, or that a
+(marked `alternate`) reads them again. Y, or F5, joins the game whose link a friend sent and the
+player copied (`join:invite`). REFRESH says what it does, or that a
 read runs (`read_button`), and is off while a read runs and for a few
 seconds after one (`can_read`); its arrow is drawn, a ring with a gap and a
 head, as the lock is. The list says under its rows that the local network's games
@@ -81,6 +82,7 @@ its own, and RmlUi's models don't nest.
 <div class="hint" data-if="host_hint"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Host a game here</div></div>
 <div id="join-game-hint" class="hint" data-if="can_join"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Join the game</div></div>
 <div class="hint pressable" alternate="" action="join:read" data-attr-sound="can_read ? 'click' : 'refused'"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>{{ read_hint }}</div></div>
+<div id="join-invite-hint" class="hint pressable" extra="" action="join:invite" sound="click"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>Join by invite</div></div>
 <div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>Back to Game</div></div>
 </div>
 </body>

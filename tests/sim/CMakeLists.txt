@@ -118,10 +118,12 @@ add_executable(wh-sim-tests
     weapons/dragon_ball_tests.cc
     weapons/gunfire_tests.cc
     weapons/homing_shot_tests.cc
+    weapons/lasting_weapons_tests.cc
     weapons/launch_tests.cc
     weapons/melee_tests.cc
     weapons/projectile_tests.cc
     weapons/projectile_sound_tests.cc
+    weapons/reloaded_weapons_tests.cc
     weapons/traits_tests.cc
     weapons/walking_shot_tests.cc
     world/collision_tests.cc

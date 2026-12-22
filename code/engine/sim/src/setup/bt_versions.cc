@@ -132,4 +132,21 @@ void apply_versions(std::array<WeaponDef, WEAPON_COUNT>& weapons, const BtVersio
     }
 }
 
+void apply_counts(std::array<WeaponDef, WEAPON_COUNT>& weapons, const BtCounts& counts) {
+    for (std::size_t index = 0; index < counts.size(); ++index) {
+        const std::int32_t count = counts[index];
+        if (count == 0) {
+            continue;
+        }
+
+        const ids::Weapon kind = COUNTED_WEAPONS[index];
+        WeaponDef& weapon = weapons[ids::weapon_index(kind)];
+        if (kind == ids::Weapon::HANDGUN || kind == ids::Weapon::MINIGUN) {
+            change_weapon_settings<GunSettings>(weapon, [count](GunSettings& settings) { settings.burst = count; });
+        } else {
+            weapon.shot_limit = count;
+        }
+    }
+}
+
 }  // namespace wh::sim::setup::weapon_defaults

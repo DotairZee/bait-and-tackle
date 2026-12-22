@@ -710,6 +710,52 @@ TEST_CASE("a WormNET that is not there, says no or lists nothing opens no game",
     CHECK_FALSE(hosting.announced.receive().has_value());
 }
 
+TEST_CASE("a game on WormNET has a link to join it by while it is open, at the proxy or its own port",
+          "[wormnet][invite]") {
+    Hosting hosting;
+    // The local network's own list shows its games.
+    HostedGame local(hosting.local_game(), 0);
+    REQUIRE(local.status() == HostedStatus::OPEN);
+    CHECK_FALSE(local.invite().has_value());
+    local.close();
+
+    HostedGame proxied(hosting.wormnet_game(), 0);
+    CHECK_FALSE(proxied.invite().has_value());
+    REQUIRE(hosting.open(proxied));
+    const auto link = proxied.invite().value();
+    CHECK(link.address == THIS_MACHINE);
+    CHECK(link.port == hosting.proxy.game_port());
+    CHECK(std::format("{}", link.id.value_or(-1)) == proxied.game_id());
+    CHECK(link.name == "Garden");
+    CHECK(link.host == "Ola");
+
+    // As the list would show it.
+    const wh::wormnet::ListedGame listed = wh::wormnet::invited_game(link);
+    CHECK(listed.name == "Garden");
+    CHECK(listed.host == "Ola");
+    CHECK(listed.address == THIS_MACHINE);
+    CHECK(listed.port == link.port);
+    CHECK(listed.id == link.id);
+    CHECK_FALSE(listed.local_network);
+    const wh::wormnet::ListedGame unnamed =
+        wh::wormnet::invited_game({.address = "a", .port = 1, .id = {}, .name = {}, .host = {}});
+    CHECK(unnamed.name == "A friend's game");
+    CHECK(unnamed.local_network);
+
+    // Started, it takes nobody more.
+    proxied.start();
+    CHECK_FALSE(proxied.invite().has_value());
+}
+
+TEST_CASE("a game hosted directly has a link at its listed address and its own port", "[wormnet][invite]") {
+    Hosting hosting;
+    HostedGame game(hosting.direct_game("192.0.2.7"), 0);
+    REQUIRE(hosting.open(game));
+    const auto link = game.invite().value();
+    CHECK(link.address == game.listed_address());
+    CHECK(link.port == hosting.game_port);
+}
+
 TEST_CASE("a port that is taken opens no game, and nobody is asked", "[wormnet]") {
     Hosting hosting;
 

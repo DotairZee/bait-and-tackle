@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Bait & Tackle's kinds' built-in definitions (setup/bt_weapon_defaults.hh):
-// Worms 2's three weapons as WA's Cluster Bomb, Air Strike and Mad Cows with
-// one thing changed each, built only in a Bait & Tackle match.
+// each is one of WA's weapons with a few things changed, built only in a Bait
+// & Tackle match.
 #include <setup/bt_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
 #include <weapons/homing_shot.hh>
@@ -22,6 +22,7 @@
 #include <bit>
 #include <cstddef>
 #include <memory>
+#include <tuple>
 #include <utility>
 
 using namespace wh::sim;
@@ -239,6 +240,71 @@ TEST_CASE("the Sentry Gun is set down as Dynamite is and stands guard where it r
     CHECK(traits.shows_fuse == 0);
     CHECK(traits.shows_bounce == 0);
     CHECK(traits.detonates == 0);
+}
+
+TEST_CASE("what is set down for turns is set down as Dynamite is", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& dynamite = tables.wa_weapon(Weapon::DYNAMITE);
+    for (const auto& [kind, flight, sprite, blast] :
+         {std::tuple{Weapon::WORSHIP, Flight::TOTEM, wh::ids::BtSprite::TOTEM, 25},
+          std::tuple{Weapon::ELECTROMAGNET, Flight::MAGNET, wh::ids::BtSprite::MAGNET_ATTRACT, 45},
+          std::tuple{Weapon::UNWANTED_PRESENT, Flight::PRESENT, wh::ids::BtSprite::PRESENT, 0}}) {
+        CAPTURE(kind);
+        const WeaponDef& weapon = tables.bt_weapon(kind);
+        CHECK(weapon.aim_style == dynamite.aim_style);
+        CHECK(weapon.retreat_time == dynamite.retreat_time);
+        const ShotConfig shot = shots_of(weapon).first_shot;
+        CHECK(shot.flight == flight);
+        CHECK(shot.sprite == std::to_underlying(sprite));
+        CHECK(shot.explosion_size == blast);
+        CHECK(shot.detonation == Detonation::NONE);
+        CHECK(aim_glyph(weapon) == aim_glyph(dynamite));
+        CHECK(weapon_traits(weapon).detonates == 0);
+        // The magnet's bounce setting is which way it works, and the present's
+        // fuse setting its turns; nothing else has a setting.
+        CHECK(weapon_traits(weapon).shows_bounce == (kind == Weapon::ELECTROMAGNET ? 1 : 0));
+        CHECK(weapon_traits(weapon).shows_fuse == (kind == Weapon::UNWANTED_PRESENT ? 1 : 0));
+    }
+}
+
+TEST_CASE("the Dodgy Phone Battery is thrown as the Grenade is, harmless itself", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& battery = tables.bt_weapon(Weapon::PHONE_BATTERY);
+    const WeaponDef& grenade = tables.wa_weapon(Weapon::GRENADE);
+    ShotConfig expected = shots_of(grenade).first_shot;
+    expected.flight = Flight::BATTERY;
+    expected.sprite = std::to_underlying(wh::ids::BtSprite::PHONE_BATTERY);
+    expected.detonation = Detonation::NONE;
+    expected.explosion_size = 0;
+    expected.fuse_ms = 10000;
+    expected.fuse_shown_ms = 0;
+    expected.bounce_percent = 30;
+    CHECK(same_shot(shots_of(battery).first_shot, expected));
+    CHECK(weapon_traits(battery).charges_power == 1);
+    CHECK(weapon_traits(battery).shows_fuse == 0);
+    CHECK(aim_glyph(battery) == aim_glyph(grenade));
+}
+
+TEST_CASE("Marked for Death, Steal and the Lightning Strike act once where the cursor points", "[setup][bt weapons]") {
+    const Tables tables;
+    for (const auto& [kind, flight] :
+         {std::pair{Weapon::MARKED_FOR_DEATH, Flight::MARK}, std::pair{Weapon::STEAL, Flight::STEAL},
+          std::pair{Weapon::LIGHTNING_STRIKE, Flight::LIGHTNING}}) {
+        CAPTURE(kind);
+        const WeaponDef& weapon = tables.bt_weapon(kind);
+        CHECK(weapon.aim_style == AimStyle::TARGETED);
+        CHECK(strike_settings(weapon).drops == 1);
+        CHECK(drop_shots(strike_settings(weapon)).first_shot.flight == flight);
+        CHECK(weapon_traits(weapon).aims_at_point == 1);
+    }
+}
+
+TEST_CASE("the Emergency Teleport is used where its worm stands", "[setup][bt weapons]") {
+    const Tables tables;
+    const WeaponDef& weapon = tables.bt_weapon(Weapon::EMERGENCY_TELEPORT);
+    CHECK(weapon.aim_style == AimStyle::IN_PLACE);
+    CHECK(weapon.type == std::to_underlying(InPlaceType::EMERGENCY_TELEPORT));
+    CHECK(weapon_traits(weapon).aims_at_point == 0);
 }
 
 TEST_CASE("a worm holds each weapon of Bait & Tackle's own art as the weapon it grew from", "[setup][bt weapons]") {

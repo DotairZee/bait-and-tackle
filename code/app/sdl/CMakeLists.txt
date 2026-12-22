@@ -6,6 +6,7 @@ add_library(wh-app-sdl STATIC
     include/wh/sdl/clock.hh
     include/wh/sdl/files/folder_dialog.hh
     include/wh/sdl/files/folders.hh
+    include/wh/sdl/files/helper_program.hh
     include/wh/sdl/files/picture_file.hh
     include/wh/sdl/files/programs.hh
     include/wh/sdl/gpu/frame.hh
@@ -32,6 +33,7 @@ add_library(wh-app-sdl STATIC
     src/files/folder_answers.hh
     src/files/folder_dialog.cc
     src/files/folders.cc
+    src/files/helper_program.cc
     src/files/picture_file.cc
     src/files/picture_header.cc
     src/files/picture_header.hh

@@ -2,6 +2,7 @@
 #include <match/bot_teams.hh>
 #include <online/game_schemes.hh>
 #include <online/host_game.hh>
+#include <online/lobby_start.hh>
 #include <overlays/toast.hh>
 #include <pages/add_team_page.hh>
 #include <pages/host_game_page.hh>
@@ -28,7 +29,11 @@
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/schemes/match_scheme.hh>
+#include <wh/game/schemes/weapon_games.hh>
+#include <wh/game/schemes/worms2_modes.hh>
+#include <wh/match_setup/bt_rules.hh>
 #include <wh/match_setup/live_request.hh>
+#include <wh/match_setup/quick_options.hh>
 #include <wh/menu/menu_action.hh>
 #include <wh/menu/menu_page.hh>
 #include <wh/network/endpoint.hh>
@@ -190,8 +195,10 @@ struct Hosting {
     }
 
     // A player on the local network, who joins at the game's own port.
-    LobbyPlayer& join_locally(std::string_view nick, std::uint16_t port, std::optional<std::string> password) {
-        players.push_back(std::make_unique<LobbyPlayer>(nick, lan::GAME_ID, port, schemes, std::move(password)));
+    LobbyPlayer& join_locally(std::string_view nick, std::uint16_t port, std::optional<std::string> password,
+                              std::uint8_t bt_rules = 0) {
+        players.push_back(
+            std::make_unique<LobbyPlayer>(nick, lan::GAME_ID, port, schemes, std::move(password), bt_rules));
         return *players.back();
     }
 
@@ -1433,6 +1440,95 @@ TEST_CASE("the host's sudden death steps in the lobby, and stays as the B&T weap
     CHECK(logged(hosting.logs, "the game Ola's game plays without Bait & Tackle's weapons") == 1);
     step(SuddenDeathRow::TURNS, StepWay::UP);
     CHECK(logged(hosting.logs, "the game Ola's game starts sudden death by: 5 turns a worm") == 1);
+    CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE(
+    "the host's Scheme row goes through the schemes, every player's game takes each, and a press takes Match "
+    "setup's",
+    "[app][bt weapons]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    using wh::match_setup::StepWay;
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    const wh::sim::setup::BtChoice own{.on = false, .rows = wh::sim::setup::bt_starting_rows()};
+    const std::vector<wh::game::UserScheme> files{
+        {.file = "Broken", .scheme = std::unexpected(std::string("it is cut short"))}};
+    // With no game, there is nothing to step.
+    CHECK(game.step_scheme(hosting.builtins, StepWay::UP, files, own, hosting.ui).empty());
+    game.play_match_setup(wh::game::MatchScheme(hosting.builtins), own, hosting.ui);
+    CHECK(logged(hosting.logs, "the game  plays by the scheme Intermediate") == 0);
+
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    LobbyPlayer& ewa =
+        hosting.join_locally("Ewa", options.game_at.port, std::nullopt, wh::match_setup::BT_RULES_VERSION);
+    REQUIRE(hosting.settle(game, ewa));
+    // Whether Bait & Tackle's rules reach the player as these bytes.
+    const auto rules_come = [&](const std::vector<std::uint8_t>& rules) {
+        return hosting.run(game, [&] { return std::ranges::equal(ewa.client().bt_rules(), rules); });
+    };
+
+    // A built-in goes by its number.
+    wh::game::MatchScheme expected(hosting.builtins);
+    CHECK(expected.step(hosting.builtins, StepWay::UP, files).empty());
+    CHECK(game.step_scheme(hosting.builtins, StepWay::UP, files, own, hosting.ui).empty());
+    REQUIRE(hosting.run(game, [&] { return ewa.client().scheme_builtin() == expected.builtin(); }));
+    CHECK(std::ranges::equal(ewa.client().scheme(), expected.bytes()));
+
+    // Down past the first to the last, a Worms 2 mode, whose bytes go whole,
+    // with Bait & Tackle's weapons as the mode has them.
+    CHECK(game.step_scheme(hosting.builtins, StepWay::DOWN, files, own, hosting.ui).empty());
+    std::vector<std::string> passed;
+    while (passed.empty()) {
+        passed = game.step_scheme(hosting.builtins, StepWay::DOWN, files, own, hosting.ui);
+    }
+
+    CHECK(passed == std::vector<std::string>{"Broken"});
+    CHECK(logged(hosting.logs, "the game Ola's game plays by the scheme Worms 2: Tournament") == 1);
+    const auto mode = wh::game::Worms2Mode::TOURNAMENT;
+    REQUIRE(hosting.run(game, [&] {
+        return std::ranges::equal(
+            ewa.client().scheme(),
+            wh::game::worms2_mode_scheme(mode, hosting.builtins.load(wh::app::INTERMEDIATE_SCHEME).bytes));
+    }));
+    const auto mode_rules = wh::match_setup::bt_rules_bytes(wh::game::worms2_mode_bt_choice(mode));
+    CHECK(rules_come(mode_rules));
+    // Turned off and on again, they are still the mode's.
+    game.switch_bt_weapons(own, hosting.ui);
+    CHECK(rules_come({}));
+    game.switch_bt_weapons(own, hosting.ui);
+    CHECK(rules_come(mode_rules));
+    CHECK(game.step_scheme(hosting.builtins, StepWay::DOWN, files, own, hosting.ui).empty());
+    hosting.run_on(game);
+    CHECK_FALSE(ewa.client().bt_rules().empty());
+    // Past the modes they are off again, as they were.
+    CHECK(game.step_scheme(hosting.builtins, StepWay::UP, files, own, hosting.ui).empty());
+    CHECK(game.step_scheme(hosting.builtins, StepWay::UP, files, own, hosting.ui) == passed);
+    CHECK(rules_come({}));
+
+    // Match setup's, with the weapons of one game alone.
+    wh::game::WeaponGames games;
+    games.turn_only(wh::game::WormsGame::WORMS);
+    const wh::game::MatchScheme first = wh::game::scheme_of_games(wh::game::MatchScheme(hosting.builtins), games);
+    wh::sim::setup::BtChoice on = own;
+    on.on = true;
+    game.play_match_setup(first, on, hosting.ui);
+    REQUIRE(hosting.run(game, [&] { return std::ranges::equal(ewa.client().scheme(), first.bytes()); }));
+    CHECK(rules_come(wh::match_setup::bt_rules_bytes(on)));
+
+    // A scheme with an extended option plays only on this machine's version.
+    std::array<std::uint8_t, wh::game::MATCH_SCHEME_SIZE> extended{};
+    std::ranges::copy(first.bytes(), extended.begin());
+    extended.back() ^= 1U;
+    game.play_match_setup(wh::game::MatchScheme::from_file("Extended", extended), own, hosting.ui);
+    CHECK(logged(hosting.logs, "the game Ola's game plays by the scheme Extended") == 1);
+    CHECK(rules_come({}));
     CHECK(hosting.logs.warnings().empty());
 }
 

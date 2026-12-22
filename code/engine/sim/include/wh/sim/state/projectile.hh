@@ -77,12 +77,74 @@ enum class Flight : std::int32_t {
     // target's object in homing_speed_x and what it is doing in
     // homing_speed_y (SentryMode).
     SENTRY_ARMED = 12,
+    // Bait & Tackle's own, never in a WA match: the Bunker Buster, which falls
+    // from above as a ballistic shot and starts to drill where it touches land.
+    BUNKER_BUSTER = 13,
+    // It drills straight down, its block's dig_time counting the frames it has
+    // drilled for; where the land under it ends it falls on (BUNKER_BUSTER).
+    BUNKER_DRILLING = 14,
+    // The Super Bunker Buster set off as it drilled: its blasts go off one
+    // after another, on both sides and farther out, dig_frames counting the
+    // frames since the first.
+    BUNKER_BLASTS = 15,
+    // Bait & Tackle's own, never in a WA match: a Termite, which falls as a
+    // ballistic shot and starts to dig where it touches land.
+    TERMITE = 16,
+    // It digs a winding tunnel along its heading, which turns by surfaced each
+    // frame; dig_time counts the frames it has dug for.
+    TERMITE_DIGGING = 17,
+    // Bait & Tackle's own, never in a WA match: the OMG Strike's beam. It holds
+    // still high above its target; dig_time counts its frames, and heading is
+    // the row of the map its lower end has reached.
+    LASER = 18,
+    // Bait & Tackle's own, never in a WA match: Worship's totem, which falls as
+    // a ballistic shot and stands where it comes to rest...
+    TOTEM = 19,
+    // ...its block's dig_time its team, and heading the turn it last worked for.
+    TOTEM_STANDING = 20,
+    // Bait & Tackle's own, never in a WA match: the Electromagnet, on its way
+    // down as the totem is...
+    MAGNET = 21,
+    // ...and at work: its fuse is its health, its direction 1 where it draws
+    // metal and -1 where it pushes it away.
+    MAGNET_STANDING = 22,
+    // Bait & Tackle's own, never in a WA match: the Dodgy Phone Battery, thrown
+    // as a ballistic shot...
+    BATTERY = 23,
+    // ...and at rest, shocking worm after worm (weapons/phone_battery.hh).
+    BATTERY_LIVE = 24,
+    // Bait & Tackle's own, never in a WA match: the Unwanted Present, on its way
+    // down...
+    PRESENT = 25,
+    // ...and waiting, its block's heading the turn it goes off after.
+    PRESENT_WAITING = 26,
+    // Bait & Tackle's own, never in a WA match: what acts on the cursor's
+    // target at once (weapons/pointed.hh). The Lightning Strike's bolt, its
+    // block's dig_time counting its frames...
+    LIGHTNING = 27,
+    // ...Marked for Death's mark...
+    MARK = 28,
+    // ...and the thief's hand.
+    STEAL = 29,
 };
+
+// One of Bait & Tackle's weapons set down for turns, or its battery, on its way
+// to where it comes to rest.
+[[nodiscard]] constexpr bool comes_to_rest(Flight flight) {
+    return flight == Flight::TOTEM || flight == Flight::MAGNET || flight == Flight::BATTERY ||
+           flight == Flight::PRESENT;
+}
+
+// One of them where it stands, for the turns it lasts.
+[[nodiscard]] constexpr bool stands_for_turns(Flight flight) {
+    return flight == Flight::TOTEM_STANDING || flight == Flight::MAGNET_STANDING || flight == Flight::PRESENT_WAITING;
+}
 
 // A shot that flies, bounces and rolls, as WA's grenades do.
 [[nodiscard]] constexpr bool flies_ballistic(Flight flight) {
     return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY ||
-           flight == Flight::BOOMERANG || flight == Flight::BLACK_HOLE || flight == Flight::SENTRY;
+           flight == Flight::BOOMERANG || flight == Flight::BLACK_HOLE || flight == Flight::SENTRY ||
+           flight == Flight::BUNKER_BUSTER || flight == Flight::TERMITE || comes_to_rest(flight);
 }
 
 // The Boomerang, on its way out or back.
@@ -99,6 +161,9 @@ enum class Detonation : std::int32_t {
     // Bait & Tackle's own, never in a WA match: the Boomerang turns back
     // toward its worm.
     RETURNS = 3,
+    // Bait & Tackle's own, never in a WA match: the Super Bunker Buster's
+    // blasts start, once it drills.
+    SPREADS = 4,
 };
 
 // What a shot leaves when it explodes (the first of the seven words
@@ -108,6 +173,13 @@ enum class Fragments : std::int32_t {
     SECOND_SHOTS = 1,  // the weapon's second shots: the clusters, the bananas, the launched sheep, the moles
     FIRE = 2,  // the Petrol Bomb's
     UNKNOWN_3 = 3,  // of the second shots too
+    // Bait & Tackle's own, never in a WA match: the Poison Strike's canisters
+    // poison the worms near them...
+    POISON = 4,
+    // ...the Gas Grenade lets out clouds of gas...
+    GAS = 5,
+    // ...and the Ferrets and Termites come in packs: each lets go the next.
+    PACK = 6,
 };
 
 // One of a weapon's two shots (0xA8 bytes each, in its definition): how its

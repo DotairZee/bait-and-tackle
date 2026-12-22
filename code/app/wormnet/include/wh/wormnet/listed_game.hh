@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <wh/protocol/lobby/invite_link.hh>
+
 #include <cstdint>
 #include <string>
 
@@ -27,5 +29,9 @@ struct ListedGame {
 
     friend bool operator==(const ListedGame&, const ListedGame&) = default;
 };
+
+// The game an invitation names, to be joined as one of the list's. It has
+// no channel, and a game the link gives no name is called "A friend's game".
+[[nodiscard]] ListedGame invited_game(const protocol::lobby::InviteLink& link);
 
 }  // namespace wh::wormnet

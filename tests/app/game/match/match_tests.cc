@@ -119,7 +119,7 @@ constexpr std::size_t CUT_STEPS = 97 + wh::match_engine::ReplaySteps::MOST_STEPS
 
 // The weapon panel's picture, which the frames upload once it is drawn.
 constexpr std::int32_t PANEL_WIDTH = 256;
-constexpr std::int32_t PANEL_HEIGHT = 480;
+constexpr std::int32_t PANEL_HEIGHT = 544;
 
 // The app's time, as much as gives the clock's most frames at once, in whole
 // frames so the next gap starts on one.

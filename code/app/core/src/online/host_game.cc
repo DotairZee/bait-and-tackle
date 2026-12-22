@@ -14,12 +14,17 @@
 #include <wh/assets/maps/map.hh>
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/rounds/online_round.hh>
+#include <wh/game/schemes/match_scheme.hh>
+#include <wh/game/schemes/worms2_modes.hh>
 #include <wh/match_setup/bt_rules.hh>
 #include <wh/match_setup/live_request.hh>
+#include <wh/match_setup/quick_options.hh>
 #include <wh/network/endpoint.hh>
 #include <wh/protocol/lobby/host.hh>
+#include <wh/protocol/lobby/invite_link.hh>
 #include <wh/protocol/lobby/messages.hh>
 #include <wh/protocol/lobby/round_over.hh>
+#include <wh/protocol/lobby/version_info.hh>
 #include <wh/protocol/wormnet/host_address.hh>
 #include <wh/sdl/random.hh>
 #include <wh/sim/setup/bt_choice.hh>
@@ -34,6 +39,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -141,6 +147,9 @@ void HostGame::open(std::string_view player, const std::filesystem::path& game_f
     }
     schemes_->use(builtins);
     options.lobby = lobby_start(*schemes_, sdl::random_bits());
+    scheme_ = game::MatchScheme(builtins);
+    bt_before_mode_.reset();
+    bt_at_opening_.reset();
     map_seed_ = picked_seed(options.lobby.map, game_folder, random);
     // A new game has no map file made yet: WORMHEAD keeps no
     // data\current.thm from one game to the next.
@@ -381,6 +390,71 @@ void HostGame::choose_library_map(const game::LibraryMap& map, rmlui::UI& ui) {
     show(ui);
 }
 
+void HostGame::send_scheme() {
+    const auto bytes = scheme_.bytes();
+    protocol::lobby::HostedScheme scheme{.builtin = scheme_.builtin(), .modified = scheme_.stepped()};
+    std::ranges::copy(bytes, scheme.body.begin());
+    // Older games lack the extended options, so a scheme that sets any of them
+    // plays only where this machine's version does.
+    const auto defaults = schemes_->default_extended();
+    if (!std::ranges::equal(std::span(bytes).subspan(protocol::lobby::SCHEME_EXTENDED_OFFSET), defaults)) {
+        scheme.oldest_version = protocol::lobby::LOGIC_VERSION;
+    }
+
+    lobby_->lobby()->set_scheme(scheme);
+    spdlog::info("the game {} plays by the scheme {}", name_, scheme_.name());
+}
+
+void HostGame::set_bt_choice(sim::setup::BtChoice choice) {
+    // WA's rules are no bytes.
+    choice.on = choice.weapons || choice.sudden_death != sim::SuddenDeathRule{};
+    lobby_->set_bt_rules(choice.on ? match_setup::bt_rules_bytes(choice) : std::vector<std::uint8_t>{});
+}
+
+std::vector<std::string> HostGame::step_scheme(const assets::BuiltinSchemes& builtins, match_setup::StepWay way,
+                                               std::span<const game::UserScheme> files, const sim::setup::BtChoice& own,
+                                               rmlui::UI& ui) {
+    if (!teams_change(lobby_.get())) {
+        return {};
+    }
+
+    std::vector<std::string> passed = scheme_.step(builtins, way, files);
+    send_scheme();
+    // What starts sudden death is the lobby's own, whatever the scheme.
+    const sim::setup::BtChoice now = lobby_->bt_choice();
+    if (scheme_.worms2_mode()) {
+        if (!bt_before_mode_) {
+            bt_before_mode_ = now.on && now.weapons;
+        }
+
+        sim::setup::BtChoice choice = game::worms2_mode_bt_choice(*scheme_.worms2_mode());
+        choice.sudden_death = now.sudden_death;
+        set_bt_choice(choice);
+    } else if (const auto on = std::exchange(bt_before_mode_, std::nullopt)) {
+        sim::setup::BtChoice choice = *on ? own : sim::setup::BtChoice{};
+        choice.weapons = *on;
+        choice.sudden_death = now.sudden_death;
+        set_bt_choice(choice);
+    }
+
+    show(ui);
+    return passed;
+}
+
+void HostGame::play_match_setup(const game::MatchScheme& scheme, const sim::setup::BtChoice& choice, rmlui::UI& ui) {
+    if (!teams_change(lobby_.get())) {
+        return;
+    }
+
+    scheme_ = scheme;
+    bt_before_mode_ = scheme_.worms2_mode() ? std::optional(false) : std::nullopt;
+    send_scheme();
+    sim::setup::BtChoice rules = choice;
+    rules.weapons = rules.on && rules.weapons;
+    set_bt_choice(rules);
+    show(ui);
+}
+
 void HostGame::switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& ui) {
     if (!teams_change(lobby_.get())) {
         return;
@@ -388,7 +462,10 @@ void HostGame::switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& 
 
     const sim::setup::BtChoice now = lobby_->bt_choice();
     const bool on = !(now.on && now.weapons);
-    sim::setup::BtChoice rules = on ? choice : sim::setup::BtChoice{};
+    // One of Worms 2's modes has its own stock of them.
+    sim::setup::BtChoice rules = !on                     ? sim::setup::BtChoice{}
+                                 : scheme_.worms2_mode() ? game::worms2_mode_bt_choice(*scheme_.worms2_mode())
+                                                         : choice;
     rules.weapons = on;
     rules.sudden_death = now.sudden_death;
     spdlog::info("the game {} plays {} Bait & Tackle's weapons", name_, on ? "with" : "without");
@@ -407,10 +484,8 @@ void HostGame::step_sudden_death(const SuddenDeathStep& step, rmlui::UI& ui) {
     play_by(rules, ui);
 }
 
-void HostGame::play_by(sim::setup::BtChoice rules, rmlui::UI& ui) {
-    // WA's rules are no bytes.
-    rules.on = rules.weapons || rules.sudden_death != sim::SuddenDeathRule{};
-    lobby_->set_bt_rules(rules.on ? match_setup::bt_rules_bytes(rules) : std::vector<std::uint8_t>{});
+void HostGame::play_by(const sim::setup::BtChoice& rules, rmlui::UI& ui) {
+    set_bt_choice(rules);
     show(ui);
 }
 
@@ -530,6 +605,11 @@ std::optional<Toast::Words> HostGame::follow(rmlui::UI& ui, bool kept, std::uint
     }
 
     lobby_->update(now);
+    if (const auto on = bt_at_opening_; on && teams_change(lobby_.get())) {
+        bt_at_opening_.reset();
+        switch_bt_weapons(*on, ui);
+    }
+
     tell_newcomers();
     // While a round plays, its page is set aside: round_played() shows it
     // again.
@@ -602,6 +682,11 @@ std::optional<Toast::Words> HostGame::tell_refused() {
     return said;
 }
 
+std::string HostGame::invite() const {
+    const auto link = lobby_ ? lobby_->game().invite() : std::nullopt;
+    return link ? protocol::lobby::link_text(*link) : std::string();
+}
+
 bool HostGame::between_rounds() const {
     const protocol::lobby::HostStage stage = lobby_ ? lobby_->stage() : protocol::lobby::HostStage::LOBBY;
     return stage == protocol::lobby::HostStage::END_SCREEN || stage == protocol::lobby::HostStage::MATCH_OVER;
@@ -653,6 +738,7 @@ void HostGame::show(rmlui::UI& ui) {
                            .own_teams = count_own_teams(teams, host),
                            .chat = chat,
                            .scheme = lobby_->scheme(),
+                           .scheme_name = scheme_.name(),
                            .map = map,
                            .bt_weapons = bt.on && bt.weapons,
                            .sudden_death = bt.sudden_death,
@@ -661,6 +747,7 @@ void HostGame::show(rmlui::UI& ui) {
                                                 .server_message = game.server_message(),
                                                 .proxy_lost = game.proxy_lost(),
                                                 .listed_at = game.listed_address(),
+                                                .can_invite = game.invite().has_value(),
                                                 .most_players = most_players_,
                                                 .open_team = open ? std::optional(open->place) : std::nullopt,
                                                 .bots = bots,

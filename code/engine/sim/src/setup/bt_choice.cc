@@ -20,6 +20,8 @@ struct StartingRow {
 // cloned, stocked as WA stocks those; the later games' weapons one or a few
 // each, the strongest held back a few turns. The ordinary ones come in crates
 // about as often as WA's Sheep, the Boomerang and Sticky Grenade twice as often.
+// Reloaded's are stocked as its Intermediate schemes stock them, and the OMG
+// Strike comes in crates alone, as in Worms W.M.D.
 constexpr std::array<StartingRow, BT_WEAPON_COUNT> STARTING_ROWS{{
     {.weapon = Weapon::HOMING_CLUSTER_BOMB, .row = {.ammo = 1, .delay = 2, .crates = 1}},
     {.weapon = Weapon::HOMING_AIR_STRIKE, .row = {.ammo = 1, .delay = 5, .crates = 1}},
@@ -29,6 +31,22 @@ constexpr std::array<StartingRow, BT_WEAPON_COUNT> STARTING_ROWS{{
     {.weapon = Weapon::SENTRY_GUN, .row = {.ammo = 1, .delay = 2, .crates = 1}},
     {.weapon = Weapon::BUFFALO_OF_LIES, .row = {.ammo = 1, .delay = 3, .crates = 1}},
     {.weapon = Weapon::BLACK_HOLE_GRENADE, .row = {.ammo = 1, .delay = 6, .crates = 1}},
+    {.weapon = Weapon::BUNKER_BUSTER, .row = {.ammo = 1, .delay = 4, .crates = 2}},
+    {.weapon = Weapon::SUPER_BUNKER_BUSTER, .row = {.ammo = 1, .delay = 8, .crates = 1}},
+    {.weapon = Weapon::GAS_PUMP, .row = {.ammo = 1, .delay = 6, .crates = 1}},
+    {.weapon = Weapon::POISON_STRIKE, .row = {.ammo = 1, .delay = 8, .crates = 1}},
+    {.weapon = Weapon::FERRETS, .row = {.ammo = 1, .delay = 8, .crates = 1}},
+    {.weapon = Weapon::TERMITES, .row = {.ammo = 2, .delay = 0, .crates = 1}},
+    {.weapon = Weapon::GAS_GRENADE, .row = {.ammo = 1, .delay = 4, .crates = 1}},
+    {.weapon = Weapon::OMG_STRIKE, .row = {.ammo = 0, .delay = 0, .crates = 1}},
+    {.weapon = Weapon::WORSHIP, .row = {.ammo = 1, .delay = 5, .crates = 1}},
+    {.weapon = Weapon::ELECTROMAGNET, .row = {.ammo = 2, .delay = 0, .crates = 1}},
+    {.weapon = Weapon::PHONE_BATTERY, .row = {.ammo = 1, .delay = 3, .crates = 2}},
+    {.weapon = Weapon::UNWANTED_PRESENT, .row = {.ammo = 1, .delay = 2, .crates = 1}},
+    {.weapon = Weapon::MARKED_FOR_DEATH, .row = {.ammo = 1, .delay = 4, .crates = 1}},
+    {.weapon = Weapon::STEAL, .row = {.ammo = 1, .delay = 5, .crates = 1}},
+    {.weapon = Weapon::LIGHTNING_STRIKE, .row = {.ammo = 1, .delay = 5, .crates = 1}},
+    {.weapon = Weapon::EMERGENCY_TELEPORT, .row = {.ammo = 1, .delay = 0, .crates = 1}},
 }};
 
 }  // namespace
@@ -56,6 +74,7 @@ void apply_bt_choice(MatchSetup& setup, const BtChoice& choice) {
     setup.bt.rows = choice.rows.value_or(bt_starting_rows());
     setup.bt.sentry_guns_on_land = choice.sentry_guns_on_land;
     setup.bt.versions = choice.versions;
+    setup.bt.counts = choice.counts;
 }
 
 }  // namespace wh::sim::setup

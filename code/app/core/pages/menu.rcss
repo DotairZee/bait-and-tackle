@@ -3993,6 +3993,18 @@ body {
 
 .lobby-status .games-status {
     white-space: normal;
+    flex: 1;
+}
+
+.lobby-status .invite-face {
+    flex-shrink: 0;
+    font-size: 14dp;
+}
+
+/* The Friends window's rows, which scroll once they are many. */
+.friends-well {
+    max-height: 260dp;
+    overflow-y: auto;
 }
 
 /* Under the players: the host's ready switch, a pill whose knob goes right
