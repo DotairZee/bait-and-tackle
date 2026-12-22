@@ -95,8 +95,9 @@ struct Taste {
 // shot too; and an attack that hurts no enemy costs WASTED_VALUE, so a turn
 // spent moving beats a shot at nothing. On Hard and Expert, HARD_KILLED
 // more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
-// share of its health it lost, danger_value() for the enemy worms pushed
-// toward the water, and half the worth of where the worm ends, all but its
+// share of its health it lost, and both as much against for the team's own
+// worms; danger_value() for the enemy worms pushed toward the water, and half
+// the worth of where the worm ends, all but its
 // approach_value(). In a Bait & Tackle match, hazard_value() of the black
 // holes and sentry guns left on the land, and a Sentry Gun or Black Hole
 // Grenade that leaves one threatening the enemy is no wasted attack.

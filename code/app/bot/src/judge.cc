@@ -21,21 +21,25 @@ namespace {
 constexpr std::int64_t ENEMY_POINT = 10;
 constexpr std::int64_t ENEMY_KILLED = 400;
 constexpr std::int64_t SIDE_GONE = 3000;
+constexpr std::int64_t HUNDREDTHS = 100;
 
 // What Hard adds for the enemy worms a turn hurt: HARD_KILLED for each one
 // killed, and FINISH_VALUE for each in the share of its health it lost, so a
-// worm nearly dead is the one to hit.
-std::int64_t finishing_value(const Before& before, const std::vector<std::int32_t>& after, Turn turn) {
+// worm nearly dead is the one to hit; and as much against for each of the
+// team's own, `own` hundredths of it, or a worm for a worm would look a good
+// trade.
+std::int64_t finishing_value(const Before& before, const std::vector<std::int32_t>& after, Turn turn,
+                             std::int64_t own) {
     std::int64_t value = 0;
     for (std::size_t index = 0; index < after.size() && index < before.worm_health.size(); ++index) {
         const std::int64_t had = before.worm_health[index];
-        if ((index / std::size_t{MOST_WORMS}) + 1 == turn.team || had <= 0) {
+        if (had <= 0) {
             continue;
         }
 
         const std::int64_t lost = std::max<std::int64_t>(had - after[index], 0);
-        value += (FINISH_VALUE * lost) / had;
-        value += after[index] == 0 ? HARD_KILLED : 0;
+        const std::int64_t worth = ((FINISH_VALUE * lost) / had) + (after[index] == 0 ? HARD_KILLED : 0);
+        value += (index / std::size_t{MOST_WORMS}) + 1 == turn.team ? -worth * own / HUNDREDTHS : worth;
     }
 
     return value;
@@ -72,8 +76,6 @@ std::int64_t pushed_value(const sim::MatchState& after, Turn turn, const Taste& 
 
     return lethal(taste.difficulty) ? danger_value(after, turn.team) : 0;
 }
-
-constexpr std::int64_t HUNDREDTHS = 100;
 
 }  // namespace
 
@@ -208,7 +210,7 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
     value -= own_left == 0 ? SIDE_GONE : 0;
     const bool hard = lethal(taste.difficulty);
     const std::vector<std::int32_t> worms = worm_healths(after);
-    value += hard ? finishing_value(before, worms, turn) : 0;
+    value += hard ? finishing_value(before, worms, turn, weights.own) : 0;
     value += fancied_value(before, worms, turn, taste) + pushed_value(after, turn, taste);
 
     // What Bait & Tackle's weapons left on the land will do: a Sentry Gun

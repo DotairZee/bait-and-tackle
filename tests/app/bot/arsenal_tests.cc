@@ -215,10 +215,21 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn, {.difficulty = Difficulty::HARD}) ==
           (std::int64_t{10} * 10) + 400 + FINISH_VALUE + HARD_KILLED + hard_standing);
 
-    // The team's own worms are no worms to finish.
+    // The team's own worms count as much against: a worm for a worm is no
+    // good trade.
+    const std::size_t own_first = (match.turn.team - 1) * std::size_t{MOST_WORMS};
+    const std::int32_t own_health = health_of(state, match.turn.team, 1);
     Before own = before_of(state, Weapon::SKIP_GO);
-    own.worm_health[(match.turn.team - 1) * std::size_t{MOST_WORMS}] += 5;
-    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, {.difficulty = Difficulty::HARD}) == hard_standing);
+    own.worm_health[own_first] += 5;
+    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, {.difficulty = Difficulty::HARD}) ==
+          hard_standing - (FINISH_VALUE * 5 / (own_health + 5)));
+    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn) == standing);
+    Before traded = killed;
+    traded.health[match.turn.team - 1] += 10;
+    traded.alive[match.turn.team - 1] += 1;
+    traded.worm_health[own_first + MOST_WORMS - 1] = 10;
+    CHECK(judge_turn(Weapon::BAZOOKA, traded, state, match.turn, {.difficulty = Difficulty::HARD}) ==
+          (std::int64_t{10} * 10) + 400 - (OWN_POINT * 10) - OWN_KILLED + hard_standing);
 }
 
 TEST_CASE("on Easy a turn is thought through for a share of the frames, the same each time", "[arsenal]") {
