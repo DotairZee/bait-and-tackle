@@ -4,7 +4,7 @@
 // is saved as WA saves it. A proof that a bot of Bait & Tackle's own can play
 // a match that stays a plain recording of WA's.
 //
-//   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N]
+//   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--alliances SIDES] [--worms N] [--most-turns N]
 //                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1]
 //                [--rules NAME] [--scheme NAME] [--land SIZE]
 //
@@ -15,7 +15,10 @@
 // teams named by --replies weigh the enemy's reply too, and those named by
 // --rope try rope turns built a move at a time. As the
 // match stops the tool says which side won: the one with more worms left, or
-// on a tie more health.
+// on a tie more health. --alliances says which side each team is on, a digit
+// from 1 for each team: 1212 puts the first and the third against the second
+// and the fourth. Without it each team is a side. Each turn then also says
+// what it took off the team's allies.
 //
 // With --display-hz the arsenal teams are played as the app plays them
 // (wh::bot::Player): the bot thinks on a thread of its own while the match
@@ -484,6 +487,8 @@ private:
 constexpr std::uint8_t ONLINE_MACHINES = 2;
 // The worms of a team, as Match setup gives a new one.
 constexpr std::uint8_t TEAM_WORMS = 3;
+// The last side --alliances names: WA has six colours.
+constexpr char LAST_SIDE = '6';
 // The seed's spread into the rolling seed, as an offline drill rolls it.
 constexpr std::uint32_t SEED_SPREAD = 2654435761U;
 
@@ -581,6 +586,8 @@ struct Machine {
     // water or past the map's sides was knocked off.
     std::array<std::array<wh::bot::Place, wh::bot::MOST_WORMS>, wh::bot::MOST_TEAMS> seen_at{};
     std::array<std::array<bool, wh::bot::MOST_WORMS>, wh::bot::MOST_TEAMS> lived{};
+    // The teams' health as the reported turn started.
+    std::vector<std::int32_t> health_before;
     // How the reported turn's worm stood as the turn started.
     wh::tools::Standing stood;
 };
@@ -609,6 +616,34 @@ void note_living(Machine& machine) {
     }
 }
 
+// Whether `one` and `other` are allied, or the same team.
+bool same_side(const wh::sim::MatchState& state, std::uint32_t one, std::uint32_t other) {
+    return wh::bot::side_of(state, one) == wh::bot::side_of(state, other);
+}
+
+// The health and the worms the turn of `team` cost its allies, its own team
+// left out.
+std::string allies_lost(const Machine& machine, std::uint32_t team) {
+    const wh::sim::MatchState& state = machine.match.state();
+    const std::vector<std::int32_t> now = healths(state);
+    const std::vector<std::int32_t>& before = machine.health_before;
+    std::int32_t health = 0;
+    std::int32_t worms = 0;
+    for (std::uint32_t ally = 1; ally <= now.size() && ally <= before.size(); ++ally) {
+        if (ally == team || !same_side(state, team, ally)) {
+            continue;
+        }
+
+        health += std::max(before[ally - 1] - now[ally - 1], 0);
+        for (std::uint32_t slot = 1; slot <= wh::bot::MOST_WORMS; ++slot) {
+            const bool died = machine.lived.at(ally - 1).at(slot - 1) && wh::bot::health_of(state, ally, slot) <= 0;
+            worms += died ? 1 : 0;
+        }
+    }
+
+    return std::format("allies lost {} health and {} worms", health, worms);
+}
+
 // The enemy worms of `team` that died since the turn started: how many were
 // knocked off, at the water or past the map's sides, and how many were not.
 std::string kills_of(const Machine& machine, std::uint32_t team) {
@@ -619,7 +654,7 @@ std::string kills_of(const Machine& machine, std::uint32_t team) {
     std::int32_t other = 0;
     for (std::uint32_t enemy = 1; enemy <= state.data.teams.team_count && enemy <= wh::bot::MOST_TEAMS; ++enemy) {
         for (std::uint32_t slot = 1; slot <= wh::bot::MOST_WORMS; ++slot) {
-            if (enemy == team || !machine.lived.at(enemy - 1).at(slot - 1) ||
+            if (same_side(state, enemy, team) || !machine.lived.at(enemy - 1).at(slot - 1) ||
                 wh::bot::health_of(state, enemy, slot) > 0) {
                 continue;
             }
@@ -760,7 +795,7 @@ std::string ruled_turn(Moment from, const Plan& plan, Turn turn, const wh::bot::
     const std::vector<std::int32_t> lost = wh::bot::lost_since(record, done.rehearsal->state());
     std::int32_t hurt = 0;
     for (std::size_t team = 0; team < lost.size(); ++team) {
-        hurt += team + 1 == turn.team ? 0 : std::max(lost[team], 0);
+        hurt += same_side(from.state, static_cast<std::uint32_t>(team + 1), turn.team) ? 0 : std::max(lost[team], 0);
     }
 
     const bool attacked =
@@ -806,6 +841,8 @@ int main(int argc, char** argv) {
     // The worms of each team of a match offline: more turns to a round, so its
     // winner owes less to who plays first.
     std::uint32_t worms = TEAM_WORMS;
+    // The side of each team, a digit each: every team its own by default.
+    std::string_view alliances;
     std::uint32_t most_turns = 12;
     std::uint32_t trace = 0;
     std::uint32_t online = 0;
@@ -869,6 +906,10 @@ int main(int argc, char** argv) {
             seed = *count;
         } else if (args[index] == "--teams" && count) {
             teams = *count;
+        } else if (args[index] == "--alliances") {
+            alliances = value;
+            understood =
+                understood && std::ranges::all_of(value, [](char side) { return side >= '1' && side <= LAST_SIDE; });
         } else if (args[index] == "--worms" && count && *count > 0 && *count <= wh::bot::MOST_WORMS) {
             worms = *count;
         } else if (args[index] == "--trace" && count) {
@@ -907,9 +948,11 @@ int main(int argc, char** argv) {
 
     // Online, the host's machine and a guest's play a team each.
     understood = understood && (online == 0 || teams == ONLINE_MACHINES);
+    understood = understood && (alliances.empty() || (online == 0 && alliances.size() == teams));
     if (!understood) {
         std::println(stderr,
-                     "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N] "
+                     "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--alliances SIDES] [--worms N] "
+                     "[--most-turns N] "
                      "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
                      "TEAMS] [--think N] "
                      "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--rules NAME] "
@@ -1024,6 +1067,11 @@ int main(int argc, char** argv) {
             for (std::uint32_t more = 1; more < worms; ++more) {
                 choices.teams.step_worms(team, wh::match_setup::StepWay::UP);
             }
+
+            // Its colour is its alliance.
+            while (!alliances.empty() && choices.teams.teams()[team].alliance != alliances[team] - '1') {
+                choices.teams.step_colour(team, wh::match_setup::StepWay::UP, false);
+            }
         }
 
         auto made = wh::game::Match::start(choices, game_dir, *builtins, wh::controls::default_bindings());
@@ -1069,6 +1117,10 @@ int main(int argc, char** argv) {
     bool stopping = false;
     // A machine's frame up to its keys: what the last turn did, counted as the
     // next starts, and a plan for a turn that starts and is this machine's.
+    const auto allies_said = [&alliances](const Machine& machine) {
+        return alliances.empty() ? std::string() : "; " + allies_lost(machine, machine.reported.team);
+    };
+
     const auto before_keys = [&](Machine& machine) {
         wh::game::Match& match = machine.match;
         // Once the turn's instant replay is asked for the hands let go, as
@@ -1099,10 +1151,12 @@ int main(int argc, char** argv) {
                                  wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
                                 healths(match.state()) == machine.expected->after;
             ++(agrees ? same : differ);
-            std::println("  health after: meant {}, was {}; the match {}; {}; {}; {}", joined(machine.expected->after),
-                         joined(healths(match.state())), agrees ? "as rehearsed" : "differs <--",
-                         fight_distance(match.state(), machine.reported), kills_of(machine, machine.reported.team),
-                         wh::tools::turn_use(machine.stood, wh::tools::standing(match.state(), machine.reported)));
+            std::println("  health after: meant {}, was {}; the match {}; {}; {}; {}{}",
+                         joined(machine.expected->after), joined(healths(match.state())),
+                         agrees ? "as rehearsed" : "differs <--", fight_distance(match.state(), machine.reported),
+                         kills_of(machine, machine.reported.team),
+                         wh::tools::turn_use(machine.stood, wh::tools::standing(match.state(), machine.reported)),
+                         allies_said(machine));
             machine.expected.reset();
         }
 
@@ -1131,6 +1185,7 @@ int main(int argc, char** argv) {
 
         machine.reported = turn;
         note_living(machine);
+        machine.health_before = healths(match.state());
         machine.stood = wh::tools::standing(match.state(), turn);
         if (app_bot(machine, turn.team)) {
             std::println("turn {} (team {}, the app's bot): health {}; {}", turns, turn.team,
@@ -1288,9 +1343,10 @@ int main(int argc, char** argv) {
                                 healths(match.state()) == machine.expected->after;
             ++(agrees ? same : differ);
             watch_worms(machine);
-            std::println("  health as the round ends: meant {}, was {}; the match {}; {}",
+            std::println("  health as the round ends: meant {}, was {}; the match {}; {}{}",
                          joined(machine.expected->after), joined(healths(match.state())),
-                         agrees ? "as rehearsed" : "differs <--", kills_of(machine, machine.reported.team));
+                         agrees ? "as rehearsed" : "differs <--", kills_of(machine, machine.reported.team),
+                         allies_said(machine));
             machine.expected.reset();
             machine.playing.reset();
         }
@@ -1395,19 +1451,22 @@ int main(int argc, char** argv) {
         const wh::sim::MatchState& state = machines.front()->match.state();
         const std::vector<std::int32_t> alive = wh::bot::alive_worms(state);
         const std::vector<std::int32_t> health = healths(state);
-        const auto standing = [&](std::size_t team) { return std::pair(alive[team], health[team]); };
-        std::size_t best = 0;
-        for (std::size_t team = 1; team < alive.size(); ++team) {
-            best = standing(team) > standing(best) ? team : best;
-        }
-
-        std::size_t level = 0;
+        std::map<std::size_t, std::pair<std::int32_t, std::int32_t>> sides;
+        std::map<std::size_t, std::string> names;
         for (std::size_t team = 0; team < alive.size(); ++team) {
-            level += standing(team) == standing(best) ? 1U : 0U;
+            const std::size_t side = wh::bot::side_of(state, static_cast<std::uint32_t>(team + 1));
+            sides[side].first += alive[team];
+            sides[side].second += health[team];
+            names[side] += std::format("{}{}", names[side].empty() ? "" : " and ", team + 1);
         }
 
+        const auto best = std::ranges::max_element(sides, {}, [](const auto& side) { return side.second; });
+        const auto level =
+            std::ranges::count_if(sides, [&best](const auto& side) { return side.second == best->second; });
         std::println("result: worms {}, health {}; {}", joined(alive), joined(health),
-                     level > 1 ? std::string("a draw") : std::format("team {} wins", best + 1));
+                     level > 1                      ? std::string("a draw")
+                     : sides.size() == alive.size() ? std::format("team {} wins", names[best->first])
+                                                    : std::format("teams {} win", names[best->first]));
     }
 
     if (asked.any()) {
