@@ -21,7 +21,6 @@ namespace {
 constexpr std::int64_t ENEMY_POINT = 10;
 constexpr std::int64_t ENEMY_KILLED = 400;
 constexpr std::int64_t SIDE_GONE = 3000;
-constexpr std::int64_t PIXELS_A_POINT = 10;
 
 // What Hard adds for the enemy worms a turn hurt: HARD_KILLED for each one
 // killed, and FINISH_VALUE for each in the share of its health it lost, so a
@@ -42,7 +41,57 @@ std::int64_t finishing_value(const Before& before, const std::vector<std::int32_
     return value;
 }
 
+// What the taste's personality adds for the enemy worms a turn hurt.
+std::int64_t fancied_value(const Before& before, const std::vector<std::int32_t>& after, Turn turn,
+                           const Taste& taste) {
+    std::int64_t value = 0;
+    for (std::size_t index = 0; index < after.size() && index < before.worm_health.size(); ++index) {
+        const std::size_t team = (index / std::size_t{MOST_WORMS}) + 1;
+        const std::size_t worm = (index % std::size_t{MOST_WORMS}) + 1;
+        const std::int64_t had = before.worm_health[index];
+        if (team == turn.team || had <= 0) {
+            continue;
+        }
+
+        const std::int64_t lost = std::max<std::int64_t>(had - after[index], 0);
+        if (taste.personality == Personality::VENGEFUL && team == taste.grudge.team) {
+            value += lost * (worm == taste.grudge.worm ? GRUDGE_POINT : GRUDGE_TEAM_POINT);
+        } else if (taste.personality == Personality::KNOCK_OFF_ARTIST && after[index] == 0) {
+            value += had * ARTIST_POINT;
+        }
+    }
+
+    return value;
+}
+
+// What the enemy worms near the water are worth to the taste.
+std::int64_t pushed_value(const sim::MatchState& after, Turn turn, const Taste& taste) {
+    if (taste.personality == Personality::KNOCK_OFF_ARTIST) {
+        return ARTIST_DANGER * danger_value(after, turn.team);
+    }
+
+    return lethal(taste.difficulty) ? danger_value(after, turn.team) : 0;
+}
+
+constexpr std::int64_t HUNDREDTHS = 100;
+
 }  // namespace
+
+Weights weights_of(Personality personality) {
+    switch (personality) {
+    case Personality::RECKLESS:
+        return {.damage = 120, .own = 35, .standing = 30, .crates = 50};
+    case Personality::TACTICAL:
+        return {.damage = 100, .own = 150, .standing = 200, .crates = 200};
+    case Personality::KNOCK_OFF_ARTIST:
+        return {.damage = 60, .own = 100, .standing = 100, .crates = 100};
+    case Personality::BALANCED:
+    case Personality::VENGEFUL:
+        break;
+    }
+
+    return {};
+}
 
 [[nodiscard]] Before before_of(const wh::sim::MatchState& state, Weapon weapon) {
     return {.health = healths(state),
@@ -133,8 +182,9 @@ std::int64_t near_miss_value(std::int32_t closest) {
     return std::max<std::int64_t>(NEAR_MISS_VALUE - (std::max(closest, 0) / NEAR_MISS_PIXELS), 0);
 }
 
-std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn, Judging judging,
-                        Difficulty difficulty) {
+std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn,
+                        const Taste& taste) {
+    const Weights weights = weights_of(taste.personality);
     const std::vector<std::int32_t> health = healths(after);
     const std::vector<std::int32_t> alive = alive_worms(after);
     std::int64_t value = ammo_of(after, weapon) < before.ammo ? -SPENT_VALUE : 0;
@@ -145,20 +195,21 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
         const bool own = index + 1 == turn.team;
         const std::int64_t lost = before.health[index] - health[index];
         const std::int64_t killed = before.alive[index] - alive[index];
-        value += own ? -(OWN_POINT * lost) - (OWN_KILLED * killed) : (ENEMY_POINT * lost) + (ENEMY_KILLED * killed);
+        value += own ? -((OWN_POINT * lost) + (OWN_KILLED * killed)) * weights.own / HUNDREDTHS
+                     : (ENEMY_POINT * lost * weights.damage / HUNDREDTHS) + (ENEMY_KILLED * killed);
         hurt = hurt || (!own && (lost > 0 || killed > 0));
         (own ? own_left : enemies_left) += alive[index];
     }
 
     // During the team's turn only its worms take crates.
-    value += CRATE_VALUE * std::max(crates_taken(after) - before.crates_taken, 0);
+    value += CRATE_VALUE * std::max(crates_taken(after) - before.crates_taken, 0) * weights.crates / HUNDREDTHS;
 
     value += enemies_left == 0 ? SIDE_GONE : 0;
     value -= own_left == 0 ? SIDE_GONE : 0;
-    const bool hard = difficulty == Difficulty::HARD;
-    if (hard) {
-        value += finishing_value(before, worm_healths(after), turn) + danger_value(after, turn.team);
-    }
+    const bool hard = lethal(taste.difficulty);
+    const std::vector<std::int32_t> worms = worm_healths(after);
+    value += hard ? finishing_value(before, worms, turn) : 0;
+    value += fancied_value(before, worms, turn, taste) + pushed_value(after, turn, taste);
 
     // What Bait & Tackle's weapons left on the land will do: a Sentry Gun
     // or a Black Hole set where the enemy stands is no wasted attack.
@@ -167,20 +218,15 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
     value += hazard;
     hurt = hurt || ((weapon == Weapon::SENTRY_GUN || weapon == Weapon::BLACK_HOLE_GRENADE) && hazard > 0);
 
-    if (judging == Judging::POSITION) {
-        // Hard cares half as much where its worm stands, but not less about
-        // getting within reach of the enemy.
-        const std::int64_t approach = approach_value(after, turn);
-        value += hard ? ((position_value(after, turn) - approach) / 2) + approach : position_value(after, turn);
-        value -= attacks_with(weapon) && !hurt ? WASTED_VALUE : 0;
-        return value;
-    }
-
-    if (const sim::Worm* const worm = worm_of(after, turn.team, turn.worm);
-        worm != nullptr && health_of(after, turn.team, turn.worm) > 0 && enemies_left > 0) {
-        value -= nearest(place_of(*worm), enemies(after, turn.team)) / PIXELS_A_POINT;
-    }
-
+    // A turn that attacked is over for its worm: it stands where the enemy
+    // sees it least. One that did not wants a shot next turn.
+    const std::int64_t standing = attacks_with(weapon) || hurt ? cover_value(after, turn) : position_value(after, turn);
+    // Hard cares half as much where its worm stands, but not less about
+    // getting within reach of the enemy.
+    const std::int64_t approach = approach_value(after, turn);
+    const std::int64_t weighed = (standing - approach) * weights.standing / HUNDREDTHS;
+    value += (hard ? weighed / 2 : weighed) + approach;
+    value -= attacks_with(weapon) && !hurt ? WASTED_VALUE : 0;
     return value;
 }
 

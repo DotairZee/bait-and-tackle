@@ -86,7 +86,7 @@ std::int64_t setup_value(const sim::MatchState& state, Turn turn) {
                : 0;
 }
 
-std::int64_t position_value(const sim::MatchState& state, Turn turn) {
+std::int64_t cover_value(const sim::MatchState& state, Turn turn) {
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
         return 0;
@@ -98,8 +98,7 @@ std::int64_t position_value(const sim::MatchState& state, Turn turn) {
         return 0;
     }
 
-    std::int64_t value = exposure_value(state, turn) + setup_value(state, turn);
-
+    std::int64_t value = exposure_value(state, turn);
     for (std::int32_t up = HEAD_PIXELS; up <= ROOF_HEIGHT; up += LINE_STEP) {
         if (land_at(state, {.x = at.x, .y = at.y - up})) {
             value += ROOF_VALUE;
@@ -113,6 +112,10 @@ std::int64_t position_value(const sim::MatchState& state, Turn turn) {
     }
 
     return value + approach_value(state, turn);
+}
+
+std::int64_t position_value(const sim::MatchState& state, Turn turn) {
+    return cover_value(state, turn) + setup_value(state, turn);
 }
 
 std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team) {

@@ -67,8 +67,7 @@ struct RopeOptions {
     std::int64_t most_frames = 0;
     // Set from another thread, the search stops at its next move.
     const std::atomic<bool>* stop = nullptr;
-    Judging judging = Judging::POSITION;
-    Difficulty difficulty = Difficulty::MEDIUM;
+    Taste taste = {};
 };
 
 struct RopeTurns {

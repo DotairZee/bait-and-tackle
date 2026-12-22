@@ -16,6 +16,7 @@
 #include <memory>
 #include <thread>  // NOLINT: a thought rehearses its plans on the machine's threads
 #include <utility>
+#include <vector>
 
 namespace wh::bot {
 
@@ -81,6 +82,18 @@ void Player::stop_thinking() {
     copy_.reset();
 }
 
+void Player::note_grudges(const sim::MatchState& state, Turn turn) {
+    std::vector<std::int32_t> health = healths(state);
+    for (std::size_t team = 0; team < health.size() && team < health_before_.size() && team < grudges_.size(); ++team) {
+        if (health[team] < health_before_[team] && before_.team != team + 1) {
+            grudges_.at(team) = before_;
+        }
+    }
+
+    before_ = turn;
+    health_before_ = std::move(health);
+}
+
 bool Player::act(const Moment& now, controls::MatchInput& input) {
     // Once the turn's instant replay is asked for the hands let go, and
     // while it plays the match shows the turn again, which is no new turn.
@@ -94,6 +107,10 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
         last_team_ = turn.team;
         playing_.reset();
         stop_thinking();
+        if (turn.team != 0) {
+            note_grudges(now.state, turn);
+        }
+
         if (plays(turn.team)) {
             turn_ = turn;
             // Built in place: a match's state is too big for the stack.
@@ -103,8 +120,11 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
             start_step_ = now.state.data.frame.frame + options_.think_steps;
             const ThinkOptions think{.most_frames = options_.think_frames,
                                      .stop = &stop_,
+                                     .taste = {.difficulty = options_.difficulties.at(turn.team - 1),
+                                               .personality = options_.personalities.at(turn.team - 1),
+                                               .grudge = grudges_.at(turn.team - 1)},
                                      .rope = options_.rope,
-                                     .difficulty = options_.difficulties.at(turn.team - 1),
+                                     .misses = options_.misses,
                                      .paced = options_.paced};
             const std::size_t workers =
                 options_.workers != 0

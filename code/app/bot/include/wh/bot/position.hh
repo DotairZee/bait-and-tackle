@@ -92,6 +92,12 @@ inline constexpr std::int64_t SENTRY_ENEMY_VALUE = 10 * SENTRY_BURST_DAMAGE;
 [[nodiscard]] std::int64_t hazard_value(const sim::MatchState& state, std::span<const sim::BtHazard> hazards,
                                         std::uint32_t team);
 
+// How well the worm of `turn` is covered: the enemy worms that see it, a
+// roof, the water and the way back to the fight, without setup_value(). A
+// worm that has attacked stands by this alone: the enemy's turn comes next,
+// and a clear line helps only them. 0 for a worm dead or gone.
+[[nodiscard]] std::int64_t cover_value(const sim::MatchState& state, Turn turn);
+
 // How well the worm of `turn` stands, as the sum of the costs and worths
 // above: 0 for a worm no enemy sees, with no roof, out of the water's reach
 // and near the fight. A worm dead or gone counts 0, its loss counted as health.

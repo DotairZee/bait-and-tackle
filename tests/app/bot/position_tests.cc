@@ -104,6 +104,8 @@ TEST_CASE("a worm in the open is seen by each enemy worm in range and has a shot
     CHECK(position_value(*state, match.turn) == open);
     CHECK(exposure_value(*state, match.turn) == in_sight(*state, match.turn, at));
     CHECK(setup_value(*state, match.turn) == SETUP_VALUE);
+    // Its cover counts the enemy's sight of it, and not its own of them.
+    CHECK(cover_value(*state, match.turn) == open - SETUP_VALUE);
 
     // A roof just above its head.
     for (std::int32_t dx = -3; dx <= 3; ++dx) {
@@ -139,6 +141,7 @@ TEST_CASE("a worm in the open is seen by each enemy worm in range and has a shot
     CHECK(position_value(*state, match.turn) == ROOF_VALUE + far_cost(*state, match.turn, at));
     CHECK(exposure_value(*state, match.turn) == 0);
     CHECK(setup_value(*state, match.turn) == 0);
+    CHECK(cover_value(*state, match.turn) == position_value(*state, match.turn));
 }
 
 TEST_CASE("far from the fight, each few pixels cost a point, and none within reach", "[position]") {
@@ -198,6 +201,7 @@ TEST_CASE("a worm dead or gone stands nowhere", "[position]") {
     const testing::BotMatch match;
     const auto state = cleared(match.live->state());
     CHECK(position_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
+    CHECK(cover_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
     CHECK(exposure_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
     CHECK(setup_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
     for (auto& worm : state->data.teams.teams[match.turn.team - 1].worms) {

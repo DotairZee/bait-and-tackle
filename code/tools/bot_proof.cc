@@ -5,15 +5,13 @@
 // a match that stays a plain recording of WA's.
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N]
-//                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty easy|medium|hard]
+//                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
 // arsenal planner picks its own item and how to use it, within N thousand
 // rehearsed frames (--think). The other teams drill the item. The arsenal
-// teams named by --nearest judge a turn by how near the nearest enemy worm
-// its worm ends (wh::bot::Judging::NEAREST), the rest by how well it stands;
-// those named by --replies weigh the enemy's reply too, and those named by
+// teams named by --replies weigh the enemy's reply too, and those named by
 // --rope try rope turns built a move at a time. As the
 // match stops the tool says which side won: the one with more worms left, or
 // on a tie more health.
@@ -24,7 +22,11 @@
 // frames a second asks for them. A turn agrees with its rehearsal when it
 // leaves the teams the health the rehearsal said: the match ran on while
 // the bot thought, so its checksum differs. The arsenal teams play at
-// Medium unless --difficulty says, with --display-hz or without.
+// Medium unless --difficulty says, with --display-hz or without: easy,
+// medium, hard or expert for them all, or a name for each team, commas
+// between. --personality names what they care about most the same way:
+// balanced, reckless, tactical, vengeful or knock-off. With --misses 1, and
+// always with --display-hz, their hands miss as their difficulty's do.
 //
 // With --online 1 the match is an online round of two machines, the host's
 // and a guest's, a team each, joined by a connection inside the program; the
@@ -73,6 +75,7 @@
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/player.hh>
+#include <wh/bot/position.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/controls/commands/cursor.hh>
 #include <wh/controls/commands/match_input.hh>
@@ -132,6 +135,7 @@
 #include <memory>
 #include <optional>
 #include <print>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -139,6 +143,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include "bot_tastes.hh"
 
 namespace {
 
@@ -501,7 +507,8 @@ std::string fight_distance(const wh::sim::MatchState& state, Turn turn) {
         crate_words = std::format("{} crates, nearest {} px", crates.size(), wh::bot::nearest(at, crates));
     }
 
-    return std::format("worm at {} {}, nearest enemy {} px; {}", at.x, at.y,
+    return std::format("worm at {} {}, seen by {}, nearest enemy {} px; {}", at.x, at.y,
+                       -wh::bot::exposure_value(state, turn) / wh::bot::EXPOSED_VALUE,
                        wh::bot::nearest(at, wh::bot::enemies(state, turn.team)), crate_words);
 }
 
@@ -581,6 +588,26 @@ std::string kills_of(const Machine& machine, std::uint32_t team) {
     return std::format("enemy worms knocked off {}, killed otherwise {}", knocked, other);
 }
 
+// `names`, one for every team or one for each with commas between, put in
+// `teams`. False if one of them is not in `known`.
+template <typename Value, std::size_t KNOWN>
+bool name_each(const std::array<std::pair<std::string_view, Value>, KNOWN>& known, std::string_view names,
+               std::array<Value, wh::bot::MOST_TEAMS>& teams) {
+    std::size_t team = 0;
+    for (const auto part : std::views::split(names, ',')) {
+        const std::optional<Value> value = wh::tools::value_named(known, std::string_view(part));
+        if (!value || team == teams.size()) {
+            return false;
+        }
+
+        // The last named stands for the teams after it too.
+        std::fill(teams.begin() + static_cast<std::ptrdiff_t>(team), teams.end(), *value);
+        ++team;
+    }
+
+    return true;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -594,16 +621,18 @@ int main(int argc, char** argv) {
     bool bt = false;
     std::int64_t think_frames = wh::bot::DEFAULT_THINK_FRAMES;
     std::uint32_t display_hz = 0;
-    // With --display-hz, the level the player plays its teams at.
-    wh::bot::Difficulty difficulty = wh::bot::Difficulty::MEDIUM;
+    // The arsenal teams' levels and personalities, by their numbers less one.
+    std::array<wh::bot::Difficulty, wh::bot::MOST_TEAMS> difficulties{};
+    difficulties.fill(wh::bot::Difficulty::MEDIUM);
+    std::array<wh::bot::Personality, wh::bot::MOST_TEAMS> personalities{};
+    bool misses = false;
     // The teams (from 1) the arsenal planner plays; the others drill the item.
     std::array<bool, MOST_TEAMS + 1> arsenal{};
-    // The arsenal teams that judge a turn by the nearest enemy worm alone.
-    std::array<bool, MOST_TEAMS + 1> nearest{};
     // The arsenal teams that weigh the enemy's reply.
     std::array<bool, MOST_TEAMS + 1> replies{};
     // The arsenal teams that try the rope's turns.
     std::array<bool, MOST_TEAMS + 1> rope{};
+    std::size_t workers = 1;
     ItemName item = ITEMS[0];
     // With --training or --mission, the lesson or mission played from its
     // .wam file; team 1 is the player's.
@@ -617,10 +646,12 @@ int main(int argc, char** argv) {
         const std::optional<std::uint32_t> count = number(value);
         if (args[index] == "--game-dir") {
             game_dir = value;
-        } else if (args[index] == "--difficulty" && (value == "easy" || value == "medium" || value == "hard")) {
-            difficulty = value == "easy"     ? wh::bot::Difficulty::EASY
-                         : value == "medium" ? wh::bot::Difficulty::MEDIUM
-                                             : wh::bot::Difficulty::HARD;
+        } else if (args[index] == "--difficulty") {
+            understood = understood && name_each(wh::tools::DIFFICULTIES, value, difficulties);
+        } else if (args[index] == "--personality") {
+            understood = understood && name_each(wh::tools::PERSONALITIES, value, personalities);
+        } else if (args[index] == "--misses" && count) {
+            misses = *count != 0;
         } else if (args[index] == "--seed" && count) {
             seed = *count;
         } else if (args[index] == "--teams" && count) {
@@ -635,14 +666,12 @@ int main(int argc, char** argv) {
             bt = *count != 0;
         } else if (args[index] == "--display-hz" && count && *count > 0) {
             display_hz = *count;
+        } else if (args[index] == "--workers" && count) {
+            workers = *count;
         } else if (args[index] == "--think" && count) {
             think_frames = static_cast<std::int64_t>(*count) * THINK_UNIT;
-        } else if (args[index] == "--arsenal" || args[index] == "--nearest" || args[index] == "--replies" ||
-                   args[index] == "--rope") {
-            auto& named_teams = args[index] == "--arsenal"   ? arsenal
-                                : args[index] == "--nearest" ? nearest
-                                : args[index] == "--replies" ? replies
-                                                             : rope;
+        } else if (args[index] == "--arsenal" || args[index] == "--replies" || args[index] == "--rope") {
+            auto& named_teams = args[index] == "--arsenal" ? arsenal : args[index] == "--replies" ? replies : rope;
             for (const char digit : value) {
                 const auto team = static_cast<std::size_t>(digit - '0');
                 understood = understood && digit >= '1' && team < named_teams.size();
@@ -666,11 +695,12 @@ int main(int argc, char** argv) {
     // The app's bot plays offline only.
     understood = understood && (display_hz == 0 || online == 0);
     if (!understood) {
-        std::println(stderr,
-                     "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
-                     "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--nearest TEAMS] [--replies TEAMS] [--rope "
-                     "TEAMS] [--think N] "
-                     "[--display-hz N] [--difficulty easy|medium|hard] [--training N | --mission N]");
+        std::println(
+            stderr,
+            "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
+            "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
+            "TEAMS] [--think N] "
+            "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--training N | --mission N]");
         return 2;
     }
 
@@ -778,7 +808,8 @@ int main(int argc, char** argv) {
         wh::bot::PlayerOptions options{.teams = {}, .think_frames = think_frames};
         for (std::size_t team = 1; team < arsenal.size(); ++team) {
             options.teams.at(team - 1) = arsenal.at(team);
-            options.difficulties.at(team - 1) = difficulty;
+            options.difficulties.at(team - 1) = difficulties.at(team - 1);
+            options.personalities.at(team - 1) = personalities.at(team - 1);
         }
 
         player.emplace(options);
@@ -844,13 +875,14 @@ int main(int argc, char** argv) {
 
         if (turn.team < arsenal.size() && arsenal.at(turn.team)) {
             const auto started = std::chrono::steady_clock::now();
-            const wh::bot::Thought thought = wh::bot::think(
-                moment_of(match, machine.devices, now), turn,
-                {.most_frames = think_frames,
-                 .judging = nearest.at(turn.team) ? wh::bot::Judging::NEAREST : wh::bot::Judging::POSITION,
-                 .weigh_replies = replies.at(turn.team),
-                 .rope = rope.at(turn.team),
-                 .difficulty = difficulty});
+            const wh::bot::Thought thought = wh::bot::think(moment_of(match, machine.devices, now), turn,
+                                                            {.most_frames = think_frames,
+                                                             .taste = {.difficulty = difficulties.at(turn.team - 1),
+                                                                       .personality = personalities.at(turn.team - 1)},
+                                                             .weigh_replies = replies.at(turn.team),
+                                                             .rope = rope.at(turn.team),
+                                                             .misses = misses,
+                                                             .workers = workers});
             const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
             std::println("turn {} (team {}, arsenal): health {}; {} plans, {} frames in {:.1f} s; {}: {}, value {}",
                          turns, turn.team, joined(healths(match.state())), thought.plans_tried, thought.frames, took,

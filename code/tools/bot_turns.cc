@@ -8,7 +8,7 @@
 // written as one line of JSON beside what the player did:
 //
 //   wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] [--difficulty LEVEL]
-//                [--deadline-ms N] [--workers N] [--as-app]
+//                [--personality NAME] [--deadline-ms N] [--workers N] [--as-app]
 //                OUT-DIR FILE.WAgame|FILE.BTgame|DIRECTORY...
 //
 // OUT-DIR/NAME.jsonl gets a line for each turn: the turn's number (counted
@@ -19,7 +19,9 @@
 // rehearsed frames a turn's thought takes, in thousands: 250 (the app's
 // budget) by default. With --rope the bot tries rope turns built a move at
 // a time too (wh::bot::ThinkOptions::rope). --difficulty is easy, medium
-// (the default) or hard (wh::bot::Difficulty). --deadline-ms stops each
+// (the default), hard or expert (wh::bot::Difficulty), and --personality is
+// balanced (the default), reckless, tactical, vengeful or knock-off
+// (wh::bot::Personality). --deadline-ms stops each
 // thought after that many milliseconds of the clock on the wall, as the
 // app's player stops it when its turn's keys are due, and paces the plan as
 // the app's does; each line then also says how long the thought took.
@@ -74,6 +76,8 @@
 #include <thread>  // NOLINT: --deadline-ms stops a thought from a timer of its own
 #include <utility>
 #include <vector>
+
+#include "bot_tastes.hh"
 
 namespace {
 
@@ -172,12 +176,14 @@ private:
 class TurnThinker {
 public:
     TurnThinker(std::ofstream& out, std::int64_t think_frames, std::size_t most_turns, bool rope,
-                wh::bot::Difficulty difficulty, std::int64_t deadline_ms, std::size_t workers, bool as_app)
+                wh::bot::Difficulty difficulty, wh::bot::Personality personality, std::int64_t deadline_ms,
+                std::size_t workers, bool as_app)
         : out_(out)
         , think_frames_(think_frames)
         , most_turns_(most_turns)
         , rope_(rope)
         , difficulty_(difficulty)
+        , personality_(personality)
         , deadline_ms_(deadline_ms)
         , workers_(workers)
         , as_app_(as_app) {}
@@ -268,14 +274,16 @@ private:
         };
 
         const Deadline deadline(started, deadline_ms_);
-        const wh::bot::Thought thought = wh::bot::think(from, turn_,
-                                                        {.most_frames = think_frames_,
-                                                         .stop = deadline_ms_ > 0 ? &stop : nullptr,
-                                                         .clock = deadline_ms_ > 0 ? &deadline : nullptr,
-                                                         .rope = rope_,
-                                                         .difficulty = difficulty_,
-                                                         .workers = workers_,
-                                                         .paced = deadline_ms_ > 0});
+        const wh::bot::Thought thought =
+            wh::bot::think(from, turn_,
+                           {.most_frames = think_frames_,
+                            .stop = deadline_ms_ > 0 ? &stop : nullptr,
+                            .clock = deadline_ms_ > 0 ? &deadline : nullptr,
+                            .taste = {.difficulty = difficulty_, .personality = personality_},
+                            .rope = rope_,
+                            .misses = as_app_,
+                            .workers = workers_,
+                            .paced = deadline_ms_ > 0});
         timer.request_stop();
         const auto took =
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
@@ -302,6 +310,7 @@ private:
     std::size_t most_turns_;
     bool rope_;
     wh::bot::Difficulty difficulty_;
+    wh::bot::Personality personality_;
     std::int64_t deadline_ms_;
     std::size_t workers_;
     bool as_app_;
@@ -390,6 +399,7 @@ int main(int argc, char** argv) {
     std::size_t most_turns = SIZE_MAX;
     bool rope = false;
     wh::bot::Difficulty difficulty = wh::bot::Difficulty::MEDIUM;
+    wh::bot::Personality personality = wh::bot::Personality::BALANCED;
     std::int64_t deadline_ms = 0;
     std::size_t workers = 1;
     bool as_app = false;
@@ -403,11 +413,13 @@ int main(int argc, char** argv) {
         } else if (argument == "--as-app") {
             as_app = true;
         } else if (argument == "--difficulty" && valued) {
-            const std::string_view level = arguments[++index];
-            understood = understood && (level == "easy" || level == "medium" || level == "hard");
-            difficulty = level == "easy"   ? wh::bot::Difficulty::EASY
-                         : level == "hard" ? wh::bot::Difficulty::HARD
-                                           : wh::bot::Difficulty::MEDIUM;
+            const auto level = wh::tools::value_named(wh::tools::DIFFICULTIES, arguments[++index]);
+            understood = understood && level.has_value();
+            difficulty = level.value_or(difficulty);
+        } else if (argument == "--personality" && valued) {
+            const auto named = wh::tools::value_named(wh::tools::PERSONALITIES, arguments[++index]);
+            understood = understood && named.has_value();
+            personality = named.value_or(personality);
         } else if (argument == "--game-dir" && valued) {
             game_dir = arguments[++index];
         } else if (argument == "--think" && valued) {
@@ -432,10 +444,12 @@ int main(int argc, char** argv) {
     }
 
     if (!understood || paths.size() < 2) {
-        std::println(std::cerr,
-                     "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] "
-                     "[--difficulty easy|medium|hard] [--deadline-ms N] [--workers N] [--as-app] "
-                     "OUT-DIR FILE.WAgame|DIRECTORY...");
+        std::println(
+            std::cerr,
+            "usage: wh-bot-turns [--game-dir DIR] [--think N] [--most-turns N] [--rope] "
+            "[--difficulty easy|medium|hard|expert] "
+            "[--personality balanced|reckless|tactical|vengeful|knock-off] [--deadline-ms N] [--workers N] [--as-app] "
+            "OUT-DIR FILE.WAgame|DIRECTORY...");
         return 2;
     }
 
@@ -458,8 +472,8 @@ int main(int argc, char** argv) {
     fs::create_directories(out_dir);
     for (const fs::path& path : replays) {
         std::ofstream out(out_dir / path.filename().replace_extension(".jsonl"));
-        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope, difficulty, deadline_ms, workers,
-                            as_app);
+        TurnThinker thinker(out, think_thousands * THOUSAND, most_turns, rope, difficulty, personality, deadline_ms,
+                            workers, as_app);
         std::println("{}: {}", path.filename().string(), play(path, folder, thinker));
     }
 

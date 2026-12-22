@@ -98,8 +98,8 @@ TEST_CASE("the player plays each team at its difficulty, Medium unless told", "[
     const Thought medium = first_thought(options);
     options.difficulties.at(match.turn.team - 1) = Difficulty::EASY;
     const Thought easy = first_thought(options);
-    // Easy never refines its plans.
-    CHECK(easy.plans_tried < medium.plans_tried);
+    // Easy thinks for a share of the frames.
+    CHECK(easy.frames < medium.frames);
 }
 
 TEST_CASE("the player plays only the teams it is given", "[player]") {

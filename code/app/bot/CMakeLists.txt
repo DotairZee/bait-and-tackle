@@ -10,20 +10,25 @@ add_library(wh-app-bot STATIC
     include/wh/bot/item_plans.hh
     include/wh/bot/judge.hh
     include/wh/bot/match_facts.hh
+    include/wh/bot/misses.hh
     include/wh/bot/plan.hh
     include/wh/bot/player.hh
     include/wh/bot/position.hh
+    include/wh/bot/reach.hh
     include/wh/bot/rehearsal.hh
     include/wh/bot/rope_search.hh
     src/arsenal.cc
     src/choice.cc
     src/hands.cc
+    src/in_parallel.hh
     src/item_plans.cc
     src/judge.cc
     src/match_facts.cc
+    src/misses.cc
     src/plan.cc
     src/player.cc
     src/position.cc
+    src/reach.cc
     src/rehearsal.cc
     src/rope_search.cc
 )

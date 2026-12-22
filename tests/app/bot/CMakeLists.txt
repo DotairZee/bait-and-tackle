@@ -9,9 +9,11 @@ add_executable(wh-app-bot-tests
     item_plans_tests.cc
     judge_tests.cc
     match_facts_tests.cc
+    misses_tests.cc
     plan_tests.cc
     player_tests.cc
     position_tests.cc
+    reach_tests.cc
     rope_search_tests.cc
 )
 target_include_directories(wh-app-bot-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

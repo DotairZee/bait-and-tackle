@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::bot -- a turn of a real match: the bot picks its own item from what
-// its team can choose, and how to use it, within a budget of rehearsed
-// frames. First the aimed shots are aimed, on flights that end where the
+// its team can choose, where to use it from and how, within a budget of
+// rehearsed frames. First it finds the places its worm can get to (reach.hh)
+// by walking, jumping, the Ninja Rope and the other ways to travel. Then it
+// aims the shots from where the worm stands, on flights that end where the
 // shot lands: each coarse aim and power flown, the nearest to an enemy worm
-// refined a step at a time, and those near enough played out. Then a coarse
-// try of every other item's plans, taken in turn so each item has its share
-// of the budget; then the best few attacks are tuned a step at a time (the
-// aim, the power, a walk, a fuse, a point), with a walk before the shot and
-// a retreat after it tried too. Where an attack is reasonable (judge.hh),
-// the turn attacks, from any range; with none it moves the worm, to cover
-// or toward the next attack. Only where everything costs the team more
-// than a worm is the turn skipped. With a clock, the budget is what the
-// time left holds at the pace the thought goes; a thought that ran out of
-// time before it judged anything judges the nearest shots and rough plans
-// anyway, so a turn is never stood idle. Where the moment's luck is guessed
-// (Moment::luck), the finalists are judged over a few guesses of it.
+// refined a step at a time, and those near enough played out. A coarse try
+// of the other items' plans follows, those that may hurt an enemy worm
+// first, among them the turns that only move the worm; and then the shots
+// and blows from the best places it can get to. The best few attacks are
+// tuned a step at a time (the aim, the power, a walk, a fuse, a point), and
+// played on to the best covered place the worm can still get to in the time
+// it has left to retreat. Where an attack is reasonable (judge.hh), the turn
+// attacks, from any range; with none it moves the worm, to cover or toward
+// the next attack. Only where everything costs the team more than a worm is
+// the turn skipped. With a clock, the budget is what the time left holds at
+// the pace the thought goes; a thought that ran out of time before it judged
+// anything judges the nearest shots and rough plans anyway, so a turn is
+// never stood idle. Where the moment's luck is guessed (Moment::luck), or
+// the hands miss, the finalists are judged over a few guesses of it.
 #pragma once
 
 #include <wh/bot/judge.hh>
@@ -59,29 +63,26 @@ struct ThinkOptions {
     // pace the thought has rehearsed at so far, short of a reserve for the
     // rope's turns and the end; without one, most_frames alone.
     const ThinkClock* clock = nullptr;
-    // How a turn counts where its worm ends. By its position, the turns
-    // that only move the worm are tried too: a walk, a jump, a tunnel
-    // burned or drilled, a girder between it and the nearest enemy worm.
-    Judging judging = Judging::POSITION;
-    // Judging by position, the best few plans may be weighed against the
-    // enemy's reply (reply_cost), within a REPLY_SHARE of the frames. Off by
+    // What the turn is judged by (judge.hh). On Easy it is thought through
+    // for a quarter of the frames, with no rope turns.
+    Taste taste = {};
+    // The best few plans may be weighed against the enemy's reply (reply_cost), within a REPLY_SHARE of the frames. Off by
     // default: in 70 matches against the same bot without it, it won 19 and
     // lost 49 with that share taken from the search, and 36 to 34 with it
     // given on top. The few direct shots it foresees are not the enemy's
     // whole arsenal, and do not pay for the frames.
     bool weigh_replies = false;
-    // Judging by position, rope turns built a move at a time (rope_turns)
-    // are tried too, after the rest of the search, with a ROPE_SHARE of the
+    // Rope turns built a move at a time (rope_turns) are tried too, after the rest of the search, with a ROPE_SHARE of the
     // frames on top of its own. Taken from the search instead, the share
     // cost the bot its best shot on many turns in the expert replays' weapon
     // fights; tried first, a thought stopped late lost the weapons' plans.
     bool rope = false;
-    // How lethal the turn is to be (judge.hh). On Easy the shots are not
-    // aimed on flights, the plans are never refined, nor rope turns or the
-    // enemy's replies tried, and the turn plays one of the better rough
-    // plans, not always the best, with a slip: a few degrees of aim, a
-    // little power or a step of a walk off.
-    Difficulty difficulty = Difficulty::MEDIUM;
+    // Whether the hands miss as the difficulty's do (misses.hh): the plans
+    // weighed at the end are each played with a few misses too, so the turn
+    // chosen is a good one for such hands, and it plays with a miss of its
+    // own. Its rehearsal, and what the thought says it leaves, are of the
+    // turn as it plays, miss and all.
+    bool misses = false;
     // The threads that rehearse plans at once. The plans are judged in the
     // same order however many there are, so with no clock the thought is
     // the same with one or many.

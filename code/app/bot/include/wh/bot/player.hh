@@ -27,6 +27,7 @@
 #include <future>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace wh::bot {
 
@@ -74,6 +75,11 @@ struct PlayerOptions {
     // How lethal each team's worms are, by the team's number less one.
     std::array<Difficulty, MOST_TEAMS> difficulties{Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM,
                                                     Difficulty::MEDIUM, Difficulty::MEDIUM, Difficulty::MEDIUM};
+    // What each team's worms care about most, in the same order.
+    std::array<Personality, MOST_TEAMS> personalities{};
+    // Whether the hands miss as each team's difficulty has them
+    // (ThinkOptions::misses).
+    bool misses = true;
 };
 
 class Player {
@@ -113,10 +119,19 @@ private:
 
     void stop_thinking();
 
+    // As a turn starts, who hurt each team since the turn before did: the
+    // worm that had that turn, which a VENGEFUL team is after.
+    void note_grudges(const sim::MatchState& state, Turn turn);
+
     PlayerOptions options_;
     controls::Devices devices_;
     std::uint32_t last_team_ = 0;
     Turn turn_;
+    // The match's last turn, each team's health as it started, and the worm
+    // each team is after, by its number less one.
+    Turn before_;
+    std::vector<std::int32_t> health_before_;
+    std::array<Turn, MOST_TEAMS> grudges_{};
     std::unique_ptr<Copy> copy_;
     std::atomic<bool> stop_{false};
     std::future<Thought> thinking_;

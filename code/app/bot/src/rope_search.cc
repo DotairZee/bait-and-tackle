@@ -384,8 +384,7 @@ private:
             plan.steps.insert(plan.steps.end(), choose.begin(), choose.end());
             plan.steps.insert(plan.steps.end(), fire.begin(), fire.end());
             plan.words += later > 0 ? std::format(", {} after {}", name, later) : std::format(", {}", name);
-            keep(judge_turn(weapon, before_, done.rehearsal->state(), turn_, options_.judging, options_.difficulty),
-                 std::move(plan));
+            keep(judge_turn(weapon, before_, done.rehearsal->state(), turn_, options_.taste), std::move(plan));
         }
     }
 
@@ -528,9 +527,7 @@ private:
         Plan plan{.steps = part.steps, .words = words_of(part.moves)};
         plan.steps.insert(plan.steps.end(), ending.steps.begin(), ending.steps.end());
         plan.words += ending.steps.size() > 1 ? ", let go, then skip" : ", let go";
-        keep(judge_turn(Weapon::NINJA_ROPE, before_, done.rehearsal->state(), turn_, options_.judging,
-                        options_.difficulty),
-             std::move(plan));
+        keep(judge_turn(Weapon::NINJA_ROPE, before_, done.rehearsal->state(), turn_, options_.taste), std::move(plan));
     }
 
     // `plan`, judged `value`, among the best turns if it is one of them.

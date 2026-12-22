@@ -102,16 +102,13 @@ TEST_CASE("a coarse set of plans is smaller than a drill's for the aimed items, 
           plans_for(Weapon::DYNAMITE, Use::PLACED, state, match.turn, {}).size());
 }
 
-TEST_CASE("judged by the nearest enemy, a turn counts the health and worms each side lost, and how near the worm ends",
-          "[arsenal]") {
+TEST_CASE("a turn counts the health and worms each side lost, and a side with no worm left", "[arsenal]") {
     const testing::BotMatch match;
     const wh::sim::MatchState& state = match.live->state();
-    const wh::sim::Worm* const worm = worm_of(state, match.turn.team, match.turn.worm);
-    REQUIRE(worm != nullptr);
-    const std::int64_t away = nearest(place_of(*worm), enemies(state, match.turn.team)) / 10;
+    const std::int64_t covered = cover_value(state, match.turn);
     Before before = before_of(state, Weapon::BAZOOKA);
     CHECK(before.alive == alive_worms(state));
-    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn, Judging::NEAREST) == -away);
+    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn) == covered - WASTED_VALUE);
 
     const std::size_t own = match.turn.team - 1;
     const std::size_t other = 1 - own;
@@ -121,8 +118,7 @@ TEST_CASE("judged by the nearest enemy, a turn counts the health and worms each 
         before.alive[team] += 1;
     }
 
-    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn, Judging::NEAREST) ==
-          (10 * 20) + 400 - (15 * 20) - 600 - away);
+    CHECK(judge_turn(Weapon::BAZOOKA, before, state, match.turn) == (10 * 20) + 400 - (15 * 20) - 600 + covered);
     // The other side's worms all dead: their health and worms, and the side.
     auto after = std::make_unique<wh::sim::MatchState>(state);
     std::int64_t lost = 0;
@@ -132,8 +128,8 @@ TEST_CASE("judged by the nearest enemy, a turn counts the health and worms each 
     }
 
     const Before was = before_of(state, Weapon::BAZOOKA);
-    CHECK(judge_turn(Weapon::BAZOOKA, was, *after, match.turn, Judging::NEAREST) ==
-          (10 * lost) + (400 * std::int64_t{was.alive[other]}) + 3000);
+    CHECK(judge_turn(Weapon::BAZOOKA, was, *after, match.turn) ==
+          (10 * lost) + (400 * std::int64_t{was.alive[other]}) + 3000 + cover_value(*after, match.turn));
 }
 
 TEST_CASE("judged by position, a turn counts where its worm stands, and a shot that hurts no one costs a little",
@@ -150,6 +146,25 @@ TEST_CASE("judged by position, a turn counts where its worm stands, and a shot t
     Before hurt = before;
     hurt.health[1 - (match.turn.team - 1)] += 5;
     CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn) == (std::int64_t{10} * 5) + standing);
+}
+
+TEST_CASE("a turn that attacked counts its worm's cover, one that did not its next shot too", "[arsenal]") {
+    const testing::BotMatch match;
+    // The whole land gone, so that the enemy's worms and the turn's see each
+    // other wherever they stand.
+    const auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    std::ranges::fill(state->landscape.mask.rows, std::uint8_t{0});
+    REQUIRE(setup_value(*state, match.turn) == SETUP_VALUE);
+    const Before before = before_of(*state, Weapon::BAZOOKA);
+    CHECK(judge_turn(Weapon::BAZOOKA, before, *state, match.turn) == cover_value(*state, match.turn) - WASTED_VALUE);
+    CHECK(judge_turn(Weapon::SKIP_GO, before_of(*state, Weapon::SKIP_GO), *state, match.turn) ==
+          cover_value(*state, match.turn) + SETUP_VALUE);
+
+    // Whatever hurt the enemy was an attack.
+    Before hurt = before_of(*state, Weapon::NINJA_ROPE);
+    hurt.health[1 - (match.turn.team - 1)] += 5;
+    CHECK(judge_turn(Weapon::NINJA_ROPE, hurt, *state, match.turn) ==
+          (std::int64_t{10} * 5) + cover_value(*state, match.turn));
 }
 
 TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to its death, and a kill for more",
@@ -170,7 +185,7 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     hurt.health[enemy - 1] += 5;
     hurt.worm_health[first] += 5;
     CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn) == (std::int64_t{10} * 5) + standing);
-    CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn, Judging::POSITION, Difficulty::HARD) ==
+    CHECK(judge_turn(Weapon::BAZOOKA, hurt, state, match.turn, {.difficulty = Difficulty::HARD}) ==
           (std::int64_t{10} * 5) + (FINISH_VALUE * 5 / (health + 5)) + hard_standing);
 
     // A worm of the enemy's with 10 points left was killed: all its health
@@ -183,34 +198,90 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
     killed.alive[enemy - 1] += 1;
     killed.worm_health[last] = 10;
     CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn) == (std::int64_t{10} * 10) + 400 + standing);
-    CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn, Judging::POSITION, Difficulty::HARD) ==
+    CHECK(judge_turn(Weapon::BAZOOKA, killed, state, match.turn, {.difficulty = Difficulty::HARD}) ==
           (std::int64_t{10} * 10) + 400 + FINISH_VALUE + HARD_KILLED + hard_standing);
 
     // The team's own worms are no worms to finish.
     Before own = before_of(state, Weapon::SKIP_GO);
     own.worm_health[(match.turn.team - 1) * std::size_t{MOST_WORMS}] += 5;
-    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, Judging::POSITION, Difficulty::HARD) == hard_standing);
+    CHECK(judge_turn(Weapon::SKIP_GO, own, state, match.turn, {.difficulty = Difficulty::HARD}) == hard_standing);
 }
 
-TEST_CASE("on Easy a turn plays one of the better rough plans, never refined, with a slip, the same each time",
-          "[arsenal]") {
+TEST_CASE("on Easy a turn is thought through for a share of the frames, the same each time", "[arsenal]") {
     const testing::BotMatch match;
     const Moment from = match.moment();
     const Thought medium = think(from, match.turn, {.most_frames = TEST_BUDGET});
-    const Thought easy = think(from, match.turn, {.most_frames = TEST_BUDGET, .difficulty = Difficulty::EASY});
+    const ThinkOptions easily{.most_frames = TEST_BUDGET, .taste = {.difficulty = Difficulty::EASY}};
+    const Thought easy = think(from, match.turn, easily);
     REQUIRE_FALSE(easy.plan.steps.empty());
-    CHECK(easy.plans_tried < medium.plans_tried);
-    CHECK(easy.frames < medium.frames);
-    // The slip is one of tuning's steps, which the plan's words name.
-    if (easy.value > 0) {
-        CHECK(easy.plan.words.contains("; "));
-    }
-
-    const Rehearsed again = rehearse(from, easy.plan, match.turn);
-    CHECK(again.checksum == easy.checksum);
-    const Thought twice = think(from, match.turn, {.most_frames = TEST_BUDGET, .difficulty = Difficulty::EASY});
+    CHECK(easy.frames < medium.frames / 2);
+    CHECK(rehearse(from, easy.plan, match.turn).checksum == easy.checksum);
+    const Thought twice = think(from, match.turn, easily);
     CHECK(twice.plan.words == easy.plan.words);
     CHECK(twice.value == easy.value);
+}
+
+TEST_CASE("hands that miss play the turn a little off, and its rehearsal says so", "[arsenal]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const ThinkOptions sure{.most_frames = TEST_BUDGET, .taste = {.difficulty = Difficulty::EXPERT}, .misses = true};
+    const ThinkOptions never{.most_frames = TEST_BUDGET, .taste = {.difficulty = Difficulty::EXPERT}};
+    CHECK(think(from, match.turn, sure).checksum == think(from, match.turn, never).checksum);
+
+    const ThinkOptions easily{.most_frames = TEST_BUDGET, .taste = {.difficulty = Difficulty::EASY}, .misses = true};
+    const Thought missing = think(from, match.turn, easily);
+    REQUIRE_FALSE(missing.plan.steps.empty());
+    const Rehearsed again = rehearse(from, missing.plan, match.turn);
+    CHECK(again.checksum == missing.checksum);
+    CHECK(again.after == missing.after);
+}
+
+TEST_CASE("a personality counts what it cares about for more", "[arsenal]") {
+    const testing::BotMatch match;
+    const wh::sim::MatchState& state = match.live->state();
+    const std::uint32_t enemy = match.turn.team == 1 ? 2 : 1;
+    const std::size_t first = (enemy - 1) * std::size_t{MOST_WORMS};
+    const std::int64_t approach = approach_value(state, match.turn);
+    const std::int64_t standing = position_value(state, match.turn);
+    const auto stood = [&](Personality personality) {
+        return ((standing - approach) * weights_of(personality).standing / 100) + approach;
+    };
+    const auto judged = [&](const Before& before, Personality personality, Turn grudge = {}) {
+        return judge_turn(Weapon::SKIP_GO, before, state, match.turn, {.personality = personality, .grudge = grudge}) -
+               stood(personality);
+    };
+
+    // The enemy's first worm hurt.
+    Before hurt = before_of(state, Weapon::SKIP_GO);
+    hurt.health[enemy - 1] += 20;
+    hurt.worm_health[first] += 20;
+    CHECK(judged(hurt, Personality::BALANCED) == 200);
+    CHECK(judged(hurt, Personality::RECKLESS) == 240);
+    CHECK(judged(hurt, Personality::TACTICAL) == 200);
+    // The one that hurt the team last, another of its team, and with none to
+    // be after.
+    CHECK(judged(hurt, Personality::VENGEFUL, {.team = enemy, .worm = 1}) == 200 + (20 * GRUDGE_POINT));
+    CHECK(judged(hurt, Personality::VENGEFUL, {.team = enemy, .worm = 2}) == 200 + (20 * GRUDGE_TEAM_POINT));
+    CHECK(judged(hurt, Personality::VENGEFUL) == 200);
+    CHECK(judged(hurt, Personality::KNOCK_OFF_ARTIST) == 120 + (ARTIST_DANGER * danger_value(state, match.turn.team)));
+
+    // The team's own worm hurt.
+    Before own = before_of(state, Weapon::SKIP_GO);
+    own.health[match.turn.team - 1] += 20;
+    CHECK(judged(own, Personality::BALANCED) == -300);
+    CHECK(judged(own, Personality::RECKLESS) == -105);
+    CHECK(judged(own, Personality::TACTICAL) == -450);
+
+    // A worm killed with 60 of its health left: a slot of the enemy's that
+    // stands empty now.
+    REQUIRE(health_of(state, enemy, MOST_WORMS) <= 0);
+    Before killed = before_of(state, Weapon::SKIP_GO);
+    killed.health[enemy - 1] += 60;
+    killed.alive[enemy - 1] += 1;
+    killed.worm_health[first + MOST_WORMS - 1] = 60;
+    CHECK(judged(killed, Personality::BALANCED) == 600 + 400);
+    CHECK(judged(killed, Personality::KNOCK_OFF_ARTIST) ==
+          360 + 400 + (60 * ARTIST_POINT) + (ARTIST_DANGER * danger_value(state, match.turn.team)));
 }
 
 TEST_CASE("each turn that only moves the worm plays to its end, and a walk takes the worm along", "[arsenal]") {
@@ -255,23 +326,24 @@ TEST_CASE("each crate of items taken is worth CRATE_VALUE", "[arsenal]") {
     CHECK(judge_turn(Weapon::SKIP_GO, before, *state, match.turn) == standing + (2 * CRATE_VALUE));
 }
 
-TEST_CASE("at a player's pace the hands wait after choosing and before firing, but not in a rope's chain",
-          "[arsenal]") {
-    const Plan quick{.steps = {select(Weapon::BAZOOKA), face(1), aim(AIM_LEVEL), hold(Key::SPACE, 20),
-                               keys(ARROW_LEFT, 8), select(Weapon::MINE), tap(Key::SPACE)},
-                     .words = "shot, then a rope's chain"};
+TEST_CASE(
+    "at a player's pace the hands wait after choosing and before firing, a walk or none, but not in a rope's chain",
+    "[arsenal]") {
+    const Plan quick{.steps = {keys(ARROW_LEFT, 40), select(Weapon::BAZOOKA), face(1), aim(AIM_LEVEL),
+                               hold(Key::SPACE, 20), select(Weapon::NINJA_ROPE), keys(ARROW_LEFT, 8), tap(Key::SPACE)},
+                     .words = "a walk, a shot, then a rope's chain"};
     const Plan slow = paced(quick);
     CHECK(slow.words == quick.words);
-    REQUIRE(slow.steps.size() == quick.steps.size() + 2);
-    CHECK(slow.steps[0].what == Do::SELECT);
-    CHECK(slow.steps[1].what == Do::WAIT);
-    CHECK(slow.steps[1].a == PACE_CHOSEN);
-    CHECK(slow.steps[1].b == PACE_PAUSE);
-    CHECK(slow.steps[4].b == PACE_PAUSE);
-
-    CHECK(slow.steps[4].what == Do::WAIT);
-    CHECK(slow.steps[4].a == PACE_FIRE);
-    CHECK(slow.steps[5].what == Do::HOLD);
+    REQUIRE(slow.steps.size() == quick.steps.size() + 3);
+    CHECK(slow.steps[1].what == Do::SELECT);
+    CHECK(slow.steps[2].what == Do::WAIT);
+    CHECK(slow.steps[2].a == PACE_CHOSEN);
+    CHECK(slow.steps[2].b == PACE_PAUSE);
+    CHECK(slow.steps[5].what == Do::WAIT);
+    CHECK(slow.steps[5].a == PACE_FIRE);
+    CHECK(slow.steps[5].b == PACE_PAUSE);
+    CHECK(slow.steps[6].what == Do::HOLD);
+    CHECK(slow.steps[8].a == PACE_CHOSEN);
     CHECK(slow.steps.back().what == Do::TAP);
     CHECK(paced(Plan{.steps = {click()}, .words = ""}).steps.front().a == PACE_FIRE);
 
@@ -324,14 +396,6 @@ TEST_CASE("a turn weighed against the enemy's replies keeps within its budget an
     const Rehearsed again = rehearse(from, thought.plan, match.turn);
     CHECK(again.checksum == thought.checksum);
     CHECK(again.after == thought.after);
-
-    // Judged by the nearest enemy, the replies are not weighed: the thought is
-    // the one without them.
-    const Thought nearest =
-        think(from, match.turn, {.most_frames = TEST_BUDGET, .judging = Judging::NEAREST, .weigh_replies = true});
-    const Thought plain = think(from, match.turn, {.most_frames = TEST_BUDGET, .judging = Judging::NEAREST});
-    CHECK(nearest.plan.words == plain.plan.words);
-    CHECK(nearest.value == plain.value);
 }
 
 TEST_CASE("on many workers a turn is thought the same as on one", "[arsenal]") {

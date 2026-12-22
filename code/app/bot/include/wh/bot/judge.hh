@@ -43,29 +43,46 @@ inline constexpr std::int64_t BUNGEE_HUNG = 5000;
 // or 2000 for one holding the item.
 [[nodiscard]] std::int64_t judge(Weapon weapon, Use use, const Before& before, const sim::MatchState& after, Turn turn);
 
-// How a turn counts where its worm ends.
-enum class Judging : std::uint8_t {
-    // By how well it stands (position.hh): out of the enemy's sight, under
-    // a roof, clear of the water, within reach of the fight; and an attack
-    // that hurts no enemy costs WASTED_VALUE, so a turn spent moving beats
-    // a shot at nothing.
-    POSITION,
-    // By how near the nearest enemy worm it is, wherever it stands: a point
-    // for each ten pixels. Kept to play the other against.
-    NEAREST,
-};
-
-// How lethal the bot's worms are each turn.
+// How lethal the bot's worms are each turn. Their hands miss as well, the
+// harder the shot the more (misses.hh).
 enum class Difficulty : std::uint8_t {
-    // They go for damage, clumsily: a first rough plan, never refined, not
-    // always the best of those, and played with a slip of the hands.
+    // They go for damage, think a turn through for a quarter as long, and
+    // miss often.
     EASY,
-    // They go for damage, and refine their plans to get it.
+    // They go for damage, and miss a shot that is not easy now and then.
     MEDIUM,
     // They go for the kill: a worm killed counts for more, damage counts
     // for more the nearer it brings a worm to its death, and where the worm
-    // ends counts for less.
+    // ends counts for less. They miss only hard shots.
     HARD,
+    // As Hard, and their hands never miss.
+    EXPERT,
+};
+
+// Whether worms at `difficulty` go for the kill.
+[[nodiscard]] constexpr bool lethal(Difficulty difficulty) { return difficulty >= Difficulty::HARD; }
+
+// What a team's worms care about most, whatever its difficulty.
+enum class Personality : std::uint8_t {
+    BALANCED,
+    // Damage above all: their own health and cover count for little.
+    RECKLESS,
+    // Their own health, their cover and crates count for more.
+    TACTICAL,
+    // The worm that hurt the team last, and its team, are the ones to hurt.
+    VENGEFUL,
+    // Knocking worms off the map: a worm killed with much of its health left
+    // counts for the more, one pushed toward the water counts at every
+    // difficulty, and plain damage for less.
+    KNOCK_OFF_ARTIST,
+};
+
+// What a turn is judged by.
+struct Taste {
+    Difficulty difficulty = Difficulty::MEDIUM;
+    Personality personality = Personality::BALANCED;
+    // The worm a VENGEFUL team is after; team 0 for none.
+    Turn grudge = {};
 };
 
 // What a turn of a match earns for `turn`'s team, as the next turn starts:
@@ -74,7 +91,9 @@ enum class Difficulty : std::uint8_t {
 // 3000 once no enemy worm is left, less 3000 once none of its own is; less
 // SPENT_VALUE for using up one of `weapon`, an item the team has a count of;
 // CRATE_VALUE for each crate of items taken; and where the turn's worm
-// ends, as `judging` says. On Hard, HARD_KILLED
+// ends (position.hh): its cover once it has attacked, and otherwise its next
+// shot too; and an attack that hurts no enemy costs WASTED_VALUE, so a turn
+// spent moving beats a shot at nothing. On Hard and Expert, HARD_KILLED
 // more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
 // share of its health it lost, danger_value() for the enemy worms pushed
 // toward the water, and half the worth of where the worm ends, all but its
@@ -92,6 +111,26 @@ inline constexpr std::int64_t WASTED_VALUE = 30;
 inline constexpr std::int64_t CRATE_VALUE = 200;
 inline constexpr std::int64_t HARD_KILLED = 800;
 inline constexpr std::int64_t FINISH_VALUE = 600;
+
+// What a personality counts each side of a turn at, in hundredths of what a
+// BALANCED team does.
+struct Weights {
+    std::int64_t damage = 100;    // the enemy worms' health
+    std::int64_t own = 100;       // the team's own health and worms
+    std::int64_t standing = 100;  // where the turn's worm ends, but for its way to the fight
+    std::int64_t crates = 100;
+};
+
+[[nodiscard]] Weights weights_of(Personality personality);
+// What each point of health the worm a VENGEFUL team is after loses earns
+// more, and each point the rest of its team loses.
+inline constexpr std::int64_t GRUDGE_POINT = 15;
+inline constexpr std::int64_t GRUDGE_TEAM_POINT = 5;
+// What a KNOCK_OFF_ARTIST earns more for each point of health a worm it
+// killed had left as the turn started, and how many times over an enemy
+// worm's place near the water counts.
+inline constexpr std::int64_t ARTIST_POINT = 12;
+inline constexpr std::int64_t ARTIST_DANGER = 3;
 
 // A reasonable attack: the enemy teams lost REASONABLE_DAMAGE health or more
 // in all, and more than the team's own. A turn with one attacks, from any
@@ -111,6 +150,6 @@ inline constexpr std::int32_t NEAR_MISS_PIXELS = 5;
 [[nodiscard]] std::int64_t near_miss_value(std::int32_t closest);
 
 [[nodiscard]] std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchState& after, Turn turn,
-                                      Judging judging = Judging::POSITION, Difficulty difficulty = Difficulty::MEDIUM);
+                                      const Taste& taste = {});
 
 }  // namespace wh::bot
