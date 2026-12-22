@@ -6,6 +6,10 @@
 
 #include <wh/assets/game_files/team.hh>
 #include <wh/bot/player.hh>
+#include <wh/controls/actions/action.hh>
+#include <wh/controls/actions/action_reader.hh>
+#include <wh/controls/actions/binding_set.hh>
+#include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
 #include <wh/controls/events/key.hh>
 #include <wh/controls/events/key_event.hh>
@@ -55,21 +59,24 @@ MatchTeams two_teams() {
     return teams;
 }
 
-// An offline match of `teams` on `game`'s folder.
-Match started(const wh::match_setup::test::SyntheticGame& game, const MatchTeams& teams) {
+// An offline match of `teams` on `game`'s folder, the player's keys read
+// with `bindings`.
+Match started(const wh::match_setup::test::SyntheticGame& game, const MatchTeams& teams,
+              const wh::controls::BindingSet& bindings = wh::controls::default_bindings()) {
     wh::testing::install_match_files(game);
     return Match::start({.scheme = wh::game::MatchScheme(wh::assets::test::made_builtin_schemes()),
                          .teams = teams,
                          .map = wh::game::seeded_map(MAP_SEED),
                          .rolling_seed = 1},
-                        game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
-                        wh::controls::default_bindings())
+                        game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()), bindings)
         .value();
 }
 
 // An offline match of `teams` on a game folder the test writes, shown.
 struct Offline {
-    explicit Offline(const MatchTeams& teams) : match(started(game, teams)) {
+    explicit Offline(const MatchTeams& teams,
+                     const wh::controls::BindingSet& bindings = wh::controls::default_bindings())
+        : match(started(game, teams, bindings)) {
         REQUIRE(match.show(SHOWN_WIDTH, SHOWN_HEIGHT, {}));
     }
 
@@ -241,4 +248,66 @@ TEST_CASE("on the bot's turn the player's second button shows their weapons, shu
 
     REQUIRE(theirs);
     CHECK_FALSE(offline.match.looks_at_weapons());
+}
+
+TEST_CASE("on the bot's turn the match reads its keys with WA's bindings, and the player's own on theirs",
+          "[bot-opponent]") {
+    // More frames than the bot's turn takes to end.
+    constexpr std::int32_t MOST_TURN_FRAMES = 40'000;
+
+    // The player walks and aims with A, D, W and S, not the arrows the
+    // bot's hands press.
+    wh::controls::BindingSet players = wh::controls::default_bindings();
+    players.bind(wh::controls::Action::WALK_LEFT, {{.control = Key::A}});
+    players.bind(wh::controls::Action::WALK_RIGHT, {{.control = Key::D}});
+    players.bind(wh::controls::Action::AIM_UP, {{.control = Key::W}});
+    players.bind(wh::controls::Action::AIM_DOWN, {{.control = Key::S}});
+    REQUIRE(players != wh::controls::default_bindings());
+
+    MatchTeams teams = two_teams();
+    teams.step_player(1, TO_BOT);
+    Offline offline(teams, players);
+    const auto bindings = [&offline] { return offline.match.input()->reader().bindings(); };
+    BotOpponent bot;
+    Devices own;
+    std::uint64_t now = 0;
+    const auto play_frame = [&] {
+        Devices& keys = bot.keys(offline.match, teams, own, now);
+        offline.match.advance(now, keys);
+        now += FRAME_MS;
+        return &keys != &own;
+    };
+
+    bool bot_turn = false;
+    for (std::int32_t frame = 0; frame < MOST_FRAMES && !bot_turn; ++frame) {
+        CHECK(bindings() == players);
+        bot_turn = play_frame();
+    }
+
+    REQUIRE(bot_turn);
+    CHECK(bindings() == wh::controls::default_bindings());
+
+    // In the Escape menu the player's keys are read with their own.
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = true}));
+    play_frame();
+    REQUIRE(offline.match.escape_menu() == wh::game::EscapeMenuShown::MENU);
+    play_frame();
+    CHECK(bindings() == players);
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = false}));
+    play_frame();
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = true}));
+    play_frame();
+    static_cast<void>(own.apply(KeyEvent{.key = Key::ESCAPE, .down = false}));
+    play_frame();
+    REQUIRE(offline.match.escape_menu() == wh::game::EscapeMenuShown::NONE);
+    REQUIRE(play_frame());
+    CHECK(bindings() == wh::controls::default_bindings());
+
+    bool theirs = false;
+    for (std::int32_t frame = 0; frame < MOST_TURN_FRAMES && !theirs; ++frame) {
+        theirs = !play_frame();
+    }
+
+    REQUIRE(theirs);
+    CHECK(bindings() == players);
 }

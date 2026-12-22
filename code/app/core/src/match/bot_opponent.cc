@@ -5,10 +5,13 @@
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
+#include <wh/controls/actions/action_reader.hh>
+#include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
 #include <wh/controls/devices/latch.hh>
 #include <wh/controls/events/input_event.hh>
 #include <wh/controls/events/key.hh>
+#include <wh/controls/profile/default_bindings.hh>
 #include <wh/game/match/match.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/sim/state/match_state.hh>
@@ -17,6 +20,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace wh::app {
 
@@ -31,7 +35,12 @@ BotOpponent& BotOpponent::operator=(BotOpponent&&) noexcept = default;
 controls::Devices& BotOpponent::keys(game::Match& match, const game::MatchTeams& teams, controls::Devices& own,
                                      std::uint64_t now_ms) {
     controls::MatchInput* input = match.input();
-    if (input == nullptr || match.online() || match.escape_menu() != game::EscapeMenuShown::NONE) {
+    if (input == nullptr || match.online()) {
+        return own;
+    }
+
+    if (match.escape_menu() != game::EscapeMenuShown::NONE) {
+        read_bot_keys(*input, false);
         return own;
     }
 
@@ -43,6 +52,8 @@ controls::Devices& BotOpponent::keys(game::Match& match, const game::MatchTeams&
 
         player_ = std::make_unique<bot::Player>(*options);
     }
+
+    read_bot_keys(*input, player_->plays(bot::turn_of(match.state()).team));
 
     controls::Devices& bot = player_->devices();
     bot.set_window(own.window());
@@ -76,8 +87,19 @@ controls::Devices& BotOpponent::keys(game::Match& match, const game::MatchTeams&
     return bot;
 }
 
+void BotOpponent::read_bot_keys(controls::MatchInput& input, bool bots) {
+    if (bots && !players_bindings_) {
+        players_bindings_ = input.reader().bindings();
+        input.set_bindings(controls::default_bindings());
+    } else if (!bots && players_bindings_) {
+        input.set_bindings(*std::move(players_bindings_));
+        players_bindings_.reset();
+    }
+}
+
 void BotOpponent::stop() {
     player_.reset();
+    players_bindings_.reset();
     bot_turn_ = false;
     own_team_ = 0;
 }
