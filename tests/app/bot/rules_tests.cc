@@ -8,6 +8,7 @@
 #include <wh/bot/plan.hh>
 #include <wh/bot/rules.hh>
 #include <wh/bot/turn_record.hh>
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/crate_kind.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -195,6 +196,15 @@ TEST_CASE("the leader is hit, others with it or not, only with three sides alive
     allied.hurt(allied.other, 20);
     CHECK(fair_targets(rules, allied.record, *allied.state) == std::vector{allied.other});
     CHECK_FALSE(allied.judged(rules).has_value());
+}
+
+TEST_CASE("the leader is found among more sides than WA's six", "[rules]") {
+    const RuleSet rules{.target = Target::LEADER};
+    Ruled turn;
+    turn.state->settings.roster.at(2).alliance = std::int8_t{wh::ids::TEAM_COLOURS - 1};
+    turn.state->data.teams.teams[2].worms[0].health += 1000;
+    turn.record = record_of(*turn.state, turn.match.turn);
+    CHECK(fair_targets(rules, turn.record, *turn.state) == std::vector<std::uint32_t>{3});
 }
 
 TEST_CASE("the last side is not hit alone", "[rules]") {

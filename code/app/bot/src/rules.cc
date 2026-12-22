@@ -4,6 +4,7 @@
 
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/match_facts.hh>
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/crate.hh>
 #include <wh/sim/state/match_setup.hh>
 #include <wh/sim/state/weapon_def.hh>
@@ -24,8 +25,8 @@ namespace {
 
 // The sides alive that make a rule of whom to hurt apply.
 constexpr std::size_t TARGET_SIDES = 3;
-// The sides a match has at most, one for each team.
-constexpr std::size_t MOST_SIDES = 6;
+// The sides a match has at most, one for each team of a wide match.
+constexpr std::size_t MOST_SIDES = ids::TEAM_COLOURS;
 
 // The health of each side as the turn of `record` began.
 [[nodiscard]] std::array<std::int32_t, MOST_SIDES> side_healths(const TurnRecord& record,
