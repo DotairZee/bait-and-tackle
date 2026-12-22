@@ -66,6 +66,10 @@ std::vector<Plan> charged_plans(Weapon weapon, std::span<const std::int32_t> fus
     return plans;
 }
 
+// The frames a crafted weapon's hands wait for its next shot of the turn, at
+// most: a worm the last one knocked away has come to rest by then.
+constexpr std::int32_t NEXT_SHOT_FRAMES = 1000;
+
 // A shot the fire key fires at once (the guns, the Flame Thrower, the
 // Longbow), as many times as the weapon allows a turn.
 std::vector<Plan> shot_plans(Weapon weapon, std::int32_t shots, std::int32_t aim_step) {
@@ -76,7 +80,8 @@ std::vector<Plan> shot_plans(Weapon weapon, std::int32_t shots, std::int32_t aim
                 .steps = {select(weapon), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)), tap(Key::SPACE)},
                 .words = std::format("{}, aim {:+}°, {} shot{}", way_name(way), degrees, shots, shots == 1 ? "" : "s")};
             for (std::int32_t shot = 1; shot < shots; ++shot) {
-                plan.steps.push_back(wait_for(WormState::AIMING, 300));
+                plan.steps.push_back(wh::ids::crafted_weapon(weapon) ? wait_for_shot(NEXT_SHOT_FRAMES)
+                                                                     : wait_for(WormState::AIMING, 300));
                 plan.steps.push_back(wait(KEY_GAP));
                 plan.steps.push_back(tap(Key::SPACE));
             }
@@ -173,6 +178,15 @@ std::vector<Plan> in_place_plans(Weapon weapon) {
                 plan.steps.push_back(aim(AIM_LEVEL + (degrees * AIM_DEGREE)));
                 plan.steps.push_back(tap(Key::SPACE));
                 plan.steps.push_back(wait(5));
+                // The Double Prod's second push follows once the first's
+                // stick is back.
+                if (weapon == Weapon::DOUBLE_PROD) {
+                    plan.steps.push_back(wait_for_shot(NEXT_SHOT_FRAMES));
+                    plan.steps.push_back(wait(KEY_GAP));
+                    plan.steps.push_back(tap(Key::SPACE));
+                    plan.steps.push_back(wait(5));
+                }
+
                 plans.push_back(std::move(plan));
             }
         }
@@ -271,13 +285,13 @@ std::vector<Plan> mine_plans() {
 }
 
 // The blowtorch burns a tunnel along its aim.
-std::vector<Plan> blowtorch_plans() {
+std::vector<Plan> blowtorch_plans(Weapon weapon) {
     std::vector<Plan> plans;
     for (const std::int32_t way : {-1, 1}) {
         for (const std::int32_t degrees : {-45, 0, 45}) {
-            plans.push_back({.steps = {select(Weapon::BLOW_TORCH), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)),
-                                       tap(Key::SPACE)},
-                             .words = std::format("{}, aim {:+}°", way_name(way), degrees)});
+            plans.push_back(
+                {.steps = {select(weapon), face(way), aim(AIM_LEVEL + (degrees * AIM_DEGREE)), tap(Key::SPACE)},
+                 .words = std::format("{}, aim {:+}°", way_name(way), degrees)});
         }
     }
 
@@ -304,11 +318,11 @@ std::vector<Place> around_enemies(const wh::sim::MatchState& state, std::uint32_
     return targets;
 }
 
-std::vector<Plan> teleport_plans(const wh::sim::MatchState& state, Turn turn, Place from) {
+std::vector<Plan> teleport_plans(const wh::sim::MatchState& state, Turn turn, Place from, Weapon weapon) {
     std::vector<Plan> plans;
     for (const Place target : around_enemies(state, turn.team, from)) {
         // The click sets the target and uses the item.
-        plans.push_back({.steps = {select(Weapon::TELEPORT), wait(4), point(target), wait(2), click(), wait(10)},
+        plans.push_back({.steps = {select(weapon), wait(4), point(target), wait(2), click(), wait(10)},
                          .words = std::format("to {} {}", target.x, target.y)});
     }
 
@@ -487,7 +501,8 @@ std::vector<Plan> rope_plans(std::span<const RopeAim> aims) {
 }  // namespace
 
 [[nodiscard]] Use use_of(const wh::sim::MatchState& state, Weapon weapon) {
-    switch (weapon) {
+    // A crafted kind is used as the weapon it is made after.
+    switch (wh::ids::crafted_from(weapon)) {
     case Weapon::MINE:
         return Use::MINE;
     case Weapon::BLOW_TORCH:
@@ -573,9 +588,9 @@ std::vector<Plan> plans_for(Weapon weapon, Use use, const wh::sim::MatchState& s
     case Use::MINE:
         return mine_plans();
     case Use::BLOWTORCH:
-        return blowtorch_plans();
+        return blowtorch_plans(weapon);
     case Use::TELEPORT:
-        return teleport_plans(state, turn, from);
+        return teleport_plans(state, turn, from, weapon);
     case Use::GIRDER:
         return girder_plans(state, turn, from, weapon);
     case Use::ROPE:
@@ -704,10 +719,10 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
     return spots;
 }
 
-std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn) {
+std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn, Weapon weapon) {
     std::vector<Plan> plans;
     for (const Place spot : travel_spots(state, turn.team)) {
-        plans.push_back({.steps = {select(Weapon::TELEPORT), wait(4), point(spot), wait(2), click(), wait(10)},
+        plans.push_back({.steps = {select(weapon), wait(4), point(spot), wait(2), click(), wait(10)},
                          .words = std::format("teleport to {} {}", spot.x, spot.y)});
     }
 

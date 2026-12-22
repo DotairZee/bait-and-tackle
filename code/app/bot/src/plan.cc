@@ -41,6 +41,8 @@ namespace wh::bot {
     return {.what = Do::WAIT_STATE, .a = static_cast<std::int32_t>(state), .b = frames};
 }
 
+[[nodiscard]] Step wait_for_shot(std::int32_t frames) { return {.what = Do::WAIT_SHOT, .a = frames}; }
+
 [[nodiscard]] std::string_view way_name(std::int32_t way) { return way < 0 ? "left" : "right"; }
 
 }  // namespace wh::bot

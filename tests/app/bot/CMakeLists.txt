@@ -6,6 +6,7 @@ add_executable(wh-app-bot-tests
     bot_match.hh
     choice_tests.cc
     crate_drop.hh
+    crafting_tests.cc
     hands_tests.cc
     item_plans_tests.cc
     judge_tests.cc

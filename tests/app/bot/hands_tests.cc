@@ -80,6 +80,13 @@ TEST_CASE("a wait for a state the worm never takes stops the plan; the other ste
     const Played waited = play(match, {.steps = {wait_for(WormState::NINJA_ROPE, 5), tap(Key::SPACE)}, .words = "w"});
     CHECK(waited.hands.stopped());
 
+    // With no shot out there is nothing to wait for; one just fired takes
+    // longer than this to be over.
+    CHECK_FALSE(play(match, {.steps = {wait_for_shot(5)}, .words = "w"}).hands.stopped());
+    const Played shot =
+        play(match, {.steps = {select(Weapon::SHOTGUN), tap(Key::SPACE), wait_for_shot(5)}, .words = "w"});
+    CHECK(shot.hands.stopped());
+
     const Played moved = play(match, {.steps = {select(Weapon::BAZOOKA),
                                                 {.what = Do::HOLD_TWO, .key = Key::LEFT, .a = 4, .other = Key::UP},
                                                 point({.x = 300, .y = 200}),

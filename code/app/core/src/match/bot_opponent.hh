@@ -6,6 +6,7 @@
 
 #include <match/bot_teams.hh>
 
+#include <wh/bot/match_facts.hh>
 #include <wh/bot/player.hh>
 #include <wh/controls/actions/binding_set.hh>
 #include <wh/controls/commands/match_input.hh>
@@ -60,11 +61,19 @@ private:
     // player's again (see keys()).
     void read_bot_keys(controls::MatchInput& input, bool bots);
 
+    // As a turn of a team the bot plays starts, in a match with crafting on,
+    // that team's order to its bench (bot::craft_choice).
+    void use_bench(game::Match& match, const bot::Turn& turn);
+
     std::unique_ptr<bot::Player> player_;
     // The player's bindings, kept while the match reads the bot's keys with
     // WA's own.
     std::optional<controls::BindingSet> players_bindings_;
     bool bot_turn_ = false;
+    // The team and worm whose turn the bench was last used for.
+    bot::Turn crafted_for_;
+    // Each team's level and personality, as the bot's options have them.
+    bot::PlayerOptions options_;
     // The player's team that played last, by its number in the match; 0
     // before one has.
     std::uint32_t own_team_ = 0;

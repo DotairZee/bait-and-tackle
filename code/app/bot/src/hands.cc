@@ -7,6 +7,8 @@
 #include <wh/controls/events/pointer_button_event.hh>
 #include <wh/controls/events/pointer_motion.hh>
 #include <wh/ids/weapon.hh>
+#include <wh/sim/state/manager.hh>
+#include <wh/sim/state/match_state.hh>
 
 #include <algorithm>
 #include <array>
@@ -34,6 +36,16 @@ std::int32_t arrows_down(const wh::controls::Devices& devices) {
     }
 
     return arrows;
+}
+
+// Whether the worm stands with its last shot over, so that the fire key fires
+// its next one of the turn: the match lets it once every worm the last shot
+// knocked away has come to rest, a second or more after the shot.
+bool shot_over(const wh::sim::MatchState& state, Turn turn) {
+    const wh::sim::WormRecord& record = state.data.teams.teams.at(turn.team - 1).worms.at(turn.worm - 1);
+    return (record.control_state == WormState::AIMING || record.control_state == WormState::IDLE) &&
+           record.turn_running == 0 &&
+           state.objects.get<wh::sim::Manager>(state.objects.root()).turn.worm_turn_ended == 0;
 }
 
 }  // namespace
@@ -234,6 +246,17 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
         }
 
         if (++tries_ > step.b) {
+            stop();
+        }
+
+        return;
+    case Do::WAIT_SHOT:
+        if (shot_over(state, turn_)) {
+            next();
+            return;
+        }
+
+        if (++tries_ > step.a) {
             stop();
         }
 

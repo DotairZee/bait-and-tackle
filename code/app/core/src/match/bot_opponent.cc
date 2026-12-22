@@ -2,6 +2,7 @@
 // The bot as an opponent, offline or in a game the player hosts.
 #include <match/bot_opponent.hh>
 
+#include <wh/bot/crafting.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
@@ -17,6 +18,7 @@
 #include <wh/game/match/bot_rules.hh>
 #include <wh/game/match/match.hh>
 #include <wh/game/match/match_teams.hh>
+#include <wh/sdl/random.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <algorithm>
@@ -24,6 +26,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 namespace wh::app {
@@ -78,8 +81,10 @@ controls::Devices& BotOpponent::keys(game::Match& match, const BotTeams& teams, 
         }
 
         player_ = std::make_unique<bot::Player>(*options);
+        options_ = *options;
     }
 
+    use_bench(match, bot::turn_of(match.state()));
     read_bot_keys(*input, player_->plays(bot::turn_of(match.state()).team));
 
     controls::Devices& bot = player_->devices();
@@ -118,6 +123,25 @@ controls::Devices& BotOpponent::keys(game::Match& match, const BotTeams& teams, 
     return bot;
 }
 
+void BotOpponent::use_bench(game::Match& match, const bot::Turn& turn) {
+    // Between turns no team has one, so two turns running of a lone worm's
+    // are two.
+    if (turn.team == crafted_for_.team && turn.worm == crafted_for_.worm) {
+        return;
+    }
+
+    crafted_for_ = turn;
+    if (!match.state().setup.bt.crafting.on || !player_->plays(turn.team)) {
+        return;
+    }
+
+    const std::size_t team = turn.team - 1;
+    if (const auto order = bot::craft_choice(match.state(), turn.team, options_.difficulties.at(team),
+                                             options_.personalities.at(team), sdl::random_bits())) {
+        std::ignore = match.craft(*order);
+    }
+}
+
 void BotOpponent::read_bot_keys(controls::MatchInput& input, bool bots) {
     if (bots && !players_bindings_) {
         players_bindings_ = input.reader().bindings();
@@ -132,6 +156,7 @@ void BotOpponent::stop() {
     player_.reset();
     players_bindings_.reset();
     bot_turn_ = false;
+    crafted_for_ = {};
     own_team_ = 0;
 }
 

@@ -6,6 +6,7 @@
 add_library(wh-app-bot STATIC
     include/wh/bot/arsenal.hh
     include/wh/bot/choice.hh
+    include/wh/bot/crafting.hh
     include/wh/bot/hands.hh
     include/wh/bot/item_plans.hh
     include/wh/bot/judge.hh
@@ -22,6 +23,7 @@ add_library(wh-app-bot STATIC
     include/wh/bot/way_field.hh
     src/arsenal.cc
     src/choice.cc
+    src/crafting.cc
     src/hands.cc
     src/in_parallel.hh
     src/item_plans.cc

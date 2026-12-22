@@ -27,6 +27,8 @@ TEST_CASE("each step builder fills the step it names", "[plan]") {
     CHECK(waiting.what == Do::WAIT_STATE);
     CHECK(waiting.a == static_cast<std::int32_t>(WormState::AIMING));
     CHECK(waiting.b == 300);
+    CHECK(wait_for_shot(400).what == Do::WAIT_SHOT);
+    CHECK(wait_for_shot(400).a == 400);
 }
 
 TEST_CASE("a way below 0 is left, else right", "[plan]") {

@@ -4,6 +4,7 @@
 #include <wh/bot/arsenal.hh>
 
 #include <wh/bot/choice.hh>
+#include <wh/bot/crafting.hh>
 #include <wh/bot/hands.hh>
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/judge.hh>
@@ -292,6 +293,7 @@ std::vector<Plan> neighbours(const Plan& plan) {
         case Do::POINT_CRATE:
         case Do::CLICK:
         case Do::WAIT_STATE:
+        case Do::WAIT_SHOT:
             break;
         }
     }
@@ -418,11 +420,12 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
 
     for (const Weapon tool : {Weapon::BLOW_TORCH, Weapon::PNEUMATIC_DRILL, Weapon::GIRDER, Weapon::BUNGEE,
                               Weapon::JET_PACK, Weapon::PARACHUTE, Weapon::TELEPORT}) {
-        if (!can_choose(state, turn.team, tool)) {
+        const Weapon used = tool_held(state, turn.team, tool);
+        if (!can_choose(state, turn.team, used)) {
             continue;
         }
 
-        const Use use = use_of(state, tool);
+        const Use use = use_of(state, used);
         std::vector<Candidate>& moves = kinds.emplace_back();
         switch (tool) {
         case Weapon::PNEUMATIC_DRILL:
@@ -443,14 +446,14 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
 
             break;
         case Weapon::TELEPORT:
-            for (Plan& plan : teleport_travel_plans(state, turn)) {
-                moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use, .moves = true});
+            for (Plan& plan : teleport_travel_plans(state, turn, used)) {
+                moves.push_back({.plan = std::move(plan), .weapon = used, .use = use, .moves = true});
             }
 
             break;
         default:
-            for (Plan& plan : coarse_plans(tool, use, state, turn)) {
-                moves.push_back({.plan = std::move(plan), .weapon = tool, .use = use, .moves = true});
+            for (Plan& plan : coarse_plans(used, use, state, turn)) {
+                moves.push_back({.plan = std::move(plan), .weapon = used, .use = use, .moves = true});
             }
 
             break;
@@ -1058,7 +1061,8 @@ std::int64_t reply_cost(const Moment& at, std::uint32_t team, std::int64_t most_
 }
 
 bool attacks_with(Weapon weapon) {
-    switch (weapon) {
+    // A crafted kind attacks as the weapon it is made after.
+    switch (ids::crafted_from(weapon)) {
     case Weapon::NONE:
     case Weapon::MINE:
     case Weapon::BLOW_TORCH:

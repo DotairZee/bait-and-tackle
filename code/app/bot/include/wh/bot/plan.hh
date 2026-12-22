@@ -63,6 +63,7 @@ enum class Do : std::uint8_t {
     POINT_CRATE,  // the cursor moved to `a`, `b` from the nearest crate holding `weapon`, where it is now
     CLICK,        // the left button down for a frame
     WAIT_STATE,   // until the worm is in state `a`; the plan ends if `b` frames pass first
+    WAIT_SHOT,    // until the worm stands again and its last shot is over; the plan ends if `a` frames pass first
     WAIT,         // `a` frames
     KEYS,         // the arrow keys in mask `b` (ARROW_LEFT...) down for `a` frames: a key the next KEYS step
                   // wants too stays down, and the next step starts at once; `key`, if any, is tapped as the
@@ -107,6 +108,7 @@ struct Place {
 [[nodiscard]] Step wait(std::int32_t frames);
 [[nodiscard]] Step keys(std::int32_t arrows, std::int32_t frames, Key tapped = Key::NONE);
 [[nodiscard]] Step wait_for(WormState state, std::int32_t frames);
+[[nodiscard]] Step wait_for_shot(std::int32_t frames);
 
 // "left" for a way below 0, else "right".
 [[nodiscard]] std::string_view way_name(std::int32_t way);

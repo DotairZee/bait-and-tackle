@@ -95,7 +95,9 @@ inline constexpr std::int32_t CRATE_REACH = 450;
 inline constexpr std::size_t MOST_CRATES = 2;
 [[nodiscard]] std::vector<Plan> crate_plans(const sim::MatchState& state, Turn turn);
 
-// The Teleport to each of travel_spots(), which ends the turn.
-[[nodiscard]] std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn);
+// The Teleport, or the crafted one, `weapon`, to each of travel_spots(), which
+// ends the turn.
+[[nodiscard]] std::vector<Plan> teleport_travel_plans(const sim::MatchState& state, Turn turn,
+                                                      Weapon weapon = Weapon::TELEPORT);
 
 }  // namespace wh::bot
