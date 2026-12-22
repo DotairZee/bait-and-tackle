@@ -276,6 +276,27 @@ constexpr std::array ITEMS{
     ItemName{.name = "sentry-gun", .weapon = Weapon::SENTRY_GUN},
     ItemName{.name = "buffalo-of-lies", .weapon = Weapon::BUFFALO_OF_LIES},
     ItemName{.name = "black-hole-grenade", .weapon = Weapon::BLACK_HOLE_GRENADE},
+    // The crafted ones, drilled in a match with crafting on: each team makes one a turn.
+    ItemName{.name = "triple-barrel-shotgun", .weapon = Weapon::TRIPLE_BARREL_SHOTGUN},
+    ItemName{.name = "laser-shotgun", .weapon = Weapon::LASER_SHOTGUN},
+    ItemName{.name = "mega-punch", .weapon = Weapon::MEGA_PUNCH},
+    ItemName{.name = "alloy-bat", .weapon = Weapon::ALLOY_BAT},
+    ItemName{.name = "double-prod", .weapon = Weapon::DOUBLE_PROD},
+    ItemName{.name = "furious-prod", .weapon = Weapon::FURIOUS_PROD},
+    ItemName{.name = "bazooka-pie", .weapon = Weapon::BAZOOKA_PIE},
+    ItemName{.name = "homing-clustile", .weapon = Weapon::HOMING_CLUSTILE},
+    ItemName{.name = "cluster-bomb-mk2", .weapon = Weapon::CLUSTER_BOMB_MK2},
+    ItemName{.name = "delayed-clusters", .weapon = Weapon::DELAYED_CLUSTERS},
+    ItemName{.name = "holy-mine-grenade", .weapon = Weapon::HOLY_MINE_GRENADE},
+    ItemName{.name = "poisoned-dynamite", .weapon = Weapon::POISONED_DYNAMITE},
+    ItemName{.name = "barbecued-sheep", .weapon = Weapon::BARBECUED_SHEEP},
+    ItemName{.name = "super-flatulence-sheep", .weapon = Weapon::SUPER_FLATULENCE_SHEEP},
+    ItemName{.name = "agile-old-lady", .weapon = Weapon::AGILE_OLD_LADY},
+    ItemName{.name = "demon-strike", .weapon = Weapon::DEMON_STRIKE},
+    ItemName{.name = "stinking-carpet-bomb", .weapon = Weapon::STINKING_CARPET_BOMB},
+    ItemName{.name = "full-blow-torch", .weapon = Weapon::FULL_BLOW_TORCH},
+    ItemName{.name = "safe-teleport", .weapon = Weapon::SAFE_TELEPORT},
+    ItemName{.name = "wormageddon", .weapon = Weapon::WORMAGEDDON},
 };
 
 // The Bait & Tackle choice of a match: none for a WA match; for a drill of
@@ -287,7 +308,10 @@ wh::sim::setup::BtChoice bt_choice(bool bt, Weapon drilled, bool drill) {
     }
 
     wh::sim::setup::BtChoice choice{.on = true};
-    if (drill && wh::ids::bt_weapon(drilled)) {
+    if (drill && wh::ids::crafted_weapon(drilled)) {
+        choice.crafting = {
+            .on = true, .starting_parts = wh::sim::PartSupply::LOTS, .part_crates = wh::sim::PartSupply::NONE};
+    } else if (drill && wh::ids::bt_weapon(drilled)) {
         constexpr std::int32_t DRILL_AMMO = 9;
         std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> rows{};
         rows.at(wh::ids::bt_weapon_index(drilled)) = {.ammo = DRILL_AMMO, .delay = 0};
@@ -534,6 +558,9 @@ struct Machine {
     wh::game::Match match;
     wh::controls::Devices devices;
     std::uint32_t last_team = 0;
+    // Whether the turn's order to the crafting bench is in, a frame before its
+    // plan, so that the plan is rehearsed with it.
+    bool ordered = false;
     // The team whose turn this frame's start saw.
     Turn turn;
     // The turn whose end the next turn's start reports.
@@ -1053,8 +1080,8 @@ int main(int argc, char** argv) {
             return;
         }
 
-        machine.last_team = turn.team;
         if (turn.team == 0) {
+            machine.last_team = 0;
             return;
         }
 
@@ -1071,6 +1098,19 @@ int main(int argc, char** argv) {
         }
 
         machine.playing.reset();
+        if (wh::ids::crafted_weapon(item.weapon) && !machine.ordered && plays_here(match.state(), turn.team) &&
+            !app_bot(machine, turn.team)) {
+            const bool making = match.craft({.team = static_cast<std::int32_t>(turn.team),
+                                             .action = wh::sim::CraftAction::MAKE,
+                                             .weapon = item.weapon}) == wh::sim::CraftRefusal::NONE;
+            std::println("turn {} (team {}): the bench {} one {}", turns + 1, turn.team,
+                         making ? "makes" : "can't make", item.name);
+            machine.ordered = true;
+            return;
+        }
+
+        machine.ordered = false;
+        machine.last_team = turn.team;
         if (!plays_here(match.state(), turn.team)) {
             return;
         }
@@ -1121,6 +1161,16 @@ int main(int argc, char** argv) {
         // An item from a crate is planned for without it: the plan takes a
         // crate first.
         const Use use = use_of(match.state(), item.weapon);
+        // The first the bench makes comes at the team's next turn.
+        if (wh::ids::crafted_weapon(item.weapon) && !can_choose(match.state(), turn.team, item.weapon)) {
+            machine.playing.emplace(
+                Plan{.steps = {wh::bot::select(Weapon::SKIP_GO), wh::bot::wait(2 * wh::bot::KEY_GAP),
+                               wh::bot::tap(wh::controls::Key::SPACE), wh::bot::wait(2 * wh::bot::KEY_GAP)},
+                     .words = "skip the turn"},
+                turn);
+            return;
+        }
+
         if (use != Use::FROM_CRATE && !can_choose(match.state(), turn.team, item.weapon)) {
             std::println("turn {} (team {}): no {} to choose; the turn runs out", turns, turn.team, item.name);
             return;

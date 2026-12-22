@@ -361,7 +361,8 @@ std::string play(const fs::path& path, const wh::filesystem::GameFolder& folder,
     }
 
     const auto summary = wagame::summarize(file->header, file->container_format);
-    const auto commands = wagame::decode_body(file->body, wagame::replay_stream(file->container_format, *summary));
+    const auto commands =
+        wagame::decode_body(file->body, wh::match_setup::command_stream(file->container_format, *header));
     if (!commands) {
         return "the body does not decode";
     }

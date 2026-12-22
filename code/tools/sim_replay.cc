@@ -774,7 +774,7 @@ std::pair<std::string, std::string> play(const fs::path& path, const wh::filesys
     }
 
     const auto summary = wagame::summarize(file->header, file->container_format);
-    const auto stream = wagame::replay_stream(file->container_format, *summary);
+    const auto stream = wh::match_setup::command_stream(file->container_format, *header);
     auto commands = wagame::decode_body(file->body, stream);
     // A body whose last command runs past its end is played up to that
     // command.
@@ -1045,7 +1045,10 @@ int list_steps(const fs::path& path, std::size_t from, std::size_t to) {
         return 1;
     }
 
-    const auto commands = wagame::decode_body(file->body, wagame::replay_stream(file->container_format, *summary));
+    const auto header = wagame::parse_header(file->header, file->container_format);
+    const auto commands =
+        wagame::decode_body(file->body, header ? wh::match_setup::command_stream(file->container_format, *header)
+                                               : wagame::replay_stream(file->container_format, *summary));
     if (!commands) {
         return 1;
     }
