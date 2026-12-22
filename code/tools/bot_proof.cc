@@ -4,7 +4,7 @@
 // is saved as WA saves it. A proof that a bot of Bait & Tackle's own can play
 // a match that stays a plain recording of WA's.
 //
-//   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N]
+//   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N]
 //                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
@@ -618,6 +618,9 @@ int main(int argc, char** argv) {
     std::filesystem::path game_dir;
     std::uint32_t seed = 1;
     std::uint32_t teams = 2;
+    // The worms of each team of a match offline: more turns to a round, so its
+    // winner owes less to who plays first.
+    std::uint32_t worms = TEAM_WORMS;
     std::uint32_t most_turns = 12;
     std::uint32_t trace = 0;
     std::uint32_t online = 0;
@@ -660,6 +663,8 @@ int main(int argc, char** argv) {
             seed = *count;
         } else if (args[index] == "--teams" && count) {
             teams = *count;
+        } else if (args[index] == "--worms" && count && *count > 0 && *count <= wh::bot::MOST_WORMS) {
+            worms = *count;
         } else if (args[index] == "--trace" && count) {
             trace = *count;
         } else if (args[index] == "--most-turns" && count) {
@@ -699,7 +704,7 @@ int main(int argc, char** argv) {
     if (!understood) {
         std::println(
             stderr,
-            "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--most-turns N] "
+            "wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--worms N] [--most-turns N] "
             "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
             "TEAMS] [--think N] "
             "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--training N | --mission N]");
@@ -787,6 +792,14 @@ int main(int argc, char** argv) {
             if (!choices.teams.add(saved, static_cast<std::int8_t>(team))) {
                 std::println(stderr, "team {} doesn't go in", team);
                 return 1;
+            }
+
+            for (std::uint32_t more = 1; more < wh::bot::MOST_WORMS; ++more) {
+                choices.teams.step_worms(team, wh::match_setup::StepWay::DOWN);
+            }
+
+            for (std::uint32_t more = 1; more < worms; ++more) {
+                choices.teams.step_worms(team, wh::match_setup::StepWay::UP);
             }
         }
 
