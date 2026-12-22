@@ -10,8 +10,11 @@
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/sim/checksum/match_checksum.hh>
+#include <wh/sim/state/manager.hh>
+#include <wh/sim/state/match_state.hh>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -62,6 +65,49 @@ Thought first_thought(const PlayerOptions& options) {
     REQUIRE(thought != nullptr);
     return thought != nullptr ? *thought : wh::bot::Thought{};
 }
+
+// The test match and a player of its first turn's team, over a network or
+// not, the thought it started with done and its hands not due yet.
+struct ReadyPlayer {
+    explicit ReadyPlayer(bool over_network)
+        : online(over_network)
+        , player(options_for(match.turn.team))
+        , live(std::make_unique<Rehearsal>(match.moment())) {
+        act(live->state());
+        for (std::int64_t spin = 0; spin < MOST_SPINS && player.thinking(); ++spin) {
+            act(live->state());
+        }
+
+        REQUIRE(player.thought() != nullptr);
+        REQUIRE(live->state().data.frame.frame < player.start_step());
+    }
+
+    // A frame of the app's on the match as `state` has it.
+    void act(const wh::sim::MatchState& state) {
+        wh::controls::MatchInput input = live->moment().input;
+        const Moment now = live->moment();
+        REQUIRE(player.act({.state = state,
+                            .input = now.input,
+                            .devices = now.devices,
+                            .now_ms = now.now_ms,
+                            .timing = now.timing,
+                            .online = online},
+                           input));
+    }
+
+    // The match played on with no keys until `step`.
+    void idle_until(std::uint32_t step) {
+        Hands idle({}, {});
+        while (live->state().data.frame.frame < step) {
+            live->frame(idle);
+        }
+    }
+
+    testing::BotMatch match;
+    bool online;
+    Player player;
+    std::unique_ptr<Rehearsal> live;
+};
 
 }  // namespace
 
@@ -163,6 +209,68 @@ TEST_CASE("on its team's turn the player thinks, then its hands press the plan's
         idle_match->frame(idle);
         REQUIRE(wh::sim::match_checksum(live->state()) == wh::sim::match_checksum(idle_match->state()));
     }
+}
+
+TEST_CASE("a network match as the player foresaw it is played by the plan it thought of", "[player]") {
+    ReadyPlayer ready(true);
+    ready.idle_until(ready.player.start_step());
+    ready.act(ready.live->state());
+    CHECK(ready.player.rethinks() == 0);
+    CHECK(ready.player.thought() != nullptr);
+}
+
+TEST_CASE("a network match that isn't as the player foresaw makes it think again, twice at most", "[player]") {
+    ReadyPlayer ready(true);
+    const std::uint32_t enemy = ready.match.turn.team == 1 ? 2 : 1;
+    for (std::int32_t again = 1; again <= MOST_RETHINKS + 1; ++again) {
+        const std::uint32_t due = ready.player.start_step();
+        ready.idle_until(due);
+        // An enemy worm lost health the player couldn't know of.
+        auto changed = std::make_unique<wh::sim::MatchState>(ready.live->state());
+        changed->data.teams.teams.at(enemy - 1).worms.at(0).health -= again;
+        ready.act(*changed);
+        CHECK(ready.player.rethinks() == std::min(again, MOST_RETHINKS));
+        if (again <= MOST_RETHINKS) {
+            // Its hands wait for the new thought.
+            CHECK(ready.player.thinking());
+            CHECK(ready.player.thought() == nullptr);
+            CHECK(ready.player.start_step() == due + TEST_THINK_STEPS);
+        } else {
+            // Then it plays the plan it has.
+            CHECK_FALSE(ready.player.thinking());
+            CHECK(ready.player.thought() != nullptr);
+        }
+
+        for (std::int64_t spin = 0; spin < MOST_SPINS && ready.player.thinking(); ++spin) {
+            ready.act(ready.live->state());
+        }
+    }
+}
+
+TEST_CASE("hands kept from a network match's turn think it again, and an offline match's play on", "[player]") {
+    const bool online = GENERATE(true, false);
+    ReadyPlayer ready(online);
+    ready.idle_until(ready.player.start_step() + MOST_MISSED_STEPS + 1);
+    ready.act(ready.live->state());
+    CHECK(ready.player.rethinks() == (online ? 1 : 0));
+    CHECK(ready.player.thinking() == online);
+}
+
+TEST_CASE("the player drops the turn it sat out once another starts, and thinks the next it comes back to",
+          "[player]") {
+    ReadyPlayer ready(true);
+    // The same turn still goes on: the thought stays.
+    ready.player.sit_out(ready.live->state());
+    CHECK(ready.player.thought() != nullptr);
+
+    auto between = std::make_unique<wh::sim::MatchState>(ready.live->state());
+    between->objects.get<wh::sim::Manager>(between->objects.root()).turn.team = 0;
+    REQUIRE(turn_of(*between).team == 0);
+    ready.player.sit_out(*between);
+    CHECK(ready.player.thought() == nullptr);
+
+    ready.act(ready.live->state());
+    CHECK(ready.player.thinking());
 }
 
 TEST_CASE("a player dropped while it thinks stops thinking", "[player]") {

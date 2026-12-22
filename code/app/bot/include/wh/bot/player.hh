@@ -10,6 +10,15 @@
 // then, so the bot first plays the copy on idle for as long as it gives
 // itself to think, and plans from there: its hands start at that very step
 // of the match, which is the one its rehearsals start from.
+//
+// An offline match waits while its player's Escape menu shows. A network
+// match goes on: a player may leave it while the bot thinks, and the menu
+// takes the keys of the player the bot plays beside. So in a network match
+// the bot looks, as its hands start, whether the match stands as the thought
+// said it would, and after a while without its keys whether its plan still
+// holds, and thinks again while the turn has the time. It plays the plan it
+// has otherwise. Either way its keys go in as any player's, so the machines
+// stay in step whatever it foresaw.
 #pragma once
 
 #include <wh/bot/arsenal.hh>
@@ -19,12 +28,11 @@
 #include <wh/bot/rehearsal.hh>
 #include <wh/controls/commands/match_input.hh>
 #include <wh/controls/devices/devices.hh>
+#include <wh/sim/state/match_state.hh>
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <future>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -44,6 +52,13 @@ inline constexpr std::uint32_t PLAYER_THINK_STEPS = 250;
 // The steps before its hands start at which a thought still going is
 // stopped, so that the best plan so far is ready in time on a slow machine.
 inline constexpr std::uint32_t STOP_MARGIN_STEPS = 25;
+// In a network match, the times the bot thinks a turn through again, at
+// most, and the time the turn must have left for it past the thought's own,
+// in milliseconds: enough to play a plan in.
+inline constexpr std::int32_t MOST_RETHINKS = 2;
+inline constexpr std::int32_t RETHINK_PLAY_MS = 5'000;
+// The steps its hands may miss before their plan no longer holds.
+inline constexpr std::uint32_t MOST_MISSED_STEPS = 25;
 // The most threads a thought takes, however many the machine has.
 inline constexpr std::size_t MOST_WORKERS = 12;
 
@@ -101,6 +116,11 @@ public:
     // their rehearsal, however often the app shows a frame.
     bool act(const Moment& now, controls::MatchInput& input);
 
+    // The match goes on without the bot's keys, while an online match's
+    // player has the Escape menu open. Once another turn starts the bot
+    // drops the one it was at, and plays the next it comes back to anew.
+    void sit_out(const sim::MatchState& state);
+
     // The bot's keys, buttons and pointer.
     [[nodiscard]] controls::Devices& devices() { return devices_; }
 
@@ -108,7 +128,10 @@ public:
     [[nodiscard]] std::uint32_t start_step() const { return start_step_; }
 
     // The bot is thinking a turn through.
-    [[nodiscard]] bool thinking() const { return thinking_.valid(); }
+    [[nodiscard]] bool thinking() const { return thinking_ != nullptr; }
+
+    // The times the bot has thought this turn through again.
+    [[nodiscard]] std::int32_t rethinks() const { return rethinks_; }
 
     // The thought the bot plays this turn, its plan and what its rehearsal
     // left, if it has one.
@@ -119,9 +142,17 @@ public:
     [[nodiscard]] Turn grudge(std::uint32_t team) const { return grudges_.at(team - 1); }
 
 private:
-    struct Copy;
+    // A thought under way, on a thread of its own, and what it reads.
+    struct Thinking;
 
+    // Thinks `turn` through from the match as it stands.
+    void start_thinking(const Moment& now, const Turn& turn);
+    // Lets the thought go without waiting for it: the match goes on, and a
+    // network match's other players with it. Its thread ends soon after.
     void stop_thinking();
+    // The bot thinks a network match's turn again: its plan no longer
+    // holds at `now`, and the turn has the time.
+    [[nodiscard]] bool thinks_again(const Moment& now) const;
 
     // As a turn starts, who hurt each team since the turn before did: the
     // worm that had that turn, which a VENGEFUL team is after.
@@ -136,10 +167,13 @@ private:
     Turn before_;
     std::vector<std::int32_t> health_before_;
     std::array<Turn, MOST_TEAMS> grudges_{};
-    std::unique_ptr<Copy> copy_;
-    std::atomic<bool> stop_{false};
-    std::future<Thought> thinking_;
+    std::unique_ptr<Thinking> thinking_;
+    // The thoughts let go whose threads have not ended yet.
+    std::vector<std::unique_ptr<Thinking>> let_go_;
     Thought thought_;
+    // The worms as the thought said they would stand at its hands' start.
+    std::vector<std::int32_t> foreseen_;
+    std::int32_t rethinks_ = 0;
     std::optional<Hands> playing_;
     // The match's step the hands start at, and the one they last moved at.
     std::uint32_t start_step_ = 0;
