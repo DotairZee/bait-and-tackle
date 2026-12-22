@@ -147,10 +147,9 @@ largest single change on the roadmap.
   area. The original's rising water is one way already in the game. A
   shrinking zone could be added later, if wanted.
 - **How many teams.** The mode works with the original's 6 teams from the
-  first step. More needs the match's team tables widened under the
-  WORMHEAD logic version, which is its own large piece (see below). The
-  online session also holds at most 13 machines in a game, as the lobby
-  has 13 rows.
+  first step. A Bait & Tackle match's own tables hold ten, the lobby's
+  six. The online session also holds at most 13 machines in a game, as the
+  lobby has 13 rows.
 - **Online only?** The recording stage hides each player's moves from the
   others, which needs a screen each. On one shared screen it can't be
   hidden.
@@ -175,8 +174,8 @@ built in steps that each build and test alone:
    play-out. About 800 lines.
 6. **The race mode:** the finish and the worms as ghosts, with rounds or
    one run each.
-7. **More than 6 teams,** as an item of its own: the state, the team panel,
-   colours and the lobby. About 1,500 lines or more.
+7. **More than 6 teams online:** the lobby. The state, the team panel and the
+   colours have room for ten.
 
 The lobby step that sends the game's WORMHEAD rules is part of the
 [rules base](wormhead-rules.md).

@@ -241,10 +241,10 @@ The headers are in `setup/`.
   match starts: what the replay's setup reads from a `.WAgame`, and what the
   host screen leaves for a live match.
 - `player_choice.hh`, `team_choice.hh`, `alliance_choice.hh`: one of the 13
-  player slots, one of the 6 team selectors and the recorded turn order. A
-  team's flag and gravestone pictures are part of the request because the
-  team selection copies them into the roster records, so they are block
-  bytes.
+  player slots, one of the 10 team selectors (WA.exe has 6, see 4.10) and the
+  recorded turn order. A team's flag and gravestone pictures are part of the
+  request because the team selection copies them into the roster records, so
+  they are block bytes.
 - `land_facts.hh`: `LandFacts`, what the simulation takes from `land.dat`.
   The art is drawing and stays out.
 - `game_data.hh`: `GameData`, the sprites' timings and the collision shapes.
@@ -346,6 +346,48 @@ which is one reason replays below 33 are not supported
 `wh::filesystem::GameFolder` (`wh-filesystem`) is the only place the setup
 touches a disk: the game's files by WA.exe's relative paths, matched without
 regard to case.
+
+### 4.10 More than six teams
+
+WA.exe's tables, files and messages hold six teams in six colours. A Bait &
+Tackle match may have ten of eight worms, in ten colours (`wh-ids`' `teams.hh`,
+the one place the limits are). Past six teams it is a *wide match*.
+
+- **The state.** The blocks with a team in each entry are templates of their
+  size, `...Of<teams>`: `Wa...` is WA.exe's, with its layout pinned, and the
+  plain name has room for ten and is what a match keeps. In a match of six
+  teams or fewer the added entries stay clear, and the simulation goes through
+  WA.exe's six slots (`ids::team_slots`), so it notes and refuses what it does
+  with six.
+- **The stream and the checksum.** For six teams or fewer the stream writes
+  WA.exe's own blocks, made from the match's (`state/wa_teams.hh`): the same
+  bytes, and so the same checksums and saved states. A wide match's stream has
+  the match's blocks whole. The sixth team's alliance is WA.exe's dword after
+  its records; with ten it is in the seventh record, as the first five's are in
+  the next one's.
+- **The rules.** More than six teams, or a colour that is not WA.exe's, makes a
+  match a Bait & Tackle match (`bt_for_teams`), with none of its weapons when
+  they were not asked for. The setup refuses such teams in any other match.
+- **The worms' places.** WA.exe leaves every worm to the players to place when
+  the map has fewer spawn points than worms. A wide match does not, as few maps
+  have 80: the worms past the points start where the game respawns a worm.
+- **The recording.** WA.exe's six slots hold the first six teams, an added
+  colour written as one of WA.exe's. All ten go after the rules, in the bytes
+  WA.exe never reads (`match-setup`'s `wide_teams.hh`), every number least
+  significant byte first:
+
+| Bytes | What |
+|---|---|
+| 1 | the version, 1 |
+| 10 | each slot's colour, 0 to 9, or -1 for no team |
+| 2, 1, 1, 1 | the order of alliances: its mode, the lead, how a turn's worm is chosen (255 for not given), how many alliances follow |
+| 2 each | an alliance: its first team, and 1 when its 142 bytes of stocked weapons follow |
+| 4 and that many | a second header in WA.exe's format whose slots are the teams from the seventh on, or a size of 0 |
+| 4 | the size of all the above |
+| 4 | `B&TW` |
+
+  The mark is last, so the bytes are found from the end. Ones that do not read
+  stop the setup. A match WA.exe has room for has none of them.
 
 ## 5. What each piece takes and gives
 

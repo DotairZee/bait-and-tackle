@@ -621,7 +621,7 @@ one of the names at random through the front-end reader.
 | `data` < 256 bytes | stream | read clamp underflows, reads to EOF | `STREAM_TOO_SHORT` |
 | RIFF longer than the file, no `data` reached | match | reuses the last chunk header: fails, loads nothing or **hangs** | `TRUNCATED_RIFF` |
 | bank name > 64 / base path > 128 chars | speech | the fields are 65 / 129 bytes | `SpeechBankError::NAME_TOO_LONG` |
-| more than 6 teams | speech | the game takes six teams at most | `SpeechBankError::TOO_MANY_TEAMS` |
+| more than 6 teams | speech | the game takes six teams at most | none up to the 10 of a Bait & Tackle match, then `SpeechBankError::TOO_MANY_TEAMS` |
 
 ## 10. The game's own files
 
