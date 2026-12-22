@@ -131,10 +131,13 @@ constexpr std::int32_t LONGEST_RETREAT = 500;
 // leaves it within STUCK_PIXELS of there costs STUCK_VALUE, as a player
 // stuck in a pit climbs, ropes or teleports out rather than wait there
 // turn after turn. One that opens the way to the enemy, by OPENED_VALUE of
-// what the way costs (approach_value) or a shot it had not, is no waiting.
+// what the way costs (approach_value) or a shot it had not, is no waiting, nor
+// is a shot that comes within DUG_PIXELS of an enemy worm: it digs that worm's
+// cover away, where a skipped turn does nothing.
 constexpr std::int32_t STUCK_PIXELS = 100;
 constexpr std::int64_t STUCK_VALUE = 300;
 constexpr std::int64_t OPENED_VALUE = 25;
+constexpr std::int32_t DUG_PIXELS = 60;
 // The turns of a lull after which each way of moving has a share of the search
 // of its own within reach of the fight too: one turn that hurt nobody is no
 // sign that the weapons need less.
@@ -692,8 +695,8 @@ public:
     // attacks kept for tuning, the best turn that only moves the worm and
     // the best that moves it away. Where any is a reasonable attack, only
     // those: a turn that can hurt the enemy does, from any range. Where none
-    // is, those that leave the worm where it stood, the way to the enemy no
-    // shorter, cost STUCK_VALUE.
+    // is, those that leave the worm where it stood, neither the way to the
+    // enemy shorter nor its cover dug, cost STUCK_VALUE.
     [[nodiscard]] std::vector<Judged> finalists() const {
         std::vector<Judged> all;
         std::set<std::string> keys;
@@ -708,7 +711,7 @@ public:
 
         std::ranges::for_each(kept_, add);
         for (const Judged& attack : attacks_) {
-            if (attack.reasonable) {
+            if (attack.reasonable || digs(attack)) {
                 add(attack);
             }
         }
@@ -725,8 +728,8 @@ public:
             std::erase_if(all, [](const Judged& one) { return !one.reasonable; });
         } else {
             for (Judged& one : all) {
-                one.value -= one.moved < STUCK_PIXELS && !one.opened ? STUCK_VALUE : 0;
-                // A shot that lands by an enemy worm digs its cover away.
+                const bool dug = digs(one) && one.closest <= DUG_PIXELS;
+                one.value -= one.moved < STUCK_PIXELS && !one.opened && !dug ? STUCK_VALUE : 0;
                 one.value += digs(one) ? near_miss_value(one.closest) : 0;
             }
         }
