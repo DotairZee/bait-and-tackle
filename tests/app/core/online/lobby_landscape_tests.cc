@@ -202,7 +202,8 @@ TEST_CASE("a lobby's landscape that can't be drawn leaves the game its map, and 
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
-    REQUIRE(logs.warnings().size() == 1);
-    CHECK(logs.warnings().front().text == "the lobby keeps its map: the map's theme isn't in the game's folder");
+    const auto warnings = logs.warnings();
+    REQUIRE(warnings.size() == 1);
+    CHECK(warnings.at(0).text == "the lobby keeps its map: the map's theme isn't in the game's folder");
     CHECK_FALSE(landscape.follow({.crowd = TWO_TEAMS, .own = own}, empty.root()));
 }
