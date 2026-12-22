@@ -74,6 +74,18 @@ struct MatchChoices {
     bool bt_weapons = false;
     BtWeaponRows bt_rows = sim::setup::bt_starting_rows();
 
+    // What the two were before the scheme stepped onto one of Worms 2's
+    // modes, which brings its own: stepping off puts them back, unless the
+    // player changed them since.
+    struct BtBefore {
+        bool weapons = false;
+        BtWeaponRows rows{};
+
+        bool operator==(const BtBefore&) const = default;
+    };
+
+    std::optional<BtBefore> bt_before_mode;
+
     bool operator==(const MatchChoices&) const = default;
 };
 

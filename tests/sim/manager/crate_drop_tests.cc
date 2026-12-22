@@ -5,8 +5,10 @@
 #include <manager/crate_drop.hh>
 #include <manager/lines.hh>
 #include <match/draws.hh>
+#include <objects/crate.hh>
 #include <objects/drop_point.hh>
 
+#include <wh/ids/weapon.hh>
 #include <wh/math/random.hh>
 #include <wh/sim/events/line_queued.hh>
 #include <wh/sim/events/sound.hh>
@@ -311,6 +313,110 @@ TEST_CASE("the plain list leaves out super weapons, the withheld sheep and what 
     played.state.data.alliance_turns[0] = 1;
     CHECK(played.drop());
     CHECK(played.contents().weapon == Weapon::BAZOOKA);
+}
+
+namespace {
+
+// A Bait & Tackle match whose kind has this weight in crates and payload.
+void bt_weigh(Drops& drops, Weapon weapon, std::int32_t weight, std::int32_t payload = 1) {
+    drops.state.setup.bt.on = true;
+    WeaponDef& def = drops.state.setup.bt.weapons.at(wh::ids::bt_weapon_index(weapon));
+    def.drop_weight = weight;
+    def.crate_payload = payload;
+}
+
+}  // namespace
+
+TEST_CASE("a Bait & Tackle match's weapon crates may hold its own kinds after WA's", "[crate drop][bt weapons]") {
+    Drops drops;
+    drops.state.settings.hidden_crates = true;
+    drops.weigh(Weapon::GRENADE, 20);
+    bt_weigh(drops, Weapon::HOMING_AIR_STRIKE, 40);
+    bt_weigh(drops, Weapon::BOOMERANG, 60);
+    CHECK(drops.drop());
+    const CrateContents& contents = drops.contents();
+    REQUIRE(contents.choice_count == 3);
+    CHECK(contents.choices.at(0).weapon == Weapon::GRENADE);
+    CHECK(contents.choices.at(1).weapon == Weapon::HOMING_AIR_STRIKE);
+    CHECK(contents.choices.at(1).weight == 40);
+    CHECK(contents.choices.at(2).weapon == Weapon::BOOMERANG);
+    CHECK(contents.choices.at(2).weight == 60);
+}
+
+TEST_CASE("a Bait & Tackle kind with no weight is not offered, and a crate may hold it with its payload",
+          "[crate drop][bt weapons]") {
+    Drops none;
+    none.state.settings.hidden_crates = true;
+    none.weigh(Weapon::GRENADE, 20);
+    bt_weigh(none, Weapon::BOOMERANG, 0);
+    CHECK(none.drop());
+    CHECK(none.contents().choice_count == 1);
+
+    Drops only;
+    bt_weigh(only, Weapon::STICKY_GRENADE, 20, 3);
+    const std::uint32_t expected = only.after(3);
+    CHECK(only.drop());
+    CHECK(only.state.data.random.match_random == expected);
+    CHECK(only.contents().weapon == Weapon::STICKY_GRENADE);
+    CHECK(only.contents().amount == 3);
+    CHECK(only.contents().kind == CrateKind::WEAPON);
+}
+
+TEST_CASE("a Bait & Tackle kind follows the team's counts and delays as WA's kinds do", "[crate drop][bt weapons]") {
+    constexpr std::size_t BOOMERANG = wh::ids::bt_weapon_index(Weapon::BOOMERANG);
+    // Each leaves only the Grenade on the list.
+    const auto only_grenade = [](const std::function<void(Drops&)>& change) {
+        Drops drops;
+        drops.weigh(Weapon::GRENADE, 1);
+        bt_weigh(drops, Weapon::BOOMERANG, 1000);
+        change(drops);
+        CHECK(drops.drop());
+        CHECK(drops.contents().weapon == Weapon::GRENADE);
+    };
+    only_grenade([](Drops& drops) { drops.state.bt.inventories[0].counts[BOOMERANG] = -1; });
+    only_grenade([](Drops& drops) { drops.state.bt.inventories[0].delays[BOOMERANG] = 1; });
+    only_grenade([](Drops& drops) {
+        drops.state.bt.inventories[0].delays[BOOMERANG] = 2;
+        drops.state.data.alliance_turns[0] = 1;
+    });
+
+    // With a turn played a delay of 1 does not hold it back.
+    Drops played;
+    bt_weigh(played, Weapon::BOOMERANG, 1000);
+    played.state.bt.inventories[0].delays[BOOMERANG] = 1;
+    played.state.data.alliance_turns[0] = 1;
+    CHECK(played.drop());
+    CHECK(played.contents().weapon == Weapon::BOOMERANG);
+}
+
+TEST_CASE("a utility crate and a WA match never hold Bait & Tackle's kinds", "[crate drop][bt weapons]") {
+    Drops utility(4);
+    utility.weigh(Weapon::JET_PACK, 5);
+    bt_weigh(utility, Weapon::BOOMERANG, 1000);
+    CHECK(utility.drop());
+    CHECK(utility.contents().weapon == Weapon::JET_PACK);
+
+    // A WA match does not look at the kinds, whatever their weights.
+    Drops wa;
+    wa.state.settings.hidden_crates = true;
+    wa.weigh(Weapon::GRENADE, 20);
+    wa.state.setup.bt.weapons.at(wh::ids::bt_weapon_index(Weapon::BOOMERANG)).drop_weight = 1000;
+    const std::uint32_t expected = wa.after(2);
+    CHECK(wa.drop());
+    CHECK(wa.state.data.random.match_random == expected);
+    CHECK(wa.contents().choice_count == 1);
+}
+
+TEST_CASE("a hidden crate that turns out to hold a Bait & Tackle kind has its payload", "[crate drop][bt weapons]") {
+    Drops drops;
+    bt_weigh(drops, Weapon::BLACK_HOLE_GRENADE, 20, 2);
+    Crate crate{};
+    crate.block.contents.hidden = CrateReveal::FROM_CHOICES;
+    crate.block.contents.choice_count = 1;
+    crate.block.contents.choices.at(0) = {.weapon = Weapon::BLACK_HOLE_GRENADE, .weight = 20};
+    reveal_contents(crate, drops.state);
+    CHECK(crate.block.contents.weapon == Weapon::BLACK_HOLE_GRENADE);
+    CHECK(crate.block.contents.amount == 2);
 }
 
 TEST_CASE("the scheme's option bit 2 gives the sheep a weight of 400", "[crate drop]") {

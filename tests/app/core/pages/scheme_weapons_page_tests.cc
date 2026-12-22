@@ -289,7 +289,7 @@ TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's ow
     CHECK_FALSE(weapon_change(wh::app::BT_WEAPONS_ACTION, "bt-weapons").has_value());
 
     // A tile each, named and pictured as its weapon, with the match's Ammo
-    // and Delay; Power and Crates don't apply.
+    // Delay and Crates; Power doesn't apply.
     REQUIRE(std::get<PageRows>(on.at("bt_weapons_tiles")).size() == wh::ids::BT_WEAPON_COUNT);
     const PageFields& boomerang = tile(on, "bt_weapons_tiles", wh::ids::bt_weapon_index(Weapon::BOOMERANG));
     CHECK(boomerang.at("id") == field("bt-3"));
@@ -303,10 +303,19 @@ TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's ow
     CHECK(boomerang.at("delay_tile") == field("0"));
     CHECK(boomerang.at("power") == field("Doesn't apply"));
     CHECK(boomerang.at("power_tile") == field(EM_DASH));
-    CHECK(boomerang.at("crates") == field("Doesn't apply"));
-    CHECK(boomerang.at("crates_tile") == field(EM_DASH));
+    CHECK(boomerang.at("crates") == field("2 of 5"));
+    CHECK(boomerang.at("crates_tile") == field("2"));
     const PageFields& black_hole = tile(on, "bt_weapons_tiles", wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE));
     CHECK(black_hole.at("delay") == field("6 turns"));
+    CHECK(black_hole.at("crates") == field("1 of 5"));
+
+    // A number of crates past the bar reads from the end of its range.
+    BtWeaponRows past = rows;
+    past.at(0).crates = 9;
+    past.at(1).crates = -2;
+    const PageValues past_shown = wh::app::bt_weapons_values(true, past);
+    CHECK(tile(past_shown, "bt_weapons_tiles", 0).at("crates") == field("5 of 5"));
+    CHECK(tile(past_shown, "bt_weapons_tiles", 1).at("crates_tile") == field("0"));
 
     // Infinite ammunition, the sim's -1, reads as the others' does.
     BtWeaponRows endless = rows;
@@ -316,7 +325,7 @@ TEST_CASE("the B&T weapons switch shows whether the match has Bait & Tackle's ow
     CHECK(tile(shown, "bt_weapons_tiles", 0).at("ammo_tile") == field(INFINITY_SIGN));
 }
 
-TEST_CASE("a Bait & Tackle tile's press steps the match's Ammo or Delay, going round, and no other value",
+TEST_CASE("a Bait & Tackle tile's press steps the match's Ammo, Delay or Crates, going round, and not Power",
           "[app][bt weapons]") {
     CHECK(weapon_change("weapons:more:bt-3", "") == WeaponChange(BtWeaponStep{.weapon = 3, .way = StepWay::UP}));
     CHECK(weapon_change("weapons:less:bt-7", "") == WeaponChange(BtWeaponStep{.weapon = 7, .way = StepWay::DOWN}));
@@ -350,10 +359,23 @@ TEST_CASE("a Bait & Tackle tile's press steps the match's Ammo or Delay, going r
     REQUIRE(change_bt_weapons(rows, up, WeaponValue::DELAY));
     CHECK(rows.at(3).delay == 0);
 
-    // Power and Crates take no step, and the scheme takes none of these.
+    // Crates go 0 to 5 and round, from past the bar's end too.
+    rows.at(3).crates = 4;
+    REQUIRE(change_bt_weapons(rows, up, WeaponValue::CRATES));
+    CHECK(rows.at(3).crates == 5);
+    REQUIRE(change_bt_weapons(rows, up, WeaponValue::CRATES));
+    CHECK(rows.at(3).crates == 0);
+    REQUIRE(change_bt_weapons(rows, down, WeaponValue::CRATES));
+    CHECK(rows.at(3).crates == 5);
+    REQUIRE(change_bt_weapons(rows, down, WeaponValue::CRATES));
+    CHECK(rows.at(3).crates == 4);
+    rows.at(3).crates = 8;
+    REQUIRE(change_bt_weapons(rows, up, WeaponValue::CRATES));
+    CHECK(rows.at(3).crates == 0);
+
+    // Power takes no step, and the scheme takes none of these.
     const BtWeaponRows before = rows;
     CHECK_FALSE(change_bt_weapons(rows, up, WeaponValue::POWER));
-    CHECK_FALSE(change_bt_weapons(rows, up, WeaponValue::CRATES));
     CHECK(rows == before);
     MatchScheme scheme(wh::assets::test::made_builtin_schemes());
     const MatchScheme unchanged = scheme;

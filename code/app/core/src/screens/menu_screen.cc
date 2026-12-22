@@ -26,6 +26,7 @@
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/menu/menu_stage.hh>
 #include <wh/game/schemes/user_schemes.hh>
+#include <wh/game/schemes/worms2_modes.hh>
 #include <wh/game/teams/own_grave.hh>
 #include <wh/game/teams/random_names.hh>
 #include <wh/game/teams/team_slots.hh>
@@ -752,6 +753,7 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
 
     if (action == BT_WEAPONS_ACTION) {
         choices_.bt_weapons = !choices_.bt_weapons;
+        choices_.bt_before_mode.reset();
         show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
         return ScreenRequest::NONE;
     }
@@ -916,9 +918,10 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     if (menu_.page() == menu::MenuPage::SCHEME_WEAPONS) {
         if (const auto change = weapon_change(action, weapon_lit_)) {
             // A Bait & Tackle weapon's step changes the match's rows, not
-            // the scheme, and only its Ammo and Delay.
+            // the scheme, and all but its Power.
             if (const auto* bt = std::get_if<BtWeaponStep>(&*change)) {
                 if (change_bt_weapons(choices_.bt_rows, *bt, weapon_value_)) {
+                    choices_.bt_before_mode.reset();
                     show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
                 }
 
@@ -1823,6 +1826,23 @@ std::vector<std::string> MenuScreen::step_scheme(const assets::BuiltinSchemes& b
                                                  std::span<const game::UserScheme> files, rmlui::UI& ui) {
     std::vector<std::string> passed = choices_.scheme.step(builtins, scheme_way_, files);
     show_match_setup(ui, choices_.scheme);
+    // One of Worms 2's modes turns Bait & Tackle's weapons on with its stock of
+    // the two Worms 2 had, and a scheme past the modes takes them back to what
+    // they were, so stepping through the modes to a scheme changes nothing.
+    if (const auto& mode = choices_.scheme.worms2_mode()) {
+        if (!choices_.bt_before_mode) {
+            choices_.bt_before_mode = {.weapons = choices_.bt_weapons, .rows = choices_.bt_rows};
+        }
+
+        choices_.bt_weapons = true;
+        choices_.bt_rows = game::worms2_mode_bt_rows(*mode);
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+    } else if (const auto kept = std::exchange(choices_.bt_before_mode, std::nullopt)) {
+        choices_.bt_weapons = kept->weapons;
+        choices_.bt_rows = kept->rows;
+        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows);
+    }
+
     return passed;
 }
 

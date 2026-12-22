@@ -64,6 +64,7 @@
 #include <wh/sdl/gpu/gpu.hh>
 #include <wh/sdl/window/video.hh>
 #include <wh/sdl/window/window.hh>
+#include <wh/sim/setup/bt_choice.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/hosted_game.hh>
@@ -2790,6 +2791,7 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
 
     CHECK(step("scheme:pick:down").empty());
     CHECK(screen.choices().scheme.name() == "Beginner");
+    CHECK_FALSE(screen.choices().bt_weapons);
     const auto beginner = stepper();
     CHECK(step("scheme:pick:down").empty());
     CHECK(screen.choices().scheme.name() == "Mine");
@@ -2797,8 +2799,15 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     const auto mine = stepper();
     CHECK(step("scheme:pick:down") == std::vector<std::string>{"Broken"});
     CHECK(screen.choices().scheme.name() == "Worms 2: Tournament");
+    // Stepping onto a Worms 2 mode turns Bait & Tackle's weapons on with
+    // that mode's stock of the two Worms 2 had.
+    CHECK(screen.choices().bt_weapons);
+    CHECK(screen.choices().bt_rows == wh::game::worms2_mode_bt_rows(wh::game::Worms2Mode::TOURNAMENT));
     const auto tournament = stepper();
     CHECK(step("scheme:pick:up") == std::vector<std::string>{"Broken"});
+    // Stepping off it puts back what the player had.
+    CHECK_FALSE(screen.choices().bt_weapons);
+    CHECK(screen.choices().bt_rows == wh::sim::setup::bt_starting_rows());
     CHECK((stepper() == mine));
     CHECK(step("scheme:pick:up").empty());
     CHECK(screen.choices().scheme.name() == "Beginner");
@@ -2809,6 +2818,17 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     CHECK((beginner != mine));
     CHECK((mine != tournament));
     CHECK((tournament != beginner));
+
+    // A change of the player's own on a mode is kept off it.
+    CHECK(step("scheme:pick:down").empty());
+    CHECK(step("scheme:pick:down") == std::vector<std::string>{"Broken"});
+    CHECK(screen.choices().scheme.worms2_mode() == wh::game::Worms2Mode::TOURNAMENT);
+    CHECK(screen.choices().bt_weapons);
+    CHECK(screen.apply_action("match:bt-weapons", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("match:bt-weapons", ui) == ScreenRequest::NONE);
+    CHECK(step("scheme:pick:up") == std::vector<std::string>{"Broken"});
+    CHECK(screen.choices().bt_weapons);
+    CHECK(screen.choices().bt_rows == wh::game::worms2_mode_bt_rows(wh::game::Worms2Mode::TOURNAMENT));
 }
 
 TEST_CASE("Match setup reads every value it names, whichever stepper is lit, and starts on the scheme it was given",

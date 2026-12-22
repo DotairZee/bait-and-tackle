@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/game/schemes/worms2_modes.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/match_setup/scheme_weapons.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <support/builtin_schemes_program.hh>
 
@@ -203,6 +205,39 @@ TEST_CASE("the super weapons are on once a mode gives one ammo or crates", "[wor
 
         for (const Worms2Mode mode : {Worms2Mode::ORIGINAL, Worms2Mode::UNITED}) {
             CHECK(wh::match_setup::super_weapons_allowed(wh::game::worms2_mode_scheme(mode, intermediate)) == on);
+        }
+    }
+}
+
+TEST_CASE("Worms 2's Homing Cluster Bomb and Homing Air Strike are crate-only in Standard and Tournament",
+          "[app][worms2][bt weapons]") {
+    const auto crates_in = [](Worms2Mode mode) {
+        const auto rows = wh::game::worms2_mode_bt_rows(mode);
+        const auto cluster = rows.at(wh::ids::bt_weapon_index(wh::ids::Weapon::HOMING_CLUSTER_BOMB));
+        const auto strike = rows.at(wh::ids::bt_weapon_index(wh::ids::Weapon::HOMING_AIR_STRIKE));
+        // No stock and no delay: they only come in crates.
+        CHECK(cluster.ammo == 0);
+        CHECK(cluster.delay == 0);
+        CHECK(strike.ammo == 0);
+        CHECK(strike.delay == 0);
+        CHECK(cluster.crates == strike.crates);
+        return cluster.crates;
+    };
+    // Worms 2's crate weight of 10 is WA's 5.
+    CHECK(crates_in(Worms2Mode::STANDARD) == 5);
+    CHECK(crates_in(Worms2Mode::TOURNAMENT) == 5);
+    CHECK(crates_in(Worms2Mode::ORIGINAL) == 0);
+    CHECK(crates_in(Worms2Mode::DIRECTORS_CUT) == 0);
+    CHECK(crates_in(Worms2Mode::UNITED) == 0);
+}
+
+TEST_CASE("Worms 2 had none of the later games' kinds, so a mode gives them nothing", "[app][worms2][bt weapons]") {
+    for (const Worms2Mode mode : wh::game::WORMS2_MODES) {
+        const auto rows = wh::game::worms2_mode_bt_rows(mode);
+        for (const wh::ids::Weapon kind :
+             {wh::ids::Weapon::CLONED_SHEEP, wh::ids::Weapon::BOOMERANG, wh::ids::Weapon::STICKY_GRENADE,
+              wh::ids::Weapon::SENTRY_GUN, wh::ids::Weapon::BUFFALO_OF_LIES, wh::ids::Weapon::BLACK_HOLE_GRENADE}) {
+            CHECK(rows.at(wh::ids::bt_weapon_index(kind)) == wh::sim::BtWeaponRow{});
         }
     }
 }

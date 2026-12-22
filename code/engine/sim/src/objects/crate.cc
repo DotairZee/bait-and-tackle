@@ -438,7 +438,7 @@ void reveal_contents(Crate& crate, MatchState& match) {
     }
 
     contents.weapon = weapon;
-    contents.amount = match.setup.weapons.at(weapon_index(weapon)).crate_payload;
+    contents.amount = weapon_def(match.setup, weapon).crate_payload;
     contents.hidden = CrateReveal::KNOWN;
     // The crate registry's copy is drawing.
 }

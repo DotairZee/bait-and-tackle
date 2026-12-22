@@ -210,7 +210,7 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
     const Rules rules{settings.logic_version};
     weapon_defaults::fill_defaults(setup.weapons, choices(settings, setup));
     if (setup.bt.on) {
-        weapon_defaults::fill_bt_defaults(setup.bt.weapons, setup.weapons);
+        weapon_defaults::fill_bt_defaults(setup.bt.weapons, setup.weapons, setup.bt.rows);
     }
 
     if (!rules.sheep_copied_late()) {

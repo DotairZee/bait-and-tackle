@@ -56,15 +56,15 @@ inline constexpr std::string_view BT_WEAPONS_ACTION = "match:bt-weapons";
 // lit.
 void show_scheme_weapons(rmlui::UI& ui, const game::MatchScheme& scheme, match_setup::WeaponValue shown,
                          std::string_view lit);
-// Each Bait & Tackle weapon's ammunition and delay for the match, by
+// Each Bait & Tackle weapon's ammunition, delay and crates for the match, by
 // ids::bt_weapon_index, as sim::setup::BtChoice::rows takes them: -1 is
 // infinite ammunition.
 using BtWeaponRows = std::array<sim::BtWeaponRow, ids::BT_WEAPON_COUNT>;
 
 // The B&T weapons switch's `bt_weapons`, "On" or "Off", and `bt_on`, which
 // shows the tiles of Bait & Tackle's own weapons, `bt_weapons_tiles`, rows
-// as the others' with ids "bt-0" to "bt-7": their Ammo and Delay are `rows`',
-// and Power and Crates, which they have none of, read as not applying.
+// as the others' with ids "bt-0" to "bt-7": their Ammo, Delay and Crates are
+// `rows`', and Power, which they have none of, reads as not applying.
 [[nodiscard]] rmlui::PageValues bt_weapons_values(bool on, const BtWeaponRows& rows);
 void show_bt_weapons(rmlui::UI& ui, bool on, const BtWeaponRows& rows);
 
@@ -134,8 +134,8 @@ using WeaponChange = std::variant<WeaponStep, WeaponSwitch, BtWeaponStep>;
 bool change_weapons(game::MatchScheme& scheme, const WeaponChange& change, match_setup::WeaponValue shown);
 
 // The rows after the step of `shown`, going round at the ends as WA's tiles
-// do: Ammo from 0 to infinite, Delay from 0 to the scheme's most. Power and
-// Crates take no step: whether it changed.
+// do: Ammo from 0 to infinite, Delay from 0 to the scheme's most, Crates from
+// 0 to 5. Power takes no step: whether it changed.
 bool change_bt_weapons(BtWeaponRows& rows, const BtWeaponStep& step, match_setup::WeaponValue shown);
 
 // The value an action chooses, `shown` chosen until then: "weapons:show:"

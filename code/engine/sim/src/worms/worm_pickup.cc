@@ -85,8 +85,9 @@ std::optional<Found> find_crate(MatchState& match, ObjectId self, const EntityBl
 bool used_at_once(MatchDelivery& delivery, std::uint32_t team, std::uint32_t slot, Weapon weapon) {
     MatchState& match = delivery.context();
 
-    // The Crate Shower is the last weapon (WA.exe checks 70 too).
-    if (!match.settings.instant_utilities || weapon < Weapon::DAMAGEX2) {
+    // The Crate Shower is the last weapon (WA.exe checks 70 too); Bait & Tackle's
+    // kinds are no utilities.
+    if (!match.settings.instant_utilities || weapon < Weapon::DAMAGEX2 || ids::bt_weapon(weapon)) {
         return false;
     }
 

@@ -29,6 +29,8 @@ namespace {
 // The weapons a crate may hold: kinds 1..70 (the loop's bound).
 constexpr std::int32_t LAST_DROPPABLE = 70;
 constexpr std::int32_t FIRST_UTILITY = 62;
+// Bait & Tackle's kinds come after the last one a crate may hold in WA.
+constexpr std::int32_t FIRST_BT_KIND = LAST_DROPPABLE + 1;
 // A crate this high above the map falls with its parachute open.
 constexpr math::Fixed PARACHUTE_HEIGHT = math::Fixed::from_int(-100);
 // The drop weight the scheme's option bit 2 gives the sheep.
@@ -61,8 +63,7 @@ bool team_may_take(const MatchState& match, std::int32_t team, std::int32_t weap
 
     const auto alliance = static_cast<std::size_t>(alliance_of(match, team_number));
     const std::uint32_t allowed = delay_rule && match.data.alliance_turns.at(alliance) != 0 ? 1 : 0;
-    return static_cast<std::uint32_t>(inventory_of(match, team_number).flags.at(static_cast<std::size_t>(weapon))) <=
-           allowed;
+    return static_cast<std::uint32_t>(weapon_delay(match, alliance, weapon_kind(weapon))) <= allowed;
 }
 
 // Whether the scheme's option bit 2 raises the weapon's weight.
@@ -72,11 +73,11 @@ bool sheep_raised(const MatchState& match, std::int32_t weapon) {
 }
 
 std::int32_t drop_weight(const MatchState& match, std::int32_t weapon) {
-    return match.setup.weapons.at(static_cast<std::size_t>(weapon)).drop_weight;
+    return weapon_def(match.setup, weapon_kind(weapon)).drop_weight;
 }
 
-// The list holds 71, more than the 70 weapons
-// looked at, each once.
+// The list holds 71, more than the 70 weapons looked at, each once. A weapon
+// crate leaves out WA's nine utilities, so Bait & Tackle's eight kinds fit too.
 void add_choice(SpawnKeys& list, std::int32_t weapon, std::int32_t weight) {
     list.entries.push_back({.key = weapon, .weight = weight});
 }
@@ -107,6 +108,17 @@ SpawnKeys plain_list(const MatchState& match, std::int32_t team, std::int32_t to
             add_choice(list, weapon, SHEEP_WEIGHT);
         } else if (const std::int32_t weight = drop_weight(match, weapon); weight > 0) {
             add_choice(list, weapon, weight);
+        }
+    }
+
+    // A Bait & Tackle match's own kinds follow WA's, none of them a super
+    // weapon or a utility, under the rules the weapons before them follow.
+    if (match.setup.bt.on && token == WEAPON_TOKEN) {
+        for (std::int32_t weapon = FIRST_BT_KIND; weapon < static_cast<std::int32_t>(ids::ALL_WEAPON_COUNT); ++weapon) {
+            const std::int32_t weight = drop_weight(match, weapon);
+            if (weight > 0 && team_may_take(match, team, weapon, match.settings.rules().crate_lists_by_team())) {
+                add_choice(list, weapon, weight);
+            }
         }
     }
 
@@ -180,7 +192,7 @@ bool fill_weapon(MatchState& match, const SpawnKeys& list, CrateContents& conten
     }
 
     contents.weapon = weapon_kind(*weapon);
-    contents.amount = match.setup.weapons.at(static_cast<std::size_t>(*weapon)).crate_payload;
+    contents.amount = weapon_def(match.setup, contents.weapon).crate_payload;
     return true;
 }
 

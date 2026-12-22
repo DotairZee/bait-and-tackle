@@ -14,11 +14,13 @@ using wh::ids::Weapon;
 
 TEST_CASE("a Bait & Tackle match starts with a little of each kind, the strongest held back", "[setup][bt weapons]") {
     const auto rows = setup::bt_starting_rows();
-    CHECK(rows[wh::ids::bt_weapon_index(Weapon::STICKY_GRENADE)] == BtWeaponRow{.ammo = 3, .delay = 0});
-    CHECK(rows[wh::ids::bt_weapon_index(Weapon::BOOMERANG)] == BtWeaponRow{.ammo = 2, .delay = 0});
-    CHECK(rows[wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)] == BtWeaponRow{.ammo = 1, .delay = 6});
+    CHECK(rows[wh::ids::bt_weapon_index(Weapon::STICKY_GRENADE)] == BtWeaponRow{.ammo = 3, .delay = 0, .crates = 2});
+    CHECK(rows[wh::ids::bt_weapon_index(Weapon::BOOMERANG)] == BtWeaponRow{.ammo = 2, .delay = 0, .crates = 2});
+    CHECK(rows[wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)] ==
+          BtWeaponRow{.ammo = 1, .delay = 6, .crates = 1});
     for (const BtWeaponRow& row : rows) {
         CHECK(row.ammo > 0);
+        CHECK(row.crates > 0);
     }
 }
 
@@ -35,7 +37,7 @@ TEST_CASE("the choice makes a match a Bait & Tackle match, or leaves a WA match 
 
     // Rows the choice names are the match's.
     std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> rows{};
-    rows.fill({.ammo = 9, .delay = 0});
+    rows.fill({.ammo = 9, .delay = 0, .crates = 4});
     const auto named = std::make_unique<MatchSetup>();
     setup::apply_bt_choice(*named, {.on = true, .rows = rows});
     CHECK(named->bt.rows == rows);

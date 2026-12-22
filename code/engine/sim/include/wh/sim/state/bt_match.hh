@@ -20,10 +20,13 @@ using ids::BT_WEAPON_COUNT;
 inline constexpr std::size_t BT_ALLIANCES = 6;
 
 // A Bait & Tackle kind's ammunition and delay as the match starts, the same
-// for every alliance; as in WA's rows, a negative count is endless.
+// for every alliance; as in WA's rows, a negative count is endless. Its
+// crates are the scheme's Crates bar for the kind, 0 to 5: how likely a
+// weapon crate is to hold it, as the bar does for WA's kinds (0 never).
 struct BtWeaponRow {
     std::int32_t ammo = 0;
     std::int32_t delay = 0;
+    std::int32_t crates = 0;
 
     friend bool operator==(const BtWeaponRow&, const BtWeaponRow&) = default;
 };

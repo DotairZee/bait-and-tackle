@@ -38,7 +38,7 @@ struct Tables {
 
     Tables() {
         fill_defaults(*wa, {});
-        fill_bt_defaults(*bt, *wa);
+        fill_bt_defaults(*bt, *wa, {});
     }
 
     [[nodiscard]] const WeaponDef& wa_weapon(Weapon kind) const { return (*wa)[wh::ids::weapon_index(kind)]; }
@@ -119,7 +119,9 @@ TEST_CASE("only a Bait & Tackle match builds Bait & Tackle's table", "[setup][bt
     CHECK(match->setup.bt.weapons[0] == WeaponDef{});
 
     match->setup.bt.on = true;
+    match->setup.bt.rows[wh::ids::bt_weapon_index(Weapon::BOOMERANG)].crates = 3;
     REQUIRE(build_weapon_table(*settings, *match));
+    CHECK(weapon_def(match->setup, Weapon::BOOMERANG).drop_weight == 60);
     CHECK(weapon_def(match->setup, Weapon::HOMING_CLUSTER_BOMB).aim_style == AimStyle::AIMED);
     CHECK(weapon_def(match->setup, Weapon::CLONED_SHEEP).aim_style == AimStyle::PLACED);
 }
@@ -239,4 +241,23 @@ TEST_CASE("a worm holds each weapon of Bait & Tackle's own art as the weapon it 
     CHECK(aim_glyph(tables.bt_weapon(Weapon::BUFFALO_OF_LIES)) == aim_glyph(tables.wa_weapon(Weapon::MAD_COW)));
     CHECK(aim_glyph(tables.bt_weapon(Weapon::BOOMERANG)) != 0);
     CHECK(aim_glyph(tables.bt_weapon(Weapon::SENTRY_GUN)) != 0);
+}
+
+TEST_CASE("a kind's weight in crates is its Crates bar times 20 as a byte, and a crate holds one",
+          "[setup][bt weapons]") {
+    const Tables tables;
+    std::array<BtWeaponRow, BT_WEAPON_COUNT> rows{};
+    rows[wh::ids::bt_weapon_index(Weapon::BOOMERANG)].crates = 2;
+    rows[wh::ids::bt_weapon_index(Weapon::SENTRY_GUN)].crates = 5;
+    // Past the bar's range the byte wraps, as WA's does.
+    rows[wh::ids::bt_weapon_index(Weapon::CLONED_SHEEP)].crates = 13;
+    const auto bt = std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
+    fill_bt_defaults(*bt, *tables.wa, rows);
+    CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::BOOMERANG)].drop_weight == 40);
+    CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::SENTRY_GUN)].drop_weight == 100);
+    CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::CLONED_SHEEP)].drop_weight == 4);
+    CHECK((*bt)[wh::ids::bt_weapon_index(Weapon::STICKY_GRENADE)].drop_weight == 0);
+    for (const WeaponDef& weapon : *bt) {
+        CHECK(weapon.crate_payload == 1);
+    }
 }

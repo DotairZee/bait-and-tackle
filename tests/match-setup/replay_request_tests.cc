@@ -5,6 +5,7 @@
 #include <wh/assets/game_files/scheme.hh>
 #include <wh/match_setup/replay_request.hh>
 #include <wh/protocol/wagame.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/datasets.hh>
@@ -339,7 +340,7 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
 
     request.bt = {.on = true, .sentry_guns_on_land = 0x01020304};
     const wagame::Header header = wh::match_setup::header_from_request(request, 1234);
-    CHECK(header.trailing == std::vector<std::uint8_t>{'B', '&', 'T', 0, 2, 1, 4, 3, 2, 1, 0});
+    CHECK(header.trailing == std::vector<std::uint8_t>{'B', '&', 'T', 0, 3, 1, 4, 3, 2, 1, 0});
     const auto written = wagame::write_header(header);
     REQUIRE(written.has_value());
     const auto again = wagame::parse_header(written.value(), 20);
@@ -349,51 +350,89 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     REQUIRE(read.has_value());
     CHECK(read->bt == request.bt);
 
-    // With its rows, each kind's ammunition and delay follow.
+    // With its rows, each kind's ammunition, delay and crates follow.
     std::array<wh::sim::BtWeaponRow, wh::sim::BT_WEAPON_COUNT> rows{};
     for (std::size_t kind = 0; kind < rows.size(); ++kind) {
-        rows.at(kind) = {.ammo = static_cast<std::int32_t>(kind) - 1, .delay = static_cast<std::int32_t>(kind) * 2};
+        rows.at(kind) = {.ammo = static_cast<std::int32_t>(kind) - 1,
+                         .delay = static_cast<std::int32_t>(kind) * 2,
+                         .crates = static_cast<std::int32_t>(kind) % 6};
     }
 
     request.bt.rows = rows;
     const wagame::Header with_rows = wh::match_setup::header_from_request(request, 1234);
-    REQUIRE(with_rows.trailing.size() == 11 + (wh::sim::BT_WEAPON_COUNT * 8));
+    REQUIRE(with_rows.trailing.size() == 11 + (wh::sim::BT_WEAPON_COUNT * 12));
     CHECK(with_rows.trailing[10] == 1);
-    CHECK(std::vector(with_rows.trailing.begin() + 11, with_rows.trailing.begin() + 19) ==
-          std::vector<std::uint8_t>{0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0});
+    CHECK(std::vector(with_rows.trailing.begin() + 11, with_rows.trailing.begin() + 23) ==
+          std::vector<std::uint8_t>{0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0});
+    CHECK(std::vector(with_rows.trailing.begin() + 23, with_rows.trailing.begin() + 35) ==
+          std::vector<std::uint8_t>{0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0});
     const auto read_rows =
         wh::match_setup::request_from_header(with_rows, HostSwitches{}, wh::assets::test::made_builtin_schemes());
     REQUIRE(read_rows.has_value());
     CHECK(read_rows->bt == request.bt);
 
-    // Version 1 kept no rows; rows cut short, or after a rows byte of 0, are
-    // none.
-    std::vector<std::uint8_t> rows_off = with_rows.trailing;
-    rows_off[10] = 0;
-    for (const std::vector<std::uint8_t>& trailing :
-         {std::vector<std::uint8_t>{'B', '&', 'T', 0, 1, 1, 4, 3, 2, 1},
-          std::vector<std::uint8_t>(with_rows.trailing.begin(), with_rows.trailing.end() - 1), rows_off}) {
+    const auto read_bt = [](const std::vector<std::uint8_t>& trailing) {
         wagame::Header older = small_header();
         older.trailing = trailing;
         const auto older_request =
             wh::match_setup::request_from_header(older, HostSwitches{}, wh::assets::test::made_builtin_schemes());
         REQUIRE(older_request.has_value());
-        CHECK(older_request->bt.on);
-        CHECK(older_request->bt.sentry_guns_on_land == 0x01020304);
-        CHECK_FALSE(older_request->bt.rows.has_value());
+        return older_request->bt;
+    };
+
+    // Version 3's rows cut short, or after a rows byte of 0, are none.
+    std::vector<std::uint8_t> rows_off = with_rows.trailing;
+    rows_off[10] = 0;
+    for (const std::vector<std::uint8_t>& trailing :
+         {std::vector<std::uint8_t>(with_rows.trailing.begin(), with_rows.trailing.end() - 1), rows_off}) {
+        const wh::sim::setup::BtChoice choice = read_bt(trailing);
+        CHECK(choice.on);
+        CHECK(choice.sentry_guns_on_land == 0x01020304);
+        CHECK_FALSE(choice.rows.has_value());
     }
+
+    // Versions 1 and 2 kept no crates: a recording of either plays as it did,
+    // each kind with the stock it started with and no crates.
+    auto no_crates = wh::sim::setup::bt_starting_rows();
+    for (wh::sim::BtWeaponRow& row : no_crates) {
+        row.crates = 0;
+    }
+
+    // Version 1 kept no rows.
+    const wh::sim::setup::BtChoice first = read_bt({'B', '&', 'T', 0, 1, 1, 4, 3, 2, 1});
+    CHECK(first.on);
+    CHECK(first.sentry_guns_on_land == 0x01020304);
+    CHECK(first.rows == no_crates);
+
+    // Version 2 named its rows, ammunition and delay only; cut short, or after
+    // a rows byte of 0, it named none.
+    std::vector<std::uint8_t> second{'B', '&', 'T', 0, 2, 1, 4, 3, 2, 1, 1};
+    for (std::size_t kind = 0; kind < wh::sim::BT_WEAPON_COUNT; ++kind) {
+        second.insert(second.end(),
+                      {static_cast<std::uint8_t>(kind + 5), 0, 0, 0, static_cast<std::uint8_t>(kind), 0, 0, 0});
+    }
+
+    const wh::sim::setup::BtChoice second_choice = read_bt(second);
+    CHECK(second_choice.on);
+    REQUIRE(second_choice.rows.has_value());
+    for (std::size_t kind = 0; kind < wh::sim::BT_WEAPON_COUNT; ++kind) {
+        CHECK(second_choice.rows->at(kind) == wh::sim::BtWeaponRow{.ammo = static_cast<std::int32_t>(kind) + 5,
+                                                                   .delay = static_cast<std::int32_t>(kind),
+                                                                   .crates = 0});
+    }
+
+    std::vector<std::uint8_t> second_off = second;
+    second_off[10] = 0;
+    CHECK(read_bt(second_off).rows == no_crates);
+    CHECK(read_bt(std::vector<std::uint8_t>(second.begin(), second.end() - 1)).rows == no_crates);
 
     // Bytes that are not the mark, a later version, or too few read as a WA
     // match.
     for (const std::vector<std::uint8_t>& trailing : {std::vector<std::uint8_t>{'B', '&', 'T', 0, 1, 1, 4, 3, 2},
                                                       std::vector<std::uint8_t>{'B', '&', 'X', 0, 1, 1, 4, 3, 2, 1},
-                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 3, 1, 4, 3, 2, 1}}) {
-        wagame::Header other = small_header();
-        other.trailing = trailing;
-        const auto other_request =
-            wh::match_setup::request_from_header(other, HostSwitches{}, wh::assets::test::made_builtin_schemes());
-        REQUIRE(other_request.has_value());
-        CHECK_FALSE(other_request->bt.on);
+                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 4, 1, 4, 3, 2, 1},
+                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 0, 1, 4, 3, 2, 1}}) {
+        CHECK_FALSE(read_bt(trailing).on);
     }
 
     // A flag byte of 0 keeps the match a WA match.

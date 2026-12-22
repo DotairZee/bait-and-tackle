@@ -5,6 +5,7 @@
 #include <worms/worm_physics.hh>
 #include <worms/worm_pickup.hh>
 
+#include <wh/ids/weapon.hh>
 #include <wh/sim/events/line_queued.hh>
 #include <wh/sim/messages/status_line.hh>
 
@@ -103,6 +104,21 @@ TEST_CASE("a worm takes a utility crate as a weapon crate", "[worm pickup]") {
     pickup.drop(weapon_crate(Weapon::LOWGRAVITY, 1));
     CHECK(pickup.take() == CrateKind::WEAPON);
     CHECK(pickup.count(0, Weapon::LOWGRAVITY) == 1);
+}
+
+TEST_CASE("a worm takes a Bait & Tackle kind's crate into its alliance's count, as WA's kinds go",
+          "[worm pickup][bt weapons]") {
+    const std::size_t index = wh::ids::bt_weapon_index(Weapon::STICKY_GRENADE);
+    for (const auto& [before, amount, after] : {std::tuple{2, 3, 5}, std::tuple{-1, 3, -1}, std::tuple{2, -1, -1}}) {
+        Pickup pickup;
+        pickup.state.setup.bt.on = true;
+        // The scheme's instant utilities leave these kinds alone.
+        pickup.state.settings.instant_utilities = true;
+        pickup.state.bt.inventories[0].counts[index] = before;
+        pickup.drop(weapon_crate(Weapon::STICKY_GRENADE, amount));
+        CHECK(pickup.take() == CrateKind::WEAPON);
+        CHECK(pickup.state.bt.inventories[0].counts[index] == after);
+    }
 }
 
 TEST_CASE("the Double Time taken is told to the caller", "[worm pickup]") {

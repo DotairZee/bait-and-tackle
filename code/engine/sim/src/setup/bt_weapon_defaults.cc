@@ -15,10 +15,12 @@
 #include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/ids/weapon.hh>
+#include <wh/math/wrapping.hh>
 #include <wh/sim/state/air_strike.hh>
 #include <wh/sim/state/projectile.hh>
 #include <wh/sim/state/shot_looks.hh>
 
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
@@ -63,6 +65,11 @@ constexpr std::int32_t BLACK_HOLE_OPENS_MS = 10000;
 // ten seconds; destroyed, it blows up with Worms 3's blast of 20.
 constexpr std::int32_t SENTRY_STANDS_MS = 10000;
 constexpr std::int32_t SENTRY_BLAST = 20;
+
+// A weapon's Crates byte times 20, kept as a byte, is its weight among a
+// crate's weapons.
+constexpr std::int32_t CRATE_WEIGHT_PER_STEP = 20;
+constexpr std::int32_t CRATE_WEIGHT_MASK = 0xFF;
 
 const WeaponDef& wa_weapon(const std::array<WeaponDef, WEAPON_COUNT>& wa, Weapon kind) {
     return wa[ids::weapon_index(kind)];
@@ -206,7 +213,8 @@ WeaponDef sentry_gun(const WeaponDef& dynamite) {
 
 }  // namespace
 
-void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa) {
+void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std::array<WeaponDef, WEAPON_COUNT>& wa,
+                      const std::array<BtWeaponRow, BT_WEAPON_COUNT>& rows) {
     weapons = {};
     weapons[ids::bt_weapon_index(Weapon::HOMING_CLUSTER_BOMB)] =
         homing_cluster_bomb(wa_weapon(wa, Weapon::CLUSTER_BOMB));
@@ -218,6 +226,11 @@ void fill_bt_defaults(std::array<WeaponDef, BT_WEAPON_COUNT>& weapons, const std
     weapons[ids::bt_weapon_index(Weapon::BUFFALO_OF_LIES)] = buffalo_of_lies(wa_weapon(wa, Weapon::SHEEP));
     weapons[ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)] = black_hole_grenade(wa_weapon(wa, Weapon::GRENADE));
     weapons[ids::bt_weapon_index(Weapon::SENTRY_GUN)] = sentry_gun(wa_weapon(wa, Weapon::DYNAMITE));
+
+    for (std::size_t kind = 0; kind < BT_WEAPON_COUNT; ++kind) {
+        weapons[kind].drop_weight = math::wrapping_mul(rows[kind].crates, CRATE_WEIGHT_PER_STEP) & CRATE_WEIGHT_MASK;
+        weapons[kind].crate_payload = 1;
+    }
 }
 
 }  // namespace wh::sim::setup::weapon_defaults

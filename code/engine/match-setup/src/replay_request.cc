@@ -31,13 +31,18 @@ constexpr std::uint16_t BUILTIN_BYTE_FORMAT = 3;
 // WA.exe never reads: the mark, then a version byte, the choice's flag byte
 // and its Sentry Guns on land as 32 bits. From version 2 a byte follows,
 // 1 when the choice names its rows, and then each kind's ammunition and
-// delay as 32 bits each. Every number is least significant byte first.
+// delay as 32 bits each, and from version 3 its crates as 32 bits after them.
+// A recording of version 1 or 2 has no crates: they read as 0, so no kind
+// comes in a crate there, as when it was made. Every number is least
+// significant byte first.
 constexpr std::array<std::uint8_t, 4> BT_MARK{'B', '&', 'T', 0};
 constexpr std::uint8_t BT_FIRST_VERSION = 1;
-constexpr std::uint8_t BT_VERSION = 2;
+constexpr std::uint8_t BT_ROWS_VERSION = 2;
+constexpr std::uint8_t BT_VERSION = 3;
 constexpr std::size_t BT_FIRST_SIZE = BT_MARK.size() + 1 + 1 + 4;
 constexpr std::size_t BT_WORD = 4;
-constexpr std::size_t BT_ROWS_SIZE = sim::BT_WEAPON_COUNT * 2 * BT_WORD;
+constexpr std::size_t BT_OLD_ROW_WORDS = 2;
+constexpr std::size_t BT_ROW_WORDS = 3;
 
 void push_word(std::vector<std::uint8_t>& bytes, std::int32_t value) {
     const auto word = static_cast<std::uint32_t>(value);
@@ -65,6 +70,7 @@ std::vector<std::uint8_t> bt_bytes(const setup::BtChoice& choice) {
         for (const sim::BtWeaponRow& row : *choice.rows) {
             push_word(bytes, row.ammo);
             push_word(bytes, row.delay);
+            push_word(bytes, row.crates);
         }
     }
 
@@ -79,20 +85,33 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> trailing) {
     }
 
     const std::uint8_t version = trailing[BT_MARK.size()];
-    if (version != BT_FIRST_VERSION && version != BT_VERSION) {
+    if (version < BT_FIRST_VERSION || version > BT_VERSION) {
         return {};
     }
 
     setup::BtChoice choice{.on = trailing[BT_MARK.size() + 1] != 0,
                            .sentry_guns_on_land = word_at(trailing, BT_MARK.size() + 2)};
     // The rows, where the choice named them.
-    if (version == BT_VERSION && trailing.size() >= BT_FIRST_SIZE + 1 + BT_ROWS_SIZE && trailing[BT_FIRST_SIZE] != 0) {
+    const std::size_t row_words = version == BT_VERSION ? BT_ROW_WORDS : BT_OLD_ROW_WORDS;
+    if (version >= BT_ROWS_VERSION &&
+        trailing.size() >= BT_FIRST_SIZE + 1 + sim::BT_WEAPON_COUNT * row_words * BT_WORD &&
+        trailing[BT_FIRST_SIZE] != 0) {
         std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> rows{};
         std::size_t at = BT_FIRST_SIZE + 1;
         for (sim::BtWeaponRow& row : rows) {
             row.ammo = word_at(trailing, at);
             row.delay = word_at(trailing, at + BT_WORD);
-            at += 2 * BT_WORD;
+            row.crates = version == BT_VERSION ? word_at(trailing, at + 2 * BT_WORD) : 0;
+            at += row_words * BT_WORD;
+        }
+
+        choice.rows = rows;
+    } else if (version < BT_VERSION) {
+        // A recording from before crates names no rows, or names them without
+        // crates: the stock it started with, and no kind in a crate.
+        auto rows = setup::bt_starting_rows();
+        for (sim::BtWeaponRow& row : rows) {
+            row.crates = 0;
         }
 
         choice.rows = rows;

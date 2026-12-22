@@ -62,7 +62,7 @@ constexpr std::string_view ICONS = "icons";
 constexpr std::string_view BT_ICONS = "bt_icons";
 // The sim's infinite ammunition, where the tiles count 0 to INFINITE_AMMO.
 constexpr std::int32_t SIM_INFINITE_AMMO = -1;
-// What a Bait & Tackle weapon's Power and Crates read: it has neither.
+// What a Bait & Tackle weapon's Power reads: it has none.
 constexpr std::string_view NOT_APPLYING = "Doesn't apply";
 // The em dash, U+2014, in UTF-8, the tile's short text for it.
 constexpr std::string_view EM_DASH = "\xE2\x80\x94";
@@ -173,10 +173,17 @@ std::optional<SchemeWeaponTile> tile_named(std::string_view id) {
 // A row's ammunition as the tiles count it, infinite as INFINITE_AMMO.
 std::int32_t tile_ammo(std::int32_t ammo) { return ammo < 0 ? match_setup::INFINITE_AMMO : ammo; }
 
+// A row's crates as the tiles count them, a number past the bar's range read
+// from the end of it, as WA's weapons' are.
+std::int32_t tile_crates(std::int32_t crates) {
+    return std::clamp(crates, std::int32_t{0}, match_setup::most_weapon_value(WeaponValue::CRATES));
+}
+
 // A Bait & Tackle weapon's tile.
 rmlui::PageFields bt_tile_row(std::size_t index, const sim::BtWeaponRow& row) {
     std::string id = std::format("{}{}", BT_ID, index);
     const auto ammo = tile_ammo(row.ammo);
+    const auto crates = tile_crates(row.crates);
     rmlui::PageFields fields{
         {"name", std::string(game::bt_weapon_name(static_cast<ids::Weapon>(ids::WEAPON_COUNT + index)))},
         {"icon", std::format("{}{}", PICTURE_SOURCE, id)},
@@ -188,8 +195,8 @@ rmlui::PageFields bt_tile_row(std::size_t index, const sim::BtWeaponRow& row) {
         {"delay_tile", tile_text(WeaponValue::DELAY, row.delay)},
         {"power", std::string(NOT_APPLYING)},
         {"power_tile", std::string(EM_DASH)},
-        {"crates", std::string(NOT_APPLYING)},
-        {"crates_tile", std::string(EM_DASH)},
+        {"crates", value_text(WeaponValue::CRATES, crates)},
+        {"crates_tile", tile_text(WeaponValue::CRATES, crates)},
     };
     fields.emplace("id", std::move(id));
     return fields;
@@ -429,17 +436,25 @@ bool change_weapons(game::MatchScheme& scheme, const WeaponChange& change, Weapo
 }
 
 bool change_bt_weapons(BtWeaponRows& rows, const BtWeaponStep& step, WeaponValue shown) {
-    if (shown != WeaponValue::AMMO && shown != WeaponValue::DELAY) {
+    if (shown == WeaponValue::POWER) {
         return false;
     }
 
     sim::BtWeaponRow& row = rows.at(step.weapon);
     const std::int32_t most = match_setup::most_weapon_value(shown);
-    const std::int32_t now = shown == WeaponValue::AMMO ? tile_ammo(row.ammo) : row.delay;
+    std::int32_t now = row.delay;
+    if (shown == WeaponValue::AMMO) {
+        now = tile_ammo(row.ammo);
+    } else if (shown == WeaponValue::CRATES) {
+        now = tile_crates(row.crates);
+    }
+
     const std::int32_t next =
         step.way == match_setup::StepWay::UP ? (now >= most ? 0 : now + 1) : (now <= 0 ? most : now - 1);
     if (shown == WeaponValue::DELAY) {
         row.delay = next;
+    } else if (shown == WeaponValue::CRATES) {
+        row.crates = next;
     } else {
         row.ammo = next == match_setup::INFINITE_AMMO ? SIM_INFINITE_AMMO : next;
     }

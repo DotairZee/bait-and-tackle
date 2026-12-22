@@ -2,8 +2,10 @@
 #include <wh/game/schemes/worms2_modes.hh>
 
 #include <wh/assets/game_files/scheme.hh>
+#include <wh/ids/weapon.hh>
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/match_setup/scheme_weapons.hh>
+#include <wh/sim/state/bt_match.hh>
 
 #include <algorithm>
 #include <array>
@@ -107,6 +109,13 @@ constexpr std::array<Row<SchemeSuperWeapon>, 3> SUPER_WEAPONS{{
     {SchemeSuperWeapon::SUPER_BANANA, {{{0, 0, 5}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 5}}}},
 }};
 
+// The two weapons Worms 2 had that WA never did, each mode's stock, delay and
+// crates: crate-only in Standard and Tournament.
+constexpr std::array<Row<ids::Weapon>, 2> BT_WEAPONS{{
+    {ids::Weapon::HOMING_CLUSTER_BOMB, {{{0, 0, 5}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 5}}}},
+    {ids::Weapon::HOMING_AIR_STRIKE, {{{0, 0, 5}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 5}}}},
+}};
+
 void set_weapon(match_setup::SchemeBytes body, std::size_t first, std::size_t weapon, const Stock& stock) {
     const std::size_t at = first + (WEAPON_SIZE * weapon);
     body[at + std::to_underlying(match_setup::WeaponValue::AMMO)] = stock.ammo;
@@ -120,6 +129,16 @@ void set_rule(match_setup::SchemeBytes body, match_setup::SchemeRule rule, std::
 }
 
 }  // namespace
+
+std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> worms2_mode_bt_rows(Worms2Mode mode) {
+    std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> rows{};
+    for (const auto& row : BT_WEAPONS) {
+        const Stock& stock = row.modes.at(std::to_underlying(mode));
+        rows.at(ids::bt_weapon_index(row.weapon)) = {.ammo = stock.ammo, .delay = stock.delay, .crates = stock.crates};
+    }
+
+    return rows;
+}
 
 std::string_view worms2_mode_name(Worms2Mode mode) { return NAMES.at(std::to_underlying(mode)); }
 

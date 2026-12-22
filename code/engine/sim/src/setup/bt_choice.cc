@@ -18,16 +18,17 @@ struct StartingRow {
 
 // Worms 2's three are its Cluster Bomb, Air Strike and Mad Cows homing or
 // cloned, stocked as WA stocks those; the later games' weapons one or a few
-// each, the strongest held back a few turns.
+// each, the strongest held back a few turns. The ordinary ones come in crates
+// about as often as WA's Sheep, the Boomerang and Sticky Grenade twice as often.
 constexpr std::array<StartingRow, BT_WEAPON_COUNT> STARTING_ROWS{{
-    {.weapon = Weapon::HOMING_CLUSTER_BOMB, .row = {.ammo = 1, .delay = 2}},
-    {.weapon = Weapon::HOMING_AIR_STRIKE, .row = {.ammo = 1, .delay = 5}},
-    {.weapon = Weapon::CLONED_SHEEP, .row = {.ammo = 1, .delay = 3}},
-    {.weapon = Weapon::BOOMERANG, .row = {.ammo = 2, .delay = 0}},
-    {.weapon = Weapon::STICKY_GRENADE, .row = {.ammo = 3, .delay = 0}},
-    {.weapon = Weapon::SENTRY_GUN, .row = {.ammo = 1, .delay = 2}},
-    {.weapon = Weapon::BUFFALO_OF_LIES, .row = {.ammo = 1, .delay = 3}},
-    {.weapon = Weapon::BLACK_HOLE_GRENADE, .row = {.ammo = 1, .delay = 6}},
+    {.weapon = Weapon::HOMING_CLUSTER_BOMB, .row = {.ammo = 1, .delay = 2, .crates = 1}},
+    {.weapon = Weapon::HOMING_AIR_STRIKE, .row = {.ammo = 1, .delay = 5, .crates = 1}},
+    {.weapon = Weapon::CLONED_SHEEP, .row = {.ammo = 1, .delay = 3, .crates = 1}},
+    {.weapon = Weapon::BOOMERANG, .row = {.ammo = 2, .delay = 0, .crates = 2}},
+    {.weapon = Weapon::STICKY_GRENADE, .row = {.ammo = 3, .delay = 0, .crates = 2}},
+    {.weapon = Weapon::SENTRY_GUN, .row = {.ammo = 1, .delay = 2, .crates = 1}},
+    {.weapon = Weapon::BUFFALO_OF_LIES, .row = {.ammo = 1, .delay = 3, .crates = 1}},
+    {.weapon = Weapon::BLACK_HOLE_GRENADE, .row = {.ammo = 1, .delay = 6, .crates = 1}},
 }};
 
 }  // namespace

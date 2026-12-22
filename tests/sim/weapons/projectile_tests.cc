@@ -2487,7 +2487,7 @@ TEST_CASE("the Homing Cluster's bomblets take its target with them and fly homin
     const auto wa = std::make_unique<std::array<WeaponDef, WEAPON_COUNT>>();
     setup::weapon_defaults::fill_defaults(*wa, {});
     const auto bt = std::make_unique<std::array<WeaponDef, BT_WEAPON_COUNT>>();
-    setup::weapon_defaults::fill_bt_defaults(*bt, *wa);
+    setup::weapon_defaults::fill_bt_defaults(*bt, *wa, {});
     WeaponDef weapon = (*bt)[wh::ids::bt_weapon_index(Weapon::HOMING_CLUSTER_BOMB)];
     weapon.parameter = static_cast<std::int32_t>(PIXEL_SHAPE);
 
