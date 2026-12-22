@@ -64,6 +64,11 @@ struct RopeAim {
 // at four powers, a thrown one on a fuse of three.
 [[nodiscard]] std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& state, Turn turn);
 
+// `plan` with its aim, its power and its walks each a little off, by `draw`,
+// less than one coarse plan is from the next: the plans between those that a
+// turn that got nowhere tried. The places it points at stay.
+[[nodiscard]] Plan varied(Plan plan, std::uint32_t draw);
+
 // The walks a turn that only moves tries, each way, in frames; and how long
 // a jump is given to land.
 inline constexpr std::array MOVE_WALKS{40, 100, 200, 350, 600};
@@ -71,8 +76,8 @@ inline constexpr std::int32_t JUMP_LANDING = 60;
 
 // The places a worm that travels may end at: standing room on land, out of
 // the water's reach, from SPOT_NEAREST to SPOT_FARTHEST pixels from the
-// nearest enemy worm, the nearest SPOT_IDEAL first, at most MOST_SPOTS of
-// them and SPOT_SPACING apart.
+// nearest enemy worm, those with an enemy worm in clear sight first and then
+// the nearest SPOT_IDEAL, at most MOST_SPOTS of them and SPOT_SPACING apart.
 inline constexpr std::int32_t SPOT_NEAREST = 150;
 inline constexpr std::int32_t SPOT_FARTHEST = 500;
 inline constexpr std::int32_t SPOT_IDEAL = 320;

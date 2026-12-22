@@ -3,6 +3,7 @@
 #include <wh/bot/position.hh>
 
 #include <wh/bot/match_facts.hh>
+#include <wh/bot/way_field.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <algorithm>
@@ -86,7 +87,7 @@ std::int64_t setup_value(const sim::MatchState& state, Turn turn) {
                : 0;
 }
 
-std::int64_t cover_value(const sim::MatchState& state, Turn turn) {
+std::int64_t shelter_value(const sim::MatchState& state, Turn turn) {
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
         return 0;
@@ -111,11 +112,15 @@ std::int64_t cover_value(const sim::MatchState& state, Turn turn) {
         value -= static_cast<std::int64_t>(WATER_MARGIN - std::max(above_water, 0)) * WATER_POINT;
     }
 
-    return value + approach_value(state, turn);
+    return value;
+}
+
+std::int64_t cover_value(const sim::MatchState& state, Turn turn) {
+    return shelter_value(state, turn) + distance_value(state, turn);
 }
 
 std::int64_t position_value(const sim::MatchState& state, Turn turn) {
-    return cover_value(state, turn) + setup_value(state, turn);
+    return shelter_value(state, turn) + setup_value(state, turn) + approach_value(state, turn);
 }
 
 std::int64_t danger_value(const sim::MatchState& state, std::uint32_t team) {
@@ -159,6 +164,16 @@ std::int64_t hazard_value(const sim::MatchState& state, std::span<const sim::BtH
     return value;
 }
 
+std::int64_t distance_value(const sim::MatchState& state, Turn turn) {
+    const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
+    const std::vector<Place> others = enemies(state, turn.team);
+    if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0 || others.empty()) {
+        return 0;
+    }
+
+    return -static_cast<std::int64_t>(std::max(nearest(place_of(*worm), others) - FAR_FROM_FIGHT, 0) / APPROACH_PIXELS);
+}
+
 std::int64_t approach_value(const sim::MatchState& state, Turn turn) {
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     if (worm == nullptr || health_of(state, turn.team, turn.worm) <= 0) {
@@ -170,8 +185,10 @@ std::int64_t approach_value(const sim::MatchState& state, Turn turn) {
         return 0;
     }
 
-    const std::int32_t away = nearest(place_of(*worm), others);
-    return away > FAR_FROM_FIGHT ? -static_cast<std::int64_t>((away - FAR_FROM_FIGHT) / APPROACH_PIXELS) : 0;
+    const Place at = place_of(*worm);
+    const DugWay way = dug_way(state, at, others).value_or(DugWay{.open = nearest(at, others)});
+    return -static_cast<std::int64_t>((std::max(way.open - FAR_FROM_FIGHT, 0) + (way.land * LAND_PIXEL)) /
+                                      APPROACH_PIXELS);
 }
 
 }  // namespace wh::bot

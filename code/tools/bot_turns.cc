@@ -34,6 +34,7 @@
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/hands.hh>
 #include <wh/bot/judge.hh>
+#include <wh/bot/lull.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/player.hh>
@@ -198,6 +199,10 @@ public:
 
         finish(state);
         ++number_;
+        if (team != turn_.team) {
+            lulls_.note(state, {.team = team, .worm = manager.turn.worm});
+        }
+
         turn_ = {.team = team, .worm = manager.turn.worm};
         // A computer team's turn is WA's computer's: the bot plays only a
         // player's team.
@@ -274,16 +279,16 @@ private:
         };
 
         const Deadline deadline(started, deadline_ms_);
-        const wh::bot::Thought thought =
-            wh::bot::think(from, turn_,
-                           {.most_frames = think_frames_,
-                            .stop = deadline_ms_ > 0 ? &stop : nullptr,
-                            .clock = deadline_ms_ > 0 ? &deadline : nullptr,
-                            .taste = {.difficulty = difficulty_, .personality = personality_},
-                            .rope = rope_,
-                            .misses = as_app_,
-                            .workers = workers_,
-                            .paced = deadline_ms_ > 0});
+        const wh::bot::Thought thought = wh::bot::think(
+            from, turn_,
+            {.most_frames = think_frames_,
+             .stop = deadline_ms_ > 0 ? &stop : nullptr,
+             .clock = deadline_ms_ > 0 ? &deadline : nullptr,
+             .taste = {.difficulty = difficulty_, .personality = personality_, .lull = lulls_.of(turn_.team)},
+             .rope = rope_,
+             .misses = as_app_,
+             .workers = workers_,
+             .paced = deadline_ms_ > 0});
         timer.request_stop();
         const auto took =
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
@@ -318,6 +323,7 @@ private:
     std::size_t number_ = 0;
     std::size_t thought_turns_ = 0;
     wh::bot::Turn turn_;
+    wh::bot::Lulls lulls_;
     std::string pending_;
 };
 

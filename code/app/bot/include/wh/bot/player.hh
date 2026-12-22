@@ -24,6 +24,7 @@
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/hands.hh>
 #include <wh/bot/judge.hh>
+#include <wh/bot/lull.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/controls/commands/match_input.hh>
@@ -153,6 +154,9 @@ public:
     // it in another team's turn; team 0 for none.
     [[nodiscard]] Turn grudge(std::uint32_t team) const { return grudges_.at(team - 1); }
 
+    // The turns of `team` (from 1) that got nowhere up to now.
+    [[nodiscard]] Lull lull(std::uint32_t team) const { return lulls_.of(team); }
+
 private:
     // A thought under way, on a thread of its own, and what it reads.
     struct Thinking;
@@ -167,7 +171,8 @@ private:
     [[nodiscard]] bool thinks_again(const Moment& now) const;
 
     // As a turn starts, who hurt each team since the turn before did: the
-    // worm that had that turn, which a VENGEFUL team is after.
+    // worm that had that turn, which a VENGEFUL team is after; and whether
+    // that turn hurt nobody.
     void note_grudges(const sim::MatchState& state, Turn turn);
 
     PlayerOptions options_;
@@ -179,6 +184,7 @@ private:
     Turn before_;
     std::vector<std::int32_t> health_before_;
     std::array<Turn, MOST_TEAMS> grudges_{};
+    Lulls lulls_;
     std::unique_ptr<Thinking> thinking_;
     // The thoughts let go whose threads have not ended yet.
     std::vector<std::unique_ptr<Thinking>> let_go_;

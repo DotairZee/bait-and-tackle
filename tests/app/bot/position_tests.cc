@@ -5,6 +5,7 @@
 
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/position.hh>
+#include <wh/bot/way_field.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -138,10 +139,10 @@ TEST_CASE("a worm in the open is seen by each enemy worm in range and has a shot
     }
 
     // Walled in, it has no shot either.
-    CHECK(position_value(*state, match.turn) == ROOF_VALUE + far_cost(*state, match.turn, at));
+    CHECK(position_value(*state, match.turn) == ROOF_VALUE + approach_value(*state, match.turn));
     CHECK(exposure_value(*state, match.turn) == 0);
     CHECK(setup_value(*state, match.turn) == 0);
-    CHECK(cover_value(*state, match.turn) == position_value(*state, match.turn));
+    CHECK(cover_value(*state, match.turn) == ROOF_VALUE + far_cost(*state, match.turn, at));
 }
 
 TEST_CASE("far from the fight, each few pixels cost a point, and none within reach", "[position]") {
@@ -175,6 +176,34 @@ TEST_CASE("far from the fight, each few pixels cost a point, and none within rea
     CHECK(far <= 0);
     CHECK(position_value(*state, match.turn) == in_sight(*state, match.turn, at) + far);
     CHECK(approach_value(*state, {.team = match.turn.team, .worm = 99}) == 0);
+}
+
+TEST_CASE("a worm boxed off from every enemy worm pays for the land between at any distance, less with each hole in it",
+          "[position]") {
+    const testing::BotMatch match;
+    const auto state = cleared(match.live->state());
+    const wh::sim::Worm* const worm = worm_of(*state, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    const Place at = place_of(*worm);
+    const std::int64_t in_the_open = approach_value(*state, match.turn);
+    sim::CollisionMask& mask = state->landscape.mask;
+    std::ranges::fill(mask.rows, std::uint8_t{0xFF});
+    const std::int64_t boxed = approach_value(*state, match.turn);
+    CHECK(boxed < in_the_open);
+    CHECK(boxed <= -((nearest(at, enemies(*state, match.turn.team)) - 50) * LAND_PIXEL) / APPROACH_PIXELS);
+
+    // A hole blown about the worm, 50 pixels around.
+    constexpr std::int32_t HOLE = 50;
+    for (std::int32_t y = std::max(at.y - HOLE, 0); y < std::min(at.y + HOLE, mask.height); ++y) {
+        for (std::int32_t x = std::max(at.x - HOLE, 0); x < std::min(at.x + HOLE, mask.width); ++x) {
+            std::uint8_t& byte =
+                mask.rows.at((static_cast<std::size_t>(y) * mask.stride) + static_cast<std::size_t>(x / BITS_A_BYTE));
+            byte = static_cast<std::uint8_t>(byte & ~(1U << (x % BITS_A_BYTE)));
+        }
+    }
+
+    CHECK(approach_value(*state, match.turn) > boxed);
+    CHECK(cover_value(*state, match.turn) == shelter_value(*state, match.turn) + distance_value(*state, match.turn));
 }
 
 TEST_CASE("an enemy worm near the water is worth more the nearer it stands", "[position]") {

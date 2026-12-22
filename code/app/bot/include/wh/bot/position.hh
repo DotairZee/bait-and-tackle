@@ -38,7 +38,11 @@ inline constexpr std::int64_t WATER_POINT = 3;
 // cost a point: a worm out of reach can hurt no one next turn, so a turn
 // with no shot worth taking goes toward the fight. Three hundred pixels
 // nearer are worth about two-thirds of an enemy worm's clear line on it,
-// so the worm goes nearer by cover where it can.
+// so the worm goes nearer by cover where it can. A worm still after a shot
+// goes by the way it can go or dig (dug_way()), not the straight line: each
+// pixel of land on it counts as LAND_PIXEL, and at any distance, so that one
+// boxed off from every enemy worm digs, climbs or teleports out of there. To
+// one that has attacked the land between is cover.
 inline constexpr std::int32_t FAR_FROM_FIGHT = 450;
 inline constexpr std::int32_t APPROACH_PIXELS = 3;
 // On Hard, each enemy worm standing within DANGER_RANGE pixels above the
@@ -79,8 +83,13 @@ inline constexpr std::int64_t SENTRY_ENEMY_VALUE = 10 * SENTRY_BURST_DAMAGE;
 // or gone.
 [[nodiscard]] std::int64_t setup_value(const sim::MatchState& state, Turn turn);
 
-// What being far from the fight costs the worm of `turn`: 0 within
-// FAR_FROM_FIGHT of an enemy worm, or for a worm dead or gone.
+// What being far from the fight costs the worm of `turn`, by the straight
+// line: 0 within FAR_FROM_FIGHT of an enemy worm, or for a worm dead or gone.
+[[nodiscard]] std::int64_t distance_value(const sim::MatchState& state, Turn turn);
+
+// What the way to the fight costs the worm of `turn`: 0 within
+// FAR_FROM_FIGHT of an enemy worm with no land in the way, or for a worm dead
+// or gone.
 [[nodiscard]] std::int64_t approach_value(const sim::MatchState& state, Turn turn);
 
 // What the enemy worms of `team` standing near the water are worth (see
@@ -93,13 +102,16 @@ inline constexpr std::int64_t SENTRY_ENEMY_VALUE = 10 * SENTRY_BURST_DAMAGE;
                                         std::uint32_t team);
 
 // How well the worm of `turn` is covered: the enemy worms that see it, a
-// roof, the water and the way back to the fight, without setup_value(). A
+// roof, the water and distance_value(), without setup_value(). A
 // worm that has attacked stands by this alone: the enemy's turn comes next,
 // and a clear line helps only them. 0 for a worm dead or gone.
 [[nodiscard]] std::int64_t cover_value(const sim::MatchState& state, Turn turn);
 
-// How well the worm of `turn` stands, as the sum of the costs and worths
-// above: 0 for a worm no enemy sees, with no roof, out of the water's reach
+// cover_value() without distance_value(): what the place itself is worth.
+[[nodiscard]] std::int64_t shelter_value(const sim::MatchState& state, Turn turn);
+
+// How well the worm of `turn` stands for its next shot: shelter_value(),
+// setup_value() and approach_value(): 0 for a worm no enemy sees, with no roof, out of the water's reach
 // and near the fight. A worm dead or gone counts 0, its loss counted as health.
 [[nodiscard]] std::int64_t position_value(const sim::MatchState& state, Turn turn);
 

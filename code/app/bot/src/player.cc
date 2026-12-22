@@ -148,7 +148,8 @@ void Player::start_thinking(const Moment& now, const Turn& turn) {
                              .stop = &thinking_->stop,
                              .taste = {.difficulty = options_.difficulties.at(turn.team - 1),
                                        .personality = options_.personalities.at(turn.team - 1),
-                                       .grudge = grudges_.at(turn.team - 1)},
+                                       .grudge = grudges_.at(turn.team - 1),
+                                       .lull = lulls_.of(turn.team)},
                              .rope = options_.rope,
                              .misses = options_.misses,
                              .paced = options_.paced,
@@ -215,6 +216,7 @@ void Player::note_grudges(const sim::MatchState& state, Turn turn) {
         }
     }
 
+    lulls_.note(state, turn);
     before_ = turn;
     health_before_ = std::move(health);
 }

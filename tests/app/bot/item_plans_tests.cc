@@ -6,6 +6,7 @@
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
+#include <wh/bot/position.hh>
 #include <wh/sim/match.hh>
 #include <wh/sim/state/crate.hh>
 #include <wh/sim/state/worm.hh>
@@ -17,6 +18,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <vector>
 
@@ -140,6 +142,49 @@ TEST_CASE("a worm travels to standing room within reach of an enemy worm, the Te
     // Under the water there is no room to stand.
     state->data.frame.water_level = 0;
     CHECK(travel_spots(*state, match.turn.team).empty());
+}
+
+TEST_CASE("a place with an enemy worm in clear sight comes before one behind the land", "[plans]") {
+    const testing::BotMatch match;
+    const wh::sim::MatchState& state = match.live->state();
+    const std::vector<Place> others = enemies(state, match.turn.team);
+    const auto blind = [&state, &others](Place spot) {
+        return std::ranges::none_of(others, [&state, spot](Place enemy) { return clear_between(state, spot, enemy); });
+    };
+    const std::vector<Place> spots = travel_spots(state, match.turn.team);
+    REQUIRE_FALSE(spots.empty());
+    CHECK(std::ranges::is_sorted(spots, {}, blind));
+}
+
+TEST_CASE("a plan varied is off by less than the next coarse one, the same for the same draw", "[plans]") {
+    const Plan plan{.steps = {select(Weapon::GRENADE), face(1), hold(Key::RIGHT, 100), aim(AIM_LEVEL),
+                              tap(DIGIT_KEYS[3]), hold(Key::SPACE, 12), point({.x = 300, .y = 200})},
+                    .words = "a shot"};
+    bool other_aim = false;
+    bool other_power = false;
+    bool other_walk = false;
+    for (std::uint32_t draw = 1; draw < 500; ++draw) {
+        const Plan off = varied(plan, draw);
+        REQUIRE(off.steps.size() == plan.steps.size());
+        CHECK(off.words == "a shot, varied");
+        CHECK(off.steps[0].weapon == Weapon::GRENADE);
+        CHECK(off.steps[1].a == 1);
+        CHECK((off.steps[2].a >= 75 && off.steps[2].a <= 125));
+        CHECK(std::abs(off.steps[3].a - AIM_LEVEL) <= 7 * AIM_DEGREE);
+        CHECK(off.steps[4].key == DIGIT_KEYS[3]);
+        CHECK((off.steps[5].a >= 8 && off.steps[5].a <= 16));
+        CHECK(off.steps[6].a == 300);
+        other_walk = other_walk || off.steps[2].a != 100;
+        other_aim = other_aim || off.steps[3].a != AIM_LEVEL;
+        other_power = other_power || off.steps[5].a != 12;
+        CHECK(varied(plan, draw).steps[3].a == off.steps[3].a);
+    }
+
+    CHECK(other_aim);
+    CHECK(other_power);
+    CHECK(other_walk);
+    // The fire key is held a frame at the least.
+    CHECK(varied({.steps = {hold(Key::SPACE, 1)}, .words = ""}, 0).steps[0].a == 1);
 }
 
 TEST_CASE("a crate within reach is gone for: walks its way, with a jump or none, and the Teleport onto it", "[plans]") {

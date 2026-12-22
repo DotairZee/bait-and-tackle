@@ -10,6 +10,7 @@ add_executable(wh-app-bot-tests
     hands_tests.cc
     item_plans_tests.cc
     judge_tests.cc
+    lull_tests.cc
     match_facts_tests.cc
     misses_tests.cc
     plan_tests.cc

@@ -221,15 +221,31 @@ std::int64_t judge_turn(Weapon weapon, const Before& before, const sim::MatchSta
     hurt = hurt || ((weapon == Weapon::SENTRY_GUN || weapon == Weapon::BLACK_HOLE_GRENADE) && hazard > 0);
 
     // A turn that attacked is over for its worm: it stands where the enemy
-    // sees it least. One that did not wants a shot next turn.
-    const std::int64_t standing = attacks_with(weapon) || hurt ? cover_value(after, turn) : position_value(after, turn);
+    // sees it least. One that did not wants a shot next turn, and so does one
+    // that hurt nobody once the team's turns get nowhere.
+    const bool wants_shot = !hurt && (taste.lull.turns > 0 || !attacks_with(weapon));
     // Hard cares half as much where its worm stands, but not less about
     // getting within reach of the enemy.
-    const std::int64_t approach = approach_value(after, turn);
-    const std::int64_t weighed = (standing - approach) * weights.standing / HUNDREDTHS;
-    value += (hard ? weighed / 2 : weighed) + approach;
+    const std::int64_t weighed =
+        (shelter_value(after, turn) + (wants_shot ? setup_value(after, turn) : 0)) * weights.standing / HUNDREDTHS;
+    value += hard ? weighed / 2 : weighed;
+    value += hurt ? distance_value(after, turn) : way_value(after, turn, taste.lull);
     value -= attacks_with(weapon) && !hurt ? WASTED_VALUE : 0;
     return value;
+}
+
+std::int64_t way_value(const sim::MatchState& after, Turn turn, const Lull& lull) {
+    const std::int64_t approach = approach_value(after, turn);
+    const std::int64_t turns = std::min(lull.turns, PATIENCE_TURNS);
+    const sim::Worm* const worm = worm_of(after, turn.team, turn.worm);
+    if (turns == 0 || worm == nullptr || health_of(after, turn.team, turn.worm) <= 0) {
+        return approach;
+    }
+
+    const bool stood = std::ranges::any_of(
+        lull.stood, [at = place_of(*worm)](Place place) { return distance(at, place) < STOOD_NEAR; });
+    const std::int64_t place = setup_value(after, turn) > 0 ? turns * PATIENCE_SHOT : stood ? -STOOD_VALUE : 0;
+    return approach + (approach * turns / 2) + place;
 }
 
 }  // namespace wh::bot

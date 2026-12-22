@@ -655,6 +655,37 @@ std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& st
     return plans_for(weapon, use, state, turn, {});
 }
 
+Plan varied(Plan plan, std::uint32_t draw) {
+    // The most each is off, either way.
+    constexpr std::int32_t AIM_OFF = 7;    // degrees
+    constexpr std::int32_t POWER_OFF = 4;  // frames of the fire key
+    constexpr std::int32_t WALK_OFF = 25;  // hundredths of the walk
+    constexpr std::int32_t HUNDREDTHS = 100;
+    // Each its own digits of the draw.
+    std::uint32_t digits = draw;
+    const auto off = [&digits](std::int32_t most) {
+        const std::uint32_t span = static_cast<std::uint32_t>(2 * most) + 1;
+        const std::int32_t drawn = static_cast<std::int32_t>(digits % span) - most;
+        digits /= span;
+        return drawn;
+    };
+    const std::int32_t aim_off = off(AIM_OFF);
+    const std::int32_t power_off = off(POWER_OFF);
+    const std::int32_t walk_off = off(WALK_OFF);
+    for (Step& step : plan.steps) {
+        if (step.what == Do::AIM) {
+            step.a += aim_off * AIM_DEGREE;
+        } else if (step.what == Do::HOLD && step.key == Key::SPACE) {
+            step.a = std::max(step.a + power_off, 1);
+        } else if (step.what == Do::HOLD && (step.key == Key::LEFT || step.key == Key::RIGHT)) {
+            step.a = std::max(step.a * (HUNDREDTHS + walk_off) / HUNDREDTHS, 1);
+        }
+    }
+
+    plan.words += ", varied";
+    return plan;
+}
+
 Plan skip_after(const sim::MatchState& state, Turn turn, Plan&& plan) {
     if (can_choose(state, turn.team, Weapon::SKIP_GO)) {
         plan.steps.insert(plan.steps.end(), {wait(KEY_GAP * 3), select(Weapon::SKIP_GO), wait(KEY_GAP * 2),
@@ -678,6 +709,7 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
 
     struct Spot {
         Place place;
+        bool blind;        // no enemy worm in clear sight
         std::int32_t off;  // from SPOT_IDEAL
     };
 
@@ -696,7 +728,10 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
                 const Place stand{.x = x, .y = y - ABOVE_LAND};
                 const std::int32_t away = nearest(stand, others);
                 if (away >= SPOT_NEAREST && away <= SPOT_FARTHEST) {
-                    found.push_back({.place = stand, .off = std::abs(away - SPOT_IDEAL)});
+                    const bool blind = std::ranges::none_of(others, [&state, stand](Place enemy) {
+                        return distance(stand, enemy) < EXPOSED_RANGE && clear_between(state, stand, enemy);
+                    });
+                    found.push_back({.place = stand, .blind = blind, .off = std::abs(away - SPOT_IDEAL)});
                 }
             }
 
@@ -704,7 +739,7 @@ std::vector<Place> travel_spots(const sim::MatchState& state, std::uint32_t team
         }
     }
 
-    std::ranges::stable_sort(found, {}, &Spot::off);
+    std::ranges::stable_sort(found, {}, [](const Spot& spot) { return std::pair(spot.blind, spot.off); });
     std::vector<Place> spots;
     for (const Spot& spot : found) {
         if (spots.size() == MOST_SPOTS) {

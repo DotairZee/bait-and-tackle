@@ -10,6 +10,7 @@ add_library(wh-app-bot STATIC
     include/wh/bot/hands.hh
     include/wh/bot/item_plans.hh
     include/wh/bot/judge.hh
+    include/wh/bot/lull.hh
     include/wh/bot/match_facts.hh
     include/wh/bot/misses.hh
     include/wh/bot/plan.hh
@@ -28,6 +29,7 @@ add_library(wh-app-bot STATIC
     src/in_parallel.hh
     src/item_plans.cc
     src/judge.cc
+    src/lull.cc
     src/match_facts.cc
     src/misses.cc
     src/plan.cc

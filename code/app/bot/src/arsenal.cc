@@ -130,9 +130,11 @@ constexpr std::int32_t LONGEST_RETREAT = 500;
 // A turn with no reasonable attack from where the worm stands: a plan that
 // leaves it within STUCK_PIXELS of there costs STUCK_VALUE, as a player
 // stuck in a pit climbs, ropes or teleports out rather than wait there
-// turn after turn.
+// turn after turn. One that opens the way to the enemy, by OPENED_VALUE of
+// what the way costs (approach_value) or a shot it had not, is no waiting.
 constexpr std::int32_t STUCK_PIXELS = 100;
 constexpr std::int64_t STUCK_VALUE = 300;
+constexpr std::int64_t OPENED_VALUE = 25;
 
 // Where the rules ask for a crate first (search_crate_first), the stages
 // again: the places the worm can get to, until CRATE_REACH_UNTIL; the rope's
@@ -171,12 +173,14 @@ struct Candidate {
 struct Judged {
     Candidate candidate;
     std::int64_t value = 0;
+    std::int64_t promise = 0;  // what it is tuned for: its value and how near it came
     std::vector<std::int32_t> after;
     std::uint32_t checksum = 0;
     bool tuned = false;       // its neighbours have been tried
     bool reasonable = false;  // a reasonable attack (judge.hh)
     std::int32_t closest = 0; // how near its shots came to an enemy worm
     std::int32_t moved = 0;   // how far the worm ended from where it stood
+    bool opened = false;      // the way to the enemy is shorter, or a shot
 };
 
 // A plan's steps as text, so a plan tried once is not tried again.
@@ -188,6 +192,17 @@ std::string key_of(const Plan& plan) {
     }
 
     return key;
+}
+
+// Whether the enemy teams of `turn` lost any health.
+[[nodiscard]] bool hurt_enemy(std::span<const std::int32_t> before, std::span<const std::int32_t> after, Turn turn) {
+    for (std::size_t index = 0; index < before.size() && index < after.size(); ++index) {
+        if (index + 1 != turn.team && after[index] < before[index]) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 [[nodiscard]] bool is_arrow(Key key) { return key == Key::LEFT || key == Key::RIGHT; }
@@ -338,9 +353,27 @@ Plan skip_plan() {
             .words = "skip the turn"};
 }
 
+// The draw this turn's coarse plans are varied by, after a turn that got
+// nowhere: the match's frame, so that each turn has its own and a turn thought
+// again the same. 0 for the plans as they are.
+std::uint32_t variation(const sim::MatchState& state, Turn turn, const Taste& taste) {
+    return taste.lull.turns > 0 ? luck_after(state.data.frame.frame, turn.team) : 0;
+}
+
+// The coarse plans for `weapon` (item_plans.hh), varied() by `draw`.
+std::vector<Plan> rough_plans(Weapon weapon, Use use, const sim::MatchState& state, Turn turn, std::uint32_t draw) {
+    std::vector<Plan> plans = coarse_plans(weapon, use, state, turn);
+    if (draw != 0) {
+        std::ranges::transform(plans, plans.begin(), [draw](const Plan& plan) { return varied(plan, draw); });
+    }
+
+    return plans;
+}
+
 // The items `turn`'s team can choose now that the planner attacks with,
 // each with its coarse plans.
-std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& state, Turn turn) {
+std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& state, Turn turn, const Taste& taste) {
+    const std::uint32_t draw = variation(state, turn, taste);
     std::vector<std::vector<Candidate>> all;
     for (std::size_t kind = 1; kind < sim::kind_count(state.setup); ++kind) {
         const Weapon weapon = sim::weapon_kind(kind);
@@ -350,7 +383,7 @@ std::vector<std::vector<Candidate>> coarse_candidates(const sim::MatchState& sta
 
         const Use use = use_of(state, weapon);
         std::vector<Candidate> plans;
-        for (Plan& plan : coarse_plans(weapon, use, state, turn)) {
+        for (Plan& plan : rough_plans(weapon, use, state, turn, draw)) {
             plans.push_back({.plan = std::move(plan), .weapon = weapon, .use = use});
         }
 
@@ -397,14 +430,16 @@ std::int32_t way_of(const Plan& plan) {
 }
 
 // The turns that only move the worm, each kind on its own so that each has
-// its share of the search while the worm is out of reach of the fight, and
-// all of them together, the crates' first, within it: going for a crate near by (crate_plans); walks
+// its share of the search while the worm is out of reach of the fight or the
+// team's turns get nowhere, and all of them together, the crates' first,
+// else: going for a crate near by (crate_plans); walks
 // and jumps (move_plans); a tunnel burned
 // with the Blowtorch or drilled down; a girder between the worm and the
 // nearest enemy worm; and the ways to travel: the Bungee, the Jet Pack and
 // the Parachute, each turn ended as a walk's is, and the Teleport to a place
 // within reach of an enemy worm.
-std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state, Turn turn) {
+std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state, Turn turn, const Taste& taste) {
+    const std::uint32_t draw = variation(state, turn, taste);
     std::vector<std::vector<Candidate>> kinds(2);
     for (Plan& plan : crate_plans(state, turn)) {
         const Weapon weapon = plan.steps.front().what == Do::SELECT ? Weapon::TELEPORT : Weapon::SKIP_GO;
@@ -415,7 +450,10 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
     }
 
     for (Plan& plan : move_plans(state, turn)) {
-        kinds[1].push_back({.plan = std::move(plan), .weapon = Weapon::SKIP_GO, .use = Use::IN_PLACE, .moves = true});
+        kinds[1].push_back({.plan = draw == 0 ? std::move(plan) : varied(std::move(plan), draw),
+                            .weapon = Weapon::SKIP_GO,
+                            .use = Use::IN_PLACE,
+                            .moves = true});
     }
 
     for (const Weapon tool : {Weapon::BLOW_TORCH, Weapon::PNEUMATIC_DRILL, Weapon::GIRDER, Weapon::BUNGEE,
@@ -438,7 +476,7 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
         case Weapon::BUNGEE:
         case Weapon::JET_PACK:
         case Weapon::PARACHUTE:
-            for (Plan& plan : coarse_plans(tool, use, state, turn)) {
+            for (Plan& plan : rough_plans(tool, use, state, turn, draw)) {
                 plan.steps.push_back(wait(JUMP_LANDING));
                 moves.push_back(
                     {.plan = skip_after(state, turn, std::move(plan)), .weapon = tool, .use = use, .moves = true});
@@ -452,7 +490,7 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
 
             break;
         default:
-            for (Plan& plan : coarse_plans(used, use, state, turn)) {
+            for (Plan& plan : rough_plans(used, use, state, turn, draw)) {
                 moves.push_back({.plan = std::move(plan), .weapon = used, .use = use, .moves = true});
             }
 
@@ -470,10 +508,11 @@ std::vector<std::vector<Candidate>> move_candidates(const sim::MatchState& state
     std::erase_if(kinds, [](const std::vector<Candidate>& moves) { return moves.empty(); });
     // Within reach of the fight the moves share one item's part of the
     // search, the weapons having the rest; out of it, each way of moving
-    // has its own.
+    // has its own, and so it has once the team's turns get nowhere.
     const sim::Worm* const worm = worm_of(state, turn.team, turn.worm);
     const std::vector<Place> others = enemies(state, turn.team);
-    if (worm != nullptr && !others.empty() && nearest(place_of(*worm), others) <= FAR_FROM_FIGHT && kinds.size() > 1) {
+    if (taste.lull.turns == 0 && worm != nullptr && !others.empty() &&
+        nearest(place_of(*worm), others) <= FAR_FROM_FIGHT && kinds.size() > 1) {
         std::vector<Candidate> all;
         for (std::vector<Candidate>& moves : kinds) {
             std::ranges::move(moves, std::back_inserter(all));
@@ -523,7 +562,9 @@ public:
         , kept_ms_(kept_ms)
         , taste_(options.taste)
         , rules_(options.rules)
-        , workers_(std::max<std::size_t>(options.workers, 1)) {}
+        , workers_(std::max<std::size_t>(options.workers, 1))
+        , approach_(approach_value(from.state, turn))
+        , has_shot_(setup_value(from.state, turn) > 0) {}
 
     [[nodiscard]] bool spent() const { return frames_left() <= 0 || (stop_ != nullptr && stop_->load()); }
 
@@ -647,7 +688,8 @@ public:
     // attacks kept for tuning, the best turn that only moves the worm and
     // the best that moves it away. Where any is a reasonable attack, only
     // those: a turn that can hurt the enemy does, from any range. Where none
-    // is, those that leave the worm where it stood cost STUCK_VALUE.
+    // is, those that leave the worm where it stood, the way to the enemy no
+    // shorter, cost STUCK_VALUE.
     [[nodiscard]] std::vector<Judged> finalists() const {
         std::vector<Judged> all;
         std::set<std::string> keys;
@@ -679,7 +721,7 @@ public:
             std::erase_if(all, [](const Judged& one) { return !one.reasonable; });
         } else {
             for (Judged& one : all) {
-                one.value -= one.moved < STUCK_PIXELS ? STUCK_VALUE : 0;
+                one.value -= one.moved < STUCK_PIXELS && !one.opened ? STUCK_VALUE : 0;
                 // A shot that lands by an enemy worm digs its cover away.
                 one.value += digs(one) ? near_miss_value(one.closest) : 0;
             }
@@ -724,11 +766,13 @@ private:
         std::int64_t frames = 0;
         bool stopped = false;
         std::int64_t value = 0;
+        std::int64_t promise = 0;
         std::vector<std::int32_t> after;
         std::uint32_t checksum = 0;
         bool reasonable = false;
         std::int32_t closest = 0;
         std::int32_t moved = 0;
+        bool opened = false;
         bool lawful = true;  // it keeps to the thought's rules
     };
 
@@ -742,13 +786,21 @@ private:
             return stopped;
         }
 
+        const sim::MatchState& state = done.rehearsal->state();
+        const std::int64_t value = judge_turn(candidate.weapon, before, state, turn_, taste_) - candidate.cost;
+        // The land an attack opens is no sign that it may hurt someone once
+        // tuned.
+        const std::int64_t opening =
+            hurt_enemy(before.health, done.after, turn_) ? 0 : way_value(state, turn_, taste_.lull);
         return {.frames = done.frames,
-                .value = judge_turn(candidate.weapon, before, done.rehearsal->state(), turn_, taste_) - candidate.cost,
+                .value = value,
+                .promise = value - opening + near_miss_value(done.closest),
                 .after = done.after,
                 .checksum = done.checksum,
                 .reasonable = reasonable_attack(before.health, done.after, turn_),
                 .closest = done.closest,
-                .moved = moved(done.rehearsal->state()),
+                .moved = moved(state),
+                .opened = opened(state),
                 .lawful = lawful(rules_, done)};
     }
 
@@ -762,6 +814,14 @@ private:
         }
 
         return distance(place_of(*start), place_of(*end));
+    }
+
+    // Whether the way to the enemy is shorter than it was, or the worm has a
+    // shot that it had not.
+    [[nodiscard]] bool opened(const sim::MatchState& after) const {
+        return health_of(after, turn_.team, turn_.worm) > 0 &&
+               ((!has_shot_ && setup_value(after, turn_) > 0) ||
+                approach_value(after, turn_) >= approach_ + OPENED_VALUE);
     }
 
     // The plans rehearsed together next: a few for each worker (batch_for), or
@@ -792,12 +852,14 @@ private:
 
         Judged judged{.candidate = std::move(candidate),
                       .value = played.value,
+                      .promise = played.promise,
                       .after = played.after,
                       .checksum = played.checksum,
                       .tuned = false,
                       .reasonable = played.reasonable,
                       .closest = played.closest,
-                      .moved = played.moved};
+                      .moved = played.moved,
+                      .opened = played.opened};
         if (judged.candidate.moves && (!best_move_ || judged.value > best_move_->value)) {
             best_move_ = judged;
         }
@@ -812,15 +874,17 @@ private:
         // would crowd out a far shot that missed: the nearest misses first.
         if (!judged.candidate.moves) {
             attacks_.push_back(judged);
-            std::ranges::stable_sort(attacks_, std::greater{},
-                                     [](const Judged& one) { return one.value + near_miss_value(one.closest); });
+            std::ranges::stable_sort(attacks_, std::greater{}, &Judged::promise);
             if (attacks_.size() > KEPT) {
                 attacks_.resize(KEPT);
             }
         }
 
         kept_.push_back(std::move(judged));
-        std::ranges::stable_sort(kept_, [](const Judged& one, const Judged& other) { return one.value > other.value; });
+        // A reasonable attack before any other turn, whatever a lull makes
+        // those worth: finalists() chooses among them alone.
+        std::ranges::stable_sort(kept_, std::greater{},
+                                 [](const Judged& one) { return std::pair(one.reasonable, one.value); });
         if (kept_.size() > KEPT) {
             kept_.resize(KEPT);
         }
@@ -855,6 +919,9 @@ private:
     Taste taste_;
     RuleSet rules_;
     std::size_t workers_ = 1;
+    // The way to the enemy as the turn starts, and whether the worm has a shot.
+    std::int64_t approach_ = 0;
+    bool has_shot_ = false;
     std::vector<Flown> flights_;
     std::set<std::string> tried_;
     std::vector<Judged> kept_;
@@ -1198,8 +1265,8 @@ std::vector<Judged> rescued(const Moment& from, Turn turn, const ThinkOptions& o
         rescue.judge(std::move(shot));
     }
 
-    std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
-    std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
+    std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn, options.taste);
+    std::ranges::move(move_candidates(from.state, turn, options.taste), std::back_inserter(items));
 
     rescue.judge_all(interleaved(std::move(items)));
 
@@ -1354,8 +1421,9 @@ std::vector<Weapon> flown_kinds(const sim::MatchState& state, Turn turn) {
 // The attacks from `place` (picked_spots()): the shots to aim on flights,
 // each toward the enemy, into `shots`; and into `blows` the guns at the
 // nearest worms in sight, and beside an enemy worm the weapons used where
-// the worm stands or set down there; none the rules forbid from there.
-void attacks_from(const std::shared_ptr<const Spot>& place, Turn turn, const RuleSet& rules,
+// the worm stands or set down there, varied() by `draw`; none the rules
+// forbid from there.
+void attacks_from(const std::shared_ptr<const Spot>& place, Turn turn, const RuleSet& rules, std::uint32_t draw,
                   std::vector<std::vector<Candidate>>& shots, std::vector<std::vector<Candidate>>& blows) {
     const sim::MatchState& state = place->copy->state();
     const std::int32_t toward = way_to_fight(state, turn);
@@ -1368,7 +1436,7 @@ void attacks_from(const std::shared_ptr<const Spot>& place, Turn turn, const Rul
         }
 
         std::vector<Candidate>& flown = shots.emplace_back();
-        for (Plan& plan : coarse_plans(weapon, Use::CHARGED, state, turn)) {
+        for (Plan& plan : rough_plans(weapon, Use::CHARGED, state, turn, draw)) {
             if (way_of(plan) == toward) {
                 flown.push_back(candidate(std::move(plan), weapon, Use::CHARGED));
             }
@@ -1399,7 +1467,7 @@ void attacks_from(const std::shared_ptr<const Spot>& place, Turn turn, const Rul
                 plans.push_back(candidate(Plan(gun), weapon, use));
             }
         } else if ((use == Use::IN_PLACE || use == Use::PLACED) && place->beside) {
-            for (Plan& plan : coarse_plans(weapon, use, state, turn)) {
+            for (Plan& plan : rough_plans(weapon, use, state, turn, draw)) {
                 if (way_of(plan) == toward && !walks_first(plan)) {
                     plans.push_back(candidate(std::move(plan), weapon, use));
                 }
@@ -1678,10 +1746,10 @@ void search_turn(const Moment& from, Turn turn, Search& search, const ThinkOptio
                                .rules = options.rules});
     search.took(found.tried, found.frames);
 
-    std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn);
+    std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn, options.taste);
     aim_shots(from.state, turn, items, search, until(AIM_UNTIL));
     items.push_back(place_moves(from.state, turn, options.rules, found));
-    std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
+    std::ranges::move(move_candidates(from.state, turn, options.taste), std::back_inserter(items));
     const std::vector<Candidate> rough = likely_first(from.state, turn, std::move(items));
     search.judge_all(std::vector(rough), until(ROUGH_UNTIL));
 
@@ -1691,7 +1759,8 @@ void search_turn(const Moment& from, Turn turn, Search& search, const ThinkOptio
     for (const Spot* const spot :
          picked_spots(elsewhere(found), MOST_PLACES, PLACE_SPACING,
                       [&from, turn](const Spot& at) { return attack_worth(from.state, at, turn); })) {
-        attacks_from(std::make_shared<const Spot>(*spot), turn, options.rules, shots, blows);
+        attacks_from(std::make_shared<const Spot>(*spot), turn, options.rules,
+                     variation(from.state, turn, options.taste), shots, blows);
     }
 
     search.judge_all(interleaved(std::move(blows)), until((ROUGH_UNTIL + PLACES_AIM_UNTIL) / 2));
@@ -1795,7 +1864,7 @@ void search_crate_first(const Moment& from, Turn turn, Search& search, const Thi
         std::ranges::any_of(found.spots, [&options](const Spot& spot) { return has_crate(spot, options.rules); });
     std::vector<std::vector<Candidate>> items;
     items.push_back(place_moves(from.state, turn, options.rules, found));
-    std::ranges::move(move_candidates(from.state, turn), std::back_inserter(items));
+    std::ranges::move(move_candidates(from.state, turn, options.taste), std::back_inserter(items));
     std::erase_if(items, [](const std::vector<Candidate>& moves) { return moves.empty(); });
     const std::vector<Candidate> rough = likely_first(from.state, turn, std::move(items));
     search.judge_all(std::vector(rough), next(on_foot || !taken.empty() ? CRATE_FOUND_MOVES : CRATE_MOVES));
@@ -1828,7 +1897,7 @@ void search_crate_first(const Moment& from, Turn turn, Search& search, const Thi
          picked_spots(std::span<const Spot>(found.spots), MOST_PLACES, PLACE_SPACING,
                       [&from, turn](const Spot& at) { return attack_worth(from.state, at, turn); })) {
         places.push_back(std::make_shared<const Spot>(*spot));
-        attacks_from(places.back(), turn, options.rules, shots, blows);
+        attacks_from(places.back(), turn, options.rules, variation(from.state, turn, options.taste), shots, blows);
     }
 
     search.judge_all(interleaved(std::move(blows)), next(CRATE_BLOWS));

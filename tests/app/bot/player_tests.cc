@@ -337,4 +337,7 @@ TEST_CASE("a team is after the worm that hurt it last, but not after itself", "[
     state->data.teams.teams[1].worms[0].health -= 5;
     turn_starts({.team = 1, .worm = 2}, 0);
     CHECK(player.grudge(2).worm == 2);
+    // Neither team hurt the other in its last turn: team 1 did once before.
+    CHECK(player.lull(1).turns == 1);
+    CHECK(player.lull(2).turns == 2);
 }

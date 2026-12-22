@@ -5,6 +5,7 @@
 #pragma once
 
 #include <wh/bot/item_plans.hh>
+#include <wh/bot/lull.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
 #include <wh/sim/state/match_state.hh>
@@ -83,6 +84,9 @@ struct Taste {
     Personality personality = Personality::BALANCED;
     // The worm a VENGEFUL team is after; team 0 for none.
     Turn grudge = {};
+    // The team's turns that got nowhere up to now: its patience runs out with
+    // them (PATIENCE_TURNS).
+    Lull lull = {};
 };
 
 // What a turn of a match earns for `turn`'s team, as the next turn starts:
@@ -97,8 +101,7 @@ struct Taste {
 // more for each enemy worm killed, FINISH_VALUE for each enemy worm in the
 // share of its health it lost, and both as much against for the team's own
 // worms; danger_value() for the enemy worms pushed toward the water, and half
-// the worth of where the worm ends, all but its
-// approach_value(). In a Bait & Tackle match, hazard_value() of the black
+// the worth of where the worm ends, all but its way to the fight. In a Bait & Tackle match, hazard_value() of the black
 // holes and sentry guns left on the land, and a Sentry Gun or Black Hole
 // Grenade that leaves one threatening the enemy is no wasted attack.
 inline constexpr std::int64_t SPENT_VALUE = 40;
@@ -112,6 +115,23 @@ inline constexpr std::int64_t WASTED_VALUE = 30;
 inline constexpr std::int64_t CRATE_VALUE = 200;
 inline constexpr std::int64_t HARD_KILLED = 800;
 inline constexpr std::int64_t FINISH_VALUE = 600;
+
+// With each turn of a lull, up to PATIENCE_TURNS of them, a turn that hurts
+// nobody again earns PATIENCE_SHOT more where its worm ends with an enemy worm
+// in clear sight, and its approach_value() counts half as much again: a tunnel
+// toward the enemy, a hole blown in the land between or a Teleport to a place
+// with a shot soon beats a walk to and fro. An attack of its own then counts
+// the shot it opened, as a turn that moves does. A worm that ends with no shot
+// within STOOD_NEAR pixels of a place where one of the team's ended the lull's
+// turns costs STOOD_VALUE.
+inline constexpr std::int32_t PATIENCE_TURNS = 6;
+inline constexpr std::int64_t PATIENCE_SHOT = 60;
+inline constexpr std::int32_t STOOD_NEAR = 80;
+inline constexpr std::int64_t STOOD_VALUE = 150;
+
+// What a turn that hurt no enemy worm earns by the way its worm has to the
+// fight as it ends: approach_value() and what a lull adds to it.
+[[nodiscard]] std::int64_t way_value(const sim::MatchState& after, Turn turn, const Lull& lull);
 
 // What a personality counts each side of a turn at, in hundredths of what a
 // BALANCED team does.

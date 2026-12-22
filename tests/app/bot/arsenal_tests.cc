@@ -232,6 +232,62 @@ TEST_CASE("on Hard, damage counts for more the nearer it brings an enemy worm to
           (std::int64_t{10} * 10) + 400 - (OWN_POINT * 10) - OWN_KILLED + hard_standing);
 }
 
+TEST_CASE("once a team's turns get nowhere, a shot or a way opened is worth more with each, and an old place less",
+          "[arsenal][lull]") {
+    const testing::BotMatch match;
+    // The whole land gone: the turn's worm sees the enemy's.
+    const auto open = std::make_unique<wh::sim::MatchState>(match.live->state());
+    std::ranges::fill(open->landscape.mask.rows, std::uint8_t{0});
+    REQUIRE(setup_value(*open, match.turn) == SETUP_VALUE);
+    const auto judged = [&match](Weapon weapon, const wh::sim::MatchState& state, const Lull& lull) {
+        return judge_turn(weapon, before_of(state, weapon), state, match.turn, {.lull = lull});
+    };
+    const std::int64_t approach = approach_value(*open, match.turn);
+    const std::int64_t stood = judged(Weapon::SKIP_GO, *open, {});
+    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 1, .stood = {}}) == stood + PATIENCE_SHOT + (approach / 2));
+    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 4, .stood = {}}) == stood + (4 * PATIENCE_SHOT) + (approach * 2));
+    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 100, .stood = {}}) ==
+          judged(Weapon::SKIP_GO, *open, {.turns = PATIENCE_TURNS, .stood = {}}));
+    // An attack that hurt nobody counts the shot it leaves too.
+    CHECK(judged(Weapon::BAZOOKA, *open, {.turns = 4, .stood = {}}) ==
+          judged(Weapon::SKIP_GO, *open, {.turns = 4, .stood = {}}) - WASTED_VALUE);
+
+    // One that hurt the enemy is judged as ever.
+    Before hurt = before_of(*open, Weapon::BAZOOKA);
+    hurt.health[1 - (match.turn.team - 1)] += 20;
+    CHECK(judge_turn(Weapon::BAZOOKA, hurt, *open, match.turn, {.lull = {.turns = 4, .stood = {}}}) ==
+          judge_turn(Weapon::BAZOOKA, hurt, *open, match.turn));
+
+    // Land everywhere: no shot from where one of the team's worms has stood.
+    const auto shut = std::make_unique<wh::sim::MatchState>(match.live->state());
+    std::ranges::fill(shut->landscape.mask.rows, std::uint8_t{0xFF});
+    REQUIRE(setup_value(*shut, match.turn) == 0);
+    const wh::sim::Worm* const worm = worm_of(*shut, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    const Place at = place_of(*worm);
+    const std::int64_t boxed = judged(Weapon::SKIP_GO, *shut, {.turns = 1, .stood = {}});
+    CHECK(judged(Weapon::SKIP_GO, *shut, {.turns = 1, .stood = {{.x = at.x + STOOD_NEAR + 1, .y = at.y}}}) == boxed);
+    CHECK(judged(Weapon::SKIP_GO, *shut, {.turns = 1, .stood = {{.x = at.x + 10, .y = at.y}}}) == boxed - STOOD_VALUE);
+    // With a shot from there now, it is a place like any other.
+    CHECK(judged(Weapon::SKIP_GO, *open, {.turns = 1, .stood = {at}}) ==
+          judged(Weapon::SKIP_GO, *open, {.turns = 1, .stood = {}}));
+}
+
+TEST_CASE("a turn after one that got nowhere tries other plans, the same each time it is thought", "[arsenal][lull]") {
+    const testing::BotMatch match;
+    const Moment from = match.moment();
+    const ThinkOptions stuck{.most_frames = TEST_BUDGET, .taste = {.lull = {.turns = 3, .stood = {}}}, .workers = 4};
+    const Thought first = think(from, match.turn, stuck);
+    const Thought again = think(from, match.turn, stuck);
+    REQUIRE_FALSE(first.plan.steps.empty());
+    CHECK(again.plan.words == first.plan.words);
+    CHECK(again.checksum == first.checksum);
+    CHECK(again.value == first.value);
+    CHECK(again.frames == first.frames);
+    CHECK(rehearse(from, first.plan, match.turn).checksum == first.checksum);
+    CHECK(think(from, match.turn, {.most_frames = TEST_BUDGET, .workers = 4}).frames != first.frames);
+}
+
 TEST_CASE("on Easy a turn is thought through for a share of the frames, the same each time", "[arsenal]") {
     const testing::BotMatch match;
     const Moment from = match.moment();

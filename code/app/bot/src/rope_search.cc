@@ -36,6 +36,8 @@ namespace {
 
 // The frames a worm let go of the rope may take to stand.
 constexpr std::int32_t LANDING_MOST = 150;
+// The degrees between one throw's aim and the next (rope_aims).
+constexpr std::uint32_t AIM_BETWEEN = 8;
 // A turn's time beyond this is a turn with no time limit: the scheme's
 // "infinite" time starts the clock at more than 18 hours.
 constexpr std::int32_t UNLIMITED_MS = 3'600'000;
@@ -218,7 +220,14 @@ public:
 
     RopeTurns run() {
         std::vector<Part> beam;
-        const std::vector<RopeAim> aims = rope_aims();
+        std::vector<RopeAim> aims = rope_aims();
+        // After a turn that got nowhere, the throws between those.
+        const std::uint32_t aside =
+            options_.taste.lull.turns > 0 ? luck_after(from_.state.data.frame.frame, turn_.team) % AIM_BETWEEN : 0;
+        for (RopeAim& aim : aims) {
+            aim.degrees -= static_cast<std::int32_t>(aside);
+        }
+
         for (std::size_t index = options_.throws_from; index < aims.size(); index += options_.throws_of) {
             const RopeAim at = aims[index];
             if (spent()) {

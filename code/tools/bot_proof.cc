@@ -80,6 +80,7 @@
 #include <wh/bot/choice.hh>
 #include <wh/bot/hands.hh>
 #include <wh/bot/item_plans.hh>
+#include <wh/bot/lull.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/plan.hh>
 #include <wh/bot/player.hh>
@@ -565,6 +566,8 @@ struct Machine {
     Turn turn;
     // The turn whose end the next turn's start reports.
     Turn reported;
+    // Each team's turns that got nowhere, as the app's player counts them.
+    wh::bot::Lulls lulls;
     std::optional<Hands> playing;
     std::optional<Tried> expected;
     // With --trace, the chosen plan's rehearsal played beside the match, to
@@ -1085,6 +1088,8 @@ int main(int argc, char** argv) {
             return;
         }
 
+        machine.lulls.note(match.state(), turn);
+
         // What the last turn did is counted as the next starts.
         if (machine.expected) {
             const bool agrees = (app_bot(machine, machine.reported.team) ||
@@ -1133,7 +1138,8 @@ int main(int argc, char** argv) {
             const wh::bot::Thought thought = wh::bot::think(moment_of(match, machine.devices, now), turn,
                                                             {.most_frames = think_frames,
                                                              .taste = {.difficulty = difficulties.at(turn.team - 1),
-                                                                       .personality = personalities.at(turn.team - 1)},
+                                                                       .personality = personalities.at(turn.team - 1),
+                                                                       .lull = machine.lulls.of(turn.team)},
                                                              .weigh_replies = replies.at(turn.team),
                                                              .rope = rope.at(turn.team),
                                                              .misses = misses,
