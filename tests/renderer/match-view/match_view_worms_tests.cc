@@ -125,6 +125,20 @@ TEST_CASE("a worm holds Bait & Tackle's own weapon only where the art has it in 
           wh::ids::held_pose(std::to_underlying(wh::ids::Sprite::WCOWLNK), wh::ids::Weapon::BUFFALO_OF_LIES));
 }
 
+TEST_CASE("a worm still puts Bait & Tackle's weapon away once the match has taken it", "[match-view][worms]") {
+    constexpr std::uint32_t BACKWARDS = 0x800000;
+    Fixture fixture;
+    sim::Worm& worm = fixture.worm();
+    worm.block.weapon = static_cast<std::uint32_t>(wh::ids::Weapon::GAS_PUMP);
+    worm.animation.glyph = std::to_underlying(wh::ids::Sprite::WFLMLNK);
+    MatchView view({.settings = *fixture.base.settings, .panel_wanted = true, .held_poses = true});
+    const std::uint32_t drawing = first_sprite(frame(view, fixture).list);
+    CHECK(drawing == wh::ids::held_pose(std::to_underlying(wh::ids::Sprite::WFLMLNK), wh::ids::Weapon::GAS_PUMP));
+    worm.block.weapon = 0;
+    worm.animation.glyph |= BACKWARDS;
+    CHECK(first_sprite(frame(view, fixture).list) == (drawing | BACKWARDS));
+}
+
 TEST_CASE("a worm holds the Uzi the game drew but in a match that plays the Luzi", "[match-view][worms]") {
     Fixture fixture;
     fixture.worm().block.weapon = static_cast<std::uint32_t>(wh::ids::Weapon::UZI);

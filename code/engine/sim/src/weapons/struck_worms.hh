@@ -19,14 +19,9 @@ using Struck = std::array<std::int32_t*, 3>;
 inline constexpr std::size_t WORMS_A_WORD = 32;
 static_assert(ids::MOST_WORMS <= std::tuple_size_v<Struck> * WORMS_A_WORD);
 
-// Those it has struck, and for a shot that strikes a worm twice at most, those
-// it has struck twice.
+// Those it has struck.
 [[nodiscard]] inline Struck struck_once(ProjectileBlock& block) {
     return {&block.homing_speed_x, &block.homing_speed_y, &block.jump_sound_frame};
-}
-
-[[nodiscard]] inline Struck struck_twice(ProjectileBlock& block) {
-    return {&block.surfaced, &block.unknown_3, &block.double_times_taken};
 }
 
 inline void forget_struck(const Struck& struck) {

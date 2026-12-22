@@ -31,7 +31,7 @@ TEST_CASE("a file registered under a second number names it with the number", "[
 TEST_CASE("Bait & Tackle's sprites follow the game's, each held as its weapon's forerunner", "[sprite_ids]") {
     using wh::ids::BtSprite;
     CHECK(wh::ids::FIRST_BT_SPRITE == std::to_underlying(wh::ids::Sprite::WBZ5LNKD) + 1);
-    CHECK(wh::ids::LAST_BT_SPRITE == std::to_underlying(BtSprite::LUZI_BOLT));
+    CHECK(wh::ids::LAST_BT_SPRITE == std::to_underlying(BtSprite::PUNCH_STAR));
     constexpr auto GRENADE = std::to_underlying(wh::ids::Sprite::GRENADE);
     CHECK(wh::ids::held_sprite(std::to_underlying(BtSprite::BOOMERANG)) == GRENADE);
     for (const BtSprite thrown :
@@ -96,6 +96,11 @@ TEST_CASE("a worm's pose has the weapon of Bait & Tackle's own art in its hand",
     CHECK(held_pose(AIM + 2, Weapon::EMP_GRENADE) == FIRST + 98);
     CHECK(held_pose(std::to_underlying(Sprite::WDYNLNK), Weapon::WORM_CHARM) == FIRST + 99);
     CHECK(held_pose(std::to_underlying(Sprite::WDYNLNKD), Weapon::DRONE) == wh::ids::FIRST_OVERLAY_SPRITE - 1);
+
+    // Putting it away plays the draw backwards, which its flag says.
+    constexpr std::uint32_t BACKWARDS = 0x800000;
+    CHECK(held_pose(BACKWARDS | DRAW, Weapon::BOOMERANG) == (BACKWARDS | FIRST));
+    CHECK(held_pose(BACKWARDS | DRAW, Weapon::GRENADE) == (BACKWARDS | DRAW));
 
     // What is drawn over another pose than the one it stands in for.
     constexpr std::uint32_t OVERLAYS = wh::ids::FIRST_OVERLAY_SPRITE;

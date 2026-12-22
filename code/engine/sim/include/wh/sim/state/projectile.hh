@@ -93,9 +93,8 @@ enum class Flight : std::int32_t {
     // It digs a winding tunnel along its heading, which turns by surfaced each
     // frame; dig_time counts the frames it has dug for.
     TERMITE_DIGGING = 17,
-    // Bait & Tackle's own, never in a WA match: the OMG Strike's beam. It holds
-    // still high above its target; dig_time counts its frames, and heading is
-    // the row of the map its lower end has reached.
+    // Bait & Tackle's own, never in a WA match: the OMG Strike's satellite. It
+    // holds still high above and behind its target; dig_time counts its frames.
     LASER = 18,
     // Bait & Tackle's own, never in a WA match: Worship's totem, which falls as
     // a ballistic shot and stands where it comes to rest...
@@ -199,7 +198,8 @@ enum class Flight : std::int32_t {
     // One of the tail's stingers, which sticks in the land it falls on...
     STINGER = 53,
     // ...and stings each worm that comes near it once, dig_speed_x and
-    // dig_speed_y the worms it has stung.
+    // dig_speed_y the worms it has stung, once surfaced has counted down;
+    // dig_frames counts down after a sting.
     STINGER_SET = 54,
     // Bait & Tackle's own, never in a WA match: the W1 Rocket, waiting for its
     // turn, its block's heading (weapons/sky_drops.hh).
@@ -211,6 +211,9 @@ enum class Flight : std::int32_t {
     // dig_time counting its frames: a beam from where it is to its target, or
     // a ring (weapons/shown.hh).
     SHOWN = 57,
+    // Bait & Tackle's own, never in a WA match: the Drone with its time up,
+    // falling until it touches something (weapons/drone.hh).
+    DRONE_FALLING = 58,
 };
 
 // One of Bait & Tackle's weapons set down for turns, or its battery, on its way
@@ -233,7 +236,8 @@ enum class Flight : std::int32_t {
     return flight == Flight::BALLISTIC || flight == Flight::UNKNOWN_5 || flight == Flight::STICKY ||
            flight == Flight::BOOMERANG || flight == Flight::BLACK_HOLE || flight == Flight::SENTRY ||
            flight == Flight::BUNKER_BUSTER || flight == Flight::TERMITE || flight == Flight::WHOOPSIE ||
-           flight == Flight::DICE_LYING || flight == Flight::COW || flight == Flight::DRONE || comes_to_rest(flight);
+           flight == Flight::DICE_LYING || flight == Flight::COW || flight == Flight::DRONE ||
+           flight == Flight::DRONE_FALLING || comes_to_rest(flight);
 }
 
 // The Boomerang, on its way out or back.

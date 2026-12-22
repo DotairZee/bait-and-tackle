@@ -4,6 +4,7 @@
 #include <manager/lines.hh>
 #include <manager/manager_sound.hh>
 #include <match/camera.hh>
+#include <match/draws.hh>
 #include <match/registry.hh>
 #include <match/send.hh>
 #include <objects/fire.hh>
@@ -29,6 +30,7 @@
 #include <worms/worm_tools.hh>
 
 #include <wh/ids/bt_sound_ids.hh>
+#include <wh/math/angle.hh>
 #include <wh/math/wrapping.hh>
 #include <wh/sim/messages/earthquake.hh>
 #include <wh/sim/messages/flash.hh>
@@ -132,21 +134,25 @@ void flame_sounds(const Worm& worm, MatchDelivery& delivery) {
     restart_action(worm, delivery, ids::EffectSample::FLAME_THROWER_LOOP, true, true);
 }
 
-// Bait & Tackle's Gas Pump: every fourth shot of its burst lets out a cloud
-// of Reloaded's poison, 5 health a turn, at a third of a flame's speed. The
+// Bait & Tackle's Gas Pump: every shot of its burst lets out a cloud of
+// Reloaded's poison, 5 health a turn, at a quarter of a flame's speed. The
 // pump's hiss lasts as long as it pumps.
-constexpr std::int32_t GAS_PUMP_TICKS = 4;
 constexpr std::int32_t GAS_PUMP_POISON = 5;
-constexpr std::int32_t GAS_PUMP_SLOWER = 3;
+constexpr std::int32_t GAS_PUMP_SLOWER = 4;
+// Each puff leaves up to ten degrees to either side of the aim.
+constexpr std::int32_t GAS_PUMP_SPREAD = 0x71C;
 
 void pump_gas(MatchDelivery& delivery, const Worm& worm, const LaunchParams& launch) {
     restart_action(worm, delivery, ids::bt_effect(ids::BtSound::GAS_HISS), true, true);
-    if (worm.block.burst_shots % GAS_PUMP_TICKS != 1) {
-        return;
-    }
-
-    release_gas_cloud(delivery, launch.x, launch.y, math::Fixed::from_raw(launch.speed_x.raw() / GAS_PUMP_SLOWER),
-                      math::Fixed::from_raw(launch.speed_y.raw() / GAS_PUMP_SLOWER), GAS_PUMP_POISON, launch.team);
+    const auto drawn = static_cast<std::int32_t>(draw_match_random(delivery.context()) & 0xFFFF);
+    const math::Angle aside{
+        static_cast<std::uint16_t>((drawn * (2 * GAS_PUMP_SPREAD) / math::Fixed::ONE_RAW) - GAS_PUMP_SPREAD)};
+    const math::Fixed across = math::Fixed::from_raw(launch.speed_x.raw() / GAS_PUMP_SLOWER);
+    const math::Fixed down = math::Fixed::from_raw(launch.speed_y.raw() / GAS_PUMP_SLOWER);
+    const math::Fixed cosine = math::cosine(aside);
+    const math::Fixed sine = math::sine(aside);
+    release_gas_cloud(delivery, launch.x, launch.y, (across * cosine) - (down * sine),
+                      (across * sine) + (down * cosine), GAS_PUMP_POISON, launch.team);
 }
 
 // The Armageddon's rain: a hundred of the weapon, one each 166 ms; by the

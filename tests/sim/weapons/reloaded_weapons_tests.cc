@@ -24,6 +24,7 @@
 #include <wh/sim/events/explosion_effects.hh>
 #include <wh/sim/events/sound.hh>
 #include <wh/sim/state/air_strike.hh>
+#include <wh/sim/state/bt_shot_poses.hh>
 #include <wh/sim/state/projectile.hh>
 
 #include <support/bt_field.hh>
@@ -35,6 +36,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -90,7 +92,8 @@ TEST_CASE("the Bunker Busters and the OMG Strike come down alone, straight above
         const EntityBlock& entity = field.projectile(shots[0]).entity.block;
         CHECK(entity.x == px(250));
         CHECK(entity.y == px(-208));
-        CHECK(entity.speed_x == Fixed());
+        // The OMG Strike keeps the way it was called, which its beam leans.
+        CHECK((entity.speed_x == Fixed()) == (kind != Weapon::OMG_STRIKE));
     }
 }
 
@@ -212,13 +215,14 @@ TEST_CASE("the fire key sets a Super Bunker Buster off to both sides, only as it
     CHECK(blasts_of(alone).size() == 1);
 }
 
-TEST_CASE("the Gas Pump lets out a cloud every fourth shot, hissing", "[reloaded weapons][bt weapons]") {
+TEST_CASE("the Gas Pump lets out a cloud each shot, a little to either side, hissing",
+          "[reloaded weapons][bt weapons]") {
     Field field;
     LaunchParams launch = Field::launch_at(100, 100);
     launch.speed_x = px(6);
     launch.speed_y = px(-3);
     Worm& worm = field.worm(1, 1);
-    for (std::int32_t shot = 1; shot <= 100; ++shot) {
+    for (std::int32_t shot = 1; shot <= 25; ++shot) {
         worm.block.burst_shots = shot;
         field.call(field.worm_id(1, 1),
                    [&](auto&, MatchDelivery& delivery) { launch_shot(delivery, weapon_of(Weapon::GAS_PUMP), launch); });
@@ -226,10 +230,24 @@ TEST_CASE("the Gas Pump lets out a cloud every fourth shot, hissing", "[reloaded
 
     const std::vector<GasCloudBlock> clouds = field.clouds();
     REQUIRE(clouds.size() == 25);
-    CHECK(clouds[0].speed_x == px(2));
-    CHECK(clouds[0].speed_y == px(-1));
-    CHECK(clouds[0].strength == 5);
-    CHECK(clouds[0].team == 1);
+    // A quarter of its speed, within ten degrees of its aim.
+    const double aim = std::atan2(-3.0, 6.0);
+    bool above = false;
+    bool below = false;
+    for (const GasCloudBlock& cloud : clouds) {
+        const double across = cloud.speed_x.raw() / 65536.0;
+        const double down = cloud.speed_y.raw() / 65536.0;
+        CHECK(std::abs(std::hypot(across, down) - (std::hypot(6.0, 3.0) / 4.0)) < 0.01);
+        const double aside = std::atan2(down, across) - aim;
+        CHECK(std::abs(aside) < 0.18);
+        above = above || aside < 0.0;
+        below = below || aside > 0.0;
+        CHECK(cloud.strength == 5);
+        CHECK(cloud.team == 1);
+    }
+
+    CHECK(above);
+    CHECK(below);
     CHECK(field.shots().empty());
     const auto loops = field.events.told<SoundStarted>();
     CHECK(std::ranges::any_of(loops, [](const SoundStarted& started) {
@@ -413,56 +431,77 @@ TEST_CASE("a Gas Grenade lets out twenty clouds, each its own way", "[reloaded w
     CHECK(right);
 }
 
-TEST_CASE("the OMG Strike charges, then burns down past its point", "[reloaded weapons][bt weapons]") {
+TEST_CASE("the OMG Strike's satellite charges, then its slanted cone strikes once", "[reloaded weapons][bt weapons]") {
+    for (const std::int32_t way : {-1, 1}) {
+        CAPTURE(way);
+        Field field({2, 2});
+        next_turn(field, 1);
+        // Its middle goes through its target. The second worm stands right
+        // behind the first, seen from the satellite; the third is in the cone
+        // too, and the fourth outside it.
+        const std::int32_t below = GROUND - 1 + LASER_ABOVE;
+        const auto across = [&](std::int32_t slope) {
+            return laser_across(slope, below) - laser_across(LASER_MIDDLE_SLOPE, below);
+        };
+        field.place_worm(1, 1, 250 + (way * across(LASER_FAR_SLOPE)) + (way * 20), GROUND - 1);
+        field.place_worm(2, 1, 250, GROUND - 1);
+        field.place_worm(2, 2, 250 + (way * (across(LASER_NEAR_SLOPE) + 5)), GROUND - 1);
+        LaunchParams launch = Field::launch_at(250, 0);
+        launch.speed_x = px(way);
+        launch.target_x = px(250);
+        launch.target_y = px(GROUND - 1);
+        const ObjectId id = field.drop(dropped(Weapon::OMG_STRIKE), launch);
+        REQUIRE(id != NO_OBJECT);
+        CHECK(field.flight(id) == Flight::LASER);
+        // It has no fire key.
+        field.fire_key(id);
+        std::int32_t frames = 0;
+        for (; frames < LASER_FIRED - 1; ++frames) {
+            field.frame(id);
+        }
+
+        CHECK(field.projectile(id).entity.block.y == px(-LASER_ABOVE));
+        CHECK((field.projectile(id).entity.block.x < px(250)) == (way > 0));
+        CHECK(queued(field, wh::ids::BtSound::LASER_CHARGE) == 1);
+        CHECK(field.record(2, 1).health == 100);
+        CHECK(field.land(250 + (way * 20), GROUND + 4));
+        while (!field.gone(id) && frames < 1000) {
+            field.frame(id);
+            ++frames;
+        }
+
+        CHECK(frames == LASER_GONE);
+        CHECK(field.record(2, 1).health == 100 - LASER_DAMAGE);
+        CHECK(field.record(2, 2).health == 100 - LASER_DAMAGE);
+        CHECK(field.record(1, 1).health == 100);
+        // No push, and the land is burnt but for what lay in a shadow.
+        CHECK(field.worm(2, 1).entity.block.speed_x == Fixed{});
+        CHECK_FALSE(field.land(250 + (way * 20), GROUND + 4));
+        CHECK(field.land(250, GROUND + 1));
+        CHECK(field.land(250 - (way * 150), GROUND + 4));
+    }
+}
+
+TEST_CASE("the OMG Strike spares what stands right behind something else", "[reloaded weapons][bt weapons]") {
     Field field;
-    field.place_worm(2, 1, 280, GROUND - 1);
-    field.place_worm(1, 1, 300, GROUND - 1);
+    // On one line from the satellite, one above the other.
+    const std::int32_t below = GROUND - 1 + LASER_ABOVE;
+    const std::int32_t higher = below / 2;
+    const std::int32_t satellite = 250 - laser_across(LASER_MIDDLE_SLOPE, below);
+    field.place_worm(1, 1, satellite + laser_across(LASER_MIDDLE_SLOPE, higher), higher - LASER_ABOVE);
+    field.place_worm(2, 1, 250, GROUND - 1);
     LaunchParams launch = Field::launch_at(250, 0);
-    launch.target_y = px(GROUND);
+    launch.speed_x = px(1);
+    launch.target_x = px(250);
+    launch.target_y = px(GROUND - 1);
     const ObjectId id = field.drop(dropped(Weapon::OMG_STRIKE), launch);
     REQUIRE(id != NO_OBJECT);
-    CHECK(field.flight(id) == Flight::LASER);
-    for (std::int32_t frame = 0; frame < LASER_CHARGE_FRAMES; ++frame) {
+    for (std::int32_t frame = 0; !field.gone(id) && frame < 1000; ++frame) {
         field.frame(id);
     }
 
-    CHECK(queued(field, wh::ids::BtSound::LASER_CHARGE) == 1);
-    CHECK(field.block(id).heading == 0);
+    CHECK(field.health(1) == 100 - LASER_DAMAGE);
     CHECK(field.health(2) == 100);
-
-    // It reaches 24 pixels farther each frame, and strikes the worm under it
-    // once; one 50 pixels to the side it misses.
-    std::int32_t frames = 0;
-    while (!field.gone(id) && frames < 200) {
-        field.frame(id);
-        ++frames;
-    }
-
-    CHECK(frames == ((GROUND + LASER_PAST_TARGET) / LASER_PIXELS_A_FRAME) + LASER_LINGER_FRAMES);
-    CHECK(field.health(2) == 100 - LASER_DAMAGE);
-    CHECK(field.health(1) == 100);
-    CHECK_FALSE(field.land(250, GROUND + 100));
-    CHECK_FALSE(field.land(220, GROUND + 100));
-    CHECK_FALSE(field.land(280, GROUND + 100));
-    CHECK(field.land(200, GROUND + 100));
-    CHECK(field.land(250, GROUND + LASER_PAST_TARGET + 12));
-
-    // It throws a worm to either side, away from its middle.
-    Field left;
-    left.place_worm(2, 1, 235, GROUND - 1);
-    const ObjectId other = left.drop(dropped(Weapon::OMG_STRIKE), launch);
-    for (std::int32_t frame = 0; !left.gone(other) && frame < 200; ++frame) {
-        left.frame(other);
-    }
-
-    CHECK(left.worm(2, 1).entity.block.speed_x < Fixed{});
-    CHECK(field.state.transient.weapon_load == 0);
-
-    // It has no fire key and goes off for no blast.
-    Field steady;
-    const ObjectId beam = steady.drop(dropped(Weapon::OMG_STRIKE), launch);
-    steady.fire_key(beam);
-    CHECK(steady.flight(beam) == Flight::LASER);
 }
 
 TEST_CASE("a Termite turns from the water, and digs on straight with no land about", "[reloaded weapons][bt weapons]") {

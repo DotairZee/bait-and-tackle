@@ -195,6 +195,9 @@ TEST_CASE("a scene tells where a Bait & Tackle shot is in what it does", "[proje
     CHECK(plain.turns == 0);
     CHECK(scene_of(sim::Flight::LASH).lashed == sim::lash_out(acting.block));
     CHECK(scene_of(sim::Flight::LASH).tail == sim::is_tail(acting.block));
+    // What waits to be shown has an age below nought.
+    acting.block.launch.fuse_ms = 10;
+    CHECK(scene_of(sim::Flight::SHOWN).age == -3);
     CHECK(scene_of(sim::Flight::SWINGER).sway == sim::boggy_sway(acting.block));
     match->objects.add_root(sim::Manager{});
     CHECK(scene_of(sim::Flight::ROCKET_WAITING).turns == sim::rocket_turns_left(*match, acting.block));

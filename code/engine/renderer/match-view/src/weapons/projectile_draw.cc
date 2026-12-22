@@ -52,7 +52,6 @@ constexpr std::uint32_t CHARGE_LOOP_FRAMES = 24;
 constexpr std::uint32_t DRILL_LOOP_FRAMES = 8;
 constexpr std::uint32_t RUN_LOOP_FRAMES = 20;
 constexpr std::uint32_t GNAW_LOOP_FRAMES = 18;
-constexpr std::uint32_t BEAM_LOOP_FRAMES = 8;
 constexpr std::uint32_t TOTEM_LOOP_FRAMES = 60;
 constexpr std::uint32_t MAGNET_LOOP_FRAMES = 30;
 constexpr std::uint32_t FIZZ_LOOP_FRAMES = 12;
@@ -63,9 +62,7 @@ constexpr std::uint32_t BOLT_LOOP_FRAMES = 12;
 // top, and a shock's spark every so many pixels of its way.
 constexpr std::int32_t BOLT_PIECE = 64;
 constexpr std::int32_t SPARK_GAP = 10;
-// The OMG Strike's beam is drawn in pieces this tall, up past the sky's top.
-constexpr std::int32_t BEAM_PIECE = 64;
-constexpr std::int32_t BEAM_ABOVE = 256;
+constexpr std::int32_t BOLT_ABOVE = 256;
 constexpr std::int32_t QUARTER_TURN = 0x4000;
 constexpr std::int32_t THREE_QUARTERS = 0xC000;
 
@@ -84,7 +81,7 @@ struct LoopLook {
 // it.
 bool keeps_health(sim::Flight flight) {
     return flight == sim::Flight::BLACK_HOLE_OPEN || flight == sim::Flight::SENTRY_ARMED ||
-           sim::stands_for_turns(flight);
+           flight == sim::Flight::SHOWN || flight == sim::Flight::DRONE_FALLING || sim::stands_for_turns(flight);
 }
 
 // Bait & Tackle's own looks, which no shot of a WA match takes: the Sticky
@@ -166,26 +163,9 @@ std::optional<LoopLook> bt_look(const ProjectileScene& shot) {
     }
 }
 
-// The OMG Strike's beam, from past the sky's top to where it has burnt down
-// to, which its heading keeps; nothing until it comes on.
-void draw_beam(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
-    const std::int32_t top = shot.y.whole();
-    if (shot.heading <= top) {
-        return;
-    }
-
-    for (std::int32_t bottom = shot.heading; bottom > top - BEAM_ABOVE; bottom -= BEAM_PIECE) {
-        static_cast<void>(list.push(renderer::WorldSprite{.key = key,
-                                                          .x = shot.x,
-                                                          .y = Fixed::from_int(bottom - (BEAM_PIECE / 2)),
-                                                          .sprite = sprite_of(ids::BtSprite::LASER),
-                                                          .phase = looped(shot.frame, BEAM_LOOP_FRAMES)}));
-    }
-}
-
 // The Lightning Strike's bolt, from past the sky's top to its target.
 void draw_bolt(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
-    const std::int32_t top = std::min(shot.y.whole(), shot.target_y.whole()) - BEAM_ABOVE;
+    const std::int32_t top = std::min(shot.y.whole(), shot.target_y.whole()) - BOLT_ABOVE;
     std::uint32_t piece = 0;
     for (std::int32_t bottom = shot.target_y.whole(); bottom > top; bottom -= BOLT_PIECE) {
         static_cast<void>(list.push(renderer::WorldSprite{.key = key,
@@ -274,11 +254,6 @@ std::expected<void, ProjectileDrawError> draw_projectile(const ProjectileScene& 
 
     // A Super Bunker Buster going off along its path is gone itself.
     if (shot.flight == sim::Flight::BUNKER_BLASTS) {
-        return {};
-    }
-
-    if (shot.flight == sim::Flight::LASER) {
-        draw_beam(shot, sprite_key, list);
         return {};
     }
 

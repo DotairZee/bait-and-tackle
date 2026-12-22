@@ -139,12 +139,10 @@ constexpr std::int32_t CATCH_PIXELS = 12;
 // and up; a cloud that comes with fire is as strong as the grenade's.
 constexpr std::int32_t GAS_CLOUD_SPEED = 3;
 constexpr std::int32_t FIRE_GAS_STRENGTH = 5;
-// Stuck in land, the Boomerang becomes landscape: a low arch 12 pixels wide
+// Stuck in land, the Boomerang becomes landscape: a low arch 18 pixels wide
 // that worms can walk across.
-constexpr std::array<std::string_view, 3> BOOMERANG_PICTURE{
-    "    ####    ",
-    "  ########  ",
-    "####    ####",
+constexpr std::array<std::string_view, 5> BOOMERANG_PICTURE{
+    "      ######      ", "   ############   ", " #######  ####### ", "#####        #####", "###            ###",
 };
 constexpr std::size_t BITS_A_BYTE = 8;
 
@@ -348,7 +346,9 @@ void explode_shot(Projectile& projectile, Fixed x, Fixed y, MatchDelivery& deliv
     if (const std::int32_t strength = drawn_size(match, shot.explosion_size, shot.explosion_size_variance);
         strength != 0) {
         const std::int32_t drop = wrapping_mul(shot.explosion_drop_percent, shot.explosion_size) / 200;
+        match.bt.lick_bursts = is_lick_blob(shot);
         explode(delivery, x, y + Fixed::from_int(drop), shot.explosion_push_percent, strength, 1, block.launch.team);
+        match.bt.lick_bursts = false;
     }
 
     switch (fragments_of(block)) {
@@ -1431,9 +1431,19 @@ void frame(Projectile& projectile, const Message& message, MatchDelivery& delive
         return;
     }
 
+    // The Drone's time is up: it falls.
+    if (shot.flight == Flight::DRONE && entity.drowned == 0 && shot_state(entity) != ProjectileState::FLYING) {
+        drone_falls(projectile, delivery);
+        return;
+    }
+
     if (shot_state(entity) != ProjectileState::FLYING) {
         if (shot.flight == Flight::TELEPORT_BOLT) {
             follow_bolt(projectile, delivery);
+        }
+
+        if (shot.flight == Flight::DRONE_FALLING && entity.drowned == 0) {
+            drone_crashes(projectile, delivery);
         }
 
         explode_shot(projectile, x, y, delivery);

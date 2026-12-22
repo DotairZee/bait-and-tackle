@@ -17,9 +17,9 @@
 
 namespace wh::sim {
 
-// The Knock-Out reaches 24 pixels ahead of its worm's middle, and The
-// Equaliser 40.
-inline constexpr std::int32_t KNOCK_OUT_REACH = 24;
+// The Knock-Out reaches 32 pixels ahead of its worm's middle, as far as its
+// glove, and The Equaliser 40.
+inline constexpr std::int32_t KNOCK_OUT_REACH = 32;
 inline constexpr std::int32_t EQUALISER_REACH = 40;
 // The Gravedigger digs at a gravestone this near.
 inline constexpr std::int32_t GRAVE_REACH = 20;

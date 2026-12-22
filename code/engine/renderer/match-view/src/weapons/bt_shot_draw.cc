@@ -9,6 +9,7 @@
 #include <wh/sim/state/bt_shot_poses.hh>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <utility>
 
@@ -37,9 +38,35 @@ constexpr std::uint32_t DOLL_LOOP = 48;
 constexpr std::uint32_t BEAM_LOOP = 8;
 // The monkey comes in from one side and leaves by the other, highest at both
 // ends.
-constexpr std::int32_t MONKEY_ACROSS = 9;
-constexpr std::int32_t MONKEY_RISES = 3;
-constexpr std::int32_t MONKEY_LIFT = 30;
+constexpr std::int32_t MONKEY_ACROSS = 6;
+constexpr std::int32_t MONKEY_RISES = 2;
+// The gap between the pieces of a Luzi's bolt.
+constexpr std::int32_t LUZI_GAP = 8;
+// A blob of the Tasty Worm Lick quivers through the first eight of its strip's
+// twelve frames, and bursts through the last four. Its picture's middle is this
+// far above the land it sticks to.
+constexpr std::uint32_t BLOB_LOOP = 32;
+constexpr std::int32_t BLOB_QUIVERS = Fixed::ONE_RAW * 2 / 3;
+// Its picture and the set stinger's reach this much lower than the shot.
+constexpr std::int32_t BLOB_LIFT = 3;
+constexpr std::int32_t STINGER_LIFT = 5;
+constexpr std::int32_t STRIKE_LIFT = 9;
+constexpr std::uint32_t STINGER_LOOP = 48;
+constexpr std::uint32_t FALLING_LOOP = 24;
+constexpr std::uint32_t PADDLE_LOOP = 24;
+// The satellite's lens is this far below its picture's middle. It comes and goes
+// this fast, in pixels a frame.
+constexpr std::int32_t LENS_BELOW = 22;
+constexpr std::int32_t SATELLITE_ACROSS = 9;
+constexpr std::int32_t SATELLITE_UP = 2;
+constexpr std::uint32_t SATELLITE_LOOP = 64;
+// Its beam is drawn in lines so far apart and so tall, with the map showing
+// between them, and goes on this far below the water. It opens over its first
+// frames and closes over its last.
+constexpr std::int32_t BEAM_LINES = 4;
+constexpr std::int32_t BEAM_LINE = 2;
+constexpr std::int32_t BEAM_BELOW = 100;
+constexpr std::int32_t BEAM_OPENS = 8;
 // Boggy B hangs this far over his target.
 constexpr std::int32_t BOGGY_LIFT = 180;
 // The gap between the pieces of a tongue, a tail and a beam.
@@ -52,6 +79,7 @@ struct Look {
     BtSprite sprite = BtSprite::STICKY;
     std::int32_t phase = 0;
     bool mirrored = false;
+    std::int32_t lift = 0;  // drawn this far above where the shot is
 };
 
 // The phase `frame` is at in a loop of `frames`.
@@ -72,7 +100,7 @@ void put(renderer::DrawList& list, const renderer::SortKey& key, Fixed x, Fixed 
     static_cast<void>(
         list.push(renderer::WorldSprite{.key = key,
                                         .x = x,
-                                        .y = y,
+                                        .y = y - Fixed::from_int(look.lift),
                                         .sprite = std::to_underlying(look.sprite) | (look.mirrored ? MIRRORED : 0U),
                                         .phase = look.phase}));
 }
@@ -127,12 +155,88 @@ void draw_boggy(const ProjectileScene& shot, const renderer::SortKey& key, rende
         .phase = looped(shot.frame, FLARE_SPIN_LOOP)}));
 }
 
-// The Winged Monkey, over the place it brings its oil drum to at the middle of
-// its flight.
+void fill(renderer::DrawList& list, const renderer::SortKey& key, std::int32_t colour, std::int32_t from,
+          std::int32_t to, std::int32_t y) {
+    static_cast<void>(list.push(renderer::FillArea{.key = key,
+                                                   .colour = colour,
+                                                   .left = Fixed::from_int(std::min(from, to)),
+                                                   .top = Fixed::from_int(y),
+                                                   .right = Fixed::from_int(std::max(from, to)),
+                                                   .bottom = Fixed::from_int(y + BEAM_LINE)}));
+}
+
+// The OMG Strike's beam: a cone of light from the satellite's lens through the
+// whole map, white down its middle, pale round that and blue at its edges.
+void draw_beam(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
+    const std::int32_t at = shot.bt.age - sim::LASER_CHARGED;
+    const std::int32_t left = sim::LASER_FIRED - shot.bt.age;
+    const std::int32_t open = std::min({at, left, BEAM_OPENS});
+    if (open <= 0) {
+        return;
+    }
+
+    const std::int32_t lens = shot.y.whole();
+    const std::int32_t way = shot.direction < 0 ? -1 : 1;
+    // The parts of its half width the middle and the pale ring take, in eighths;
+    // they flicker.
+    const std::int32_t core = 2 + static_cast<std::int32_t>(shot.frame / 2 % 2);
+    const std::int32_t pale = 5 + static_cast<std::int32_t>(shot.frame / 3 % 2);
+    constexpr std::int32_t EIGHTHS = 8;
+    const std::int32_t start = lens + static_cast<std::int32_t>(shot.frame % BEAM_LINES);
+    for (std::int32_t y = start; y < shot.water_level + BEAM_BELOW; y += BEAM_LINES) {
+        const std::int32_t below = y - lens;
+        const std::int32_t middle = sim::laser_across(sim::LASER_MIDDLE_SLOPE, below);
+        const std::int32_t near = (middle - sim::laser_across(sim::LASER_NEAR_SLOPE, below)) * open / BEAM_OPENS;
+        const std::int32_t far = (sim::laser_across(sim::LASER_FAR_SLOPE, below) - middle) * open / BEAM_OPENS;
+        const auto band = [&](std::int32_t colour, std::int32_t from, std::int32_t to) {
+            fill(list, key, colour, shot.x.whole() + (way * from), shot.x.whole() + (way * to), y);
+        };
+        band(shot.beam_edge, middle - near - 1, middle - (near * pale / EIGHTHS));
+        band(shot.beam_edge, middle + (far * pale / EIGHTHS), middle + far + 1);
+        band(shot.beam_pale, middle - (near * pale / EIGHTHS), middle - (near * core / EIGHTHS));
+        band(shot.beam_pale, middle + (far * core / EIGHTHS), middle + (far * pale / EIGHTHS));
+        band(shot.beam_core, middle - (near * core / EIGHTHS), middle + (far * core / EIGHTHS) + 1);
+    }
+}
+
+// The satellite, on its way in, charging, firing and on its way out.
+void draw_satellite(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
+    if (shot.bt.age <= 0) {
+        return;
+    }
+
+    draw_beam(shot, key, list);
+    const std::int32_t coming = std::max(sim::LASER_ARRIVED - shot.bt.age, 0);
+    const std::int32_t going = std::max(shot.bt.age - sim::LASER_FIRED, 0);
+    const std::int32_t way = shot.direction < 0 ? -1 : 1;
+    Look look{.sprite = BtSprite::SATELLITE, .phase = looped(shot.frame, SATELLITE_LOOP)};
+    if (coming == 0 && going == 0) {
+        const std::int32_t charged =
+            std::min(shot.bt.age - sim::LASER_ARRIVED, sim::LASER_CHARGED - sim::LASER_ARRIVED - 1);
+        look = {.sprite = BtSprite::SATELLITE_CHARGE,
+                .phase = charged * Fixed::ONE_RAW / (sim::LASER_CHARGED - sim::LASER_ARRIVED)};
+    }
+
+    put(list, key, shot.x + Fixed::from_int(way * SATELLITE_ACROSS * (going - coming)),
+        shot.y - Fixed::from_int(LENS_BELOW + (SATELLITE_UP * (coming + going))), look);
+}
+
+// The Winged Monkey, with its oil drum under it until it lets go of it at the
+// middle of its flight.
 void draw_monkey(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
     const std::int32_t past = shot.bt.age - sim::MONKEY_ARRIVES_FRAMES;
-    put(list, key, shot.target_x + Fixed::from_int(past * MONKEY_ACROSS),
-        shot.target_y - Fixed::from_int(MONKEY_LIFT + (std::abs(past) * MONKEY_RISES)),
+    if (shot.bt.age <= 0) {
+        return;
+    }
+
+    const Fixed x = shot.bt.end_x + Fixed::from_int(past * MONKEY_ACROSS);
+    const Fixed y = shot.bt.end_y - Fixed::from_int(std::abs(past) * MONKEY_RISES);
+    if (past < 0) {
+        static_cast<void>(list.push(renderer::WorldSprite{
+            .key = key, .x = x, .y = y, .sprite = std::to_underlying(ids::Sprite::OILDRUM1), .phase = 0}));
+    }
+
+    put(list, key, x, y - Fixed::from_int(sim::MONKEY_DRUM_BELOW),
         {.sprite = BtSprite::WINGED_MONKEY, .phase = looped(shot.frame, WINGS_LOOP)});
 }
 
@@ -147,41 +251,87 @@ void draw_plane(const ProjectileScene& shot, const renderer::SortKey& key, rende
                               .phase = looped(shot.frame, WINGS_LOOP)}));
 }
 
-// The pieces of a line that shows for a moment: the Equaliser's beam, one of
-// the Electric Sheep's shocks, or the way of a Luzi's bullet.
+// The pieces of a line that shows for a moment: the Equaliser's beam, or one of
+// the Electric Sheep's or the E.M.P. Grenade's shocks.
 std::optional<Look> beam_look(const ProjectileScene& shot) {
     switch (shot.look.sprite) {
     case std::to_underlying(BtSprite::EQUALISER_BEAM):
         return Look{.sprite = BtSprite::EQUALISER_BEAM, .phase = looped(shot.frame, BEAM_LOOP)};
     case std::to_underlying(BtSprite::SPARK):
         return Look{.sprite = BtSprite::SPARK, .phase = looped(shot.frame, BEAM_LOOP)};
-    case std::to_underlying(BtSprite::LUZI_BOLT):
-        return Look{.sprite = BtSprite::LUZI_BOLT,
-                    .phase = levelled(pointing(shot.target_x - shot.x, shot.target_y - shot.y))};
     default:
         return std::nullopt;
     }
 }
 
-// Such a line, or the E.M.P. Grenade's ring growing.
+// A Luzi's bolt on a part of its way, as far as it has come: only what lies
+// between that part's ends, as it bends at each bounce.
+void draw_luzi(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
+    const Fixed across = shot.target_x - shot.x;
+    const Fixed down = shot.target_y - shot.y;
+    const auto length = static_cast<std::int32_t>(std::hypot(across.whole(), down.whole()));
+    const std::int32_t head = shot.bt.age * sim::LUZI_BOLT_SPEED;
+    const Look look{.sprite = BtSprite::LUZI_BOLT, .phase = levelled(pointing(across, down))};
+    for (std::int32_t back = 0; back < sim::LUZI_BOLT_LENGTH; back += LUZI_GAP) {
+        if (const std::int32_t at = head - back; at >= 0 && at <= length) {
+            put(list, key, between(shot.x, shot.target_x, at, std::max(length, 1)),
+                between(shot.y, shot.target_y, at, std::max(length, 1)), look);
+        }
+    }
+}
+
+// What shows for a moment: such a line, a bolt, or a picture once through its
+// strip.
 void draw_shown(const ProjectileScene& shot, const renderer::SortKey& key, renderer::DrawList& list) {
+    if (shot.bt.age < 0) {
+        return;
+    }
+
+    if (shot.look.sprite == std::to_underlying(BtSprite::LUZI_BOLT)) {
+        draw_luzi(shot, key, list);
+        return;
+    }
+
     if (const std::optional<Look> beam = beam_look(shot)) {
         draw_links(key, shot.x, shot.y, shot.target_x, shot.target_y, BEAM_GAP, *beam, list);
         return;
     }
 
-    const std::int32_t age = std::clamp(shot.bt.age, 0, sim::SHOWN_FRAMES - 1);
+    const std::int32_t frames = std::max(shot.fuse_ms, 1);
+    const std::int32_t age = std::min(shot.bt.age, frames - 1);
     static_cast<void>(list.push(renderer::WorldSprite{.key = key,
                                                       .x = shot.x,
                                                       .y = shot.y,
                                                       .sprite = static_cast<std::uint32_t>(shot.look.sprite),
-                                                      .phase = age * Fixed::ONE_RAW / sim::SHOWN_FRAMES}));
+                                                      .phase = age * Fixed::ONE_RAW / frames}));
 }
 
 // The middle of a die's face's part of its strip.
 std::int32_t face_phase(std::int32_t face) {
     constexpr std::int32_t FACES = 6;
     return ((2 * std::clamp(face, 1, FACES)) - 1) * Fixed::ONE_RAW / (2 * FACES);
+}
+
+// A blob of the Tasty Worm Lick quivering, or bursting in its last moment.
+Look blob_look(const ProjectileScene& shot) {
+    const std::int32_t left = std::clamp(shot.fuse_left_ms, 0, sim::BLOB_BURSTS_MS);
+    const std::int32_t burst = (Fixed::ONE_RAW - BLOB_QUIVERS) * (sim::BLOB_BURSTS_MS - left) / sim::BLOB_BURSTS_MS;
+    const std::int32_t quiver = looped(shot.frame, BLOB_LOOP) / 3 * 2;
+    return {.sprite = BtSprite::LICK_BLOB,
+            .phase = left < sim::BLOB_BURSTS_MS ? std::min(BLOB_QUIVERS + burst, Fixed::ONE_RAW - 1) : quiver,
+            .lift = BLOB_LIFT};
+}
+
+// A stinger in the land, or stinging.
+Look stinger_look(const ProjectileScene& shot) {
+    if (shot.bt.left > 0) {
+        return {.sprite = BtSprite::STINGER_STRIKE,
+                .phase = (sim::STING_FRAMES - std::min(shot.bt.left, sim::STING_FRAMES)) * Fixed::ONE_RAW /
+                         sim::STING_FRAMES,
+                .lift = STRIKE_LIFT};
+    }
+
+    return {.sprite = BtSprite::STINGER_SET, .phase = looped(shot.frame, STINGER_LOOP), .lift = STINGER_LIFT};
 }
 
 // The looks of those drawn where they are.
@@ -212,10 +362,16 @@ std::optional<Look> look_of(const ProjectileScene& shot) {
     case sim::Flight::DRONE:
         return Look{.sprite = BtSprite::DRONE, .phase = looped(shot.frame, DRONE_LOOP), .mirrored = back};
     case sim::Flight::ROPE_SHEEP:
-        return Look{.sprite = BtSprite::ROPE_SHEEP, .mirrored = back};
+        return Look{.sprite = BtSprite::ROPE_SHEEP, .phase = looped(shot.frame, PADDLE_LOOP), .mirrored = back};
+    case sim::Flight::DRONE_FALLING:
+        return Look{.sprite = BtSprite::DRONE_FALLING, .phase = looped(shot.frame, FALLING_LOOP), .mirrored = back};
     case sim::Flight::STINGER:
-    case sim::Flight::STINGER_SET:
         return Look{.sprite = BtSprite::STINGER_TIP, .phase = HALF_TURN};
+    case sim::Flight::STINGER_SET:
+        return stinger_look(shot);
+    case sim::Flight::STICKY:
+        return shot.look.sprite == std::to_underlying(BtSprite::LICK_BLOB) ? std::optional(blob_look(shot))
+                                                                           : std::nullopt;
     case sim::Flight::SWITCHED_OFF:
         return Look{.sprite = shot.bt.left == std::to_underlying(sim::Flight::SENTRY_ARMED) ? BtSprite::SENTRY_BROKEN
                               : back                                                        ? BtSprite::MAGNET_REPEL
@@ -237,6 +393,9 @@ bool draw_bt_shot(const ProjectileScene& shot, const renderer::SortKey& key, ren
     switch (shot.flight) {
     case sim::Flight::LASH:
         draw_lash(shot, key, list);
+        return true;
+    case sim::Flight::LASER:
+        draw_satellite(shot, key, list);
         return true;
     case sim::Flight::SWINGER:
         draw_boggy(shot, key, list);

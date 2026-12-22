@@ -24,7 +24,8 @@ void poison_near(MatchDelivery& delivery, math::Fixed x, math::Fixed y, std::int
                  std::int32_t team);
 
 // A cloud let out by one of Bait & Tackle's weapons: under the shots'
-// launcher, and with a speed of its own to start with.
+// launcher, and with a speed of its own to start with. It lasts two and a half
+// to three seconds, where WA's lasts one.
 void release_gas_cloud(MatchDelivery& delivery, math::Fixed x, math::Fixed y, math::Fixed speed_x, math::Fixed speed_y,
                        std::int32_t strength, std::int32_t team);
 

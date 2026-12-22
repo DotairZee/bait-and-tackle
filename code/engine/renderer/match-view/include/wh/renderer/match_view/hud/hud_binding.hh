@@ -30,6 +30,7 @@ inline constexpr std::size_t HUD_PALETTE_SIZE = renderer::UI_PALETTE_SIZE;
 enum class HudColour : std::uint8_t {
     FIRST_TEAM = 1,
     SECOND_TEAM = 2,
+    PALE_BLUE = 6,
     TEXT_BORDER = 7,
     BACKGROUND = 8,
     HIGHLIGHT = 9,

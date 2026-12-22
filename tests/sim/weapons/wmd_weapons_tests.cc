@@ -161,18 +161,31 @@ TEST_CASE("the Drone flies by its worm's keys and hurts nobody", "[wmd weapons][
     CHECK(entity.gravity_scale == px(1));
 }
 
-TEST_CASE("the Drone lands gently, goes after eight seconds, and brings its worm a crate it touches",
-          "[wmd weapons][bt weapons]") {
+TEST_CASE("the Drone falls after eight seconds and is gone where it comes down", "[wmd weapons][bt weapons]") {
     Field field = in_play();
     const ObjectId id = let_go(field, Weapon::DRONE, Field::launch_at(250, 100));
     std::int32_t flown = 0;
-    while (!field.gone(id) && flown < 1000) {
+    while (field.flight(id) == Flight::DRONE && flown < 1000) {
         field.frame(id);
         ++flown;
     }
 
     CHECK(flown >= DRONE_FLIES_MS / 20);
     CHECK(flown <= (DRONE_FLIES_MS / 20) + 3);
+    CHECK(field.flight(id) == Flight::DRONE_FALLING);
+    CHECK(field.block(id).phase == WalkPhase::WALKING);
+    CHECK(queued(field, BtSound::BATTERY_ZAP) == 1);
+
+    // Its keys do nothing any more, and it keeps falling until it touches land.
+    EntityBlock& entity = field.projectile(id).entity.block;
+    const Fixed across = entity.speed_x;
+    key(field, id, MessageId::STEER_RIGHT);
+    CHECK(entity.speed_x == across);
+    field.frame(id);
+    CHECK_FALSE(field.gone(id));
+    CHECK(field.hit(id, field.landscape, HitSide::DOWN));
+    field.frame(id);
+    CHECK(field.gone(id));
     CHECK(blasts_of(field).empty());
 
     // One that no team let go tells no team of its flight.
@@ -185,43 +198,79 @@ TEST_CASE("the Drone lands gently, goes after eight seconds, and brings its worm
 
 // ---- the tongue and the tail ----
 
-TEST_CASE("the tongue licks every worm in its way twice at most, and never its own", "[wmd weapons][bt weapons]") {
-    Field field({2, 1, 1, 1});
-    next_turn(field, 1);
-    field.place_worm(1, 1, 100, 100);
-    field.place_worm(1, 2, 150, 100);
-    field.place_worm(2, 1, 130, 105);
-    field.place_worm(3, 1, 130, 120);  // beside its way
-    field.place_worm(4, 1, 180, 100);  // the last one it reaches
+TEST_CASE("the tongue leaves six sticky blobs along its way, each going off after the last",
+          "[wmd weapons][bt weapons]") {
+    Field field = in_play();
     const ObjectId id = let_go(field, Weapon::TASTY_WORM_LICK, aimed(100, 100, 5, 0));
     CHECK(field.flight(id) == Flight::LASH);
+    field.state.bt.licked.at(1).at(0) = 7;
     field.frame(id);
     CHECK(queued(field, BtSound::TONGUE_LASH) == 1);
     CHECK_FALSE(is_tail(field.block(id)));
     CHECK(field.block(id).heading == LICK_REACH);
-    CHECK(field.health(2) == 100);
-    field.frame(id);
-    CHECK(lash_out(field.block(id)) == LASH_WHOLE);
-    CHECK(field.health(2) == 100 - LICK_DAMAGE);
-    frames(field, id, LICKS * LICK_FRAMES);
+    // Each lick takes its own share of a worm.
+    CHECK(field.state.bt.licked.at(1).at(0) == 0);
+    frames(field, id, 100);
     CHECK(field.gone(id));
-    CHECK(field.health(1) == 100);
-    CHECK(field.record(1, 2).health == 100 - (LICKS_A_WORM * LICK_DAMAGE));
-    CHECK(field.health(2) == 100 - (LICKS_A_WORM * LICK_DAMAGE));
-    CHECK(field.health(3) == 100);
-    CHECK(field.health(4) == 100 - (LICKS_A_WORM * LICK_DAMAGE));
+    const std::vector<ObjectId> blobs = field.shots();
+    REQUIRE(blobs.size() == static_cast<std::size_t>(LICK_BLOBS));
+    std::int32_t fuse = LICK_BLOB_FUSE_MS;
+    std::int32_t x = 100;
+    for (const ObjectId blob : blobs) {
+        CHECK(is_lick_blob(field.block(blob).shot));
+        CHECK(field.block(blob).shot.fuse_ms == fuse);
+        x += LICK_REACH / LICK_BLOBS;
+        CHECK(field.block(blob).launch.x == px(x));
+        CHECK(field.block(blob).launch.y == px(100));
+        fuse += LICK_BLOB_GAP_MS;
+    }
+
+    set_shot_state(field.projectile(blobs.front()).entity.block, ProjectileState::EXPLODING);
+    field.frame(blobs.front());
+    CHECK(field.gone(blobs.front()));
+    CHECK(blasts_of(field).size() == 1);
+    CHECK_FALSE(field.state.bt.lick_bursts);
+}
+
+TEST_CASE("the blobs of one lick take no more than 40 of a worm", "[wmd weapons][bt weapons]") {
+    Field field = in_play();
+    const WormBlock& worm = field.worm(2, 1).block;
+    CHECK(licked_hit(field.state, worm, 99) == 99);
+    field.state.bt.lick_bursts = true;
+    CHECK(licked_hit(field.state, worm, 18) == 18);
+    CHECK(licked_hit(field.state, worm, 18) == 18);
+    CHECK(licked_hit(field.state, worm, 18) == LICK_MOST - 36);
+    CHECK(licked_hit(field.state, worm, 18) == 0);
+    CHECK(licked_hit(field.state, field.worm(1, 1).block, 18) == 18);
+    field.state.bt.lick_bursts = false;
+
+    // All six going off beside it.
+    Field near = in_play();
+    near.place_worm(2, 1, 250, GROUND - 1);
+    const ShotSet lick = weapon_settings<LaunchSettings>(weapon_of(Weapon::TASTY_WORM_LICK)).shots;
+    ShotSet blob = lick;
+    blob.first_shot = lick.second_shot;
+    for (std::int32_t left = LICK_BLOBS; left > 0; --left) {
+        const ObjectId id = near.drop(blob, Field::launch_at(250, GROUND - 3));
+        REQUIRE(id != NO_OBJECT);
+        set_shot_state(near.projectile(id).entity.block, ProjectileState::EXPLODING);
+        near.frame(id);
+    }
+
+    CHECK(near.health(2) == 100 - LICK_MOST);
 }
 
 TEST_CASE("the tongue goes no farther than the land", "[wmd weapons][bt weapons]") {
     Field field = in_play();
     field.solid(140, 50, 150, 150);
-    field.place_worm(1, 1, 100, 100);
-    field.place_worm(2, 1, 170, 100);
     const ObjectId id = let_go(field, Weapon::TASTY_WORM_LICK, aimed(100, 100, 5, 0));
     field.frame(id);
     CHECK(field.block(id).heading == 40);
-    frames(field, id, LICKS * LICK_FRAMES);
-    CHECK(field.health(2) == 100);
+    frames(field, id, 100);
+    const std::vector<ObjectId> blobs = field.shots();
+    // The third lies at the land, and none past it.
+    REQUIRE(blobs.size() == 3);
+    CHECK(field.block(blobs.back()).launch.x == px(135));
 }
 
 TEST_CASE("the tail leaves four stingers along its way, and only as many as fit", "[wmd weapons][bt weapons]") {
@@ -230,7 +279,7 @@ TEST_CASE("the tail leaves four stingers along its way, and only as many as fit"
     field.frame(id);
     CHECK(is_tail(field.block(id)));
     CHECK(field.shots().size() == 1);
-    frames(field, id, LICKS * LICK_FRAMES);
+    frames(field, id, 100);
     CHECK(field.gone(id));
     const std::vector<ObjectId> stingers = field.shots();
     REQUIRE(stingers.size() == static_cast<std::size_t>(STINGERS));
@@ -240,14 +289,14 @@ TEST_CASE("the tail leaves four stingers along its way, and only as many as fit"
     Field walled = in_play();
     walled.solid(180, 50, 190, 160);
     const ObjectId cut = let_go(walled, Weapon::WORM_STINGER, aimed(100, 150, 5, 0));
-    frames(walled, cut, LICKS * LICK_FRAMES);
+    frames(walled, cut, 100);
     CHECK(walled.shots().size() == 2);
 }
 
 TEST_CASE("a stinger stings each worm that comes near it once, and any harm destroys it", "[wmd weapons][bt weapons]") {
     Field field = in_play();
     const ObjectId tail = let_go(field, Weapon::WORM_STINGER, aimed(100, GROUND - 2, 5, 0));
-    frames(field, tail, LICKS * LICK_FRAMES);
+    frames(field, tail, 100);
     REQUIRE_FALSE(field.shots().empty());
     const ObjectId id = field.shots().back();
     EntityBlock& entity = field.projectile(id).entity.block;
@@ -255,10 +304,12 @@ TEST_CASE("a stinger stings each worm that comes near it once, and any harm dest
     set_shot_state(entity, ProjectileState::EXPLODING);
     field.frame(id);
     CHECK(field.flight(id) == Flight::STINGER_SET);
-    field.frame(id);
-    CHECK(field.health(2) == 100);
+    // It stings nobody for a quarter of a second.
     field.place_worm(2, 1, entity.x.whole() + STINGER_REACH, GROUND - 1);
+    frames(field, id, STINGER_ARMS_FRAMES);
+    CHECK(field.health(2) == 100);
     field.frame(id);
+    CHECK(field.block(id).dig_frames == STING_FRAMES);
     field.frame(id);
     CHECK(field.health(2) == 100 - STINGER_DAMAGE);
     CHECK(queued(field, BtSound::STING) == 1);
@@ -272,7 +323,7 @@ TEST_CASE("a stinger stings each worm that comes near it once, and any harm dest
     // One in the water is gone.
     Field sunk = in_play();
     const ObjectId other = let_go(sunk, Weapon::WORM_STINGER, aimed(100, GROUND - 2, 5, 0));
-    frames(sunk, other, LICKS * LICK_FRAMES);
+    frames(sunk, other, 100);
     const ObjectId wet = sunk.shots().back();
     set_shot_state(sunk.projectile(wet).entity.block, ProjectileState::EXPLODING);
     sunk.frame(wet);
@@ -438,28 +489,42 @@ TEST_CASE("the blasts of W.M.D's versions throw out mines and give off shocks", 
     CHECK(queued(shocks, BtSound::BATTERY_ZAP) == 1);
 }
 
-TEST_CASE("a tongue half out is as far out going in as coming back", "[wmd weapons][bt weapons]") {
+TEST_CASE("the tongue goes out slower than it comes back, the tail as fast", "[wmd weapons][bt weapons]") {
     ProjectileBlock tongue{};
-    tongue.dig_time = LICK_FRAMES / 4;
-    const std::int32_t out = lash_out(tongue);
-    CHECK(out > 0);
-    CHECK(out < LASH_WHOLE);
-    tongue.dig_time = LICK_FRAMES - (LICK_FRAMES / 4);
-    CHECK(lash_out(tongue) == out);
+    tongue.dig_time = LICK_BLOBS * LICK_BLOB_FRAMES / 2;
+    CHECK(lash_out(tongue) == LASH_WHOLE / 2);
+    tongue.dig_time = LICK_BLOBS * LICK_BLOB_FRAMES;
+    CHECK(lash_out(tongue) == LASH_WHOLE);
+    tongue.dig_time += 5;
+    CHECK(lash_out(tongue) == LASH_WHOLE / 2);
+    tongue.dig_time += 100;
+    CHECK(lash_out(tongue) == 0);
 
-    // The tail takes its whole time to go out and come back once.
     ProjectileBlock tail{};
     tail.second_shot.flight = Flight::STINGER;
-    tail.dig_time = LICKS * LICK_FRAMES / 2;
+    tail.dig_time = 10;
+    CHECK(lash_out(tail) == LASH_WHOLE / 2);
+    tail.dig_time = 20;
     CHECK(lash_out(tail) == LASH_WHOLE);
+    tail.dig_time = 30;
+    CHECK(lash_out(tail) == LASH_WHOLE / 2);
 }
 
-TEST_CASE("the tongue licks nobody behind it", "[wmd weapons][bt weapons]") {
+TEST_CASE("a Luzi's bolts wait for those before them and are seen no farther than they need",
+          "[wmd weapons][bt weapons]") {
     Field field = in_play();
-    field.place_worm(2, 1, 60, 100);
-    const ObjectId id = let_go(field, Weapon::TASTY_WORM_LICK, aimed(100, 100, 5, 0));
-    frames(field, id, 3);
-    CHECK(field.health(2) == 100);
+    REQUIRE(legs_of(field, aimed(100, 100, 1, 1), 150).size() == 2);
+    const std::vector<ObjectId> bolts = field.shots();
+    CHECK(field.block(bolts[0]).launch.fuse_ms == 0);
+    CHECK(field.block(bolts[1]).launch.fuse_ms > 0);
+    CHECK(shown_age(field.block(bolts[1])) < 0);
+
+    // One into the sky is over soon, for all its range.
+    Field open = in_play();
+    const std::vector<Leg> legs = legs_of(open, aimed(100, 100, 0, -1), 30000);
+    REQUIRE(legs.size() == 1);
+    CHECK(legs.front().to_y == 100 - 1500);
+    CHECK(open.block(open.shots().front()).shot.fuse_ms < 100);
 }
 
 TEST_CASE("a Luzi's bullet goes no farther than its range, bounce or not", "[wmd weapons][bt weapons]") {
@@ -474,7 +539,6 @@ TEST_CASE("a Luzi's bullet goes no farther than its range, bounce or not", "[wmd
 TEST_CASE("a shot tells every worm of the largest match apart", "[wmd weapons][bt weapons]") {
     Projectile shot{};
     const Struck once = struck_once(shot.block);
-    const Struck twice = struck_twice(shot.block);
     WormBlock worm{};
     for (worm.team = 1; worm.team <= wh::ids::MOST_TEAMS; ++worm.team) {
         for (worm.slot = 1; worm.slot <= wh::ids::TEAM_WORMS; ++worm.slot) {
@@ -482,7 +546,6 @@ TEST_CASE("a shot tells every worm of the largest match apart", "[wmd weapons][b
             CHECK_FALSE(has_struck(once, worm));
             note_struck(once, worm);
             CHECK(has_struck(once, worm));
-            CHECK_FALSE(has_struck(twice, worm));
         }
     }
 

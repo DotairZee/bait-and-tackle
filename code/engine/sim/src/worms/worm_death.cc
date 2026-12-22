@@ -10,6 +10,7 @@
 #include <objects/crate.hh>
 #include <objects/gravestone.hh>
 #include <teams/team_records.hh>
+#include <weapons/lash.hh>
 #include <weapons/pointed.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
@@ -271,7 +272,7 @@ void hit_by_explosion(Worm& worm, const Message& message, MatchDelivery& deliver
     }
 
     shed_particles(delivery, hit, entry_x, entry_y, blast.x, blast.y);
-    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, hit)), false,
+    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, licked_hit(match, worm.block, hit))), false,
                  static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
 
     if (entity.halve_impulse != 0) {

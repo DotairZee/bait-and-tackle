@@ -12,6 +12,7 @@
 
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace wh::sim {
 
@@ -37,6 +38,7 @@ void put_out(Mine& mine) {
 
 void send_pulse(MatchDelivery& delivery, math::Fixed x, math::Fixed y, std::int32_t reach) {
     MatchState& match = delivery.context();
+    std::vector<ShownAt> struck;  // a spark goes to each
     for (auto& node : match.objects) {
         const EntityBase* const entity = node.removed ? nullptr : entity_of(match, node.id);
         if (entity == nullptr) {
@@ -51,13 +53,18 @@ void send_pulse(MatchDelivery& delivery, math::Fixed x, math::Fixed y, std::int3
 
         if (auto* const mine = std::get_if<Mine>(&node.kind)) {
             put_out(*mine);
+            struck.push_back({.x = entity->block.x, .y = entity->block.y});
         } else if (auto* const shot = std::get_if<Projectile>(&node.kind);
                    shot != nullptr && runs_on_current(shot->block.shot.flight)) {
             put_out(*shot);
+            struck.push_back({.x = entity->block.x, .y = entity->block.y});
         }
     }
 
-    show_for_a_moment(delivery, ids::BtSprite::EMP_RING, {.x = x, .y = y}, {.x = x, .y = y});
+    show_for_a_moment(delivery, ids::BtSprite::EMP_BLAST, {.x = x, .y = y}, {.x = x, .y = y}, {.frames = PULSE_FRAMES});
+    for (const ShownAt& at : struck) {
+        show_for_a_moment(delivery, ids::BtSprite::SPARK, {.x = x, .y = y}, at, {.frames = PULSE_FRAMES});
+    }
 }
 
 bool dead_frame(Projectile& projectile, MatchDelivery& delivery) {

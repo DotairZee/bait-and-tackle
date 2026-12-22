@@ -100,6 +100,10 @@ struct ProjectileScene {
     std::int32_t background = 0;
     std::int32_t border = 0;
     std::int32_t highlight = 0;
+    // The OMG Strike's beam's, from its middle to its edges.
+    std::int32_t beam_core = 0;
+    std::int32_t beam_pale = 0;
+    std::int32_t beam_edge = 0;
 };
 
 // What a projectile keeps between frames: its sprite's last phase (outside the

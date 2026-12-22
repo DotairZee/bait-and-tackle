@@ -23,8 +23,8 @@ inline constexpr std::int32_t BOGGY_SWING_FRAMES = 2 * FRAMES_A_SECOND;
 inline constexpr std::int32_t BOGGY_WAITS_FRAMES = 5 * FRAMES_A_SECOND;
 inline constexpr std::int32_t BOGGY_BLAST = 45;
 
-// The monkey is gone after a second.
-inline constexpr std::int32_t MONKEY_FRAMES = FRAMES_A_SECOND;
+// The monkey is gone after two seconds.
+inline constexpr std::int32_t MONKEY_FRAMES = 2 * FRAMES_A_SECOND;
 
 inline constexpr std::int32_t STRIKE_CRATES = 5;
 inline constexpr std::int32_t STRIKE_CRATE_GAP = 38;  // pixels

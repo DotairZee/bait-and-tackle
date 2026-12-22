@@ -56,9 +56,12 @@ constexpr std::int32_t CRACKER_STRENGTH = 10;
 constexpr std::uint32_t QUARTER_TURN = 0x4000;
 // What it strikes: worms wherever they are, mines, crates and oil drums.
 constexpr std::uint32_t CRACKER_LAYERS = 0x20CFC;
-// The dug-up crate lands 24 pixels ahead, from 8 higher.
-constexpr std::int32_t CRATE_AHEAD = 24;
+// The dug-up crate jumps out of the ground this far ahead, where the digger
+// does not take it at once, and this fast in pixels a frame.
+constexpr std::int32_t CRATE_AHEAD = 36;
 constexpr std::int32_t CRATE_UP = 8;
+constexpr std::int32_t CRATE_JUMP = 5;
+constexpr std::int32_t CRATE_THROW = 1;
 // What lies in a grave: Clan Wars' nine great weapons, each as likely.
 constexpr std::array GRAVE_GOODS{
     Weapon::BANANA_BOMB, Weapon::HOLY_GRENADE, Weapon::SUPER_SHEEP, Weapon::ARMAGEDDON,   Weapon::BUFFALO_OF_LIES,
@@ -100,7 +103,10 @@ void knock_out(MatchDelivery& delivery) {
 
     const WormBlock& victim = worm_of(match, id).block;
     match.bt.asleep.at(victim.team - 1).at(victim.slot - 1) = 1;
-    queue_bt_sound(delivery, worm_of(match, id).entity.block, ids::BtSound::KNOCK_OUT);
+    const EntityBlock& struck = worm_of(match, id).entity.block;
+    show_for_a_moment(delivery, ids::BtSprite::PUNCH_STAR, {.x = struck.x, .y = struck.y},
+                      {.x = struck.x, .y = struck.y}, {.frames = STAR_FRAMES});
+    queue_bt_sound(delivery, struck, ids::BtSound::KNOCK_OUT);
 }
 
 void push_off(MatchDelivery& delivery, ObjectId id, std::int32_t across, std::int32_t down) {
@@ -175,7 +181,16 @@ void dig_grave(MatchDelivery& delivery) {
     contents.amount = 1;
     contents.drop_x = digger.entity.block.x + Fixed::from_int(math::wrapping_mul(digger.block.facing, CRATE_AHEAD));
     contents.drop_y = digger.entity.block.y - Fixed::from_int(CRATE_UP);
-    spawn_crate(delivery, contents, CrateEntry::DROPPED);
+    const Fixed ground = digger.entity.block.y;
+    show_for_a_moment(delivery, ids::BtSprite::DIRT, {.x = contents.drop_x, .y = ground},
+                      {.x = contents.drop_x, .y = ground}, {.frames = DIRT_FRAMES});
+    const std::int32_t facing = digger.block.facing;
+    const ObjectId crate = spawn_crate(delivery, contents, CrateEntry::DROPPED);
+    if (crate != NO_OBJECT) {
+        EntityBlock& entity = match.objects.get<Crate>(crate).entity.block;
+        entity.speed_x = Fixed::from_int(math::wrapping_mul(facing, CRATE_THROW));
+        entity.speed_y = -Fixed::from_int(CRATE_JUMP);
+    }
 }
 
 void sneeze(MatchDelivery& delivery) {

@@ -195,6 +195,10 @@ struct BtState {
     // starts, and 1 for one asleep from a Knock-Out, until the turn it misses.
     std::array<std::array<std::uint8_t, BT_WORMS>, BT_TEAMS> shields{};
     std::array<std::array<std::uint8_t, BT_WORMS>, BT_TEAMS> asleep{};
+    // Per team and worm: what the last Tasty Worm Lick's blobs took of it. And
+    // whether one of them is going off.
+    std::array<std::array<std::uint8_t, BT_WORMS>, BT_TEAMS> licked{};
+    bool lick_bursts = false;
     SuddenDeathCount sudden_death{};
     CraftingState<BT_ALLIANCES> crafting{};
 

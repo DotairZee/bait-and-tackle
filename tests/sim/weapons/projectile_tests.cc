@@ -2841,7 +2841,7 @@ TEST_CASE("a boomerang pushes the worms it hits and sticks into land as landscap
     CHECK(entity.settle_hold == 0);
 
     // Land keeps it: at its next frame its picture is landscape, a low arch
-    // 12 pixels wide centred where it stuck, and it is gone.
+    // 18 pixels wide centred where it stuck, and it is gone.
     entity.speed_x = px(4);
     CHECK(range.hit(id, range.landscape, HitSide::DOWN));
     CHECK(entity.settle_hold == 1);
@@ -2854,16 +2854,16 @@ TEST_CASE("a boomerang pushes the worms it hits and sticks into land as landscap
     // A frontend hears where to draw it.
     CHECK(range.events.told<wh::sim::LandImaged>() ==
           std::vector{wh::sim::LandImaged{.kind = wh::sim::LandImageKind::BOOMERANG, .x = 30, .y = 20}});
-    for (std::int32_t x = 24; x < 36; ++x) {
-        const bool top = x >= 28 && x < 32;
-        const bool middle = x >= 26 && x < 34;
-        const bool bottom = x < 28 || x >= 32;
-        CHECK(land_at(range.state, x, 19) == top);
-        CHECK(land_at(range.state, x, 20) == middle);
-        CHECK(land_at(range.state, x, 21) == bottom);
+    // Left and right of its middle, 30, from the arch's top down.
+    const auto from = [](std::int32_t x) { return x < 30 ? 29 - x : x - 30; };
+    for (std::int32_t x = 20; x < 40; ++x) {
+        CAPTURE(x);
+        CHECK(land_at(range.state, x, 18) == (from(x) < 3));
+        CHECK(land_at(range.state, x, 19) == (from(x) < 6));
+        CHECK(land_at(range.state, x, 20) == (from(x) >= 1 && from(x) < 8));
+        CHECK(land_at(range.state, x, 21) == (from(x) >= 4 && from(x) < 9));
+        CHECK(land_at(range.state, x, 22) == (from(x) >= 6 && from(x) < 9));
     }
-    CHECK_FALSE(land_at(range.state, 23, 21));
-    CHECK_FALSE(land_at(range.state, 36, 21));
 }
 
 TEST_CASE("the fire key turns a boomerang back to its worm, who catches it", "[projectile][bt weapons]") {

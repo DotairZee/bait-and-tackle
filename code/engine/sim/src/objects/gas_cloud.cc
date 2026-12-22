@@ -9,6 +9,7 @@
 #include <match/send.hh>
 #include <world/entities.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/math/wrapping.hh>
 #include <wh/sim/messages/poisoned.hh>
 
@@ -32,6 +33,15 @@ constexpr Fixed CLOUD_DRAG = Fixed::from_raw(0xF333);
 constexpr Fixed CLOUD_RISE = Fixed::from_raw(-9830);
 constexpr std::int32_t AGEING_BASE = 983;
 constexpr std::int32_t AGEING_DIVISOR = 200;
+// One of Bait & Tackle's lasts from 120 to 160 frames where WA's last from 50
+// to 67, spreads wider, and hangs in the air: it hardly rises.
+constexpr std::int32_t SLOW_AGEING_BASE = 410;
+constexpr std::int32_t SLOW_AGEING_MULTIPLIER = 136;
+constexpr std::int32_t SLOW_AGEING_DIVISOR = 327;
+constexpr std::int32_t WIDE_REACH = 34;
+// Its picture's flag that has it drawn half seen through.
+constexpr std::int32_t SEEN_THROUGH = 0x4000000;
+constexpr Fixed HANGING_RISE = Fixed::from_raw(-1000);
 // Its frame: by the rules it rises before it falls.
 constexpr std::int32_t POISON_PERIOD = 11;
 constexpr std::int32_t REACH_BORDER = 12;
@@ -134,6 +144,10 @@ void release_gas_cloud(MatchDelivery& delivery, Fixed x, Fixed y, Fixed speed_x,
     }
 
     GasCloudBlock& cloud = match.objects.get<GasCloud>(construct_gas_cloud(match, owner, x, y, strength, team)).block;
+    cloud.sprite = SEEN_THROUGH | std::to_underlying(ids::BtSprite::GAS_PUFF);
+    cloud.ageing = SLOW_AGEING_BASE + ((cloud.ageing - AGEING_BASE) * SLOW_AGEING_MULTIPLIER / SLOW_AGEING_DIVISOR);
+    cloud.largest = WIDE_REACH;
+    cloud.rise = HANGING_RISE;
     cloud.speed_x = speed_x;
     cloud.speed_y = speed_y;
 }

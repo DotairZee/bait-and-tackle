@@ -35,7 +35,7 @@ constexpr std::array BT_SPRITE_FILES{
     BtSpriteFile{.id = BtSprite::FERRET, .name = "ferret.spr"},
     BtSpriteFile{.id = BtSprite::TERMITE, .name = "termite.spr"},
     BtSpriteFile{.id = BtSprite::GAS_GRENADE, .name = "gas-grenade.spr"},
-    BtSpriteFile{.id = BtSprite::LASER, .name = "laser.spr"},
+    BtSpriteFile{.id = BtSprite::SATELLITE, .name = "satellite.spr"},
     BtSpriteFile{.id = BtSprite::TOTEM, .name = "totem.spr"},
     BtSpriteFile{.id = BtSprite::MAGNET_ATTRACT, .name = "magnet-attract.spr"},
     BtSpriteFile{.id = BtSprite::MAGNET_REPEL, .name = "magnet-repel.spr"},
@@ -78,10 +78,18 @@ constexpr std::array BT_SPRITE_FILES{
     BtSpriteFile{.id = BtSprite::CRACKER, .name = "cracker.spr"},
     BtSpriteFile{.id = BtSprite::VOODOO_DOLL, .name = "voodoo-doll.spr"},
     BtSpriteFile{.id = BtSprite::EMP_GRENADE, .name = "emp-grenade.spr"},
-    BtSpriteFile{.id = BtSprite::EMP_RING, .name = "emp-ring.spr"},
+    BtSpriteFile{.id = BtSprite::EMP_BLAST, .name = "emp-blast.spr"},
     BtSpriteFile{.id = BtSprite::VIRUS_PUFF, .name = "virus-puff.spr"},
     BtSpriteFile{.id = BtSprite::ELECTRIC_SHEEP, .name = "electric-sheep.spr"},
     BtSpriteFile{.id = BtSprite::LUZI_BOLT, .name = "luzi-bolt.spr"},
+    BtSpriteFile{.id = BtSprite::GAS_PUFF, .name = "gas-puff.spr"},
+    BtSpriteFile{.id = BtSprite::SATELLITE_CHARGE, .name = "satellite-charge.spr"},
+    BtSpriteFile{.id = BtSprite::DRONE_FALLING, .name = "drone-falling.spr"},
+    BtSpriteFile{.id = BtSprite::LICK_BLOB, .name = "lick-blob.spr"},
+    BtSpriteFile{.id = BtSprite::STINGER_SET, .name = "stinger-set.spr"},
+    BtSpriteFile{.id = BtSprite::STINGER_STRIKE, .name = "stinger-strike.spr"},
+    BtSpriteFile{.id = BtSprite::DIRT, .name = "dirt.spr"},
+    BtSpriteFile{.id = BtSprite::PUNCH_STAR, .name = "punch-star.spr"},
 };
 
 constexpr std::array BT_WEAPON_ICONS{

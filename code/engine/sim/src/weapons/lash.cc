@@ -13,6 +13,7 @@
 #include <world/line.hh>
 
 #include <wh/ids/bt_sound_ids.hh>
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/math/distance.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
@@ -23,6 +24,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace wh::sim {
 
@@ -30,10 +32,18 @@ namespace {
 
 using math::Fixed;
 
-constexpr std::int32_t LASH_FRAMES = LICKS * LICK_FRAMES;
+// The tongue goes out while it leaves its blobs and comes back faster; the tail
+// goes out and back in the same time.
+constexpr std::int32_t TONGUE_OUT_FRAMES = LICK_BLOBS * LICK_BLOB_FRAMES;
+constexpr std::int32_t TONGUE_BACK_FRAMES = 10;
+constexpr std::int32_t TAIL_FRAMES = 40;
 constexpr std::int32_t HELD_PHYSICS_FRAMES = 12;
-// It throws a worm along the aim at this many pixels a frame.
-constexpr std::int32_t LASH_PUSH = 2;
+// The blobs lie this far apart, in pixels.
+constexpr std::int32_t LICK_GAP = LICK_REACH / LICK_BLOBS;
+// One at the land is left this far short of it, to have room to fall.
+constexpr std::int32_t BLOB_HALF = 5;
+// A sting throws a worm up at this many pixels a frame.
+constexpr std::int32_t STING_LIFT = 2;
 // The first stinger falls this far along the tail, and the others as far
 // apart.
 constexpr std::int32_t STINGER_GAP = TAIL_REACH / STINGERS;
@@ -48,12 +58,15 @@ bool first_time(const Struck& struck, const WormBlock& worm) {
     return true;
 }
 
-// Along the aim: its unit, which the shot keeps as its speed, and how far it
-// goes until the land.
+// From where it was launched, not from where its first step took it. Along the
+// aim: its unit, which the shot keeps as its speed, and how far it goes until
+// the land.
 void set_out(Projectile& projectile, MatchDelivery& delivery) {
     const MatchState& match = delivery.context();
     ProjectileBlock& block = projectile.block;
     EntityBlock& entity = projectile.entity.block;
+    entity.x = block.launch.x;
+    entity.y = block.launch.y;
     Fixed dx = block.launch.speed_x;
     Fixed dy = block.launch.speed_y;
     math::normalize(dx, dy, match.settings.logic_version);
@@ -64,46 +77,30 @@ void set_out(Projectile& projectile, MatchDelivery& delivery) {
     block.dig_y = entity.y + Fixed::from_raw(math::wrapping_mul(dy.raw(), block.heading));
     block.launch.speed_x = dx;
     block.launch.speed_y = dy;
-    forget_struck(struck_once(block));
-    forget_struck(struck_twice(block));
 }
 
-bool in_the_way(const Projectile& projectile, const EntityBlock& worm) {
+// The tongue leaves the next of its blobs at its end, which falls and sticks to
+// the land below.
+void leave_blob(const Projectile& projectile, std::int32_t index, MatchDelivery& delivery) {
     const ProjectileBlock& block = projectile.block;
-    const EntityBlock& from = projectile.entity.block;
-    const std::int64_t off_x = std::int64_t{worm.x.whole()} - from.x.whole();
-    const std::int64_t off_y = std::int64_t{worm.y.whole()} - from.y.whole();
-    const std::int64_t dx = block.launch.speed_x.raw();
-    const std::int64_t dy = block.launch.speed_y.raw();
-    const std::int64_t along = ((off_x * dx) + (off_y * dy)) >> 16;
-    const std::int64_t aside = ((off_x * dy) - (off_y * dx)) >> 16;
-    return along > 0 && along <= block.heading + LICK_WIDTH && (aside < 0 ? -aside : aside) <= LICK_WIDTH;
-}
-
-void lick(Projectile& projectile, MatchDelivery& delivery) {
-    const MatchState& match = delivery.context();
-    ProjectileBlock& block = projectile.block;
-    for (const ObjectId id : worms_in_play(match)) {
-        const Worm& worm = match.objects.get<Worm>(id);
-        const bool own = static_cast<std::int32_t>(worm.block.team) == block.launch.team &&
-                         static_cast<std::int32_t>(worm.block.slot) == block.launch.worm;
-        if (own || !in_the_way(projectile, worm.entity.block)) {
-            continue;
-        }
-
-        if (!first_time(struck_once(block), worm.block) && !first_time(struck_twice(block), worm.block)) {
-            continue;
-        }
-
-        send_to(delivery, id,
-                Push{.kind = PushKind::DRAGON_BALL,
-                     .x = projectile.entity.block.x,
-                     .y = projectile.entity.block.y,
-                     .dx = math::wrapping_mul(LASH_PUSH, block.launch.speed_x.raw()),
-                     .dy = math::wrapping_mul(LASH_PUSH, block.launch.speed_y.raw()),
-                     .damage = LICK_DAMAGE,
-                     .team = block.launch.team});
+    // Where the land cut the tongue short, those that would lie past it are not
+    // left.
+    if (LICK_GAP * index >= block.heading) {
+        return;
     }
+
+    const std::int32_t room = block.heading < LICK_REACH ? std::max(block.heading - BLOB_HALF, 0) : LICK_REACH;
+    const std::int32_t along = std::min(LICK_GAP * (index + 1), room);
+    ShotSet blob{};
+    blob.shape = block.shape;
+    blob.first_shot = block.second_shot;
+    blob.first_shot.fuse_ms = LICK_BLOB_FUSE_MS + (index * LICK_BLOB_GAP_MS);
+    LaunchParams launch = block.launch;
+    launch.speed_x = {};
+    launch.speed_y = {};
+    launch.x = projectile.entity.block.x + Fixed::from_raw(math::wrapping_mul(block.launch.speed_x.raw(), along));
+    launch.y = projectile.entity.block.y + Fixed::from_raw(math::wrapping_mul(block.launch.speed_y.raw(), along));
+    drop_projectile(delivery, find_registered(delivery.context().objects, 0, RegistryKind::LAUNCHER), blob, launch);
 }
 
 // The tail lets its stingers fall along its way, the farthest first.
@@ -132,14 +129,11 @@ void leave_stingers(const Projectile& projectile, MatchDelivery& delivery) {
 
 bool is_tail(const ProjectileBlock& block) { return block.second_shot.flight == Flight::STINGER; }
 
-// The tongue goes in and out with every lick; the tail goes out once and
-// comes back.
 std::int32_t lash_out(const ProjectileBlock& block) {
-    const std::int32_t length = is_tail(block) ? LASH_FRAMES : LICK_FRAMES;
-    const std::int32_t at = block.dig_time % length;
-    const std::int32_t half = std::max(length / 2, 1);
-    const std::int32_t out = at <= half ? at : length - at;
-    return std::min(out * LASH_WHOLE / half, LASH_WHOLE);
+    const std::int32_t out = is_tail(block) ? TAIL_FRAMES / 2 : TONGUE_OUT_FRAMES;
+    const std::int32_t back = is_tail(block) ? TAIL_FRAMES / 2 : TONGUE_BACK_FRAMES;
+    const std::int32_t at = std::clamp(block.dig_time, 0, out + back);
+    return at <= out ? at * LASH_WHOLE / out : (out + back - at) * LASH_WHOLE / back;
 }
 
 bool lash_frame(Projectile& projectile, MatchDelivery& delivery) {
@@ -147,6 +141,9 @@ bool lash_frame(Projectile& projectile, MatchDelivery& delivery) {
     EntityBlock& entity = projectile.entity.block;
     if (block.dig_time == 0) {
         set_out(projectile, delivery);
+        if (!is_tail(block)) {
+            delivery.context().bt.licked = {};
+        }
     }
 
     entity.speed_x = {};
@@ -155,18 +152,39 @@ bool lash_frame(Projectile& projectile, MatchDelivery& delivery) {
     hold_physics(delivery.context(), HELD_PHYSICS_FRAMES);
     ++block.dig_time;
     if (is_tail(block)) {
-        if (block.dig_time == LASH_FRAMES / 2) {
+        if (block.dig_time == TAIL_FRAMES / 2) {
             leave_stingers(projectile, delivery);
         }
-    } else if (block.dig_time % LICK_FRAMES == LICK_FRAMES / 2) {
-        lick(projectile, delivery);
+
+        return block.dig_time < TAIL_FRAMES;
     }
 
-    return block.dig_time < LASH_FRAMES;
+    if (block.dig_time % LICK_BLOB_FRAMES == 0 && block.dig_time <= TONGUE_OUT_FRAMES) {
+        leave_blob(projectile, (block.dig_time / LICK_BLOB_FRAMES) - 1, delivery);
+    }
+
+    return block.dig_time < TONGUE_OUT_FRAMES + TONGUE_BACK_FRAMES;
+}
+
+bool is_lick_blob(const ShotConfig& shot) {
+    return shot.flight == Flight::STICKY && shot.sprite == std::to_underlying(ids::BtSprite::LICK_BLOB);
+}
+
+std::int32_t licked_hit(MatchState& match, const WormBlock& worm, std::int32_t hit) {
+    if (!match.bt.lick_bursts) {
+        return hit;
+    }
+
+    std::uint8_t& taken = match.bt.licked.at(worm.team - 1).at(worm.slot - 1);
+    const std::int32_t left = std::clamp(hit, 0, LICK_MOST - taken);
+    taken = static_cast<std::uint8_t>(taken + left);
+    return left;
 }
 
 void stick_stinger(Projectile& projectile, MatchDelivery& delivery) {
     projectile.block.fuse_left_ms = 1;
+    projectile.block.surfaced = STINGER_ARMS_FRAMES;
+    projectile.block.dig_frames = 0;
     forget_struck(struck_once(projectile.block));
     stay_as(projectile, Flight::STINGER_SET, delivery);
 }
@@ -180,6 +198,12 @@ bool stinger_frame(Projectile& projectile, MatchDelivery& delivery) {
     }
 
     stand_on_land(match, projectile);
+    block.dig_frames = std::max(block.dig_frames - 1, 0);
+    if (block.surfaced > 0) {
+        --block.surfaced;
+        return true;
+    }
+
     for (const ObjectId id : worms_in_play(match)) {
         const Worm& worm = match.objects.get<Worm>(id);
         const std::int64_t dx = std::int64_t{worm.entity.block.x.whole()} - at.x.whole();
@@ -189,13 +213,14 @@ bool stinger_frame(Projectile& projectile, MatchDelivery& delivery) {
             continue;
         }
 
+        block.dig_frames = STING_FRAMES;
         queue_bt_sound(delivery, at, ids::BtSound::STING);
         send_to(delivery, id,
                 Push{.kind = PushKind::DRAGON_BALL,
                      .x = at.x,
                      .y = at.y,
                      .dx = 0,
-                     .dy = -Fixed::ONE_RAW,
+                     .dy = -Fixed::from_int(STING_LIFT).raw(),
                      .damage = STINGER_DAMAGE,
                      .team = block.dig_time});
     }

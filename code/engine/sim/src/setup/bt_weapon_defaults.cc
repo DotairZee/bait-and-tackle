@@ -10,6 +10,7 @@
 #include <weapons/drone.hh>
 #include <weapons/emp.hh>
 #include <weapons/homing_shot.hh>
+#include <weapons/lash.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/rope_sheep.hh>
 #include <weapons/sky_drops.hh>
@@ -94,8 +95,10 @@ constexpr std::int32_t ONE_DROP = 1;
 constexpr std::uint32_t LANDSCAPE_LAYER = layer_bit(Layer::LANDSCAPE);
 constexpr std::uint32_t WATER_LAYER = layer_bit(Layer::WATER);
 
-// The Gas Pump pumps for 100 frames, Reloaded's fuel.
-constexpr std::int32_t GAS_PUMP_FUEL = 100;
+// A strike's drop goes across at this many 25ths of its strike's speed.
+constexpr std::int32_t SPEED_DIVISOR = 25;
+// The Gas Pump lets out 25 clouds, Clan Wars' count.
+constexpr std::int32_t GAS_PUMP_FUEL = 25;
 // The Poison Strike's five canisters each do 5 damage, and poison the worms
 // within 47 pixels (Reloaded's 15 units) for 5 health a turn.
 constexpr std::int32_t CANISTER_BLAST = 5;
@@ -458,10 +461,12 @@ WeaponDef gas_grenade(const WeaponDef& grenade) {
 WeaponDef omg_strike(const WeaponDef& air_strike) {
     WeaponDef weapon = bunker_buster(air_strike);
     change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
+        // Its beam leans the way its worm chose, which this speed keeps.
+        strike.drop_speed = SPEED_DIVISOR;
         ShotSet shots = drop_shots(strike);
         ShotConfig& beam = shots.first_shot;
         beam.flight = Flight::LASER;
-        beam.sprite = std::to_underlying(ids::BtSprite::LASER);
+        beam.sprite = std::to_underlying(ids::BtSprite::SATELLITE);
         beam.hits = 0;
         beam.extra_layers = 0;
         beam.explosion_size = 0;
@@ -535,6 +540,7 @@ WeaponDef phone_battery(const WeaponDef& grenade) {
 WeaponDef pointed_weapon(const WeaponDef& air_strike, Flight flight, ids::BtSprite sprite) {
     WeaponDef weapon = omg_strike(air_strike);
     change_strike_settings(weapon, [&](AirStrikeWeapon& strike) {
+        strike.drop_speed = 0;
         ShotSet shots = drop_shots(strike);
         shots.first_shot.flight = flight;
         shots.first_shot.sprite = std::to_underlying(sprite);
@@ -710,6 +716,22 @@ WeaponDef lash(const WeaponDef& bazooka, ids::BtSprite tip) {
         shot.extra_layers = 0;
         shot.fuse_ms = FALL_MS;
         launch.shots.fragments[fragment::SOUND] = table_sound_id(ids::bt_effect(ids::BtSound::TONGUE_LASH));
+    });
+    return weapon;
+}
+
+// The Tasty Worm Lick's tongue leaves blobs, which fall, stick to the land and
+// go off.
+WeaponDef tasty_worm_lick(const WeaponDef& bazooka) {
+    WeaponDef weapon = lash(bazooka, ids::BtSprite::TONGUE_TIP);
+    change_weapon_settings<LaunchSettings>(weapon, [](LaunchSettings& launch) {
+        ShotConfig& blob = launch.shots.second_shot;
+        blob = launch.shots.first_shot;
+        blob.flight = Flight::STICKY;
+        blob.sprite = std::to_underlying(ids::BtSprite::LICK_BLOB);
+        blob.extra_layers = LANDSCAPE_LAYER | WATER_LAYER;
+        blob.gravity_percent = FULL_PERCENT;
+        set_blast(blob, LICK_BLOB_BLAST, 0);
     });
     return weapon;
 }
@@ -899,8 +921,7 @@ void fill_bt_defaults(std::array<WeaponDef, BT_KIND_COUNT>& weapons, const std::
     weapons[ids::bt_weapon_index(Weapon::WORM_CHARM)] = worm_charm(wa_weapon(wa, Weapon::DYNAMITE));
 
     weapons[ids::bt_weapon_index(Weapon::DRONE)] = drone(wa_weapon(wa, Weapon::DYNAMITE));
-    weapons[ids::bt_weapon_index(Weapon::TASTY_WORM_LICK)] =
-        lash(wa_weapon(wa, Weapon::BAZOOKA), ids::BtSprite::TONGUE_TIP);
+    weapons[ids::bt_weapon_index(Weapon::TASTY_WORM_LICK)] = tasty_worm_lick(wa_weapon(wa, Weapon::BAZOOKA));
     weapons[ids::bt_weapon_index(Weapon::WORM_STINGER)] = worm_stinger(wa_weapon(wa, Weapon::BAZOOKA));
     weapons[ids::bt_weapon_index(Weapon::W1_ROCKET)] = w1_rocket(wa_weapon(wa, Weapon::AIR_STRIKE));
 

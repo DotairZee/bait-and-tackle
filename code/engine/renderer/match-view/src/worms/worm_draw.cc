@@ -413,7 +413,7 @@ void draw_shield_and_stars(const WormScene& worm, renderer::DrawList& list) {
 
 void draw_death_mark(const WormScene& worm, renderer::DrawList& list) {
     constexpr std::int32_t LAYER = 0xD0102;
-    constexpr std::int32_t LIFT = 88;
+    constexpr std::int32_t LIFT = 62;
     constexpr std::uint32_t LOOP_FRAMES = 48;
     if (!worm.marked) {
         return;

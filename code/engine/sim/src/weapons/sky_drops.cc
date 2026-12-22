@@ -15,6 +15,7 @@
 #include <weapons/weapon_settings.hh>
 #include <world/collision.hh>
 #include <world/explosions.hh>
+#include <world/line.hh>
 
 #include <wh/ids/bt_sound_ids.hh>
 #include <wh/ids/bt_sprite_ids.hh>
@@ -37,6 +38,9 @@ using math::Fixed;
 constexpr std::int32_t HELD_PHYSICS_FRAMES = 12;
 constexpr std::int32_t FULL_PUSH = 100;
 constexpr std::int32_t MS_A_TURN = 1000;
+// The room an oil drum takes, in pixels.
+constexpr std::int32_t DRUM_HALF_WIDTH = 12;
+constexpr std::int32_t DRUM_HALF_HEIGHT = 18;
 // The rocket comes from this far above the map.
 constexpr std::int32_t ROCKET_ABOVE = 300;
 // What the strike's crates may hold: Clan Wars' twenty, each once at most.
@@ -57,6 +61,23 @@ void hold_still(Projectile& projectile, MatchDelivery& delivery) {
     entity.settle_hold = 1;
     hold_physics(delivery.context(), HELD_PHYSICS_FRAMES);
     set_focus(delivery.context(), projectile.block.launch.target_x, projectile.block.launch.target_y);
+}
+
+// How far above the target there is room for the monkey's drum all the way down
+// to it: MONKEY_DRUM_LIFT, or less below land.
+std::int32_t room_for_drum(const MatchState& match, const LaunchParams& launch) {
+    const std::int32_t x = launch.target_x.whole();
+    const std::int32_t y = launch.target_y.whole();
+    for (std::int32_t lift = 0; lift < MONKEY_DRUM_LIFT; ++lift) {
+        const std::int32_t top = y - lift - 1 - DRUM_HALF_HEIGHT;
+        for (std::int32_t across = -DRUM_HALF_WIDTH; across <= DRUM_HALF_WIDTH; ++across) {
+            if (landscape_solid(match, x + across, top)) {
+                return lift;
+            }
+        }
+    }
+
+    return MONKEY_DRUM_LIFT;
 }
 
 // The way the worm that called it faces.
@@ -113,11 +134,14 @@ bool monkey_frame(Projectile& projectile, MatchDelivery& delivery) {
     ProjectileBlock& block = projectile.block;
     if (block.dig_time == 0) {
         queue_bt_sound(delivery, projectile.entity.block, ids::BtSound::MONKEY_SCREECH);
+        block.dig_x = block.launch.target_x;
+        block.dig_y = block.launch.target_y - Fixed::from_int(room_for_drum(match, block.launch));
     }
 
     hold_still(projectile, delivery);
     if (++block.dig_time == MONKEY_ARRIVES_FRAMES) {
-        construct_oil_drum(match, launcher(match), block.launch.target_x, block.launch.target_y, true);
+        // From there it falls.
+        construct_oil_drum(match, launcher(match), block.dig_x, block.dig_y, block.dig_y == block.launch.target_y);
     }
 
     return block.dig_time < MONKEY_FRAMES;

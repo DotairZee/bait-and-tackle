@@ -24,6 +24,8 @@ using math::Fixed;
 // The lists a bullet hits, as the Uzi's are.
 constexpr std::uint32_t HIT_LAYERS = 0x21C7CU;
 constexpr std::int32_t HIT_REACH = 16;
+// A bolt that meets nothing is seen this far, in pixels: well past the view.
+constexpr std::int32_t SEEN_REACH = 1500;
 // How far round where it met the land the slope there is felt for.
 constexpr std::int32_t SLOPE_REACH = 4;
 
@@ -74,6 +76,7 @@ void fire_ricochet(MatchDelivery& delivery, const GunSettings& gun, const Launch
     std::int32_t y = shot.y.raw();
     Way way{.dx = shot.speed_x.raw(), .dy = shot.speed_y.raw()};
     std::int32_t left = gun.range;
+    std::int32_t gone = 0;  // the way behind it, in pixels
 
     // Land that stops it is nearer than its range, so it always has some left.
     for (std::int32_t bounce = 0; bounce <= LUZI_BOUNCES; ++bounce) {
@@ -85,8 +88,12 @@ void fire_ricochet(MatchDelivery& delivery, const GunSettings& gun, const Launch
         const std::int32_t steps = hit ? struck : ground < 0 ? left : ground > 0 ? ground - 1 : 0;
         const Fixed to_x = Fixed::from_raw(along(x, way.dx, steps));
         const Fixed to_y = Fixed::from_raw(along(y, way.dy, steps));
-        show_for_a_moment(delivery, ids::BtSprite::LUZI_BOLT, {.x = Fixed::from_raw(x), .y = Fixed::from_raw(y)},
-                          {.x = to_x, .y = to_y});
+        const std::int32_t seen = std::min(steps, SEEN_REACH);
+        show_for_a_moment(
+            delivery, ids::BtSprite::LUZI_BOLT, {.x = Fixed::from_raw(x), .y = Fixed::from_raw(y)},
+            {.x = Fixed::from_raw(along(x, way.dx, seen)), .y = Fixed::from_raw(along(y, way.dy, seen))},
+            {.frames = ((seen + LUZI_BOLT_LENGTH) / LUZI_BOLT_SPEED) + 2, .after = gone / LUZI_BOLT_SPEED});
+        gone += steps;
         if (hit) {
             strike(delivery, Strike{.x = to_x,
                                     .y = to_y,

@@ -114,12 +114,10 @@ TEST_CASE("a girder and an arrow land on the match's land as their pictures", "[
 
 TEST_CASE("a Boomerang stuck in land lands its picture where the match's land took it", "[game][bt weapons]") {
     constexpr std::int32_t ROOM = 40;
-    // boomerang-landed.spr: a low arch 12 pixels wide, as the match's
+    // boomerang-landed.spr: a low arch 18 pixels wide, as the match's
     // collision mask has it.
-    constexpr std::array<std::string_view, 3> ARCH{
-        "    ####    ",
-        "  ########  ",
-        "####    ####",
+    constexpr std::array<std::string_view, 5> ARCH{
+        "      ######      ", "   ############   ", " #######  ####### ", "#####        #####", "###            ###",
     };
 
     const auto bt = wh::game::open_bt_files(WH_APP_FILES_DIR);
@@ -129,11 +127,11 @@ TEST_CASE("a Boomerang stuck in land lands its picture where the match's land to
     const std::int32_t y = land.run_top(false, ROOM) + (ROOM / 2);
     land.land.on_event(LandImaged{.kind = LandImageKind::BOOMERANG, .x = x, .y = y});
 
-    for (std::int32_t row = 0; row < 3; ++row) {
-        for (std::int32_t column = 0; column < 12; ++column) {
+    for (std::int32_t row = 0; row < 5; ++row) {
+        for (std::int32_t column = 0; column < 18; ++column) {
             CAPTURE(row, column);
             const bool solid = ARCH.at(static_cast<std::size_t>(row)).at(static_cast<std::size_t>(column)) == '#';
-            CHECK((land.at(x - 6 + column, y - 1 + row) != EMPTY) == solid);
+            CHECK((land.at(x - 9 + column, y - 2 + row) != EMPTY) == solid);
         }
     }
 

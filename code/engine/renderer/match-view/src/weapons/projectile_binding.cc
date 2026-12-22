@@ -105,7 +105,7 @@ ProjectileScene projectile_scene(const sim::MatchState& match, const sim::Projec
         .shock_to_y = block.dig_y,
         .target_x = block.launch.target_x,
         .target_y = block.launch.target_y,
-        .bt = {.age = block.dig_time,
+        .bt = {.age = config.flight == sim::Flight::SHOWN ? sim::shown_age(block) : block.dig_time,
                .left = block.dig_frames,
                .face = block.surfaced,
                .lashed = config.flight == sim::Flight::LASH ? sim::lash_out(block) : 0,
@@ -120,7 +120,10 @@ ProjectileScene projectile_scene(const sim::MatchState& match, const sim::Projec
         .fuse_labels = labels_shown(labels) && labels.precise,
         .background = hud_colour(look, HudColour::BACKGROUND),
         .border = hud_colour(look, HudColour::TEXT_BORDER),
-        .highlight = hud_colour(look, HudColour::HIGHLIGHT)};
+        .highlight = hud_colour(look, HudColour::HIGHLIGHT),
+        .beam_core = hud_colour(look, HudColour::HIGHLIGHT),
+        .beam_pale = hud_colour(look, HudColour::PALE_BLUE),
+        .beam_edge = hud_colour(look, HudColour::SECOND_TEAM)};
 }
 
 bool projectile_pointed_at(const sim::Projectile& shot) { return shot.block.drowned_handled == 0; }

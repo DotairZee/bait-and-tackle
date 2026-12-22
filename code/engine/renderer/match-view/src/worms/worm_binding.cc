@@ -164,10 +164,11 @@ std::string text_of(std::span<const std::uint8_t> bytes, std::size_t from = 0) {
     return text;
 }
 
-// What a worm has in its hand: its weapon, but the Uzi, which has the game's
+// What a worm has in its hand: its weapon, or while it puts one away the last it
+// had, but the Uzi, which has the game's
 // own art, only as the Luzi of a match that plays it.
-ids::Weapon held_weapon(const sim::MatchState& match, const sim::WormBlock& worm) {
-    const ids::Weapon weapon = sim::weapon_kind(worm.weapon);
+ids::Weapon held_weapon(const sim::MatchState& match, const sim::WormBlock& worm, std::uint32_t last_weapon) {
+    const ids::Weapon weapon = sim::weapon_kind(worm.weapon != 0 ? worm.weapon : last_weapon);
     return weapon != ids::Weapon::UZI || sim::plays_other_version(match.setup.bt.versions, weapon) ? weapon
                                                                                                    : ids::Weapon::NONE;
 }
@@ -182,7 +183,8 @@ WormLook start_worm_look(const sim::Worm& worm, std::int32_t tags_left_off) {
             .crosshair = {},
             .ramp_before = worm.block.aim_ease_ramp,
             .angle_before = worm.block.shown_aim_angle,
-            .icon_box = {}};
+            .icon_box = {},
+            .last_weapon = worm.block.weapon};
 }
 
 void after_worm_step(WormLook& look, const sim::Worm& worm) {
@@ -212,6 +214,9 @@ void after_worm_step(WormLook& look, const sim::Worm& worm) {
 
     look.ramp_before = worm.block.aim_ease_ramp;
     look.angle_before = worm.block.shown_aim_angle;
+    if (worm.block.weapon != 0) {
+        look.last_weapon = worm.block.weapon;
+    }
 }
 
 std::optional<ids::SpeechCategory> ease_worm(WormLook& look, const sim::Worm& worm, const sim::MatchState& match,
@@ -349,7 +354,7 @@ WormScene worm_scene(const sim::MatchState& match, const sim::Worm& worm, const 
             .walk_direction = block.walk_direction,
             .animation_glyph = worm.animation.glyph,
             .animation_value = worm.animation.value,
-            .held = frame.held_poses ? held_weapon(match, block) : ids::Weapon::NONE,
+            .held = frame.held_poses ? held_weapon(match, block, view.last_weapon) : ids::Weapon::NONE,
             .arrow_factor = view.shown.aim_grow.value,
             .arrow_target = view.shown.aim_grow.target,
             .has_turn = block.has_turn != 0,

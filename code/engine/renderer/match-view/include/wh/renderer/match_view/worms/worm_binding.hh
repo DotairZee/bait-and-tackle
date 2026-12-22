@@ -49,6 +49,9 @@ struct WormLook {
     std::int32_t ramp_before = 0;
     std::int32_t angle_before = 0;
     IconBoxState icon_box{};
+    // The last weapon the worm had: it still puts it away after the match has
+    // taken it from it.
+    std::uint32_t last_weapon = 0;
 };
 
 // A worm's look when the view first sees it.

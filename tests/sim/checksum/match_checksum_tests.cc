@@ -236,6 +236,14 @@ TEST_CASE("a Bait & Tackle match's checksum adds its own state's, which a WA mat
     CHECK(bt_checksum(match.state) != hash_bytes(bytes));
     CHECK(bt_checksum(match.state) != shielded);
     match.state.bt.asleep[1][3] = 0;
+    // What a lick took of a worm counts too.
+    match.state.bt.licked[1][3] = 1;
+    const auto licked = bt_checksum(match.state);
+    CHECK(licked != hash_bytes(bytes));
+    CHECK(licked != shielded);
+    match.state.bt.licked[1][3] = 2;
+    CHECK(bt_checksum(match.state) != licked);
+    match.state.bt.licked[1][3] = 0;
     match.state.bt.inventories[1].delays[0] = -1;
     CHECK(bt_checksum(match.state) != hash_bytes(bytes));
 

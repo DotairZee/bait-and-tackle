@@ -100,10 +100,11 @@ std::uint32_t bt_checksum(const MatchState& state) {
         }
     }
 
-    // The shielded worms and the sleepers, a number past any alliance first, so
-    // that neither reads as anything before.
+    // The shielded worms, the sleepers and the licked, a number past any alliance
+    // first, so that none reads as anything before.
     constexpr std::int32_t SHIELDED = 100;
     constexpr std::int32_t ASLEEP = 101;
+    constexpr std::int32_t LICKED = 102;
     for (std::size_t team = 0; team < BT_TEAMS; ++team) {
         for (std::size_t slot = 0; slot < BT_WORMS; ++slot) {
             const auto name = [&](std::int32_t what) {
@@ -117,6 +118,11 @@ std::uint32_t bt_checksum(const MatchState& state) {
 
             if (state.bt.asleep.at(team).at(slot) != 0) {
                 name(ASLEEP);
+            }
+
+            if (state.bt.licked.at(team).at(slot) != 0) {
+                name(LICKED);
+                add(state.bt.licked.at(team).at(slot));
             }
         }
     }

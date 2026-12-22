@@ -34,7 +34,7 @@ enum class BtSprite : std::uint16_t {
     FERRET = 710,               // running
     TERMITE = 711,              // digging
     GAS_GRENADE = 712,          // spinning in flight
-    LASER = 713,                // a stretch of the beam from above
+    SATELLITE = 713,            // the OMG Strike's
     TOTEM = 714,                // Worship's, falling and standing
     MAGNET_ATTRACT = 715,       // an Electromagnet that draws metal
     MAGNET_REPEL = 716,         // one that pushes it away
@@ -78,14 +78,22 @@ enum class BtSprite : std::uint16_t {
     CRACKER = 753,  // snapped
     VOODOO_DOLL = 754,  // falling and standing
     EMP_GRENADE = 755,  // spinning in flight
-    EMP_RING = 756,  // its pulse
+    EMP_BLAST = 756,  // its pulse
     VIRUS_PUFF = 757,  // a drifting puff
     ELECTRIC_SHEEP = 758,  // walking
     LUZI_BOLT = 759,  // a bolt of the Luzi
+    GAS_PUFF = 760,  // a cloud of gas, from its start to its end
+    SATELLITE_CHARGE = 761,  // the same satellite, its lens brighter and brighter
+    DRONE_FALLING = 762,  // tumbling and sparking
+    LICK_BLOB = 763,  // one of the Tasty Worm Lick's, and then bursting
+    STINGER_SET = 764,  // a stinger in the land
+    STINGER_STRIKE = 765,  // the same, stinging
+    DIRT = 766,  // thrown up by the Gravedigger's spade
+    PUNCH_STAR = 767,  // where the Knock-Out's glove lands
 };
 
 inline constexpr std::uint16_t FIRST_BT_SPRITE = 697;
-inline constexpr std::uint16_t LAST_BT_SPRITE = 759;
+inline constexpr std::uint16_t LAST_BT_SPRITE = 767;
 
 // A worm drawing one of the kinds with its own art, and taking aim with it if
 // it is thrown: the game's own pose, the kind in its hand in place of the
@@ -226,9 +234,13 @@ inline constexpr std::array HELD_OVERLAYS{
 
 inline constexpr std::uint16_t LAST_HELD_SPRITE = overlay_sprite(HELD_OVERLAYS.size()) - 1;
 
-// The sprite of a worm's pose `sprite` with `weapon` in its hand: `sprite`
-// itself for a weapon of the game's own art, and for a pose with no weapon.
-[[nodiscard]] constexpr std::uint32_t held_pose(std::uint32_t sprite, Weapon weapon) {
+// The sprite of a worm's pose `shown` with `weapon` in its hand: `shown`
+// itself for a weapon of the game's own art, and for a pose with no weapon. The
+// flags over the sprite's id stay: a weapon put away is its draw played back.
+[[nodiscard]] constexpr std::uint32_t held_pose(std::uint32_t shown, Weapon weapon) {
+    constexpr std::uint32_t ID_BITS = 0xFFFF;
+    const std::uint32_t sprite = shown & ID_BITS;
+    const std::uint32_t flags = shown & ~ID_BITS;
     for (const HeldPose& pose : HELD_POSES) {
         if (pose.weapon != weapon) {
             continue;
@@ -236,12 +248,12 @@ inline constexpr std::uint16_t LAST_HELD_SPRITE = overlay_sprite(HELD_OVERLAYS.s
 
         const std::uint32_t from_draw = sprite - std::uint32_t{std::to_underlying(pose.draw)};
         if (from_draw < HELD_STANCES) {
-            return pose.first + from_draw;
+            return flags | (pose.first + from_draw);
         }
 
         const std::uint32_t from_aim = pose.aim ? sprite - std::uint32_t{std::to_underlying(*pose.aim)} : HELD_STANCES;
         if (from_aim < HELD_STANCES) {
-            return std::uint32_t{pose.first} + HELD_STANCES + from_aim;
+            return flags | (std::uint32_t{pose.first} + HELD_STANCES + from_aim);
         }
     }
 
@@ -249,11 +261,11 @@ inline constexpr std::uint16_t LAST_HELD_SPRITE = overlay_sprite(HELD_OVERLAYS.s
         const HeldOverlay& held = HELD_OVERLAYS[overlay];
         const std::uint32_t from_pose = sprite - std::uint32_t{std::to_underlying(held.pose)};
         if (held.weapon == weapon && from_pose < HELD_STANCES) {
-            return overlay_sprite(overlay) + from_pose;
+            return flags | (overlay_sprite(overlay) + from_pose);
         }
     }
 
-    return sprite;
+    return shown;
 }
 
 // The sprites the game has one of for each of its six team colours, by their

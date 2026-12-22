@@ -164,7 +164,7 @@ TEST_CASE("a Whoopsie Cushion puffs gas while it moves and blows up where it lie
 
 // ---- what comes from the sky ----
 
-TEST_CASE("the Winged Monkey sets an oil drum down where there is room for one", "[clan wars weapons][bt weapons]") {
+TEST_CASE("the Winged Monkey lets an oil drum fall over its target", "[clan wars weapons][bt weapons]") {
     Field field = in_play();
     CHECK(may_point(field, Weapon::WINGED_MONKEY, 1, 250, 100));
     CHECK_FALSE(may_point(field, Weapon::WINGED_MONKEY, 1, 250, GROUND - 2));
@@ -179,6 +179,7 @@ TEST_CASE("the Winged Monkey sets an oil drum down where there is room for one",
     const auto drums = all<OilDrum>(field);
     REQUIRE(drums.size() == 1);
     CHECK(drums.front()->entity.block.x == px(250));
+    CHECK(drums.front()->entity.block.y == px(100 - MONKEY_DRUM_LIFT));
     CHECK(queued(field, BtSound::MONKEY_SCREECH) == 1);
     for (std::int32_t frame = MONKEY_ARRIVES_FRAMES; frame < MONKEY_FRAMES; ++frame) {
         field.frame(id);
@@ -187,6 +188,20 @@ TEST_CASE("the Winged Monkey sets an oil drum down where there is room for one",
     CHECK(field.gone(id));
     CHECK(all<OilDrum>(field).size() == 1);
     CHECK(blasts_of(field).empty());
+
+    // Under a roof he lets it go lower.
+    Field roofed = in_play();
+    roofed.solid(200, 20, 300, 60);
+    const ObjectId low = pointed_at(roofed, Weapon::WINGED_MONKEY, 250, 100);
+    REQUIRE(low != NO_OBJECT);
+    for (std::int32_t frame = 0; frame < MONKEY_ARRIVES_FRAMES; ++frame) {
+        roofed.frame(low);
+    }
+
+    const auto under = all<OilDrum>(roofed);
+    REQUIRE(under.size() == 1);
+    CHECK(under.front()->entity.block.y > px(60));
+    CHECK(under.front()->entity.block.y <= px(100));
 }
 
 TEST_CASE("Boggy B sways, and his grenade lands where he was over when he threw it",
@@ -570,7 +585,10 @@ TEST_CASE("a Gravedigger digs a crate out beside a gravestone, and nothing anywh
     const auto crates = all<Crate>(field);
     REQUIRE(crates.size() == 1);
     CHECK(crates.front()->block.contents.kind == CrateKind::WEAPON);
-    CHECK(crates.front()->entity.block.x == px(54));
+    // It is thrown out past the worm's reach, so that it is seen before it is
+    // picked up.
+    CHECK(crates.front()->entity.block.x == px(30 + 36));
+    CHECK(crates.front()->entity.block.speed_y < Fixed{});
     CHECK_FALSE(field.state.objects.at(stone).removed);
     CHECK(queued(field, BtSound::DIG_GRAVE) == 1);
 }
