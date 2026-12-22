@@ -58,7 +58,8 @@ void shorten(std::vector<std::vector<std::uint8_t>>& names, std::span<const std:
     }
 
     const std::string more = std::format("{} more teams", names.size() - MOST_TEAMS_NAMED);
-    std::vector<std::uint8_t> rest(more.begin(), more.end());
+    std::vector<std::uint8_t> rest(more.size());
+    std::ranges::transform(more, rest.begin(), [](char letter) { return static_cast<std::uint8_t>(letter); });
     if (std::ranges::any_of(bot_teams, [](std::size_t team) { return team >= MOST_TEAMS_NAMED; })) {
         add_bot_mark(rest);
     }

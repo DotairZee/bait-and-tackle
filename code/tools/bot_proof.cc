@@ -718,7 +718,7 @@ wh::game::MatchScheme community_scheme(const wh::assets::BuiltinSchemes& builtin
         // crates stay Intermediate's, one of a crate's at least.
         bytes[at] = given ? ENDLESS : 0;
         bytes[at + 2] = 0;
-        bytes[at + CRATES] = given ? 0 : std::max<std::uint8_t>(bytes[at + CRATES], 1);
+        bytes[at + CRATES] = given ? std::uint8_t{0} : std::max<std::uint8_t>(bytes[at + CRATES], 1);
     }
 
     return {wh::game::MatchScheme::CUSTOM, false, bytes};

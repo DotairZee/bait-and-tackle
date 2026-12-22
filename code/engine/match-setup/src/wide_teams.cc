@@ -6,7 +6,7 @@
 
 #include <algorithm>
 #include <expected>
-#include <ranges>
+#include <span>
 #include <utility>
 
 namespace wh::match_setup {
@@ -75,7 +75,7 @@ Bytes added_header(const wagame::Header& outer, const TeamSlots& teams) {
     wagame::Header header = outer;
     header.trailing.clear();
     header.teams = {};
-    std::ranges::transform(teams | std::views::drop(ids::WA_TEAMS), header.teams.begin(), wa_slot);
+    std::ranges::transform(std::span(teams).subspan(ids::WA_TEAMS), header.teams.begin(), wa_slot);
     const bool any = std::ranges::any_of(header.teams, [](const auto& team) { return team.has_value(); });
     return any ? wagame::write_header(header).value_or(Bytes{}) : Bytes{};
 }
@@ -138,7 +138,7 @@ bool read_added(protocol::ByteReader& in, std::uint16_t container_format, TeamSl
         return false;
     }
 
-    std::ranges::move(header->teams | std::views::take(ADDED_TEAMS), teams.begin() + ids::WA_TEAMS);
+    std::ranges::move(std::span(header->teams).first(ADDED_TEAMS), teams.begin() + ids::WA_TEAMS);
     return true;
 }
 
@@ -182,7 +182,7 @@ std::optional<WideTeams> read_wide(std::span<const std::uint8_t> bytes, const wa
 }  // namespace
 
 bool past_wa_header(const TeamSlots& teams) {
-    return std::ranges::any_of(teams | std::views::drop(ids::WA_TEAMS),
+    return std::ranges::any_of(std::span(teams).subspan(ids::WA_TEAMS),
                                [](const auto& team) { return team.has_value(); }) ||
            std::ranges::any_of(teams, [](const auto& team) {
                return team && std::cmp_greater_equal(team->alliance, ids::WA_TEAM_COLOURS);
@@ -190,7 +190,7 @@ bool past_wa_header(const TeamSlots& teams) {
 }
 
 void put_wide_teams(wagame::Header& header, const WideTeams& wide) {
-    std::ranges::transform(wide.teams | std::views::take(ids::WA_TEAMS), header.teams.begin(), wa_slot);
+    std::ranges::transform(std::span(wide.teams).first(ids::WA_TEAMS), header.teams.begin(), wa_slot);
 
     Bytes bytes{VERSION};
     for (const auto& team : wide.teams) {

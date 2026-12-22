@@ -217,7 +217,7 @@ void MatchTeams::saved_again(std::int8_t store_index, const assets::Team& team) 
 
 void MatchTeams::step_colour(std::size_t team, match_setup::StepWay way, bool bt) {
     std::int8_t& colour = teams_.at(team).alliance;
-    const std::size_t colours = bt || past_wa() ? TEAM_COLOURS : WA_TEAM_COLOURS;
+    const std::int8_t colours = bt || past_wa() ? TEAM_COLOURS : WA_TEAM_COLOURS;
     colour = stepped(colour, way, 0, static_cast<std::int8_t>(colours - 1), true);
 }
 

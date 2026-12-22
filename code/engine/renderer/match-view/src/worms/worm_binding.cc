@@ -398,7 +398,7 @@ CrosshairScene crosshair_scene(const sim::MatchState& match, const sim::Worm& wo
     const bool turn_running = record != nullptr && record->turn_running != 0;
     // The Laser Sighted Shotgun, only crafted, has a sight of its own.
     const bool laser_sight = (team_flags(match, team) & LASER_SIGHT_FLAG) != 0 ||
-                             block.weapon == std::to_underlying(ids::Weapon::LASER_SHOTGUN);
+                             block.weapon == static_cast<std::uint32_t>(ids::Weapon::LASER_SHOTGUN);
     CrosshairScene scene{.x = drawn.x,
                          .y = drawn.y,
                          .holds_weapon = block.weapon != 0,

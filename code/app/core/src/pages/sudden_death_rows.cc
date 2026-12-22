@@ -100,7 +100,7 @@ std::optional<SuddenDeathStep> sudden_death_step(std::string_view action) {
     }
 
     const std::string_view named = action.substr(STEP_ACTION.size());
-    const auto* const row = std::ranges::find_if(ROW_NAMES, [named](const auto& name) {
+    const auto row = std::ranges::find_if(ROW_NAMES, [named](const auto& name) {
         return named.starts_with(name.first) && named.substr(name.first.size()).starts_with(':');
     });
     if (row == ROW_NAMES.end()) {

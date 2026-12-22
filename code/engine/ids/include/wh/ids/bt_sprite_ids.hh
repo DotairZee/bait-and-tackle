@@ -227,7 +227,7 @@ inline constexpr std::array HELD_OVERLAYS{
     return static_cast<std::uint16_t>(FIRST_OVERLAY_SPRITE + overlay * HELD_STANCES);
 }
 
-inline constexpr std::uint16_t LAST_HELD_SPRITE = overlay_sprite(HELD_OVERLAYS.size()) - 1;
+inline constexpr std::uint16_t LAST_HELD_SPRITE = static_cast<std::uint16_t>(overlay_sprite(HELD_OVERLAYS.size()) - 1);
 
 // The sprite of a worm's pose `shown` with `weapon` in its hand: `shown`
 // itself for a weapon of the game's own art, and for a pose with no weapon. The

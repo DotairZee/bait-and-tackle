@@ -97,7 +97,7 @@ std::uint32_t start_sudden_death_pace(MatchState& match, std::uint32_t round_ms)
     }
 
     // The clock is read as a signed number.
-    constexpr std::uint64_t MOST = std::numeric_limits<std::int32_t>::max();
+    constexpr auto MOST = static_cast<std::uint64_t>(std::numeric_limits<std::int32_t>::max());
     return static_cast<std::uint32_t>(std::min(paced, MOST));
 }
 

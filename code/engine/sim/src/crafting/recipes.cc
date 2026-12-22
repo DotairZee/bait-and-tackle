@@ -171,7 +171,7 @@ constexpr std::array<PartCounts, PART_SUPPLIES> STARTING_PARTS{
 }  // namespace
 
 std::optional<PartCounts> recipe_of(Weapon weapon) {
-    const auto* const found = std::ranges::find(RECIPES, weapon, &Recipe::weapon);
+    const auto found = std::ranges::find(RECIPES, weapon, &Recipe::weapon);
     return found != RECIPES.end() ? std::optional(found->parts) : std::nullopt;
 }
 

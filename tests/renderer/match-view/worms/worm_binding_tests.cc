@@ -13,7 +13,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <utility>
 #include <vector>
 
 using wh::math::Fixed;
@@ -435,7 +434,7 @@ TEST_CASE("a worm's scenes read its block, its eased values and its team", "[wor
     worm.block.team = 9;
     CHECK_FALSE(wh::renderer::match_view::crosshair_scene(*match, worm, drawn, hud, seen).laser_sight);
     // The Laser Sighted Shotgun brings its own.
-    worm.block.weapon = std::to_underlying(wh::ids::Weapon::LASER_SHOTGUN);
+    worm.block.weapon = static_cast<std::uint32_t>(wh::ids::Weapon::LASER_SHOTGUN);
     CHECK(wh::renderer::match_view::crosshair_scene(*match, worm, drawn, hud, seen).laser_sight);
     worm.block.weapon = 1;
     const wh::renderer::match_view::RopeShotScene shot =

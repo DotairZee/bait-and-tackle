@@ -201,8 +201,8 @@ std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
     bytes.insert(bytes.end(), choice.counts.begin(), choice.counts.end());
     push_versions(sim::WORMS2_VERSIONS, WMD_VERSIONS);
     bytes.push_back(static_cast<std::uint8_t>(choice.crafting.on));
-    bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.starting_parts) : 0);
-    bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.part_crates) : 0);
+    bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.starting_parts) : std::uint8_t{0});
+    bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.part_crates) : std::uint8_t{0});
     return bytes;
 }
 

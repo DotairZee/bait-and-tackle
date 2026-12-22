@@ -193,7 +193,7 @@ TeamSlots team_slots(const setup::MatchRequest& request) {
 }
 
 void put_teams(wagame::Header& header, const TeamSlots& teams) {
-    std::ranges::copy(teams | std::views::take(header.teams.size()), header.teams.begin());
+    std::ranges::copy(std::span(teams).first(header.teams.size()), header.teams.begin());
 }
 
 // The prefix's fields a match request keeps.

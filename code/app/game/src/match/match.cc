@@ -1571,7 +1571,8 @@ std::string Match::weapon_name(ids::Weapon weapon) const {
         return {};
     }
 
-    const std::vector<std::uint8_t> bytes(names[at].begin(), names[at].end());
+    std::vector<std::uint8_t> bytes(names[at].size());
+    std::ranges::transform(names[at], bytes.begin(), [](char letter) { return static_cast<std::uint8_t>(letter); });
     return utils::utf8_from_windows_1252(bytes);
 }
 

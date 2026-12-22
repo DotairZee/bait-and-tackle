@@ -106,7 +106,7 @@ SpriteSet game_poses(PaletteRegistry& bank, std::optional<Sprite> without = std:
         std::uint8_t weapon = 3;
         for (const Sprite first : DRAWS) {
             each(first, {frame({BODY, BODY, 0, 0}), frame({BODY, weapon, HAND, 0})}, 0x777);
-            weapon = weapon == 8 ? 3 : static_cast<std::uint8_t>(weapon + 1);
+            weapon = static_cast<std::uint8_t>(weapon == 8 ? 3 : weapon + 1);
         }
 
         weapon = 3;

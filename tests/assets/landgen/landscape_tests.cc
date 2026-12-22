@@ -237,8 +237,14 @@ TEST_CASE("a landscape of more than 113 colours is cut to 113", "[landgen]") {
 
 TEST_CASE("a landscape of a size no landscape has, or on a theme that doesn't read, is refused", "[landgen]") {
     const DirArchive level = level_archive(terrain_records());
-    for (const auto& [width, height] : std::initializer_list<std::pair<std::uint16_t, std::uint16_t>>{
-             {632, 696}, {5128, 696}, {1924, 696}, {1920, 248}, {1920, 5128}, {1920, 700}}) {
+
+    struct Size {
+        std::uint16_t width;
+        std::uint16_t height;
+    };
+
+    for (const auto& [width, height] :
+         {Size{632, 696}, Size{5128, 696}, Size{1924, 696}, Size{1920, 248}, Size{1920, 5128}, Size{1920, 700}}) {
         CAPTURE(width, height);
         CHECK(error_of(bare(LandscapeShape::VALLEY, width, height, 1), level) == LandBuildError::PICTURE_INVALID);
     }
