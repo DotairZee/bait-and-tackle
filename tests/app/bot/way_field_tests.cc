@@ -47,6 +47,57 @@ TEST_CASE("in the open a way is as long as the straight line, and nothing where 
     CHECK(std::abs(field.from({.x = middle.x, .y = middle.y - APART}) - APART) <= ROUGHLY);
 }
 
+TEST_CASE("the way a worm digs is the open one, a wall's thickness through it, or far round where nothing breaks it",
+          "[way]") {
+    const testing::BotMatch match;
+    const auto state = emptied(match);
+    wh::sim::CollisionMask& mask = state->landscape.mask;
+    const Place left{.x = (mask.width - APART) / 2, .y = mask.height / 2};
+    const Place right{.x = left.x + APART, .y = left.y};
+    const auto in_the_open = dug_way(*state, left, std::array{right});
+    REQUIRE(in_the_open);
+    CHECK(in_the_open->land == 0);
+    CHECK(std::abs(in_the_open->open - APART) <= ROUGHLY);
+    CHECK(dug_way(*state, left, std::array{left})->open == 0);
+
+    // A wall from the top of the map to its bottom, over the sky's edge too
+    // far to climb, eight pixels or so thick each side of its middle.
+    constexpr std::int32_t BITS_A_BYTE = 8;
+    const std::int32_t middle = (left.x + right.x) / 2;
+    for (std::int32_t y = 0; y < mask.height; ++y) {
+        for (std::int32_t x = middle - WALL_HALF_WIDTH; x <= middle + WALL_HALF_WIDTH; ++x) {
+            std::uint8_t& byte =
+                mask.rows.at((static_cast<std::size_t>(y) * mask.stride) + static_cast<std::size_t>(x / BITS_A_BYTE));
+            byte = static_cast<std::uint8_t>(byte | (1U << (x % BITS_A_BYTE)));
+        }
+    }
+
+    const auto through = dug_way(*state, left, std::array{right});
+    REQUIRE(through);
+    CHECK(through->land >= 2 * WALL_HALF_WIDTH);
+    CHECK(through->land <= (2 * WALL_HALF_WIDTH) + ROUGHLY);
+    CHECK(std::abs(through->open + through->land - APART) <= ROUGHLY);
+
+    state->landscape.indestructible = true;
+    const auto round = dug_way(*state, left, std::array{right});
+    REQUIRE(round);
+    CHECK(round->land == 0);
+    CHECK(round->open > through->open + (through->land * LAND_PIXEL));
+}
+
+TEST_CASE("a way up through the air is a climb, and down a fall", "[way]") {
+    const testing::BotMatch match;
+    const auto state = emptied(match);
+    const Place high{.x = state->landscape.mask.width / 2, .y = state->landscape.mask.height / 4};
+    const Place low{.x = high.x, .y = high.y + APART};
+    const auto down = dug_way(*state, high, std::array{low});
+    const auto up = dug_way(*state, low, std::array{high});
+    REQUIRE(down);
+    REQUIRE(up);
+    CHECK(std::abs(down->open - APART) <= ROUGHLY);
+    CHECK(std::abs(up->open - (APART * CLIMB_PIXEL)) <= ROUGHLY * CLIMB_PIXEL);
+}
+
 TEST_CASE("behind a wall a way goes round it", "[way]") {
     const testing::BotMatch match;
     const auto state = emptied(match);
@@ -78,4 +129,7 @@ TEST_CASE("there is no way to nowhere, or from far under the water", "[way]") {
     const WayField field(*state, std::array{middle});
     CHECK(field.from({.x = middle.x, .y = state->data.frame.water_level + APART}) == NO_WAY);
     CHECK(field.from({.x = -APART, .y = middle.y}) == NO_WAY);
+    CHECK_FALSE(dug_way(*state, middle, std::span<const Place>{}));
+    state->data.frame.water_level = middle.y - APART;
+    CHECK_FALSE(dug_way(*state, middle, std::array{Place{.x = middle.x + APART, .y = middle.y}}));
 }
