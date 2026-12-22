@@ -56,7 +56,14 @@ std::expected<HelperProgram, std::string> HelperProgram::start(std::span<const s
 bool HelperProgram::say(std::string_view line) {
     SDL_IOStream* const input = SDL_GetProcessInput(process_.get());
     const std::string text = std::format("{}\n", line);
-    return input != nullptr && SDL_WriteIO(input, text.data(), text.size()) == text.size() && SDL_FlushIO(input);
+    if (input == nullptr || SDL_WriteIO(input, text.data(), text.size()) != text.size()) {
+        return false;
+    }
+
+    // What was written is the program's to read. macOS flushes no pipe and
+    // says so, which is not the line lost.
+    static_cast<void>(SDL_FlushIO(input));
+    return true;
 }
 
 std::vector<std::string> HelperProgram::heard() {
