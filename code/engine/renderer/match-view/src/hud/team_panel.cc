@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/hud/team_panel.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
@@ -48,7 +49,7 @@ std::size_t place(std::int32_t index) { return static_cast<std::size_t>(index); 
 
 class Panel {
 public:
-    Panel(const sim::Standings& panel, const TeamPanelScene& scene, std::array<TeamBarState, 6>& bars,
+    Panel(const sim::Standings& panel, const TeamPanelScene& scene, std::array<TeamBarState, ids::MOST_TEAMS>& bars,
           TeamPanelPictures& pictures, renderer::DrawList& list)
         : panel_(panel)
         , scene_(scene)
@@ -248,7 +249,7 @@ private:
 
     const sim::Standings& panel_;
     const TeamPanelScene& scene_;
-    std::array<TeamBarState, 6>& bars_;
+    std::array<TeamBarState, ids::MOST_TEAMS>& bars_;
     TeamPanelPictures& pictures_;
     renderer::DrawList& list_;
 };
@@ -282,8 +283,8 @@ void draw_bar_frame(renderer::IndexedSurface& bar, std::int32_t border, std::int
 }
 
 std::expected<void, TeamPanelError> draw_team_panel(const sim::Standings& panel, const TeamPanelScene& scene,
-                                                    std::array<TeamBarState, 6>& bars, TeamPanelPictures& pictures,
-                                                    renderer::DrawList& list) {
+                                                    std::array<TeamBarState, ids::MOST_TEAMS>& bars,
+                                                    TeamPanelPictures& pictures, renderer::DrawList& list) {
     Panel walk(panel, scene, bars, pictures, list);
     // Kept up to the lowest, then down to the highest (which wins when they
     // cross).

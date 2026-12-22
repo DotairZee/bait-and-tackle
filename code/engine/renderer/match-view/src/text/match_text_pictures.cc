@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/text/match_text_pictures.hh>
 
+#include <wh/ids/teams.hh>
+
 #include <cstddef>
 #include <utility>
 
@@ -22,7 +24,6 @@ constexpr std::int32_t BOX_HEIGHT = 42;
 // A name of 16 characters, a bar 128 wide.
 constexpr std::int32_t NAME_KIND = 16;
 constexpr std::int32_t BAR_WIDTH = 128;
-constexpr std::size_t TEAMS = 6;
 constexpr std::int32_t SMALL_STYLE = 1;
 constexpr std::int32_t LARGE_STYLE = 2;
 // The objects' own texts' kinds: a mine's fuse, a crate's contents, distance
@@ -203,7 +204,7 @@ std::expected<std::unique_ptr<MatchTextPictures>, TextSizeError> MatchTextPictur
         pictures->board_.push_back(std::move(*made));
     }
 
-    for (std::size_t team = 0; team < TEAMS; ++team) {
+    for (std::size_t team = 0; team < ids::MOST_TEAMS; ++team) {
         // The style's first font and the surface are known good by now.
         pictures->names_.push_back(pictures->made(NAME_KIND, style).value());
         pictures->bars_.push_back(

@@ -12,6 +12,7 @@
 #include <wh/sim/match.hh>
 #include <wh/sim/match_observer.hh>
 #include <wh/sim/recording/recording.hh>
+#include <wh/sim/state/settings_block.hh>
 
 #include <support/dataset_files.hh>
 #include <support/datasets.hh>
@@ -23,14 +24,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <variant>
+#include <vector>
 
 using wh::renderer::match_view::BoardTexts;
 using wh::renderer::match_view::FrameInput;
@@ -90,9 +91,10 @@ std::optional<std::string> draw(const sim::recording::Recording& match) {
         return "no starting state";
     }
 
-    static_assert(std::is_trivially_copyable_v<sim::SettingsBlock>);
-    const auto settings = std::make_unique<sim::SettingsBlock>();
-    std::memcpy(settings.get(), match.scheme.data(), std::min(match.scheme.size(), sizeof(sim::SettingsBlock)));
+    std::vector<std::uint8_t> bytes = match.scheme;
+    bytes.resize(sizeof(sim::WaSettingsBlock));
+    const auto settings = std::make_unique<sim::SettingsBlock>(
+        sim::settings_block_of(std::span(bytes).first<sizeof(sim::WaSettingsBlock)>()));
     MatchView view({.settings = *settings, .panel_wanted = true, .weapon_names = WEAPON_NAMES, .ready_label = "Ready"});
     fakes::Pictures pictures;
     fakes::FakeTexts texts;

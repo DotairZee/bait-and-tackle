@@ -11,6 +11,7 @@
 #include <wh/renderer/art/bt_art.hh>
 #include <wh/renderer/art/held_poses.hh>
 #include <wh/renderer/art/loading_art.hh>
+#include <wh/renderer/art/team_colours.hh>
 
 #include <format>
 #include <optional>
@@ -185,6 +186,15 @@ std::expected<MatchArt, MatchArtError> build_match_art(const MatchArtFiles& file
         if (const auto held = load_held_poses(*files.bt, art.banks.sprites, *art.sprites); !held) {
             return std::unexpected(held.error());
         }
+    }
+
+    if (options.added_team_colours) {
+        add_team_colours(art.ui, art.banks.sprites);
+        if (const auto sprites_added = add_team_sprites(*art.sprites, art.ui, art.banks.sprites); !sprites_added) {
+            return std::unexpected(sprites_added.error());
+        }
+
+        add_team_fonts(art.fonts, art.ui, art.banks.sprites);
     }
 
     for (std::size_t team = 0; team < files.teams.size(); ++team) {

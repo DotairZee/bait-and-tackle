@@ -118,10 +118,10 @@ TEST_CASE("a key over 63 characters never matches and loads again", "[speech_ban
     CHECK(id_of(*speech, 1, SpeechCategory::AMAZING) == 127 + 54);
 }
 
-TEST_CASE("more than six teams or names over the fields fail", "[speech_banks]") {
+TEST_CASE("more than ten teams or names over the fields fail", "[speech_banks]") {
     Disk disk;
     const SpeechBankPlace english{BASE, "English"};
-    CHECK(wh::assets::load_team_speech(std::vector(7, english), english, disk.loader()).error() ==
+    CHECK(wh::assets::load_team_speech(std::vector(11, english), english, disk.loader()).error() ==
           SpeechBankError::TOO_MANY_TEAMS);
     CHECK(wh::assets::load_team_speech(std::vector{SpeechBankPlace{BASE, std::string(65, 'x')}}, english, disk.loader())
               .error() == SpeechBankError::NAME_TOO_LONG);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/text/text_image.hh>
 
+#include <wh/renderer/art/match_fonts.hh>
 #include <wh/renderer/raster/blit.hh>
 #include <wh/renderer/raster/clipped.hh>
 
@@ -28,6 +29,10 @@ renderer::IndexedSurface surface_over(std::vector<std::uint8_t>& pixels, std::in
 // strncmp and strncpy's 0x100: a text is the bytes before its NUL, and the
 // image keeps at most 256 of them.
 constexpr std::size_t KEPT_BYTES = 0x100;
+// No slot: what a picture that shows nothing was drawn with.
+constexpr std::int32_t NO_SLOT = -1;
+// The slot whose font the styles without the teams' colours use for most teams.
+constexpr std::int64_t PLAIN_TEAM_SLOT = 1;
 
 std::string_view c_string(std::string_view text) { return text.substr(0, text.find('\0')); }
 
@@ -105,6 +110,24 @@ void fade(const renderer::IndexedSurface& surface, std::span<std::uint8_t> pixel
 
 }  // namespace
 
+std::optional<std::int32_t> text_font(std::int32_t style, std::int32_t slot) {
+    const std::int64_t row = static_cast<std::int64_t>(style) * static_cast<std::int64_t>(TEXT_SLOTS);
+    const std::int64_t added = static_cast<std::int64_t>(slot) - static_cast<std::int64_t>(TEXT_SLOTS);
+    if (style >= 0 && std::cmp_less(style, TEXT_STYLES) && added >= 0 &&
+        std::cmp_less(added, ids::ADDED_TEAM_COLOURS)) {
+        return std::cmp_less(style, renderer::TEAM_FONT_STYLES)
+                   ? renderer::added_team_font(static_cast<std::size_t>(style), static_cast<std::size_t>(added))
+                   : TEXT_FONTS.at(static_cast<std::size_t>(row + PLAIN_TEAM_SLOT));
+    }
+
+    const std::int64_t index = row + slot;
+    if (index < 0 || std::cmp_greater_equal(index, TEXT_FONTS.size())) {
+        return std::nullopt;
+    }
+
+    return TEXT_FONTS.at(static_cast<std::size_t>(index));
+}
+
 TextImage::TextImage(std::int32_t width, std::int32_t height, std::int32_t style, renderer::ImageId opaque,
                      renderer::ImageId faded)
     : width_(width)
@@ -116,12 +139,7 @@ TextImage::TextImage(std::int32_t width, std::int32_t height, std::int32_t style
     , opaque_(surface_over(opaque_pixels_, width, height)) {}
 
 TextImage::Shown TextImage::nothing_shown() {
-    return {.text = {},
-            .slot = static_cast<std::int32_t>(TEXT_SLOTS),
-            .background = 0,
-            .border = 0,
-            .alpha = -1,
-            .result = {}};
+    return {.text = {}, .slot = NO_SLOT, .background = 0, .border = 0, .alpha = -1, .result = {}};
 }
 
 void TextImage::restart() {
@@ -137,13 +155,12 @@ std::expected<TextResult, TextImageError> TextImage::render(const TextRequest& r
         return shown_.result;
     }
 
-    const std::int64_t table_index =
-        (static_cast<std::int64_t>(style_) * static_cast<std::int64_t>(TEXT_SLOTS)) + request.slot;
-    if (table_index < 0 || table_index >= static_cast<std::int64_t>(TEXT_FONTS.size())) {
+    const auto found = text_font(style_, request.slot);
+    if (!found) {
         return std::unexpected(TextImageError::FONT_SLOT_OUT_OF_TABLE);
     }
 
-    const std::int32_t font = TEXT_FONTS.at(static_cast<std::size_t>(table_index));
+    const std::int32_t font = *found;
 
     if (request.background != 0) {
         renderer::fill_rect_clipped(opaque_, 0, 0, width_, height_, request.background);

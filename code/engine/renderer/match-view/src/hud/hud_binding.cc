@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/hud/hud_binding.hh>
 
+#include <wh/ids/teams.hh>
+
 #include <algorithm>
 #include <string>
 #include <variant>
@@ -63,6 +65,11 @@ std::string name_of(const decltype(sim::TeamRecord::name)& name) {
     return text;
 }
 
+// The palette table's entry for a team's colour, from 1.
+[[nodiscard]] std::size_t team_palette_entry(const sim::SettingsBlock& settings, std::int32_t team) {
+    return static_cast<std::size_t>(ids::colour_entry(roster_of(settings, team).speech_bank)) + 1;
+}
+
 }  // namespace
 
 std::int32_t hud_colour(const HudLook& look, HudColour colour) {
@@ -115,9 +122,7 @@ TurnTimerScene turn_timer_scene(const sim::MatchState& match, const sim::Manager
             .limit_border = hud_colour(look, HudColour::FIRST_TEAM),
             .speed_border = hud_colour(look, HudColour::SECOND_TEAM),
             .clock_border = hud_colour(look, HudColour::TEXT_BORDER),
-            .team_border = shown_team <= 0
-                               ? 0
-                               : palette_entry(look, static_cast<std::size_t>(team_colour(settings, shown_team)) + 1),
+            .team_border = shown_team <= 0 ? 0 : palette_entry(look, team_palette_entry(settings, shown_team)),
             .match_frames = static_cast<std::int32_t>(match.data.frame.frame),
             .between_frames = look.between_steps,
             .resolution = timer_resolution(look.step_divisor),
@@ -139,7 +144,7 @@ TurnTimerScene turn_timer_scene(const sim::MatchState& match, const sim::Manager
 // What the team panel's drawing reads.
 TeamPanelScene team_panel_scene(const sim::MatchState& match, const sim::Manager& manager,
                                 const sim::SettingsBlock& settings, const HudLook& look, const HudSlides& slides,
-                                const std::array<std::optional<renderer::ImageId>, 6>& flags,
+                                const std::array<std::optional<renderer::ImageId>, ids::MOST_TEAMS>& flags,
                                 std::int32_t line_height) {
     TeamPanelScene scene;
     const auto teams = std::min<std::size_t>(match.data.teams.team_count, scene.teams.size());
@@ -150,8 +155,8 @@ TeamPanelScene team_panel_scene(const sim::MatchState& match, const sim::Manager
         const std::int32_t colour = team_colour(settings, team);
         scene.teams[at] = {.name = name_of(record.name),
                            .name_hidden = roster.passive != 0,
-                           .colour_slot = colour,
-                           .fill = palette_entry(look, static_cast<std::size_t>(colour) + 1),
+                           .colour_slot = ids::colour_entry(colour),
+                           .fill = palette_entry(look, team_palette_entry(settings, team)),
                            .active = record.active_worm != 0,
                            .health = match.data.random.health_bar_shown[at],
                            .flame = flames_of(roster),

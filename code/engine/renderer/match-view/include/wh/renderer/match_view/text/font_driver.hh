@@ -5,6 +5,7 @@
 #pragma once
 
 #include <wh/assets/text/font.hh>
+#include <wh/renderer/art/match_fonts.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
 #include <wh/renderer/raster/indexed_surface.hh>
 
@@ -18,7 +19,7 @@
 namespace wh::renderer::match_view {
 
 // The display driver's font table holds 31 fonts.
-inline constexpr std::size_t FONT_TABLE_SIZE = 31;
+inline constexpr std::size_t FONT_TABLE_SIZE = renderer::MATCH_FONT_COUNT;
 
 class FontTextDriver final : public TextDriver {
 public:

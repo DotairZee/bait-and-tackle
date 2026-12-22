@@ -40,7 +40,10 @@ TEST_CASE("a line's font comes from its kind's magnitude", "[board-lines]") {
     CHECK(wh::renderer::match_view::board_line_slot(-23) == 6);
     CHECK(wh::renderer::match_view::board_line_slot(24) == 9);
     CHECK(wh::renderer::match_view::board_line_slot(28) == 6);
-    CHECK(wh::renderer::match_view::board_line_slot(29).error() == BoardLineError::KIND_OUTSIDE);
+    // Bait & Tackle's four colours, in the slots past WA.exe's ten.
+    CHECK(wh::renderer::match_view::board_line_slot(29) == 10);
+    CHECK(wh::renderer::match_view::board_line_slot(-32) == 13);
+    CHECK(wh::renderer::match_view::board_line_slot(33).error() == BoardLineError::KIND_OUTSIDE);
     CHECK(wh::renderer::match_view::board_line_slot(std::numeric_limits<std::int32_t>::min()).error() ==
           BoardLineError::KIND_OUTSIDE);
 }

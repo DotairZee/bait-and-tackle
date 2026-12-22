@@ -2,6 +2,7 @@
 // wh::renderer::match_view::draw_team_panel: the alliances' groups and their
 // teams' names, bars and flags, swapping, falling and bouncing as the panel's
 // lists say.
+#include <wh/ids/teams.hh>
 #include <wh/renderer/match_view/hud/team_panel.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -88,8 +89,8 @@ public:
     std::vector<std::uint8_t> flame_pixels = std::vector<std::uint8_t>(std::size_t{120} * 12, 33);
 
 private:
-    std::array<std::vector<std::uint8_t>, 6> bar_pixels_{};
-    std::array<std::optional<wh::renderer::IndexedSurface>, 6> bars_{};
+    std::array<std::vector<std::uint8_t>, wh::ids::MOST_TEAMS> bar_pixels_{};
+    std::array<std::optional<wh::renderer::IndexedSurface>, wh::ids::MOST_TEAMS> bars_{};
 };
 
 StandingsList list_of(std::vector<std::int32_t> entries) {
@@ -132,7 +133,7 @@ TeamPanelScene scene_for() {
 }
 
 std::vector<ScreenImage> run(const Standings& panel, const TeamPanelScene& scene, FakePictures& pictures,
-                             std::array<TeamBarState, 6>& bars) {
+                             std::array<TeamBarState, wh::ids::MOST_TEAMS>& bars) {
     wh::renderer::DrawList list;
     REQUIRE(wh::renderer::match_view::draw_team_panel(panel, scene, bars, pictures, list).has_value());
     std::vector<ScreenImage> images;
@@ -150,7 +151,7 @@ constexpr Fixed px(std::int32_t value) { return Fixed::from_int(value); }
 
 TEST_CASE("a team draws its name left of its bar, centred on its line", "[hud][team-panel]") {
     FakePictures pictures;
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     const Standings panel = one_alliance({2});
     const std::vector<ScreenImage> images = run(panel, scene_for(), pictures, bars);
     REQUIRE(images.size() == 2);
@@ -185,7 +186,7 @@ TEST_CASE("a team draws its name left of its bar, centred on its line", "[hud][t
 
 TEST_CASE("the active team blinks every 25 frames in the highlight", "[hud][team-panel]") {
     FakePictures pictures;
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     TeamPanelScene scene = scene_for();
     scene.teams[0].active = true;
     scene.frame = 25;
@@ -205,7 +206,7 @@ TEST_CASE("the active team blinks every 25 frames in the highlight", "[hud][team
 
 TEST_CASE("a hidden name hides its flag too; names can be switched off", "[hud][team-panel]") {
     FakePictures pictures;
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     TeamPanelScene scene = scene_for();
     scene.teams[0].flag = ImageId{55};
     std::vector<ScreenImage> images = run(one_alliance({1}), scene, pictures, bars);
@@ -228,7 +229,7 @@ TEST_CASE("a hidden name hides its flag too; names can be switched off", "[hud][
 
 TEST_CASE("a long bar goes in 128-pixel strips, each row by row", "[hud][team-panel]") {
     FakePictures pictures;
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     TeamPanelScene scene = scene_for();
     scene.teams[0].health = 0x40000;  // 404 pixels: four strips
     std::vector<ScreenImage> images = run(one_alliance({1}), scene, pictures, bars);
@@ -250,7 +251,7 @@ TEST_CASE("a long bar goes in 128-pixel strips, each row by row", "[hud][team-pa
 
 TEST_CASE("a burning bar takes its flames from the first or second picture", "[hud][team-panel]") {
     FakePictures pictures;
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     TeamPanelScene scene = scene_for();
     scene.teams[0].flame = 1;
     scene.teams[1].flame = 2;
@@ -273,7 +274,7 @@ TEST_CASE("a burning bar takes its flames from the first or second picture", "[h
 
 TEST_CASE("alliances stack with a 3-pixel gap and each team takes the next key", "[hud][team-panel]") {
     FakePictures pictures;
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     Standings panel;
     panel.alliances = list_of({0, 1});
     panel.teams[0] = list_of({1, 3});
@@ -293,7 +294,7 @@ TEST_CASE("alliances stack with a 3-pixel gap and each team takes the next key",
 }
 
 TEST_CASE("two teams swapping slide past each other on a sine", "[hud][team-panel]") {
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     const auto positions = [&](std::int32_t swap_index, std::int32_t progress) {
         Standings panel = one_alliance({1, 2, 3});
         panel.teams[0].swap_index = swap_index;
@@ -326,7 +327,7 @@ TEST_CASE("two teams swapping slide past each other on a sine", "[hud][team-pane
 }
 
 TEST_CASE("a falling team drops by its share of the panel; a bouncing one is not drawn", "[hud][team-panel]") {
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
     Standings panel = one_alliance({1, 2});
     panel.teams[0].drop_state = wh::sim::DropState::FALLING;
     panel.teams[0].drop_index = 1;
@@ -360,7 +361,7 @@ TEST_CASE("a falling team drops by its share of the panel; a bouncing one is not
 }
 
 TEST_CASE("a name the fonts refuse stops the panel", "[hud][team-panel]") {
-    std::array<TeamBarState, 6> bars{};
+    std::array<TeamBarState, wh::ids::MOST_TEAMS> bars{};
 
     for (const auto& [error, expected] :
          {std::pair{TextImageError::NO_FONT, TeamPanelError::NAME_NO_FONT},

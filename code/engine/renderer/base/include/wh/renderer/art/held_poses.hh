@@ -14,6 +14,7 @@
 
 #include <wh/assets/dir_archive.hh>
 #include <wh/assets/pictures/palette_registry.hh>
+#include <wh/assets/sprites/sprite.hh>
 #include <wh/renderer/art/match_sprites.hh>
 #include <wh/renderer/driver/sprite_set.hh>
 
@@ -36,6 +37,10 @@ struct PoseFrames {
 };
 
 [[nodiscard]] PoseFrames pose_frames(const StaticSprite& sprite);
+
+// A sprite of `pose`'s frames in the bank's colours, played as `like` is.
+[[nodiscard]] std::expected<StaticSprite, SpriteLoadError> pose_sprite(const PoseFrames& pose, const StaticSprite& like,
+                                                                       assets::PaletteRegistry& bank);
 
 // The worm that `poses`, the same pose with different weapons, are drawn over,
 // in the colours `worm`, by index, says are a worm's. Nothing when the poses

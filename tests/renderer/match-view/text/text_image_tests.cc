@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::renderer::match_view::TextImage: a line of text drawn, kept, boxed and
 // wrapped, faded, and refused where WA.exe would read past its tables.
+#include <wh/renderer/art/match_fonts.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -217,7 +218,7 @@ TEST_CASE("a slot past the font table or a missing font is refused", "[text-imag
     TestDriver driver;
     TextImage last_style(8, 4, 4, OPAQUE_ID, FADED_ID);
     TextRequest request = plain("a");
-    request.slot = 10;
+    request.slot = 14;
     CHECK(last_style.render(request, driver).error() == TextImageError::FONT_SLOT_OUT_OF_TABLE);
     request.slot = -1;
     TextImage first_style(8, 4, 0, OPAQUE_ID, FADED_ID);
@@ -233,6 +234,21 @@ TEST_CASE("a slot past the font table or a missing font is refused", "[text-imag
     driver.fail_measure = false;
     driver.fail_draw = driver.draws + 1;  // the second line's
     CHECK(narrow.render(boxed("ab cdef"), driver).error() == TextImageError::NO_FONT);
+}
+
+TEST_CASE("an added team colour has a font of its own in the styles with the teams' colours", "[text-image]") {
+    using wh::renderer::match_view::text_font;
+    CHECK(text_font(0, 0) == 1);
+    CHECK(text_font(0, 10) == wh::renderer::added_team_font(0, 0));
+    CHECK(text_font(2, 13) == wh::renderer::added_team_font(2, 3));
+    // The other styles show it as they do most teams.
+    CHECK(text_font(3, 10) == text_font(3, 1));
+    CHECK(text_font(4, 13) == text_font(4, 1));
+    // Past them a slot is of the next style, as in WA.exe's table.
+    CHECK(text_font(0, 14) == text_font(1, 4));
+    CHECK_FALSE(text_font(4, 14).has_value());
+    CHECK_FALSE(text_font(5, 10).has_value());
+    CHECK_FALSE(text_font(-1, 0).has_value());
 }
 
 TEST_CASE("a driver is owned through its interface", "[text-image]") {

@@ -19,6 +19,7 @@
 
 #include <wh/assets/load_step.hh>
 #include <wh/assets/sound/sound_ids.hh>
+#include <wh/ids/teams.hh>
 
 #include <array>
 #include <cstdint>
@@ -49,7 +50,7 @@ inline constexpr std::string_view USER_SPEECH_BASE = "user\\speech";
 // its first 0.
 [[nodiscard]] SpeechBankPlace team_speech_place(bool built_in, std::span<const std::uint8_t> bank);
 
-inline constexpr std::size_t MAX_SPEECH_TEAMS = 6;
+inline constexpr std::size_t MAX_SPEECH_TEAMS = ids::MOST_TEAMS;
 inline constexpr std::size_t SPEECH_CATEGORY_SLOTS = 60;  // per team
 inline constexpr std::size_t SPEECH_KEY_CHARACTERS = 63;
 

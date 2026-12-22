@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/worms/worm_tags.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
+#include <wh/ids/teams.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/distance.hh>
 #include <wh/math/fixed.hh>
@@ -131,7 +133,7 @@ std::expected<void, WormDrawError> draw_tags(const WormScene& worm, WormTextPict
     constexpr std::int32_t NAME_TAG_BELOW = 2;
     constexpr std::int32_t HEALTH_TAG_BELOW = 3;
 
-    std::int32_t slot = worm.team_colour;
+    std::int32_t slot = ids::colour_entry(worm.team_colour);
     const std::int32_t row_step = worm.wide_tag_rows ? WIDE_ROWS : NARROW_ROWS;
 
     if (worm.names_hidden == 1) {
@@ -229,7 +231,7 @@ std::expected<void, WormDrawError> draw_damage(const WormScene& worm, WormTextPi
         std::min(wrapping_add(scaled(RISE_STEP, worm.step_fraction), worm.damage_progress), OPAQUE);
     const std::int32_t rise = std::min(scaled(ramp, DOUBLE_SPEED), OPAQUE);
     const TextRequest request{.text = worm.damage,
-                              .slot = worm.team_colour,
+                              .slot = ids::colour_entry(worm.team_colour),
                               .background = worm.tag_background,
                               .border = worm.tag_border,
                               .alpha = OPAQUE};
@@ -244,7 +246,6 @@ std::expected<void, WormDrawError> draw_off_map(const WormScene& worm, WormTextP
     constexpr std::int32_t INSET = 0x300000;   // 48 px
     constexpr std::int32_t MARKER_LAYER = 0xD0001;
     constexpr std::int32_t DISTANCE_LAYER = 0xD0000;
-    constexpr std::uint32_t MARKERS = 0x20;
     constexpr std::int32_t DISTANCE_SLOT = 6;
     constexpr std::int32_t TENS = 10;
     constexpr std::int32_t BEHIND = 5;  // 32 px along the flight, back
@@ -268,7 +269,7 @@ std::expected<void, WormDrawError> draw_off_map(const WormScene& worm, WormTextP
     list.push(renderer::WorldSprite{.key = key(worm.handle, MARKER_LAYER),
                                     .x = Fixed::from_raw(marker_x),
                                     .y = Fixed::from_raw(marker_y),
-                                    .sprite = static_cast<std::uint32_t>(worm.team_colour) + MARKERS,
+                                    .sprite = ids::team_sprite(ids::Sprite::CURSORR, worm.team_colour),
                                     .phase = turned});
 
     Fixed away_x = Fixed::from_raw(wrapping_sub(x, marker_x));

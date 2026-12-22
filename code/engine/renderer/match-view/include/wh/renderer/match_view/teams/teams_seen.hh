@@ -7,6 +7,7 @@
 // markers).
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/sim/state/settings_block.hh>
 
 #include <array>
@@ -16,8 +17,8 @@
 
 namespace wh::renderer::match_view {
 
-// By team number, 1..6; entry 0 is no team.
-inline constexpr std::size_t SEEN_SLOTS = 7;
+// By team number, from 1; entry 0 is no team.
+inline constexpr std::size_t SEEN_SLOTS = ids::MOST_TEAMS + 1;
 
 struct TeamsSeen {
     std::array<bool, SEEN_SLOTS> seen{};

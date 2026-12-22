@@ -19,6 +19,7 @@
 
 #include <wh/assets/dir_archive.hh>
 #include <wh/assets/load_step.hh>
+#include <wh/ids/teams.hh>
 #include <wh/renderer/art/hud_art.hh>
 #include <wh/renderer/art/land_art.hh>
 #include <wh/renderer/art/match_fonts.hh>
@@ -62,11 +63,13 @@ struct MatchArtOptions {
     bool headless = false;           // no CD icon, no fonts
     bool local_build_560_to_1130 = false;  // wh::sim's VersionCompatFlags
     RedWeight red_weight = RedWeight::NORMAL;  // the display's red weight
+    // A team has one of the colours past WA.exe's six (team_colours.hh).
+    bool added_team_colours = false;
 };
 
 // The aim arrows, one per 1/32 of a turn (arrow00.img to arrow31.img).
 inline constexpr std::size_t AIM_ARROW_COUNT = 32;
-inline constexpr std::size_t MAX_TEAMS = 6;
+inline constexpr std::size_t MAX_TEAMS = ids::MOST_TEAMS;
 
 struct MatchArt {
     PaletteSlots slots{};

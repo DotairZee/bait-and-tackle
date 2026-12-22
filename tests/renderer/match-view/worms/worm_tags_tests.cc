@@ -257,7 +257,7 @@ TEST_CASE("the tags can be compact, fewer, or left to a hidden or passive team",
 
 TEST_CASE("a tag whose picture refuses its text stops the tags", "[worm-tags]") {
     WormScene worm = tagged();
-    worm.team_colour = 9;  // slot 9: font 0
+    worm.team_colour = 19;  // the second style's slot 9: font 0
     CHECK(tags_of(worm).result.error() == WormDrawError::TEXT_NO_FONT);
     worm = tagged();
     CHECK(tags_of(worm, texts(0, 5)).result.error() == WormDrawError::TEXT_FONT_OUT_OF_TABLE);

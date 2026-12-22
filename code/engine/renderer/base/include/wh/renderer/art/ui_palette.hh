@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// wh::renderer's UI palette table (eleven entries): the palette indices the HUD
+// wh::renderer's UI palette table (eleven entries, and a Bait & Tackle
+// match's added team colours after them): the palette indices the HUD
 // draws its team colours, borders, backgrounds and highlights in. A numbered
 // Gfx archive ships them as colours.img's first nine pixels; otherwise the
 // match allocates them in the sprites' bank.
@@ -7,6 +8,7 @@
 
 #include <wh/assets/pictures/image.hh>
 #include <wh/assets/pictures/palette_registry.hh>
+#include <wh/ids/teams.hh>
 
 #include <array>
 #include <cstddef>
@@ -14,7 +16,9 @@
 
 namespace wh::renderer {
 
-inline constexpr std::size_t UI_PALETTE_SIZE = 11;
+inline constexpr std::size_t WA_UI_PALETTE_SIZE = 11;
+// After WA.exe's entries, the added team colours' (team_colours.hh).
+inline constexpr std::size_t UI_PALETTE_SIZE = WA_UI_PALETTE_SIZE + ids::ADDED_TEAM_COLOURS;
 // Entries 0 and 10 are never written by the table's fill.
 using UiPalette = std::array<std::int32_t, UI_PALETTE_SIZE>;
 

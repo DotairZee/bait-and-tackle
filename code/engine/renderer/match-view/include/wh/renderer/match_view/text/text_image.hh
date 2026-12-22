@@ -11,6 +11,7 @@
 // it.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/renderer/list/image_id.hh>
 #include <wh/renderer/raster/indexed_surface.hh>
 
@@ -60,6 +61,12 @@ inline constexpr std::array<std::int32_t, TEXT_STYLES * TEXT_SLOTS> TEXT_FONTS{
     1,  2,  3,  4,  5, 6,  7,  8,  1,  0,  9,  10, 11, 12, 13, 14, 15, 16, 9,  0,  17, 18, 19, 20, 21,
     22, 23, 23, 17, 0, 24, 25, 25, 25, 25, 25, 25, 27, 26, 0,  28, 28, 28, 28, 28, 28, 28, 28, 28, 0};
 
+// The font of a style's slot. A Bait & Tackle match's added team colours have
+// slots past the ten (ids::colour_entry), in fonts of their own in the styles
+// WA.exe has a font for each team's colour in; the others show them as they
+// show most teams. Nothing outside the table.
+[[nodiscard]] std::optional<std::int32_t> text_font(std::int32_t style, std::int32_t slot);
+
 // Each of the 29 fonts' style and slot, from the game's two tables.
 inline constexpr std::size_t FONT_COUNT = 29;
 inline constexpr std::array<std::int32_t, FONT_COUNT> FONT_FACES{5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1,
@@ -70,7 +77,7 @@ inline constexpr std::array<std::int32_t, FONT_COUNT> FONT_SLOTS{10, 0, 1, 2, 3,
 // What a text image is asked to show.
 struct TextRequest {
     std::string_view text;
-    std::int32_t slot = 0;        // the style's font slot, 0..9
+    std::int32_t slot = 0;        // the style's font slot (text_font)
     std::int32_t background = 0;  // the colour behind the text; 0 clears it
     std::int32_t border = 0;      // the box's colour; 0 for one line, unboxed
     std::int32_t alpha = 0;       // 16.16: from 1.0 opaque; below, dithered (at least 0.2)

@@ -73,6 +73,7 @@ struct WeaponPanelPictureScene {
     bool multiple_alliances = false;
     std::int32_t shown_alliance = 0;
     std::span<const std::int32_t> alliance_colours{};
+    std::int32_t tab_pitch = 29;  // how far apart the tabs are
     // Not greyed out.
     bool own_alliance = false;
     // By weapon kind: the weapon cannot be chosen now.

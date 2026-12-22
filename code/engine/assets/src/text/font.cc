@@ -320,6 +320,17 @@ std::expected<TextLayout, DrawError> Font::draw(TextSurface& surface, std::int32
     return placed;
 }
 
+std::optional<Font> repainted(const Font& font, std::vector<std::vector<std::uint8_t>> pixels) {
+    if (!std::ranges::equal(pixels, font.glyph_pixels_, {}, &std::vector<std::uint8_t>::size,
+                            &std::vector<std::uint8_t>::size)) {
+        return std::nullopt;
+    }
+
+    Font painted = font;
+    painted.glyph_pixels_ = std::move(pixels);
+    return painted;
+}
+
 std::expected<FontExtension, FontError> read_font_extension(std::span<const std::uint8_t> file,
                                                             std::int16_t cell_height,
                                                             std::span<const std::uint8_t> charset) {

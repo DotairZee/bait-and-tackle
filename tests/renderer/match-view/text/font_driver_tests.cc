@@ -2,6 +2,7 @@
 // wh::renderer::match_view::FontTextDriver and text_image_size: the match's
 // fonts behind the display driver's string drawing and measuring, and a text
 // picture's size.
+#include <wh/renderer/art/match_fonts.hh>
 #include <wh/renderer/match_view/text/font_driver.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -110,12 +111,13 @@ TEST_CASE("the driver draws with the font of the id's low word, forward or backw
     CHECK_FALSE(driver.char_advance(1, 'A').has_value());
 }
 
-TEST_CASE("the table holds 31 fonts whatever is given", "[font-driver]") {
+TEST_CASE("the table holds the match's fonts and no more", "[font-driver]") {
     const wh::assets::Font face = font();
-    std::vector<const wh::assets::Font*> fonts(32, &face);
+    std::vector<const wh::assets::Font*> fonts(wh::renderer::MATCH_FONT_COUNT + 1, &face);
     const FontTextDriver driver(fonts);
-    CHECK(driver.font(31) == &face);
-    CHECK(driver.font(32) == nullptr);
+    constexpr auto LAST = static_cast<std::int32_t>(wh::renderer::MATCH_FONT_COUNT);
+    CHECK(driver.font(LAST) == &face);
+    CHECK(driver.font(LAST + 1) == nullptr);
 }
 
 TEST_CASE("a text picture is kind characters of the style's widest, or -kind pixels, a pixel taller", "[font-driver]") {

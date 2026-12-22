@@ -314,9 +314,9 @@ TEST_CASE("the menus are drawn where they have slid to, with the pointer over th
 TEST_CASE("a font the driver lacks leaves the last sizes standing", "[pause-menu]") {
     Fonts fonts;
     PauseMenu menu(COLOURS, START_VOLUME);
-    // A team in font 40, which no driver has: its rows go down by the
+    // A team in a colour past the fonts of teams, which no driver has: its rows go down by the
     // title's height, and its text is not drawn.
-    const std::array<PauseMenuTeam, 1> teams{PauseMenuTeam{.name = "AA", .colour = 31, .wins = 0, .health = 0}};
+    const std::array<PauseMenuTeam, 1> teams{PauseMenuTeam{.name = "AA", .colour = 50, .wins = 0, .health = 0}};
     menu.open({.wins_shown = true, .teams = teams}, words(), fonts.driver);
     CHECK(menu.menu_view().items().at(0).text_y == 15 + 11 + 2 + 2);
     CHECK(menu.menu_picture().at((340 - 8) / 2 - 16, 16) == COLOURS.backdrop);

@@ -3,8 +3,10 @@
 
 #include <wh/assets/text/language_ids.hh>
 #include <wh/ids/sprite_ids.hh>
+#include <wh/ids/teams.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
+#include <wh/renderer/match_view/text/text_image.hh>
 #include <wh/renderer/raster/clipped.hh>
 
 #include <algorithm>
@@ -28,7 +30,7 @@ constexpr std::int32_t CHOICES_GAP = 2;        // the rows between the lines and
 constexpr std::int32_t CONFIRM_GAP = 3;
 constexpr std::int32_t LINE_GAP = 1;           // between two rows of text
 constexpr std::int32_t BELOW_LAST = 3;         // the bottom border, under the last row of text
-constexpr std::int32_t TEAM_FONT_BASE = 9;     // a team's text: font 9 plus its colour
+constexpr std::int32_t TEAM_TEXT_STYLE = 1;  // a team's text, in its colour
 constexpr std::int32_t NAME_LEFT_SHIFT = 16;   // the names sit 16 pixels left of the middle
 constexpr std::int32_t WINS_RIGHT_INSET = 20;  // the wins' middle, from the right edge
 constexpr std::int32_t WINS_WEIGHT = 10000;    // a win outranks any health
@@ -221,7 +223,7 @@ void PauseMenu::open(const PauseMenuScene& scene, const PauseMenuWords& words, F
         row = double_line(picture, pen.height() + BELOW_TITLE, colours_.lines);
 
         for (const PauseMenuTeam& team : ranked(scene.teams)) {
-            const std::int32_t font = team.colour + TEAM_FONT_BASE;
+            const std::int32_t font = text_font(TEAM_TEXT_STYLE, ids::colour_entry(team.colour)).value_or(0);
             pen.measure(MENU_TEXT_FONT, team.name);
             pen.write(font, ((width - pen.width()) / 2) - NAME_LEFT_SHIFT, row, team.name);
             const std::string wins = std::format("{}", team.wins);

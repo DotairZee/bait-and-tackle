@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/worms/crosshair.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/fixed.hh>
@@ -187,7 +188,7 @@ void draw_crosshair(const CrosshairScene& worm, CrosshairLook& look, const LandP
     constexpr std::int32_t EASE_TAKE = 0x3333;   // 0.2 of the target
     constexpr std::int32_t REACH = 80;           // pixels at full ramp
     constexpr std::int32_t KEY = 0x10000;
-    constexpr std::uint32_t CROSSHAIRS = 0x2000002;
+    constexpr std::uint32_t LAID = 0x2000000;
     constexpr std::uint32_t UNFLIPPED = 0x40000;
     constexpr std::uint32_t PHASE_BITS = 0xFFFF;
 
@@ -268,8 +269,7 @@ void draw_crosshair(const CrosshairScene& worm, CrosshairLook& look, const LandP
         .key = renderer::SortKey{KEY},
         .x = Fixed::from_raw(rounded(wrapping_add(reach_x, base.x))),
         .y = Fixed::from_raw(rounded(wrapping_add(reach_y, base.y))),
-        .sprite = static_cast<std::uint32_t>(wrapping_add(static_cast<std::int32_t>(CROSSHAIRS), worm.colour)) +
-                  (flipped ? 0U : UNFLIPPED),
+        .sprite = LAID + ids::team_sprite(ids::Sprite::CRSHAIRR, worm.colour) + (flipped ? 0U : UNFLIPPED),
         .phase = static_cast<std::int32_t>(static_cast<std::uint32_t>(wrapping_mul(phase, 2)) & PHASE_BITS)}));
 }
 

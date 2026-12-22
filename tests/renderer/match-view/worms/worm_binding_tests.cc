@@ -3,6 +3,7 @@
 // message PRESENTATION's easing, where and whether message RENDER draws the worm, and what its
 // drawings read from a wh-sim match.
 #include <wh/math/fixed.hh>
+#include <wh/renderer/match_view/teams/teams_seen.hh>
 #include <wh/renderer/match_view/worms/worm_binding.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -289,8 +290,8 @@ TEST_CASE("message PRESENTATION shows the tags again when the tags' switch chang
 TEST_CASE("message RENDER skips a worm in state AWAITING_SPAWN and an invisible team's", "[worm-binding]") {
     auto match = match_with_team();
     sim::Worm worm = idle_worm();
-    const std::array<bool, 7> seen{};
-    std::array<bool, 7> seen_here{};
+    const std::array<bool, wh::renderer::match_view::SEEN_SLOTS> seen{};
+    std::array<bool, wh::renderer::match_view::SEEN_SLOTS> seen_here{};
     seen_here.at(1) = true;
     CHECK(wh::renderer::match_view::worm_drawn(*match, worm, seen));
     worm.entity.block.state = 100;
@@ -407,7 +408,7 @@ TEST_CASE("a worm's scenes read its block, its eased values and its team", "[wor
     CHECK(scene.shadowed_arrows);
     CHECK(scene.between_steps == 9);
     CHECK(scene.step_fraction == 0x4000);
-    const std::array<bool, 7> seen{false, true};
+    const std::array<bool, wh::renderer::match_view::SEEN_SLOTS> seen{false, true};
     const wh::renderer::match_view::CrosshairScene aim =
         wh::renderer::match_view::crosshair_scene(*match, worm, drawn, hud, seen);
     CHECK(aim.holds_weapon);

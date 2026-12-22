@@ -150,8 +150,8 @@ TEST_CASE("a line no bank has, or of a team past the table, resolves to nothing"
 
 TEST_CASE("the bank fails as load_team_speech does", "[classic_bank]") {
     Folder folder;
-    const std::vector<SpeechBankPlace> seven(7, ENGLISH);
-    const auto bank = ClassicBank::load(folder.source(), seven, ENGLISH);
+    const std::vector<SpeechBankPlace> eleven(11, ENGLISH);
+    const auto bank = ClassicBank::load(folder.source(), eleven, ENGLISH);
     REQUIRE_FALSE(bank.has_value());
     CHECK(bank.error() == wh::assets::SpeechBankError::TOO_MANY_TEAMS);
 }

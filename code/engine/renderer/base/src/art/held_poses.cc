@@ -243,13 +243,6 @@ std::vector<std::uint8_t> pose_record(const PoseFrames& pose, const assets::Spri
     return record.take();
 }
 
-std::expected<StaticSprite, SpriteLoadError> pose_sprite(const PoseFrames& pose, const StaticSprite& like,
-                                                         assets::PaletteRegistry& bank) {
-    return assets::read_sprite(pose_record(pose, like.sprite(), bank), bank)
-        .and_then([&like](assets::Sprite sprite) { return StaticSprite::decode(std::move(sprite), like.rounding()); })
-        .transform_error([](assets::SpriteError error) { return SpriteLoadError(error); });
-}
-
 // bt.dir's strip of the kind in the pose's frames; none when it lacks it.
 std::expected<std::optional<PoseFrames>, SpriteLoadError> read_strip(const assets::DirArchive& bt,
                                                                      const std::string& name,
@@ -366,6 +359,13 @@ std::expected<bool, SpriteLoadFailure> make_green_poses(assets::PaletteRegistry&
 }
 
 }  // namespace
+
+std::expected<StaticSprite, SpriteLoadError> pose_sprite(const PoseFrames& pose, const StaticSprite& like,
+                                                         assets::PaletteRegistry& bank) {
+    return assets::read_sprite(pose_record(pose, like.sprite(), bank), bank)
+        .and_then([&like](assets::Sprite sprite) { return StaticSprite::decode(std::move(sprite), like.rounding()); })
+        .transform_error([](assets::SpriteError error) { return SpriteLoadError(error); });
+}
 
 PoseFrames pose_frames(const StaticSprite& sprite) {
     const std::int32_t width = sprite.sprite().width();

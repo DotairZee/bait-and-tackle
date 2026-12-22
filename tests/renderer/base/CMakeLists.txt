@@ -12,6 +12,7 @@ add_executable(wh-renderer-tests
     art/match_sprites_tests.cc
     art/palette_slots_tests.cc
     art/sky_gradient_tests.cc
+    art/team_colours_tests.cc
     art/ui_palette_tests.cc
     driver/display_driver_scenery_tests.cc
     driver/display_driver_sprites_tests.cc

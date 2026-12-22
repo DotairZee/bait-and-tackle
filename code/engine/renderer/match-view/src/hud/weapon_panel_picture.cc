@@ -26,17 +26,16 @@ constexpr std::int32_t HATCH_LAST = 25;
 constexpr std::int32_t LABEL_HATCH_LEFT = 3;  // the label's hatch, left of the grid
 constexpr std::int32_t LABEL_HATCH_RIGHT = 29;
 constexpr std::int32_t ALLIANCE_ROW = 16;
-constexpr std::uint32_t MOST_TABS = 5;
+constexpr std::int32_t WA_TABS = 6;
 constexpr std::int32_t TAB_LEFT = 5;          // an alliance's box in its tab
-constexpr std::int32_t TAB_RIGHT = 27;
+constexpr std::int32_t TAB_RIGHT = 2;          // from the next tab
 constexpr std::int32_t TAB_TOP = 18;          // from the picture's bottom
 constexpr std::int32_t TAB_BOTTOM = 5;
 constexpr std::int32_t TAB_INSET = 3;         // the boxes of the alliances not shown
 constexpr std::int32_t TAB_FRAME_TOP = 20;    // a hovered tab's frame, from the bottom
 constexpr std::int32_t TAB_FRAME_BOTTOM = 4;
-constexpr std::int32_t TAB_FRAME_LEFT = 3;    // 29 * tab - 3 + 6
-constexpr std::int32_t TAB_FRAME_RIGHT = 29;  // 29 * tab - 3 + 32
-constexpr std::int32_t TAB_FRAME_FAR = 28;    // 29 * tab - 3 + 31
+constexpr std::int32_t TAB_FRAME_LEFT = 3;    // its right side is the next tab
+constexpr std::int32_t TAB_LINE = 1;           // the line between two tabs, from the second
 constexpr std::int32_t TABS_HEIGHT = 21;      // the alliances' row below the grid
 constexpr std::int32_t TAB_LINES = 23;        // its two top lines, from the bottom
 constexpr std::int32_t NAME_LINE_INSET = 3;
@@ -129,8 +128,8 @@ public:
                     return std::unexpected(WeaponPanelError::COLOUR_OUTSIDE);
                 }
 
-                renderer::fill_rect_clipped(picture_, (CELL * at) + TAB_LEFT + inset, height - TAB_TOP + inset,
-                                            (CELL * at) + TAB_RIGHT - inset, height - TAB_BOTTOM - inset, *fill);
+                renderer::fill_rect_clipped(picture_, tab_left(at) + TAB_LEFT + inset, height - TAB_TOP + inset,
+                                            tab_left(at + 1) - TAB_RIGHT - inset, height - TAB_BOTTOM - inset, *fill);
             }
         }
 
@@ -172,8 +171,10 @@ public:
         picture_.put_pixel(width - 3, height - 3, grid);
 
         if (scene_.multiple_alliances) {
-            for (std::int32_t column = 0; column < scene_.column_count; ++column) {
-                renderer::fill_column_clipped(picture_, (CELL * column) + GRID_X - 3, height - TABS_HEIGHT, height - 1,
+            const auto tabs = static_cast<std::int32_t>(scene_.alliance_colours.size());
+            const std::int32_t lines = scene_.tab_pitch == CELL ? scene_.column_count : tabs - 1;
+            for (std::int32_t line = 1; line <= lines; ++line) {
+                renderer::fill_column_clipped(picture_, tab_left(line) + TAB_LINE, height - TABS_HEIGHT, height - 1,
                                               grid);
             }
 
@@ -320,23 +321,25 @@ private:
         return colour(Colour::HOVERED);
     }
 
+    [[nodiscard]] std::int32_t tab_left(std::int32_t tab) const { return scene_.tab_pitch * tab; }
+
     // The cell's row 16: an alliance's tab framed, under the cursor when it is
     // an alliance's, else cleared (a rebuild draws no tab's frame); the tab's
     // number is compared unsigned, as WA.exe does.
     void draw_tab(std::int32_t tab, bool hovered) {
-        if (static_cast<std::uint32_t>(tab) > MOST_TABS) {
+        const auto active = static_cast<std::int32_t>(scene_.alliance_colours.size());
+        if (static_cast<std::uint32_t>(tab) >= static_cast<std::uint32_t>(std::max(active, WA_TABS))) {
             return;
         }
 
-        const auto active = static_cast<std::int32_t>(scene_.alliance_colours.size());
         const std::int32_t frame = colour(hovered && tab < active ? Colour::HOVERED : Colour::BACKDROP);
-        const std::int32_t left = (CELL * tab) + TAB_FRAME_LEFT;
+        const std::int32_t left = tab_left(tab) + TAB_FRAME_LEFT;
         const std::int32_t top = scene_.height - TAB_FRAME_TOP;
         const std::int32_t bottom = scene_.height - TAB_FRAME_BOTTOM;
-        renderer::fill_row_clipped(picture_, left, (CELL * tab) + TAB_FRAME_RIGHT, top, frame);
-        renderer::fill_row_clipped(picture_, left, (CELL * tab) + TAB_FRAME_RIGHT, bottom, frame);
+        renderer::fill_row_clipped(picture_, left, tab_left(tab + 1), top, frame);
+        renderer::fill_row_clipped(picture_, left, tab_left(tab + 1), bottom, frame);
         renderer::fill_column_clipped(picture_, left, top, bottom, frame);
-        renderer::fill_column_clipped(picture_, (CELL * tab) + TAB_FRAME_FAR, top, bottom, frame);
+        renderer::fill_column_clipped(picture_, tab_left(tab + 1) - 1, top, bottom, frame);
     }
 
     // A cell's frame, then its hatch, or its row's label and its icon.

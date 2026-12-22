@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/hud/weapon_panel.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
 
@@ -20,7 +21,6 @@ constexpr std::int32_t PANEL_RAISE = 24;
 constexpr std::int32_t CURSOR_GAP = 2;
 constexpr std::int32_t CURSOR_RAISE = 14;
 constexpr std::int32_t CURSOR_PHASE = 0xA000;
-constexpr std::uint32_t TEAM_CURSORS = 0x20;
 constexpr std::uint32_t FIRST_POINTER = 0x8000025;
 constexpr std::uint32_t SECOND_POINTER = 0x10000020;
 
@@ -79,7 +79,7 @@ void draw_weapon_panel(const WeaponPanelScene& panel, renderer::DrawList& list) 
     }
 
     if (panel.team != 0) {
-        pointer(list, cursor_x, cursor_y, panel.team_slot + TEAM_CURSORS);
+        pointer(list, cursor_x, cursor_y, ids::team_sprite(ids::Sprite::CURSORR, panel.team_slot));
         return;
     }
 

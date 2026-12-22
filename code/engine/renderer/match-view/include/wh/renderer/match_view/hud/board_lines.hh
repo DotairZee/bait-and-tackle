@@ -6,6 +6,7 @@
 // drawing.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/renderer/match_view/hud/board.hh>
 #include <wh/renderer/match_view/hud/hud_binding.hh>
 #include <wh/renderer/match_view/hud/hud_slides.hh>
@@ -25,7 +26,7 @@ inline constexpr std::size_t BOARD_LINE_COUNT = 20;
 // WA.exe keeps 127 characters of a line and its terminator.
 inline constexpr std::size_t BOARD_TEXT_SIZE = 127;
 // The teams the board knows by number, 0 for none.
-inline constexpr std::size_t BOARD_TEAM_SLOTS = 7;
+inline constexpr std::size_t BOARD_TEAM_SLOTS = ids::MOST_TEAMS + 1;
 
 struct BoardLine {
     std::int32_t team = 0;    // the line's team, the message's word 0

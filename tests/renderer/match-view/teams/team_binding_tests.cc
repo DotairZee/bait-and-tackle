@@ -4,6 +4,7 @@
 // its message RENDER read from a wh-sim match.
 #include <wh/math/fixed.hh>
 #include <wh/renderer/match_view/teams/team_binding.hh>
+#include <wh/renderer/match_view/teams/teams_seen.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -126,7 +127,7 @@ TEST_CASE("the strip slides in by the speed while it should show, and out otherw
     match->data.teams.teams[0].flags = 0x04;
     sim::Team shown = team();
     TeamLook look;
-    const std::array<bool, 7> seen{false, true};
+    const std::array<bool, wh::renderer::match_view::SEEN_SLOTS> seen{false, true};
     wh::renderer::match_view::slide_team_strip(look, shown, *match, seen, 0, 0x4000);
     CHECK(look.strip_slide == 0x4000);
     wh::renderer::match_view::slide_team_strip(look, shown, *match, seen, 0, Fixed::ONE_RAW);
@@ -140,7 +141,7 @@ TEST_CASE("the strip slides in by the speed while it should show, and out otherw
     waiting.block.has_turn = 0;
     CHECK(slides_out(waiting, seen, 0));
     CHECK(slides_out(shown, seen, Fixed::ONE_RAW));  // the weapon panel opening
-    const std::array<bool, 7> unseen{};
+    const std::array<bool, wh::renderer::match_view::SEEN_SLOTS> unseen{};
     CHECK(slides_out(shown, unseen, 0));
     match->transient.sync.replaying = 1;
     CHECK(slides_out(shown, seen, 0));
@@ -174,8 +175,8 @@ TEST_CASE("the strip's, cursor's and ready prompt's scenes read the team, its lo
     CHECK(strip.screen_height == 380);
     CHECK(strip.image == wh::renderer::ImageId{9});
 
-    const std::array<bool, 7> seen{false, true};
-    const std::array<bool, 7> unseen{};
+    const std::array<bool, wh::renderer::match_view::SEEN_SLOTS> seen{false, true};
+    const std::array<bool, wh::renderer::match_view::SEEN_SLOTS> unseen{};
     const std::array<wh::renderer::match_view::TargetPicture, 2> targets{
         wh::renderer::match_view::TargetPicture{},
         wh::renderer::match_view::TargetPicture{.image = wh::renderer::ImageId{4}, .width = 7, .height = 8}};

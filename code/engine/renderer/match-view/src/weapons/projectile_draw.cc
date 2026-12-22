@@ -413,7 +413,6 @@ std::expected<void, ProjectileDrawError> draw_projectile_pointer(const Projectil
     constexpr std::int32_t MARKER_KEY = 0x50001;
     constexpr std::int32_t DISTANCE_KEY = 0xD0000;
     constexpr std::int32_t KEY_SPACING = 4;
-    constexpr std::int32_t TEAM_MARKERS = 32;
     constexpr std::int32_t FACING_BACK = 0x8000;
     constexpr std::int32_t DISTANCE_BACK = 5;  // 32 px
     constexpr std::int32_t TENS = 10;
@@ -440,7 +439,7 @@ std::expected<void, ProjectileDrawError> draw_projectile_pointer(const Projectil
             list.push(renderer::WorldSprite{.key = renderer::SortKey{wrapping_add(base_key, MARKER_KEY)},
                                             .x = Fixed::from_raw(edge_x),
                                             .y = Fixed::from_raw(edge_y),
-                                            .sprite = sprite_of(wrapping_add(shot.team_marker, TEAM_MARKERS)),
+                                            .sprite = ids::team_sprite(ids::Sprite::CURSORR, shot.team_marker),
                                             .phase = facing}));
     }
 

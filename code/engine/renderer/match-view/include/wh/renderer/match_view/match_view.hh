@@ -8,6 +8,7 @@
 // the match after each step.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/renderer/list/draw_list.hh>
 #include <wh/renderer/list/image_id.hh>
 #include <wh/renderer/match_view/effects/debris_pool.hh>
@@ -93,9 +94,9 @@ struct MatchPictures {
     renderer::ImageId wind_bar_image{};
     renderer::ImageView left_arrows{};
     renderer::ImageView right_arrows{};
-    std::array<std::optional<renderer::ImageId>, 6> flags{};
+    std::array<std::optional<renderer::ImageId>, ids::MOST_TEAMS> flags{};
     std::int32_t name_line_height = 0;
-    std::array<std::array<GravePicture, 2>, 6> graves{};
+    std::array<std::array<GravePicture, 2>, ids::MOST_TEAMS> graves{};
     std::span<const std::optional<renderer::ImageView>> weapon_icons{};
     StripIcons strip_icons{};
     std::span<const TargetPicture> target_pictures{};
@@ -326,7 +327,7 @@ private:
     // A step took the board's next line (BoardScene::line_started).
     bool board_line_started_ = false;
     TurnTimerState timer_{};
-    std::array<TeamBarState, 6> bars_{};
+    std::array<TeamBarState, ids::MOST_TEAMS> bars_{};
     HudScenes hud_scenes_{};
     std::optional<LandscapeView> landscape_;
     bool landscape_failed_ = false;

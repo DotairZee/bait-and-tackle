@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/effects/score_popup.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/math/fixed.hh>
 #include <wh/math/wrapping.hh>
 
@@ -26,22 +27,29 @@ std::int32_t scaled(std::int32_t a, std::int32_t b) {
 }  // namespace
 
 std::optional<ScorePopup> score_popup(const sim::DamageFigureRises& figure, bool large_text, std::uint32_t picture) {
-    if (figure.colour < 0 || figure.colour >= static_cast<std::int32_t>(TEXT_SLOTS)) {
-        return std::nullopt;
+    const std::size_t style = large_text ? 2 : 1;
+    std::int32_t slot = ids::colour_entry(figure.colour);
+    std::int32_t face = static_cast<std::int32_t>(style);
+    if (!ids::added_colour(figure.colour)) {
+        if (figure.colour < 0 || figure.colour >= static_cast<std::int32_t>(TEXT_SLOTS)) {
+            return std::nullopt;
+        }
+
+        const auto font =
+            static_cast<std::size_t>(TEXT_FONTS.at((style * TEXT_SLOTS) + static_cast<std::size_t>(figure.colour)));
+        slot = FONT_SLOTS.at(font);
+        face = FONT_FACES.at(font);
     }
 
-    const std::size_t style = large_text ? 2 : 1;
-    const auto font =
-        static_cast<std::size_t>(TEXT_FONTS.at((style * TEXT_SLOTS) + static_cast<std::size_t>(figure.colour)));
     const auto end = std::ranges::find(figure.text, '\0');
     return ScorePopup{.text = std::string(figure.text.begin(), end),
                       .x = figure.x,
                       .y = figure.y,
                       .speed_x = {},
                       .speed_y = {},
-                      .slot = FONT_SLOTS.at(font),
+                      .slot = slot,
                       .handle = figure.handle,
-                      .face = FONT_FACES.at(font),
+                      .face = face,
                       .picture = picture};
 }
 

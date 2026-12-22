@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/hud/players_sidebar.hh>
 
+#include <wh/ids/teams.hh>
 #include <wh/math/wrapping.hh>
 #include <wh/renderer/raster/clipped.hh>
 
@@ -83,7 +84,8 @@ std::expected<void, SidebarError> team_squares(const SidebarScene& scene, render
             continue;
         }
 
-        const auto colour = colour_at(scene.colours, team.colour);
+        const auto colour = colour_at(
+            scene.colours, static_cast<std::size_t>(ids::colour_entry(static_cast<std::int32_t>(team.colour))));
         if (!colour) {
             return std::unexpected(colour.error());
         }
@@ -197,7 +199,8 @@ std::expected<void, SidebarError> draw_players_sidebar(const SidebarScene& scene
                 return std::unexpected(size.error());
             }
 
-            const auto colour = colour_at(scene.colours, static_cast<std::size_t>(colour_index - FIRST_LABELLED_SLOT));
+            const auto colour = colour_at(
+                scene.colours, static_cast<std::size_t>(ids::colour_entry(colour_index - FIRST_LABELLED_SLOT)));
             if (!colour) {
                 return std::unexpected(colour.error());
             }

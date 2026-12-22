@@ -9,6 +9,11 @@ namespace wh::renderer::match_view {
 // take its colour's slot; a weapon's status (23) takes 6.
 std::expected<std::int32_t, BoardLineError> board_line_slot(std::int32_t kind) {
     const std::uint32_t magnitude = kind < 0 ? 0U - static_cast<std::uint32_t>(kind) : static_cast<std::uint32_t>(kind);
+    const auto added = static_cast<std::int64_t>(magnitude) - sim::FIRST_ADDED_TEAM_LINE;
+    if (added >= 0 && std::cmp_less(added, ids::ADDED_TEAM_COLOURS)) {
+        return ids::colour_entry(static_cast<std::int32_t>(added) + static_cast<std::int32_t>(ids::WA_TEAM_COLOURS));
+    }
+
     if (magnitude >= FONT_SLOTS.size()) {
         return std::unexpected(BoardLineError::KIND_OUTSIDE);
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/renderer/match_view/teams/team_draw.hh>
 
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/sprite_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/fixed.hh>
@@ -131,8 +132,6 @@ std::int32_t draw_team_cursor(const TeamCursorScene& team, renderer::DrawList& l
     constexpr std::int32_t MARK_KEY = 0x18001;
     constexpr std::int32_t CURSOR_KEY = 0x18000;
     constexpr std::int32_t TARGET_KEY = 0x40001;
-    constexpr std::int32_t MARK_SPRITES = std::to_underlying(ids::Sprite::MARKERR);    // the team's mark, by colour
-    constexpr std::int32_t CURSOR_SPRITES = std::to_underlying(ids::Sprite::CURSORR);  // the team's cursor, by colour
     constexpr std::uint32_t WORM_TARGET = std::to_underlying(ids::Sprite::WBRTH1);  // Teleport's worm outline
     constexpr std::uint32_t FADED = 0x8000000;
     constexpr std::int32_t LEAN = 200;
@@ -143,12 +142,11 @@ std::int32_t draw_team_cursor(const TeamCursorScene& team, renderer::DrawList& l
     }
 
     if (team.marked) {
-        static_cast<void>(list.push(
-            renderer::WorldSprite{.key = renderer::SortKey{MARK_KEY},
-                                  .x = team.mark_x,
-                                  .y = team.mark_y,
-                                  .sprite = static_cast<std::uint32_t>(wrapping_add(team.colour, MARK_SPRITES)),
-                                  .phase = team.mark_phase}));
+        static_cast<void>(list.push(renderer::WorldSprite{.key = renderer::SortKey{MARK_KEY},
+                                                          .x = team.mark_x,
+                                                          .y = team.mark_y,
+                                                          .sprite = ids::team_sprite(ids::Sprite::MARKERR, team.colour),
+                                                          .phase = team.mark_phase}));
     }
 
     if (!team.aiming && !team.placing) {
@@ -188,7 +186,7 @@ std::int32_t draw_team_cursor(const TeamCursorScene& team, renderer::DrawList& l
         renderer::WorldSprite{.key = renderer::SortKey{CURSOR_KEY},
                               .x = Fixed::from_raw(wrapping_sub(team.cursor_x.raw(), out(math::sine(angle)))),
                               .y = Fixed::from_raw(wrapping_sub(team.cursor_y.raw(), out(math::cosine(angle)))),
-                              .sprite = flags | static_cast<std::uint32_t>(wrapping_add(team.colour, CURSOR_SPRITES)),
+                              .sprite = flags | ids::team_sprite(ids::Sprite::CURSORR, team.colour),
                               .phase = team.angle}));
     return leaned;
 }
@@ -208,7 +206,7 @@ std::expected<void, TextImageError> draw_ready_prompt(const ReadyPromptScene& te
         return {};
     }
 
-    const std::int32_t slot = ((team.frame_count / BLINK_FRAMES) & 1) != 0 ? team.colour : CALM_SLOT;
+    const std::int32_t slot = ((team.frame_count / BLINK_FRAMES) & 1) != 0 ? ids::colour_entry(team.colour) : CALM_SLOT;
     const std::string text = ready_text(team);
     const auto drawn = picture.render(
         {.text = text, .slot = slot, .background = team.background, .border = team.border, .alpha = OPAQUE});

@@ -4,6 +4,7 @@
 #include <wh/ids/bt_sprite_ids.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/renderer/art/match_art.hh>
+#include <wh/renderer/art/team_colours.hh>
 
 #include <support/font_record.hh>
 #include <support/image_record.hh>
@@ -12,7 +13,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -166,11 +169,25 @@ TEST_CASE("each team gets a flag and, with its own, a gravestone", "[match-art]"
     CHECK_FALSE(made.flags.at(2).has_value());
     CHECK_FALSE(made.graves.at(0).has_value());
     CHECK(made.graves.at(1).has_value());
-    const std::array<wh::renderer::TeamPictures, 7> too_many{teams[0], teams[0], teams[0], teams[0],
-                                                             teams[0], teams[0], teams[0]};
+    const std::vector<wh::renderer::TeamPictures> too_many(wh::renderer::MAX_TEAMS + 1, teams[0]);
     CHECK(std::get<MatchArtProblem>(
               wh::renderer::build_match_art(files.files(too_many), {.logic_version = 300}).error()) ==
           MatchArtProblem::TOO_MANY_TEAMS);
+}
+
+TEST_CASE("a match with an added team colour has it in its palette; without one its art is the game's own",
+          "[match-art]") {
+    const Files files;
+    const auto plain = wh::renderer::build_match_art(files.files(), {.logic_version = 300});
+    const auto coloured =
+        wh::renderer::build_match_art(files.files(), {.logic_version = 300, .added_team_colours = true});
+    REQUIRE(plain.has_value());
+    REQUIRE(coloured.has_value());
+    const auto wide = coloured->ui.at(wh::renderer::WA_UI_PALETTE_SIZE);
+    CHECK(coloured->palette.at(static_cast<std::size_t>(wide)) == wh::renderer::ADDED_TEAM_RGB[0]);
+    CHECK(std::ranges::equal(std::span(plain->ui).first(wh::renderer::WA_UI_PALETTE_SIZE),
+                             std::span(coloured->ui).first(wh::renderer::WA_UI_PALETTE_SIZE)));
+    CHECK(plain->ui.at(wh::renderer::WA_UI_PALETTE_SIZE) == 0);
 }
 
 TEST_CASE("land art that fills the landscape's bank, without the theme flag, leaves out the level art", "[match-art]") {

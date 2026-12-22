@@ -195,11 +195,11 @@ TEST_CASE("a drowned worm's figure is a popup in its colour's font of the style 
     CHECK(wh::renderer::match_view::score_popup(figure, false, 7) ==
           ScorePopup{.text = "123", .x = px(5), .y = px(9), .slot = 2, .handle = 4, .face = 1, .picture = 7});
     CHECK(wh::renderer::match_view::score_popup(figure, true, 8).value().face == 2);
-    // Slot 9 of a style is font 0, of face 5 and slot 10.
+    // An added team colour is in its own slot of the style.
     wh::sim::DamageFigureRises last = figure;
     last.colour = 9;
-    CHECK(wh::renderer::match_view::score_popup(last, false, 0).value().slot == 10);
-    CHECK(wh::renderer::match_view::score_popup(last, false, 0).value().face == 5);
+    CHECK(wh::renderer::match_view::score_popup(last, false, 0).value().slot == 13);
+    CHECK(wh::renderer::match_view::score_popup(last, false, 0).value().face == 1);
     // All sixteen letters when the text has no end.
     wh::sim::DamageFigureRises long_text = figure;
     long_text.text.fill('9');

@@ -8,8 +8,8 @@ namespace {
 // Thirteen players' masks.
 constexpr std::size_t PLAYER_MASKS = 13;
 constexpr std::int32_t MARKER_BASE = 0x10;
-// The "listed" scratch: a byte a colour, eight of them.
-constexpr std::size_t LISTED_COLOURS = 8;
+// The "listed" scratch: a byte a colour. WA.exe has eight.
+constexpr std::size_t LISTED_COLOURS = ids::TEAM_COLOURS;
 constexpr std::uint32_t SHIFT_MASK = 31;
 
 // A shift by a count held in a variable: the count taken modulo 32.

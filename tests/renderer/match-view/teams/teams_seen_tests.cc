@@ -42,7 +42,8 @@ std::unique_ptr<sim::SettingsBlock> settings() {
 TEST_CASE("from logic version 131 a team is seen by its colour; the allied colours listed once", "[teams-seen]") {
     const auto block = settings();
     const wh::renderer::match_view::TeamsSeen result = wh::renderer::match_view::teams_seen(*block);
-    CHECK(result.seen == std::array<bool, 7>{false, true, true, false, false, true, false});
+    CHECK(result.seen ==
+          std::array<bool, wh::renderer::match_view::SEEN_SLOTS>{false, true, true, false, false, true, false});
     CHECK(result.allied_markers == std::vector<std::int32_t>{0x12});
 }
 
@@ -50,17 +51,19 @@ TEST_CASE("before logic version 131 a team is seen by its owner's whole mask", "
     const auto block = settings();
     block->logic_version = 130;
     CHECK(wh::renderer::match_view::teams_seen(*block).seen ==
-          std::array<bool, 7>{false, true, true, true, false, true, false});
+          std::array<bool, wh::renderer::match_view::SEEN_SLOTS>{false, true, true, true, false, true, false});
 }
 
 TEST_CASE("without participants or while a recording plays, every team with a player is seen", "[teams-seen]") {
     auto block = settings();
     block->participant_count = 0;
     wh::renderer::match_view::TeamsSeen result = wh::renderer::match_view::teams_seen(*block);
-    CHECK(result.seen == std::array<bool, 7>{false, true, true, true, false, true, false});
+    CHECK(result.seen ==
+          std::array<bool, wh::renderer::match_view::SEEN_SLOTS>{false, true, true, true, false, true, false});
     CHECK(result.allied_markers.empty());  // no masks: nobody is allied
     block = settings();
     block->plays_recording = 1;
     result = wh::renderer::match_view::teams_seen(*block);
-    CHECK(result.seen == std::array<bool, 7>{false, true, true, true, true, true, false});
+    CHECK(result.seen ==
+          std::array<bool, wh::renderer::match_view::SEEN_SLOTS>{false, true, true, true, true, true, false});
 }

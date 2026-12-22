@@ -149,6 +149,7 @@ private:
     friend std::expected<void, FontError> extend_font(Font& font, const FontExtension& extension,
                                                       const std::array<std::uint8_t, 256>& ramp);
     friend std::expected<void, FontError> add_clock_glyphs(Font& font, std::uint8_t background);
+    friend std::optional<Font> repainted(const Font& font, std::vector<std::vector<std::uint8_t>> pixels);
 
     // Appends a glyph with its pixels (width * height) and maps `character` to it.
     void add_glyph(const FontGlyph& box, std::vector<std::uint8_t> pixels, std::uint8_t character);
@@ -169,6 +170,10 @@ private:
 // The colours are added before anything after them is checked, as in
 // WA.exe.
 [[nodiscard]] std::expected<Font, FontError> read_font(std::span<const std::uint8_t> record, PaletteRegistry& registry);
+
+// `font` with other pixels in its glyphs, `pixels` by glyph, each as many as
+// its glyph has. Nothing when they are not.
+[[nodiscard]] std::optional<Font> repainted(const Font& font, std::vector<std::vector<std::uint8_t>> pixels);
 
 // A .fex file: no header, cells of cell-height columns and cell-height rows
 // (one more row from a cell height of 16; WA.exe never reads it), one per

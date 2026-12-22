@@ -7,6 +7,7 @@
 // (wh::sim::Standings); everything else here is what they look like.
 #pragma once
 
+#include <wh/ids/teams.hh>
 #include <wh/renderer/list/draw_list.hh>
 #include <wh/renderer/list/record.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
@@ -35,7 +36,7 @@ struct TeamBarLook {
 };
 
 struct TeamPanelScene {
-    std::array<TeamBarLook, 6> teams{};
+    std::array<TeamBarLook, ids::MOST_TEAMS> teams{};
     std::int32_t line_height = 0;   // a bar's height less one
     std::int32_t frame = 0;         // the active team blinks every 25
     bool names_shown = true;        // the settings' name_hiding (signed) below 2
@@ -79,7 +80,7 @@ struct TeamBarState {
 };
 
 enum class TeamPanelError : std::uint8_t {
-    NAME_FONT_OUT_OF_TABLE,  // the name's style and slot outside the 40 fonts
+    NAME_FONT_OUT_OF_TABLE,  // the name's style and slot outside the fonts' table
     NAME_NO_FONT,            // the driver has no font for the name
     FLAMES_OUTSIDE,          // the flames' rows end before the bar's (WA.exe reads past them)
 };
@@ -87,7 +88,7 @@ enum class TeamPanelError : std::uint8_t {
 // The team panel's drawing.
 [[nodiscard]] std::expected<void, TeamPanelError> draw_team_panel(const sim::Standings& panel,
                                                                   const TeamPanelScene& scene,
-                                                                  std::array<TeamBarState, 6>& bars,
+                                                                  std::array<TeamBarState, ids::MOST_TEAMS>& bars,
                                                                   TeamPanelPictures& pictures,
                                                                   renderer::DrawList& list);
 

@@ -2,6 +2,7 @@
 // wh::renderer::match_view's HUD binding: what the turn clock, the team panel
 // and the replay clock read from a wh-sim match, its settings block and the
 // look.
+#include <wh/ids/teams.hh>
 #include <wh/renderer/match_view/hud/hud_binding.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -197,7 +198,7 @@ TEST_CASE("the turn clock's other cases", "[hud-binding]") {
 TEST_CASE("the team panel reads the teams' records, the roster and the slides", "[hud-binding]") {
     const Fixture fixture;
     const HudSlides slides{.panel = 0x3000, .panel_wanted = true, .panel_out = 0x9000, .replay = 0};
-    const std::array<std::optional<ImageId>, 6> flags{ImageId{7}, std::nullopt};
+    const std::array<std::optional<ImageId>, wh::ids::MOST_TEAMS> flags{ImageId{7}, std::nullopt};
     const wh::renderer::match_view::TeamPanelScene scene = wh::renderer::match_view::team_panel_scene(
         *fixture.match, fixture.manager(), *fixture.settings, look(), slides, flags, 11);
     const wh::renderer::match_view::TeamBarLook& red = scene.teams[0];

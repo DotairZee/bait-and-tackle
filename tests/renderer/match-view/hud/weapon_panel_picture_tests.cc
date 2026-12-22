@@ -349,6 +349,26 @@ TEST_CASE("with more than one alliance each has a tab below the grid, the shown 
     REQUIRE(past.draw());
 }
 
+TEST_CASE("the tabs of more than six alliances are narrower, so all are on the panel", "[weapon-panel]") {
+    constexpr std::array<std::int32_t, 10> ALLIANCES{2, 3, 2, 3, 2, 3, 2, 3, 2, 3};
+    constexpr std::int32_t PITCH = 17;
+    Fixture panel;
+    panel.scene.height += 21;
+    panel.scene.multiple_alliances = true;
+    panel.scene.alliance_colours = ALLIANCES;
+    panel.scene.tab_pitch = PITCH;
+    panel.scene.shown_alliance = 0;
+    panel.scene.hovered_column = 9;
+    panel.scene.hovered_row = 16;
+    REQUIRE(panel.draw());
+    const std::int32_t height = panel.scene.height;
+    CHECK(panel.at((PITCH * 8) + 10, height - 15) == 42);
+    CHECK(panel.at((PITCH * 9) + 10, height - 15) == 43);
+    // The line between the last two, and the last one's frame.
+    CHECK(panel.at((PITCH * 9) + 1, height - 10) == GRID_COLOUR);
+    CHECK(panel.at((PITCH * 9) + 3, height - 10) == HOVERED_COLOUR);
+}
+
 TEST_CASE("each part alone, as WA.exe redraws the picture while the panel is used", "[weapon-panel]") {
     using wh::renderer::match_view::PanelCellAt;
     Fixture panel;

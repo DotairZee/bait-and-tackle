@@ -6,6 +6,8 @@
 // HudSlides), which the match does not hold.
 #pragma once
 
+#include <wh/ids/teams.hh>
+#include <wh/renderer/art/ui_palette.hh>
 #include <wh/renderer/list/image_id.hh>
 #include <wh/renderer/match_view/hud/board.hh>
 #include <wh/renderer/match_view/hud/hud_slides.hh>
@@ -24,7 +26,7 @@ namespace wh::renderer::match_view {
 
 // The HUD's palette entries, filled when the match's pictures load. Entry 1 + c
 // is team colour c's.
-inline constexpr std::size_t HUD_PALETTE_SIZE = 11;
+inline constexpr std::size_t HUD_PALETTE_SIZE = renderer::UI_PALETTE_SIZE;
 enum class HudColour : std::uint8_t {
     FIRST_TEAM = 1,
     SECOND_TEAM = 2,
@@ -79,11 +81,10 @@ struct HudLook {
 
 // What the team panel's drawing reads. `flags` are the teams' flag pictures and
 // `line_height` the names' line height less one, both the pictures'.
-[[nodiscard]] TeamPanelScene team_panel_scene(const sim::MatchState& match, const sim::Manager& manager,
-                                              const sim::SettingsBlock& settings, const HudLook& look,
-                                              const HudSlides& slides,
-                                              const std::array<std::optional<renderer::ImageId>, 6>& flags,
-                                              std::int32_t line_height);
+[[nodiscard]] TeamPanelScene team_panel_scene(
+    const sim::MatchState& match, const sim::Manager& manager, const sim::SettingsBlock& settings, const HudLook& look,
+    const HudSlides& slides, const std::array<std::optional<renderer::ImageId>, ids::MOST_TEAMS>& flags,
+    std::int32_t line_height);
 
 // What the weapon panel's slide reads.
 [[nodiscard]] ReplayClockScene replay_clock_scene(const sim::MatchState& match, const HudLook& look,

@@ -403,10 +403,6 @@ void draw_turn_arrow(const WormScene& worm, renderer::DrawList& list) {
     constexpr std::int32_t EASE = 0xCCC;     // a twentieth of the gap a step
     constexpr std::int32_t LEAST_STEP = 0x20C;
     constexpr std::int32_t FRAMES_PER_SECOND = 50;
-    // arrowdnr.spr and the five after it by team colour, or arrowsdr.spr's
-    // six, shadowed.
-    constexpr std::uint32_t ARROWS = std::to_underlying(ids::Sprite::ARROWDNR);
-    constexpr std::uint32_t SHADOWED = std::uint32_t{std::to_underlying(ids::Sprite::ARROWSDR)} - ARROWS;
     constexpr std::int32_t BASE_HEIGHT = 0x1800000;
     constexpr std::int32_t RAISE = 0x1D00000;
     constexpr renderer::SortKey ARROW_KEY{0x30000};
@@ -430,7 +426,8 @@ void draw_turn_arrow(const WormScene& worm, renderer::DrawList& list) {
         .key = ARROW_KEY,
         .x = worm.x,
         .y = Fixed::from_raw(y),
-        .sprite = static_cast<std::uint32_t>(worm.team_colour) + ARROWS + (worm.shadowed_arrows ? SHADOWED : 0),
+        .sprite =
+            ids::team_sprite(worm.shadowed_arrows ? ids::Sprite::ARROWSDR : ids::Sprite::ARROWDNR, worm.team_colour),
         .phase = phase});
 }
 

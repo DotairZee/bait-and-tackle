@@ -19,6 +19,7 @@ add_library(wh-renderer STATIC
     include/wh/renderer/art/match_sprites.hh
     include/wh/renderer/art/palette_slots.hh
     include/wh/renderer/art/sky_gradient.hh
+    include/wh/renderer/art/team_colours.hh
     include/wh/renderer/art/ui_palette.hh
     include/wh/renderer/driver/display_driver.hh
     include/wh/renderer/driver/sources.hh
@@ -56,6 +57,7 @@ add_library(wh-renderer STATIC
     src/art/match_sprites.cc
     src/art/palette_slots.cc
     src/art/sky_gradient.cc
+    src/art/team_colours.cc
     src/art/ui_palette.cc
     src/driver/display_driver.cc
     src/driver/display_driver_scenery.cc
