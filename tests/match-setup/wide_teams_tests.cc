@@ -100,6 +100,22 @@ void cut_added(wagame::Header& header) {
                           header.trailing.end() - FOOTER);
 }
 
+// A team's alliance, worms and name; nothing for a slot without a team.
+template <typename Team>
+std::optional<std::int32_t> alliance_of(const std::optional<Team>& team) {
+    return team ? std::optional<std::int32_t>(team->alliance) : std::nullopt;
+}
+
+template <typename Team>
+std::int32_t worms_of(const std::optional<Team>& team) {
+    return team ? team->worm_count : 0;
+}
+
+template <typename Team>
+auto name_of(const std::optional<Team>& team) {
+    return team ? std::optional(team->name) : std::nullopt;
+}
+
 }  // namespace
 
 TEST_CASE("a header WA.exe has room for has no wide teams", "[wide teams]") {
@@ -127,20 +143,22 @@ TEST_CASE("ten teams go through a recording's header and come back the same requ
     const wagame::Header header = through_file(wh::match_setup::header_from_request(request, CREATED));
     // WA.exe's own six slots hold only its own colours.
     for (std::size_t slot = 0; slot < header.teams.size(); ++slot) {
-        REQUIRE(header.teams.at(slot).has_value());
-        CHECK(header.teams.at(slot)->alliance == static_cast<std::int8_t>(slot));
+        CHECK(alliance_of(header.teams.at(slot)) == static_cast<std::int32_t>(slot));
     }
 
     CHECK(past_wa_header(teams_of(header)));
     const auto read = request_of(header);
     REQUIRE(read.has_value());
-    CHECK(read->bt == request.bt);
+    // The recording names every kind's row, those the choice left out too.
+    auto played = request.bt;
+    played.rows = wh::sim::setup::bt_starting_rows();
+    CHECK(read->bt == played);
     CHECK(read->alliances == request.alliances);
     for (std::size_t slot = 0; slot < MOST_TEAMS; ++slot) {
         REQUIRE(read->teams.at(slot).has_value());
-        CHECK(read->teams.at(slot)->alliance == static_cast<std::int8_t>(slot));
-        CHECK(read->teams.at(slot)->worm_count == 8);
-        CHECK(read->teams.at(slot)->name == request.teams.at(slot)->name);
+        CHECK(alliance_of(read->teams.at(slot)) == static_cast<std::int32_t>(slot));
+        CHECK(worms_of(read->teams.at(slot)) == 8);
+        CHECK(name_of(read->teams.at(slot)) == name_of(request.teams.at(slot)));
     }
 
     // Written again, it is the same header.
@@ -149,12 +167,15 @@ TEST_CASE("ten teams go through a recording's header and come back the same requ
 
 TEST_CASE("two teams, one in an added colour, keep their colours in a recording", "[wide teams]") {
     MatchRequest request = match_of(2);
-    request.teams[1]->alliance = 8;
+    if (auto& team = request.teams[1]) {
+        team->alliance = 8;
+    }
+
     const wagame::Header header = through_file(wh::match_setup::header_from_request(request, CREATED));
-    CHECK(header.teams[1]->alliance == 2);
+    CHECK(alliance_of(header.teams[1]) == 2);
     const auto read = request_of(header);
     REQUIRE(read.has_value());
-    CHECK(read->teams[1]->alliance == 8);
+    CHECK(alliance_of(read->teams[1]) == 8);
     CHECK_FALSE(read->teams[2].has_value());
     CHECK_FALSE(read->alliances.worm_select.has_value());
 }
