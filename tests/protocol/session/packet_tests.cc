@@ -60,6 +60,15 @@ TEST_CASE("a command the network does not carry adds nothing", "[session]") {
     CHECK(session::serialize_frame(queue, 1017, 500) == hex("02"));
 }
 
+TEST_CASE("a bench's order goes out only where the match has crafting", "[session][crafting]") {
+    for (const bool crafting : {false, true}) {
+        std::deque<commands::Command> queue{command(commands::Id::CRAFT_REQUEST, {1, 0, 13, 4}),
+                                            command(commands::Id::FRAME_END)};
+        CHECK(session::serialize_frame(queue, 1017, 500, crafting) ==
+              (crafting ? hex("88 01 00 0D 04 02") : hex("02")));
+    }
+}
+
 TEST_CASE("a block over 0x40C bytes stops the flush and stays queued", "[session]") {
     commands::Command big = command(commands::Id::FRAME_END);
     big.payload_size = 0x409;

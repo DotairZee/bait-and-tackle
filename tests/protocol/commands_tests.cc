@@ -326,3 +326,38 @@ TEST_CASE("arbitrary bytes decode to a documented outcome", "[commands]") {
         }
     }
 }
+
+TEST_CASE("crafting's orders are commands only where the match has it, and its requests only on the network",
+          "[commands][crafting]") {
+    Command order = make(Id::CRAFT_ORDER);
+    order.payload.set_word(0, 2);
+    order.payload.set_word(1, 1);
+    order.payload.set_word(2, 97);
+    order.payload.set_word(3, 255);
+    Command request = order;
+    request.id = Id::CRAFT_REQUEST;
+    Stream network = NETWORK;
+    network.crafting = true;
+    Stream replay = REPLAY;
+    replay.crafting = true;
+
+    CHECK(encoded(order, NETWORK).empty());
+    CHECK(encoded(order, REPLAY).empty());
+    CHECK(encoded(request, NETWORK).empty());
+    CHECK(encoded(request, replay).empty());
+    CHECK(encoded(order, replay) == Bytes{135, 2, 1, 97, 255});
+    CHECK(encoded(order, network) == Bytes{135, 2, 1, 97, 255});
+    CHECK(encoded(request, network) == Bytes{136, 2, 1, 97, 255});
+
+    const auto decoded = commands::decode(Bytes{136, 2, 1, 97, 255}, network);
+    REQUIRE(decoded.has_value());
+    CHECK(decoded->size == 5);
+    CHECK(decoded->command.id == Id::CRAFT_REQUEST);
+    CHECK(decoded->command.payload == request.payload);
+    CHECK(decoded->command.payload_size == 16);
+    CHECK(commands::decode(Bytes{135, 2, 1, 97, 255}, replay).has_value());
+    CHECK(commands::decode(Bytes{135, 2, 1, 97}, replay).error() == commands::DecodeError::NEED_MORE_BYTES);
+    CHECK(commands::decode(Bytes{136, 2, 1, 97, 255}, replay).error() == commands::DecodeError::NOT_A_COMMAND);
+    CHECK(commands::decode(Bytes{135, 2, 1, 97, 255}, REPLAY).error() == commands::DecodeError::NOT_A_COMMAND);
+    CHECK(commands::decode(Bytes{136, 2, 1, 97, 255}, NETWORK).error() == commands::DecodeError::NOT_A_COMMAND);
+}

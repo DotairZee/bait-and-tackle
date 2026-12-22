@@ -74,6 +74,10 @@ bool encoder_writes(std::uint8_t opcode, const Stream& stream) {
         return stream.mode == ROUTED_REPLAY_MODE;
     case 112:
         return stream.file() || stream.protocol_version >= 0x79;
+    case opcode_of(Id::CRAFT_ORDER):
+        return stream.crafting;
+    case opcode_of(Id::CRAFT_REQUEST):
+        return stream.crafting && stream.network();
     default:
         return false;
     }
@@ -119,6 +123,10 @@ bool decoder_accepts(std::uint8_t opcode, const Stream& stream) {
         return stream.network() ? stream.protocol_version >= 0x79 : format >= 0x11;
     case 116:
         return stream.file() && format >= 0x13;
+    case opcode_of(Id::CRAFT_ORDER):
+        return stream.crafting;
+    case opcode_of(Id::CRAFT_REQUEST):
+        return stream.crafting && stream.network();
     default:
         return false;
     }
@@ -268,6 +276,12 @@ std::expected<std::vector<std::uint8_t>, EncodeError> encode_body(std::uint8_t o
     case 116:
         byte(bytes[0]);
         copy(bytes.subspan(4, 3));
+        break;
+    case opcode_of(Id::CRAFT_ORDER): case opcode_of(Id::CRAFT_REQUEST):
+        byte(bytes[0]);
+        byte(bytes[4]);
+        byte(bytes[8]);
+        byte(bytes[12]);
         break;
     default:  // the single-byte commands
         byte(bytes[0]);
@@ -503,6 +517,15 @@ std::optional<DecodeError> decode_body(std::uint8_t opcode, ByteReader& in, Payl
         }
         out.word(0, in.u8());
         out.word(1, in.s24());
+        return std::nullopt;
+    case opcode_of(Id::CRAFT_ORDER): case opcode_of(Id::CRAFT_REQUEST):
+        if (!in.has(4)) {
+            return NEED_MORE_BYTES;
+        }
+        out.word(0, in.u8());
+        out.word(1, in.u8());
+        out.word(2, in.u8());
+        out.word(3, in.u8());
         return std::nullopt;
     default:  // the single-byte commands
         if (!in.has(1)) {
