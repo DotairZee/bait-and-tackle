@@ -82,3 +82,15 @@ TEST_CASE("a worm's pose has the weapon of Bait & Tackle's own art in its hand",
     CHECK(held_pose(AIM + 3, Weapon::BOOMERANG) == AIM + 3);
     CHECK(held_pose(DRAW, Weapon::SENTRY_GUN) == DRAW);
 }
+
+TEST_CASE("a team's picture is the game's for its colour, or an added colour's own after the held poses",
+          "[sprite_ids]") {
+    using wh::ids::team_sprite;
+    CHECK(team_sprite(Sprite::CRSHAIRR, 5) == std::to_underlying(Sprite::CRSHAIRR) + 5U);
+    CHECK(team_sprite(Sprite::CRSHAIRR, 6) == wh::ids::LAST_HELD_SPRITE + 1U);
+    CHECK(team_sprite(Sprite::CRSHAIRR, 9) == wh::ids::LAST_HELD_SPRITE + 4U);
+    CHECK(team_sprite(Sprite::MARKERR, 9) == wh::ids::LAST_HELD_SPRITE + 20U);
+    // A sprite that is no family's, and a colour that is no team's.
+    CHECK(team_sprite(Sprite::GRENADE, 6) == std::to_underlying(Sprite::GRENADE) + 6U);
+    CHECK(team_sprite(Sprite::MARKERR, 10) == std::to_underlying(Sprite::MARKERR) + 10U);
+}

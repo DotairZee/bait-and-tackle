@@ -6,6 +6,7 @@
 #pragma once
 
 #include <wh/ids/sprite_ids.hh>
+#include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
 
 #include <array>
@@ -116,6 +117,30 @@ inline constexpr std::uint16_t LAST_HELD_SPRITE = FIRST_HELD_SPRITE + 19 * HELD_
     }
 
     return sprite;
+}
+
+// The sprites the game has one of for each of its six team colours, by their
+// first; a Bait & Tackle match with an added colour has theirs after the held
+// poses, the four of each family together.
+inline constexpr std::array TEAM_SPRITES{Sprite::CRSHAIRR, Sprite::ARROWDNR, Sprite::ARROWSDR, Sprite::CURSORR,
+                                         Sprite::MARKERR};
+inline constexpr std::uint16_t FIRST_ADDED_TEAM_SPRITE = LAST_HELD_SPRITE + 1;
+
+[[nodiscard]] constexpr std::uint16_t added_team_sprite(std::size_t family, std::size_t added) {
+    return static_cast<std::uint16_t>(FIRST_ADDED_TEAM_SPRITE + family * ADDED_TEAM_COLOURS + added);
+}
+
+// The sprite of a family for a team of `colour`.
+[[nodiscard]] constexpr std::uint32_t team_sprite(Sprite first, std::int32_t colour) {
+    if (added_colour(colour)) {
+        for (std::size_t family = 0; family < TEAM_SPRITES.size(); ++family) {
+            if (TEAM_SPRITES[family] == first) {
+                return added_team_sprite(family, static_cast<std::size_t>(colour) - WA_TEAM_COLOURS);
+            }
+        }
+    }
+
+    return std::uint32_t{std::to_underlying(first)} + static_cast<std::uint32_t>(colour);
 }
 
 // The game's sprite a shot of this sprite is held and called out as: that of

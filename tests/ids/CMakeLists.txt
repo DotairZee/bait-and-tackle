@@ -4,6 +4,7 @@ add_executable(wh-ids-tests
     ascii_tests.cc
     sound_ids_tests.cc
     sound_tests.cc
+    teams_tests.cc
     sprite_ids_tests.cc
     version_mode_tests.cc
     weapon_icons_tests.cc
