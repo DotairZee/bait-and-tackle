@@ -32,7 +32,10 @@
 // and a guest's, a team each, joined by a connection inside the program; the
 // bot plays each team's turns on its own machine, and each machine saves its
 // recording, as WA saves a network game's. The Invisibility is offered only
-// so.
+// so. With --display-hz too, the app's bot plays the host's team on the
+// host's machine, as in a game the player hosts, and the guest's machine
+// plays its own. As the match stops the tool says at how many steps the two
+// machines' matches were compared, and at how many they differed.
 //
 // With --bt 1 the match is a Bait & Tackle match, with its own weapons'
 // starting stock; a drill of one of them (boomerang, sentry-gun and so on)
@@ -132,6 +135,7 @@
 #include <format>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <print>
@@ -692,8 +696,6 @@ int main(int argc, char** argv) {
 
     // Online, the host's machine and a guest's play a team each.
     understood = understood && (online == 0 || teams == ONLINE_MACHINES);
-    // The app's bot plays offline only.
-    understood = understood && (display_hz == 0 || online == 0);
     if (!understood) {
         std::println(
             stderr,
@@ -806,8 +808,9 @@ int main(int argc, char** argv) {
     std::optional<wh::bot::Player> player;
     if (display_hz > 0) {
         wh::bot::PlayerOptions options{.teams = {}, .think_frames = think_frames};
+        const wh::sim::MatchState& state = machines.front()->match.state();
         for (std::size_t team = 1; team < arsenal.size(); ++team) {
-            options.teams.at(team - 1) = arsenal.at(team);
+            options.teams.at(team - 1) = arsenal.at(team) && plays_here(state, static_cast<std::uint32_t>(team));
             options.difficulties.at(team - 1) = difficulties.at(team - 1);
             options.personalities.at(team - 1) = personalities.at(team - 1);
         }
@@ -815,6 +818,14 @@ int main(int argc, char** argv) {
         player.emplace(options);
     }
 
+    // Whether the app's bot plays `team` on `machine`, the first alone.
+    const auto app_bot = [&](const Machine& machine, std::uint32_t team) {
+        return player && &machine == machines.front().get() && player->plays(team);
+    };
+
+    // Over a network, each machine's match by its step, for the two to be
+    // compared.
+    std::array<std::map<std::size_t, std::uint32_t>, ONLINE_MACHINES> checksums;
     std::uint32_t thought_shown = 0;
     std::uint32_t turns = 0;
     std::size_t same = 0;
@@ -846,7 +857,8 @@ int main(int argc, char** argv) {
 
         // What the last turn did is counted as the next starts.
         if (machine.expected) {
-            const bool agrees = (player || wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
+            const bool agrees = (app_bot(machine, machine.reported.team) ||
+                                 wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
                                 healths(match.state()) == machine.expected->after;
             ++(agrees ? same : differ);
             std::println("  health after: meant {}, was {}; the match {}; {}; {}", joined(machine.expected->after),
@@ -867,7 +879,7 @@ int main(int argc, char** argv) {
 
         machine.reported = turn;
         note_living(machine);
-        if (player && turn.team < arsenal.size() && arsenal.at(turn.team)) {
+        if (app_bot(machine, turn.team)) {
             std::println("turn {} (team {}, the app's bot): health {}; {}", turns, turn.team,
                          joined(healths(match.state())), fight_distance(match.state(), turn));
             return;
@@ -1001,7 +1013,8 @@ int main(int argc, char** argv) {
 
         // The turn that ends the round is compared as its end begins.
         if (machine.expected && round_over(match.state())) {
-            const bool agrees = (player || wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
+            const bool agrees = (app_bot(machine, machine.reported.team) ||
+                                 wh::sim::match_checksum(match.state()) == machine.expected->checksum) &&
                                 healths(match.state()) == machine.expected->after;
             ++(agrees ? same : differ);
             watch_worms(machine);
@@ -1065,14 +1078,15 @@ int main(int argc, char** argv) {
         }
 
         for (auto& machine : machines) {
-            if (machine->playing && !bot_turn) {
+            if (machine->playing && !(bot_turn && machine == machines.front())) {
                 machine->playing->act(machine->match.state(), *machine->match.input(), machine->devices);
             }
         }
 
         now = display_hz > 0 ? ((frame + 1) * MS_A_SECOND) / display_hz : now + FRAME_MS;
         for (auto& machine : machines) {
-            machine->match.advance(now, bot_turn ? player->devices() : machine->devices);
+            const bool bots = bot_turn && machine == machines.front();
+            machine->match.advance(now, bots ? player->devices() : machine->devices);
         }
 
         // While the bot thinks the match runs on in real time, as in the app.
@@ -1083,10 +1097,28 @@ int main(int argc, char** argv) {
         for (auto& machine : machines) {
             after_step(*machine, frame);
         }
+
+        for (std::size_t slot = 0; online != 0 && slot < machines.size(); ++slot) {
+            const wh::game::Match& match = machines.at(slot)->match;
+            checksums.at(slot).try_emplace(match.steps(), wh::sim::match_checksum(match.state()));
+        }
     }
 
     std::println("the match stopped after {} steps: {}; {} turns played as rehearsed, {} not",
                  machines.front()->match.steps(), all_ended() ? "its round ended" : "the bot stopped", same, differ);
+    if (online != 0) {
+        std::size_t compared = 0;
+        std::size_t unlike = 0;
+        for (const auto& [step, checksum] : checksums.front()) {
+            if (const auto other = checksums.back().find(step); other != checksums.back().end()) {
+                ++compared;
+                unlike += other->second == checksum ? 0U : 1U;
+            }
+        }
+
+        std::println("the machines' matches compared at {} steps: {} differ", compared, unlike);
+    }
+
     if (any_arsenal) {
         // The side with more worms left wins, or on a tie the one with more
         // health.
