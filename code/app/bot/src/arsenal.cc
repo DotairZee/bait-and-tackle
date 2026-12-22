@@ -128,15 +128,19 @@ constexpr std::int32_t RETREAT_SPACING = 30;
 // The longest a retreat is looked for; the match's own time ends it sooner.
 constexpr std::int32_t LONGEST_RETREAT = 500;
 // A turn with no reasonable attack from where the worm stands: a plan that
-// leaves it within STUCK_PIXELS of there costs STUCK_VALUE, as a player
-// stuck in a pit climbs, ropes or teleports out rather than wait there
-// turn after turn. One that opens the way to the enemy, by OPENED_VALUE of
-// what the way costs (approach_value) or a shot it had not, is no waiting, nor
-// is a shot that comes within DUG_PIXELS of an enemy worm: it digs that worm's
-// cover away, where a skipped turn does nothing.
+// gains nothing costs IDLE_VALUE, and STUCK_VALUE where it leaves the worm
+// within STUCK_PIXELS of there too, as a player stuck in a pit climbs, ropes
+// or teleports out rather than wait there turn after turn, or walk to and fro.
+// A gain is a crate taken; a way to the enemy shorter by OPENED_VALUE of what
+// it costs (approach_value); a shot the worm had not; cover better by
+// COVERED_VALUE (shelter_value), a girder's too, but not laid twice; or a shot
+// that comes within DUG_PIXELS of an enemy worm: it digs that worm's cover
+// away, where a skipped turn does nothing.
 constexpr std::int32_t STUCK_PIXELS = 100;
+constexpr std::int64_t IDLE_VALUE = 150;
 constexpr std::int64_t STUCK_VALUE = 300;
 constexpr std::int64_t OPENED_VALUE = 25;
+constexpr std::int64_t COVERED_VALUE = 50;
 constexpr std::int32_t DUG_PIXELS = 60;
 // The turns of a lull after which each way of moving has a share of the search
 // of its own within reach of the fight too, and the Teleport tries places with
@@ -188,7 +192,12 @@ struct Judged {
     bool reasonable = false;  // a reasonable attack (judge.hh)
     std::int32_t closest = 0; // how near its shots came to an enemy worm
     std::int32_t moved = 0;   // how far the worm ended from where it stood
-    bool opened = false;      // the way to the enemy is shorter, or a shot
+    bool gained = false;      // the turn gained something without hurting anyone
+    // What the turn is worth beside its end while no attack is reasonable:
+    // near misses for it, a turn that gains nothing against it (IDLE_VALUE).
+    std::int64_t beside = 0;
+
+    [[nodiscard]] std::int64_t worth() const { return value + beside; }
 };
 
 // A plan's steps as text, so a plan tried once is not tried again.
@@ -572,6 +581,8 @@ public:
         , rules_(options.rules)
         , workers_(std::max<std::size_t>(options.workers, 1))
         , approach_(approach_value(from.state, turn))
+        , shelter_(shelter_value(from.state, turn))
+        , crates_(crates_taken(from.state))
         , has_shot_(setup_value(from.state, turn) > 0) {}
 
     [[nodiscard]] bool spent() const { return frames_left() <= 0 || (stop_ != nullptr && stop_->load()); }
@@ -696,8 +707,7 @@ public:
     // attacks kept for tuning, the best turn that only moves the worm and
     // the best that moves it away. Where any is a reasonable attack, only
     // those: a turn that can hurt the enemy does, from any range. Where none
-    // is, those that leave the worm where it stood, neither the way to the
-    // enemy shorter nor its cover dug, cost STUCK_VALUE.
+    // is, those that gain nothing cost IDLE_VALUE or STUCK_VALUE.
     [[nodiscard]] std::vector<Judged> finalists() const {
         std::vector<Judged> all;
         std::set<std::string> keys;
@@ -727,12 +737,9 @@ public:
 
         if (std::ranges::any_of(all, &Judged::reasonable)) {
             std::erase_if(all, [](const Judged& one) { return !one.reasonable; });
+            std::ranges::for_each(all, [](Judged& one) { one.beside = 0; });
         } else {
-            for (Judged& one : all) {
-                const bool dug = digs(one) && one.closest <= DUG_PIXELS;
-                one.value -= one.moved < STUCK_PIXELS && !one.opened && !dug ? STUCK_VALUE : 0;
-                one.value += digs(one) ? near_miss_value(one.closest) : 0;
-            }
+            std::ranges::for_each(all, [](Judged& one) { one.value += one.beside; });
         }
 
         std::ranges::stable_sort(all, std::greater{}, &Judged::value);
@@ -780,7 +787,7 @@ private:
         bool reasonable = false;
         std::int32_t closest = 0;
         std::int32_t moved = 0;
-        bool opened = false;
+        bool gained = false;
         bool lawful = true;  // it keeps to the thought's rules
     };
 
@@ -808,7 +815,7 @@ private:
                 .reasonable = reasonable_attack(before.health, done.after, turn_),
                 .closest = done.closest,
                 .moved = moved(state),
-                .opened = opened(state),
+                .gained = gained(state),
                 .lawful = lawful(rules_, done)};
     }
 
@@ -824,12 +831,12 @@ private:
         return distance(place_of(*start), place_of(*end));
     }
 
-    // Whether the way to the enemy is shorter than it was, or the worm has a
-    // shot that it had not.
-    [[nodiscard]] bool opened(const sim::MatchState& after) const {
+    // Whether the turn gained something for the worm (IDLE_VALUE).
+    [[nodiscard]] bool gained(const sim::MatchState& after) const {
         return health_of(after, turn_.team, turn_.worm) > 0 &&
-               ((!has_shot_ && setup_value(after, turn_) > 0) ||
-                approach_value(after, turn_) >= approach_ + OPENED_VALUE);
+               (crates_taken(after) > crates_ || (!has_shot_ && setup_value(after, turn_) > 0) ||
+                approach_value(after, turn_) >= approach_ + OPENED_VALUE ||
+                shelter_value(after, turn_) >= shelter_ + COVERED_VALUE);
     }
 
     // The plans rehearsed together next: a few for each worker (batch_for), or
@@ -867,14 +874,17 @@ private:
                       .reasonable = played.reasonable,
                       .closest = played.closest,
                       .moved = played.moved,
-                      .opened = played.opened};
-        if (judged.candidate.moves && (!best_move_ || judged.value > best_move_->value)) {
+                      .gained = played.gained};
+        const bool dug = digs(judged) && judged.closest <= DUG_PIXELS;
+        const std::int64_t idle = judged.moved < STUCK_PIXELS ? STUCK_VALUE : IDLE_VALUE;
+        judged.beside = (digs(judged) ? near_miss_value(judged.closest) : 0) - (judged.gained || dug ? 0 : idle);
+        if (judged.candidate.moves && (!best_move_ || judged.worth() > best_move_->worth())) {
             best_move_ = judged;
         }
 
         // And the best that leaves where the worm stood (STUCK_PIXELS).
         if (judged.candidate.moves && judged.moved >= STUCK_PIXELS &&
-            (!best_away_ || judged.value > best_away_->value)) {
+            (!best_away_ || judged.worth() > best_away_->worth())) {
             best_away_ = judged;
         }
 
@@ -892,7 +902,7 @@ private:
         // A reasonable attack before any other turn, whatever a lull makes
         // those worth: finalists() chooses among them alone.
         std::ranges::stable_sort(kept_, std::greater{},
-                                 [](const Judged& one) { return std::pair(one.reasonable, one.value); });
+                                 [](const Judged& one) { return std::pair(one.reasonable, one.worth()); });
         if (kept_.size() > KEPT) {
             kept_.resize(KEPT);
         }
@@ -927,8 +937,11 @@ private:
     Taste taste_;
     RuleSet rules_;
     std::size_t workers_ = 1;
-    // The way to the enemy as the turn starts, and whether the worm has a shot.
+    // The way to the enemy, the cover and the crates taken as the turn
+    // starts, and whether the worm has a shot.
     std::int64_t approach_ = 0;
+    std::int64_t shelter_ = 0;
+    std::int32_t crates_ = 0;
     bool has_shot_ = false;
     std::vector<Flown> flights_;
     std::set<std::string> tried_;
@@ -1224,7 +1237,8 @@ Thought weighed(const Moment& from, Turn turn, const Search& search, std::vector
 // Where the luck is guessed, or the hands miss, each finalist played with
 // more lucks and misses and its value made their mean, so that a plan good
 // only with the luck guessed first, or only for hands that never miss, is not
-// chosen for it; the best first again. A plan whose second play leaves the
+// chosen for it; what finalists() counts beside is no part of the mean. The
+// best first again. A plan whose second play leaves the
 // teams as its first did is left at that: chance has no say in it.
 void guessed(const Moment& from, Turn turn, std::vector<Judged>& finalists, Search& search,
              const ThinkOptions& options) {
@@ -1241,7 +1255,7 @@ void guessed(const Moment& from, Turn turn, std::vector<Judged>& finalists, Sear
         }
 
         const Before before = before_of(from.state, finalist.candidate.weapon);
-        std::int64_t total = finalist.value;
+        std::int64_t total = finalist.value - finalist.beside;
         std::int64_t count = 1;
         for (std::uint32_t draw = 1; draw < guesses; ++draw) {
             Moment other = from;
@@ -1265,7 +1279,7 @@ void guessed(const Moment& from, Turn turn, std::vector<Judged>& finalists, Sear
             }
         }
 
-        finalist.value = total / count;
+        finalist.value = (total / count) + finalist.beside;
     }
 
     std::ranges::stable_sort(finalists, std::greater{}, &Judged::value);

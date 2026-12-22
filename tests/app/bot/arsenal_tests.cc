@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <vector>
 
@@ -29,6 +30,24 @@ namespace {
 
 // Enough for a few dozen plans, as the test match's worms stay down.
 constexpr std::int64_t TEST_BUDGET = 150'000;
+
+// Rock everywhere above the ground `place` stands on, but for a cave from 150
+// pixels left of it to 150 right.
+void cave_in(wh::sim::MatchState& state, Place place) {
+    constexpr std::int32_t CAVE = 150;
+    constexpr std::int32_t ROOF = 40;
+    constexpr std::int32_t FLOOR = 8;
+    wh::sim::CollisionMask& mask = state.landscape.mask;
+    for (std::int32_t y = 0; y < place.y + FLOOR; ++y) {
+        for (std::int32_t x = 0; x < mask.width; ++x) {
+            if (y < place.y - ROOF || std::abs(x - place.x) > CAVE) {
+                std::uint8_t& bits =
+                    mask.rows.at((static_cast<std::size_t>(y) * mask.stride) + static_cast<std::size_t>(x / 8));
+                bits = static_cast<std::uint8_t>(bits | (1U << (x % 8)));
+            }
+        }
+    }
+}
 
 // The record of `thought`'s turn played from `from`.
 TurnRecord played(Moment from, const Thought& thought, Turn turn) {
@@ -511,6 +530,42 @@ class OutOfTime final : public ThinkClock {
 public:
     [[nodiscard]] std::int64_t ms_left() const override { return 0; }
 };
+
+TEST_CASE("a turn with no weapon to attack with gains its worm something, and is not spent walking to and fro",
+          "[arsenal]") {
+    const testing::BotMatch match;
+    // The worm in a cave wide enough to walk about in, and nothing left but a
+    // Blow Torch: a walk to and fro gains nothing, a tunnel does.
+    const auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
+    const Moment from = match.moment();
+    const wh::sim::Worm* const worm = worm_of(*state, match.turn.team, match.turn.worm);
+    REQUIRE(worm != nullptr);
+    cave_in(*state, place_of(*worm));
+
+    for (wh::sim::AllianceInventory& inventory : state->data.teams.inventories) {
+        for (std::size_t item = 0; item < inventory.counts.size(); ++item) {
+            const Weapon weapon = static_cast<Weapon>(item);
+            inventory.counts[item] = weapon == Weapon::BLOW_TORCH || weapon == Weapon::SKIP_GO ? 1 : 0;
+        }
+    }
+
+    const Moment walled{.state = *state,
+                        .input = from.input,
+                        .devices = from.devices,
+                        .now_ms = from.now_ms,
+                        .timing = from.timing,
+                        .online = from.online,
+                        .luck = from.luck};
+    const Thought thought = think(walled, match.turn, {.most_frames = TEST_BUDGET});
+    REQUIRE_FALSE(thought.plan.steps.empty());
+    const Rehearsed played = rehearse(walled, thought.plan, match.turn);
+    const wh::sim::MatchState& after = played.rehearsal->state();
+    const bool gained = approach_value(after, match.turn) > approach_value(*state, match.turn) ||
+                        shelter_value(after, match.turn) > shelter_value(*state, match.turn) ||
+                        setup_value(after, match.turn) > setup_value(*state, match.turn);
+    INFO(thought.plan.words);
+    CHECK(gained);
+}
 
 // A clock that moves a millisecond each time it is read, from `ms` left.
 class Ticking final : public ThinkClock {
