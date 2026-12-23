@@ -313,6 +313,8 @@ private:
 
     static std::string name_of(const OilDrum&) { return "oil drum"; }
 
+    static std::string name_of(const Vehicle&) { return "vehicle"; }
+
     static std::string name_of(const Computer& computer) {
         return std::format("computer of team {}", computer.block.team);
     }
@@ -512,6 +514,15 @@ private:
         hashed_.byte(std::to_underlying(OilDrum::KIND_TAG));
         note(true, 4, sizeof(OilDrumBlock), "oil drum block");
         write_block_parts(hashed_, drum.block, oil_drum_block_parts(state_.settings));
+    }
+
+    // Bait & Tackle's own.
+    void write_kind(const Node& node, const Vehicle& vehicle) {
+        write_header_and_children(node, vehicle);
+        write_entity_base(node.id, vehicle.entity);
+        hashed_.byte(std::to_underlying(Vehicle::KIND_TAG));
+        note(true, 4, sizeof(VehicleBlock), "vehicle block");
+        write_block(hashed_, vehicle.block);
     }
 
     // The object's serializer: 0x4C bytes.
@@ -750,6 +761,9 @@ private:
         case OilDrum::KIND_TAG:
             read_kind<OilDrum>(owner, depth);
             return;
+        case Vehicle::KIND_TAG:
+            read_kind<Vehicle>(owner, depth);
+            return;
         case Fire::KIND_TAG:
             read_kind<Fire>(owner, depth);
             return;
@@ -903,6 +917,12 @@ private:
         read_entity_base(id, drum.entity);
         expect(std::to_underlying(OilDrum::KIND_TAG));
         read_block_parts(hashed_, drum.block, oil_drum_block_parts(state_.settings));
+    }
+
+    void read_data(ObjectId id, Vehicle& vehicle) {
+        read_entity_base(id, vehicle.entity);
+        expect(std::to_underlying(Vehicle::KIND_TAG));
+        vehicle.block = read_block<VehicleBlock>(hashed_);
     }
 
     void read_data(ObjectId id, Arrow& arrow) {

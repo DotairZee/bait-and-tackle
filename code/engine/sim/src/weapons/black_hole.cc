@@ -10,6 +10,7 @@
 #include <objects/gravestone.hh>
 #include <objects/mine.hh>
 #include <objects/oil_drum.hh>
+#include <objects/vehicle.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/sentry_gun.hh>
 #include <world/entities.hh>
@@ -45,6 +46,7 @@ enum class Pulled : std::uint8_t {
     WORM,
     MINE,
     OIL_DRUM,
+    VEHICLE,
     CRATE,
     GRAVESTONE,
     FIRE,
@@ -79,6 +81,8 @@ std::optional<Pulled> pulled_kind(const MatchState& match, ObjectId id) {
         return Pulled::MINE;
     case KindTag::OIL_DRUM:
         return Pulled::OIL_DRUM;
+    case KindTag::VEHICLE:
+        return Pulled::VEHICLE;
     case KindTag::CRATE:
         return Pulled::CRATE;
     case KindTag::GRAVESTONE:
@@ -139,6 +143,8 @@ void swallow(const Caught& caught, MatchDelivery& delivery) {
             destroy_mine(own, own.self());
         } else if constexpr (std::is_same_v<Object, OilDrum>) {
             swallow_oil_drum(object, own);
+        } else if constexpr (std::is_same_v<Object, Vehicle>) {
+            swallow_vehicle(object, own);
         } else if constexpr (std::is_same_v<Object, Crate>) {
             remove_crate(own, own.self());
         } else if constexpr (std::is_same_v<Object, Gravestone>) {

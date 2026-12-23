@@ -67,10 +67,25 @@ enum class BtSound : std::uint16_t {
     CHAINSAW_BITE = 551,  // it cuts into something
     PROD_POKE = 552,  // a prod
     FIZZLE = 553,  // a weapon finds nothing to work on
+    TANK_ENGINE = 554,  // it rolls (a loop, as every engine)
+    TANK_SHOT = 555,  // its gun
+    HELICOPTER_FLY = 556,  // its rotor (a loop)
+    MECH_STEP = 557,  // a foot comes down
+    MECH_JETS = 558,  // it glides (a loop)
+    MECH_SWING = 559,  // its arms go up to slam
+    BOAT_ENGINE = 560,  // the Drillboat's
+    BOAT_DRILL = 561,  // its drill turns (a loop)
+    CAR_ENGINE = 562,  // the Rocket Car's
+    CAR_BOOST = 563,  // its rocket lights
+    MOUNTED_SHOT = 564,  // a round of a machine gun, or of the Helicopter's
+    SNIPER_SHOT = 565,  // the mounted Sniper Rifle
+    MORTAR_SHOT = 566,  // the mounted Mortar
+    DUBSTEP_BEAT = 567,  // a beat of the Dubstep Gun
+    VEHICLE_HATCH = 568,  // a worm gets in or out
 };
 
 inline constexpr std::uint16_t FIRST_BT_SOUND = 500;
-inline constexpr std::uint16_t LAST_BT_SOUND = 553;
+inline constexpr std::uint16_t LAST_BT_SOUND = 568;
 
 // The sample a match's sound cue names for `sound`: the number past the
 // game's own, carried as an effect's.

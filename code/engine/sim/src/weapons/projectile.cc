@@ -11,6 +11,7 @@
 #include <objects/fire.hh>
 #include <objects/gas_cloud.hh>
 #include <objects/mine.hh>
+#include <objects/vehicle.hh>
 #include <teams/team_records.hh>
 #include <weapons/black_hole.hh>
 #include <weapons/bunker_buster.hh>
@@ -694,6 +695,8 @@ void construct(Projectile& projectile, const ShotSet& shots, const LaunchParams&
     }
 
     ShotConfig& shot = block.shot;
+    shot.hits = with_vehicles(match, shot.hits);
+    shot.extra_layers = with_vehicles(match, shot.extra_layers);
     if (shot.detonation != Detonation::NONE && launch.team != 0) {
         send_manager(delivery, DetonatorArmed{.team = launch.team});
         block.team_told = 1;

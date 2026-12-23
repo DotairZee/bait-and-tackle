@@ -19,6 +19,15 @@ struct LandCut {
     friend bool operator==(const LandCut&, const LandCut&) = default;
 };
 
+// A round hole bored about pixel (x, y), cut and rimmed as an explosion of
+// `radius` cuts its crater: Bait & Tackle's Drillboat's tunnel.
+struct LandBored {
+    std::int32_t radius = 0;
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+    friend bool operator==(const LandBored&, const LandBored&) = default;
+};
+
 enum class LandImageKind : std::uint8_t {
     GIRDER,  // the cursor's target image of the handle
     ARROW,  // the aim arrow of the sector

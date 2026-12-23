@@ -69,6 +69,15 @@ TEST_CASE("a bench's order goes out only where the match has crafting", "[sessio
     }
 }
 
+TEST_CASE("a worm's climb into a vehicle goes out only where the match has Bait & Tackle's own commands",
+          "[session][vehicles]") {
+    for (const bool own_commands : {false, true}) {
+        std::deque<commands::Command> queue{command(commands::Id::CLIMB_IN, {2}), command(commands::Id::FRAME_END)};
+        CHECK(session::serialize_frame(queue, 1017, 500, own_commands) == (own_commands ? hex("89 02 02") : hex("02")));
+        CHECK(queue.empty());
+    }
+}
+
 TEST_CASE("a block over 0x40C bytes stops the flush and stays queued", "[session]") {
     commands::Command big = command(commands::Id::FRAME_END);
     big.payload_size = 0x409;

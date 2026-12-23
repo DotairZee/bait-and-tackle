@@ -6,6 +6,7 @@
 #include <wh/match_setup/replay_request.hh>
 #include <wh/protocol/wagame.hh>
 #include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/datasets.hh>
@@ -348,9 +349,12 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     // Whether crafting is on and its two supplies.
     constexpr std::size_t CRAFTING = 3;
     constexpr std::size_t RULE = 6;
-    REQUIRE(header.trailing.size() == 11 + (KINDS * 12) + VERSIONS + RULE + COUNTS + WMD_VERSIONS + CRAFTING);
+    // How many vehicles and guns, their drops, and the kinds left out.
+    constexpr std::size_t VEHICLES = 5;
+    REQUIRE(header.trailing.size() ==
+            11 + (KINDS * 12) + VERSIONS + RULE + COUNTS + WMD_VERSIONS + CRAFTING + VEHICLES);
     CHECK(std::vector(header.trailing.begin(), header.trailing.begin() + 11) ==
-          std::vector<std::uint8_t>{'B', '&', 'T', 0, 8, 1, 4, 3, 2, 1, KINDS});
+          std::vector<std::uint8_t>{'B', '&', 'T', 0, 9, 1, 4, 3, 2, 1, KINDS});
     const auto written = wagame::write_header(header);
     REQUIRE(written.has_value());
     const auto again = wagame::parse_header(written.value(), 20);
@@ -374,9 +378,10 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     request.bt.versions.back() = wh::sim::WeaponVersion::WMD;
     const wagame::Header versioned = wh::match_setup::header_from_request(request, 1234);
     CHECK(std::vector(versioned.trailing.end() -
-                          static_cast<std::ptrdiff_t>(VERSIONS + RULE + COUNTS + WMD_VERSIONS + CRAFTING),
-                      versioned.trailing.end()) ==
-          std::vector<std::uint8_t>{1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 3, 6, 20, 0, 1, 0, 0, 0, 1, 0, 0, 0});
+                          static_cast<std::ptrdiff_t>(VERSIONS + RULE + COUNTS + WMD_VERSIONS + CRAFTING + VEHICLES),
+                      versioned.trailing.end()) == std::vector<std::uint8_t>{1, 0, 1, 0, 0, 0, 0,  0, 0, 0, 0,
+                                                                             0, 0, 3, 2, 3, 6, 20, 0, 1, 0, 0,
+                                                                             0, 1, 0, 0, 0, 0, 0,  0, 0, 0});
     CHECK(
         wh::match_setup::request_from_header(versioned, HostSwitches{}, wh::assets::test::made_builtin_schemes())->bt ==
         request.bt);
@@ -391,7 +396,8 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
 
     request.bt.rows = rows;
     const wagame::Header with_rows = wh::match_setup::header_from_request(request, 1234);
-    REQUIRE(with_rows.trailing.size() == 11 + (KINDS * 12) + VERSIONS + RULE + COUNTS + WMD_VERSIONS + CRAFTING);
+    REQUIRE(with_rows.trailing.size() ==
+            11 + (KINDS * 12) + VERSIONS + RULE + COUNTS + WMD_VERSIONS + CRAFTING + VEHICLES);
     CHECK(with_rows.trailing[10] == KINDS);
     CHECK(std::vector(with_rows.trailing.begin() + 11, with_rows.trailing.begin() + 23) ==
           std::vector<std::uint8_t>{0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0});
@@ -416,7 +422,7 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     request.bt.weapons = false;
     request.bt.sudden_death = {.start = wh::sim::SuddenDeathStart::TEAM_TURNS, .turns = 0x0102, .water_by_round = true};
     const wagame::Header ruled = wh::match_setup::header_from_request(request, 1234);
-    const auto rule_at = static_cast<std::ptrdiff_t>(RULE + COUNTS + WMD_VERSIONS + CRAFTING);
+    const auto rule_at = static_cast<std::ptrdiff_t>(RULE + COUNTS + WMD_VERSIONS + CRAFTING + VEHICLES);
     CHECK(std::vector(ruled.trailing.end() - rule_at, ruled.trailing.end() - rule_at + RULE) ==
           std::vector<std::uint8_t>{3, 3, 0x02, 0x01, 0, 0});
     CHECK(read_bt(ruled.trailing) == request.bt);
@@ -566,30 +572,34 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
         wh::sim::setup::MatchRequest without = crafted;
         without.bt.crafting = {};
         std::vector<std::uint8_t> expected = wh::match_setup::header_from_request(without, 1234).trailing;
-        CHECK(std::vector(expected.end() - 3, expected.end()) == std::vector<std::uint8_t>{0, 0, 0});
-        std::ranges::copy(std::array<std::uint8_t, 3>{1, 3, 0}, expected.end() - 3);
+        // The vehicles' bytes follow crafting's.
+        constexpr std::ptrdiff_t FROM_END = CRAFTING + VEHICLES;
+        CHECK(std::vector(expected.end() - FROM_END, expected.end()) == std::vector<std::uint8_t>(CRAFTING + VEHICLES));
+        std::ranges::copy(std::array<std::uint8_t, CRAFTING>{1, 3, 0}, expected.end() - FROM_END);
         CHECK(crafted_bytes == expected);
         // Rows it doesn't name are written as the starting ones.
         wh::sim::setup::BtChoice played = crafted.bt;
         played.rows = played.rows.value_or(wh::sim::setup::bt_starting_rows());
         CHECK(read_bt(crafted_bytes) == played);
-        CHECK(wh::match_setup::command_stream(20, kept_header).crafting);
+        CHECK(wh::match_setup::command_stream(20, kept_header).own_commands);
 
         // Cut short it is off; a supply no version writes is the setup's own.
-        const wh::sim::setup::BtChoice cut = read_bt(std::vector(crafted_bytes.begin(), crafted_bytes.end() - 1));
+        const wh::sim::setup::BtChoice cut =
+            read_bt(std::vector(crafted_bytes.begin(), crafted_bytes.end() - VEHICLES - 1));
         CHECK_FALSE(cut.crafting.on);
         CHECK(cut.weapons == crafted.bt.weapons);
         CHECK(cut.versions == crafted.bt.versions);
-        CHECK_FALSE(read_bt(std::vector(crafted_bytes.begin(), crafted_bytes.end() - 3)).crafting.on);
+        CHECK_FALSE(read_bt(std::vector(crafted_bytes.begin(), crafted_bytes.end() - FROM_END)).crafting.on);
         std::vector<std::uint8_t> supplied = crafted_bytes;
-        supplied.back() = 4;
+        *(supplied.end() - VEHICLES - 1) = 4;
         const wh::sim::CraftingSetup some{
             .on = true, .starting_parts = wh::sim::PartSupply::LOTS, .part_crates = wh::sim::PartSupply::SOME};
         CHECK(read_bt(supplied).crafting == some);
 
         // Version 7 had its two supplies right after the shots.
-        std::vector<std::uint8_t> seventh(crafted_bytes.begin(),
-                                          crafted_bytes.end() - static_cast<std::ptrdiff_t>(WMD_VERSIONS + CRAFTING));
+        std::vector<std::uint8_t> seventh(
+            crafted_bytes.begin(),
+            crafted_bytes.end() - static_cast<std::ptrdiff_t>(WMD_VERSIONS + CRAFTING + VEHICLES));
         seventh[4] = 7;
         seventh.insert(seventh.end(), {3, 4});
         CHECK(read_bt(seventh).crafting == some);
@@ -599,13 +609,13 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
         CHECK_FALSE(read_bt(seventh).crafting.on);
     }
 
-    CHECK_FALSE(wh::match_setup::command_stream(20, with_rows).crafting);
+    CHECK_FALSE(wh::match_setup::command_stream(20, with_rows).own_commands);
 
     // Bytes that are not the mark, a later version, or too few read as a WA
     // match.
     for (const std::vector<std::uint8_t>& trailing : {std::vector<std::uint8_t>{'B', '&', 'T', 0, 1, 1, 4, 3, 2},
                                                       std::vector<std::uint8_t>{'B', '&', 'X', 0, 1, 1, 4, 3, 2, 1},
-                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 9, 1, 4, 3, 2, 1},
+                                                      std::vector<std::uint8_t>{'B', '&', 'T', 0, 10, 1, 4, 3, 2, 1},
                                                       std::vector<std::uint8_t>{'B', '&', 'T', 0, 0, 1, 4, 3, 2, 1}}) {
         CHECK_FALSE(read_bt(trailing).on);
     }
@@ -615,4 +625,74 @@ TEST_CASE("a Bait & Tackle match's header keeps its choice where WA.exe never re
     off.trailing = {'B', '&', 'T', 0, 1, 0, 0, 0, 0, 0};
     CHECK_FALSE(
         wh::match_setup::request_from_header(off, HostSwitches{}, wh::assets::test::made_builtin_schemes())->bt.on);
+}
+
+TEST_CASE("a match's vehicles are the last five bytes of its header's choice, none past what a match may have",
+          "[replay request][vehicles]") {
+    constexpr std::size_t VEHICLES = 5;
+    constexpr std::uint32_t EVERY_KIND = (1U << wh::sim::VEHICLE_KINDS) - 1;
+    wh::sim::setup::MatchRequest request;
+    request.logic_version = 500;
+    request.scheme = wh::assets::test::made_builtin_schemes().load(2).bytes;
+    request.builtin_scheme = 2;
+    wh::sim::setup::TeamChoice team;
+    team.name = std::vector<std::uint8_t>{'A'};
+    team.worm_names.fill(std::vector<std::uint8_t>{'W'});
+    request.teams[0] = team;
+    request.bt = {.on = true, .weapons = false};
+    const auto read = [](const wagame::Header& header) {
+        const auto again =
+            wh::match_setup::request_from_header(header, HostSwitches{}, wh::assets::test::made_builtin_schemes());
+        REQUIRE(again.has_value());
+        return again->bt;
+    };
+    const wagame::Header without = wh::match_setup::header_from_request(request, 1234);
+    CHECK_FALSE(read(without).vehicles.any());
+    CHECK_FALSE(wh::match_setup::command_stream(20, without).own_commands);
+
+    // How many vehicles, how many guns, the chance of a drop, then a bit for
+    // each kind left out: here the Helicopter's and the last two guns'.
+    request.bt.vehicles = {.vehicles = 4, .guns = 3, .drop_percent = 25, .left_out = 0x302};
+    const wagame::Header header = wh::match_setup::header_from_request(request, 1234);
+    REQUIRE(header.trailing.size() == without.trailing.size());
+    std::vector<std::uint8_t> expected = without.trailing;
+    std::ranges::copy(std::array<std::uint8_t, VEHICLES>{4, 3, 25, 0x02, 0x03}, expected.end() - VEHICLES);
+    CHECK(header.trailing == expected);
+
+    // The recording gives them back, and the rest as it was.
+    const auto written = wagame::write_header(header);
+    REQUIRE(written.has_value());
+    const auto parsed = wagame::parse_header(written.value(), 20);
+    REQUIRE(parsed.has_value());
+    request.bt.rows = wh::sim::setup::bt_starting_rows();
+    CHECK(read(parsed.value()) == request.bt);
+    CHECK(wh::match_setup::command_stream(20, parsed.value()).own_commands);
+
+    // Any one of the three gives the recording their commands.
+    for (const wh::sim::VehicleSetup vehicles : {wh::sim::VehicleSetup{.vehicles = 1}, wh::sim::VehicleSetup{.guns = 1},
+                                                 wh::sim::VehicleSetup{.drop_percent = 5}}) {
+        request.bt.vehicles = vehicles;
+        const wagame::Header some = wh::match_setup::header_from_request(request, 1234);
+        CHECK(read(some).vehicles == vehicles);
+        CHECK(wh::match_setup::command_stream(20, some).own_commands);
+    }
+
+    // More than a match may have is the most it may; a bit past the last kind
+    // is no kind's.
+    wagame::Header altered = header;
+    std::ranges::copy(std::array<std::uint8_t, VEHICLES>{11, 255, 101, 0xFF, 0xFF}, altered.trailing.end() - VEHICLES);
+    CHECK(read(altered).vehicles == wh::sim::VehicleSetup{.vehicles = wh::sim::MOST_VEHICLES,
+                                                          .guns = wh::sim::MOST_VEHICLES,
+                                                          .drop_percent = 100,
+                                                          .left_out = EVERY_KIND});
+
+    // Cut short, and in the version before them, there are none.
+    altered = header;
+    altered.trailing.pop_back();
+    CHECK(read(altered).vehicles == wh::sim::VehicleSetup{});
+    CHECK(read(altered).on);
+    altered = header;
+    altered.trailing[4] = 8;
+    CHECK(read(altered).vehicles == wh::sim::VehicleSetup{});
+    CHECK_FALSE(wh::match_setup::command_stream(20, altered).own_commands);
 }

@@ -698,7 +698,7 @@ TEST_CASE("every kind there is fits a screen 480 lines high", "[bt weapons]") {
         return panel;
     };
 
-    constexpr auto KINDS = static_cast<std::int32_t>(wh::ids::BT_KIND_COUNT) + 1;
+    constexpr auto KINDS = static_cast<std::int32_t>(wh::ids::BT_WEAPON_COUNT + wh::ids::CRAFTED_WEAPON_COUNT) + 1;
     const auto own_cells = [](const WeaponGrid& grid) {
         std::int32_t cells = grid.bench ? 1 : 0;
         for (const auto& row : grid.cells) {
@@ -810,4 +810,19 @@ TEST_CASE("a match with crafting on has the bench's cell first of its own, in an
     panel.ask_bench();
     CHECK(panel.take_bench());
     CHECK_FALSE(panel.take_bench());
+}
+
+TEST_CASE("the panel has no cell for a vehicle's or a mounted gun's own weapon", "[bt weapons][vehicles]") {
+    InputMatch match;
+    stock(match, BAZOOKA, 1);
+    match.state.setup.bt.on = true;
+    match.state.bt.inventories[0].counts.fill(1);
+    const WeaponPanel panel = built(match);
+    std::int32_t own = 0;
+    for (const auto& row : panel.grid().cells) {
+        CHECK(std::ranges::none_of(row, wh::ids::mounted_weapon));
+        own += static_cast<std::int32_t>(std::ranges::count_if(row, wh::ids::bt_weapon));
+    }
+
+    CHECK(own == static_cast<std::int32_t>(wh::ids::BT_WEAPON_COUNT + wh::ids::CRAFTED_WEAPON_COUNT));
 }

@@ -47,8 +47,8 @@ std::vector<std::uint8_t> packet(const PacketHeader& header, std::span<const std
 
 // The frame flush's serializer, at stream mode 0
 std::vector<std::uint8_t> serialize_frame(std::deque<commands::Command>& queue, std::size_t capacity,
-                                          std::int32_t logic_version, bool crafting) {
-    const commands::Stream stream{.mode = 0, .protocol_version = logic_version, .crafting = crafting};
+                                          std::int32_t logic_version, bool own_commands) {
+    const commands::Stream stream{.mode = 0, .protocol_version = logic_version, .own_commands = own_commands};
     std::vector<std::uint8_t> buffer(capacity);
     std::size_t length = 0;
 

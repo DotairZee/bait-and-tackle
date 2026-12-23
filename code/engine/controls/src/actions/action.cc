@@ -135,6 +135,7 @@ constexpr std::array<ActionInfo, ACTION_COUNT> ACTIONS{{
     {Action::ZOOM_OUT, "zoom_out", Context::CAMERA, ActionRule::FIRST_TRIGGER},
     {Action::MOVE_VIEW, "move_view", Context::CAMERA, ActionRule::FIRST_TRIGGER},
     {Action::PANEL_CRAFTING, "panel_crafting", Context::CRAFTING, ActionRule::FIRST_TRIGGER},
+    {Action::CLIMB_IN, "climb_in", Context::MATCH, ActionRule::FIRST_TRIGGER},
 }};
 // clang-format on
 

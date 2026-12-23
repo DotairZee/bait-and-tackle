@@ -74,10 +74,10 @@ bool encoder_writes(std::uint8_t opcode, const Stream& stream) {
         return stream.mode == ROUTED_REPLAY_MODE;
     case 112:
         return stream.file() || stream.protocol_version >= 0x79;
-    case opcode_of(Id::CRAFT_ORDER):
-        return stream.crafting;
+    case opcode_of(Id::CRAFT_ORDER): case opcode_of(Id::CLIMB_IN):
+        return stream.own_commands;
     case opcode_of(Id::CRAFT_REQUEST):
-        return stream.crafting && stream.network();
+        return stream.own_commands && stream.network();
     default:
         return false;
     }
@@ -123,10 +123,10 @@ bool decoder_accepts(std::uint8_t opcode, const Stream& stream) {
         return stream.network() ? stream.protocol_version >= 0x79 : format >= 0x11;
     case 116:
         return stream.file() && format >= 0x13;
-    case opcode_of(Id::CRAFT_ORDER):
-        return stream.crafting;
+    case opcode_of(Id::CRAFT_ORDER): case opcode_of(Id::CLIMB_IN):
+        return stream.own_commands;
     case opcode_of(Id::CRAFT_REQUEST):
-        return stream.crafting && stream.network();
+        return stream.own_commands && stream.network();
     default:
         return false;
     }

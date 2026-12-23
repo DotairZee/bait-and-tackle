@@ -27,6 +27,7 @@
 #include <wh/sim/state/fire.hh>
 #include <wh/sim/state/mine.hh>
 #include <wh/sim/state/projectile.hh>
+#include <wh/sim/state/vehicle.hh>
 
 #include <support/bt_field.hh>
 #include <support/match_checks.hh>
@@ -533,6 +534,25 @@ TEST_CASE("a Luzi's bolt goes through worms, hurts each once and moves none", "[
     frames(firing, early, 45);
     CHECK(firing.block(early).surfaced == 1);
     CHECK(firing.health(1) == 100);
+}
+
+TEST_CASE("a Luzi's bolt goes through a vehicle too, and dents it once", "[wmd weapons][bt weapons][vehicles]") {
+    for (const std::int32_t aside : {0, 60}) {
+        CAPTURE(aside);
+        Field field = in_play();
+        field.state.setup.bt.vehicles.vehicles = 1;
+        const ObjectId vehicle = field.state.objects.add(field.launcher, Vehicle{});
+        EntityBlock& entity = field.state.objects.get<Vehicle>(vehicle).entity.block;
+        entity.layer = Layer::VEHICLES;
+        entity.x = px(150);
+        entity.y = px(100 - aside);
+        entity.mass = Fixed::from_raw(Fixed::ONE_RAW);
+        field.state.objects.get<Vehicle>(vehicle).block.health = 100;
+        field.state.world.entities.append(vehicle);
+        const ObjectId id = bolt_of(field, aimed(30, 100, 1, 0));
+        frames(field, id, 25);
+        CHECK(field.state.objects.get<Vehicle>(vehicle).block.health == (aside == 0 ? 95 : 100));
+    }
 }
 
 TEST_CASE("a Luzi's bolt bounces ten times at most", "[wmd weapons][bt weapons]") {

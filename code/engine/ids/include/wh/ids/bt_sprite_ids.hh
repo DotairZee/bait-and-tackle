@@ -89,10 +89,47 @@ enum class BtSprite : std::uint16_t {
     STINGER_SET = 764,  // a stinger in the land
     STINGER_STRIKE = 765,  // the same, stinging
     DIRT = 766,  // thrown up by the Gravedigger's spade
+    // The vehicles and the mounted guns.
+    TANK_BODY = 767,  // rolling
+    TANK_GUN = 768,  // a turn of half a circle, from straight down to straight up, as every barrel below
+    TANK_SHELL = 769,
+    HELICOPTER = 770,  // banking, its rotor turning
+    HELICOPTER_PARKED = 771,  // its rotor still
+    HELICOPTER_GUN = 772,  // straight down
+    MUZZLE_FLASH = 773,
+    VEHICLE_PARACHUTE = 774,
+    MECH_WALK = 775,
+    MECH_STAND = 776,
+    MECH_SLAM = 777,
+    MECH_JUMP = 778,
+    MECH_POUND = 779,
+    DRILL_BOAT = 780,
+    BOAT_DRILL = 781,  // turning, at each of the boat's leans
+    ROCKET_CAR = 782,
+    ROCKET_CAR_BOOST = 783,
+    ROCKET_CAR_FLIP = 784,  // a sixteenth of a turn each
+    MACHINE_GUN_STAND = 785,
+    MACHINE_GUN_BARREL = 786,
+    SNIPER_STAND = 787,
+    SNIPER_BARREL = 788,
+    MORTAR_STAND = 789,
+    MORTAR_BARREL = 790,
+    FLAMETHROWER_STAND = 791,
+    FLAMETHROWER_BARREL = 792,
+    DUBSTEP_STAND = 793,
+    DUBSTEP_BARREL = 794,
+    DUB_WAVE = 795,  // spreading
+    MORTAR_BOMB = 796,
+    // The mounted guns' hand rails, behind their worm.
+    MACHINE_GUN_RAIL = 797,
+    SNIPER_RAIL = 798,
+    MORTAR_RAIL = 799,
+    FLAMETHROWER_RAIL = 800,
+    DUBSTEP_RAIL = 801,
 };
 
 inline constexpr std::uint16_t FIRST_BT_SPRITE = 697;
-inline constexpr std::uint16_t LAST_BT_SPRITE = 766;
+inline constexpr std::uint16_t LAST_BT_SPRITE = 801;
 
 // A worm drawing one of the kinds with its own art, and taking aim with it if
 // it is thrown: the game's own pose, the kind in its hand in place of the

@@ -135,8 +135,8 @@ struct SessionOptions {
     // Each participant's logic version.
     std::vector<std::int32_t> peer_versions;
     std::size_t frame_capacity = session::FRAME_CAPACITY;
-    // The match has Bait & Tackle's crafting (commands::Stream::crafting).
-    bool crafting = false;
+    // The match has Bait & Tackle's crafting or vehicles (commands::Stream::own_commands).
+    bool own_commands = false;
 };
 
 enum class SetupError : std::uint8_t {
@@ -312,7 +312,7 @@ private:
     std::size_t local_;
     std::int32_t logic_version_;
     std::size_t frame_capacity_;
-    bool crafting_;
+    bool own_commands_;
     std::vector<Link*> links_;
     std::vector<Peer> peers_;
     std::array<PeerStatus, MAX_PEERS> statuses_{};

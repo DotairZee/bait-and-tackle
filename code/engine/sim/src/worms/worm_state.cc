@@ -19,6 +19,7 @@
 #include <worms/worm_fire_punch.hh>
 #include <worms/worm_jet_pack.hh>
 #include <worms/worm_kamikaze.hh>
+#include <worms/worm_riding.hh>
 #include <worms/worm_rope.hh>
 #include <worms/worm_sound.hh>
 #include <worms/worm_teleport.hh>
@@ -204,6 +205,13 @@ void set_state(Worm& worm, WormState state, MatchDelivery& delivery) {
         entity.collides_with = block.saved_collides_with;
     }
 
+    // Bait & Tackle's vehicles.
+    if (current == WormState::RIDING) {
+        enter_riding(worm);
+    } else if (left == WormState::RIDING) {
+        leave_riding(worm);
+    }
+
     if (current == WormState::NINJA_ROPE) {
         block.thrusting = 0;
         const auto rope_mode = static_cast<std::uint8_t>(
@@ -248,6 +256,9 @@ void set_state(Worm& worm, WormState state, MatchDelivery& delivery) {
         break;
     case WormState::SWIMMING:
         change_layer(match, self, Layer::FLOATING_WORMS);
+        break;
+    case WormState::RIDING:
+        change_layer(match, self, Layer::RIDING_WORMS);
         break;
     case WormState::FIRE_PUNCH:
     case WormState::KAMIKAZE:

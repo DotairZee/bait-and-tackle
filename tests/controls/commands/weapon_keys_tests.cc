@@ -3,6 +3,7 @@
 #include <wh/controls/profile/default_bindings.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/messages/weapon_choice.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 
 #include <support/input_match.hh>
 
@@ -277,5 +278,18 @@ TEST_CASE("in a Bait & Tackle match its own kinds follow WA's in their group's k
     CHECK(group_key_pick(match.state, 1, 1, MORTAR) == BAZOOKA);
     match.state.bt.inventories[0].delays[boomerang] = 0;
     match.state.setup.bt.weapons[boomerang].hotkey_group = 2;
+    CHECK(group_key_pick(match.state, 1, 1, MORTAR) == BAZOOKA);
+}
+
+TEST_CASE("no key picks a vehicle's or a mounted gun's own weapon", "[bt weapons][vehicles]") {
+    InputMatch match = group_match();
+    match.state.setup.bt.on = true;
+    // Stocked and in the group as no match has them.
+    for (std::size_t kind = 0; kind < sim::VEHICLE_KINDS; ++kind) {
+        const std::size_t place = wh::ids::bt_weapon_index(sim::weapon_of(static_cast<sim::VehicleKind>(kind)));
+        match.state.setup.bt.weapons[place].hotkey_group = 1;
+        match.state.bt.inventories[0].counts[place] = 1;
+    }
+
     CHECK(group_key_pick(match.state, 1, 1, MORTAR) == BAZOOKA);
 }

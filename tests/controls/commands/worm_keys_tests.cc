@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <wh/controls/profile/default_bindings.hh>
+#include <wh/sim/state/vehicle_kind.hh>
+
 #include <support/input_match.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -226,4 +230,60 @@ TEST_CASE("an aim-hold key of its own holds the walk like the aim keys") {
     match.key(Key::H, true);
     CHECK(match.produce().empty());
     CHECK(match.input.team(1).aim_hold == AimHold::HOLDING);
+}
+
+TEST_CASE("the climb-in key is read only in a match with vehicles or mounted guns, once a press", "[vehicles]") {
+    InputMatch match = turn_with_weapon();
+    match.input = MatchInput(ActionReader(EdgeModel::WA, default_bindings()));
+    match.start_turn();
+    // Crafting is Bait & Tackle's too, but has nothing to climb into.
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.crafting.on = true;
+    match.tap(Key::E);
+    CHECK(match.produce().empty());
+    match.key(Key::E, true);
+    CHECK(match.produce().empty());
+    match.key(Key::E, false);
+    CHECK(match.produce().empty());
+
+    // Any of the three gives a match vehicles: some at the start, guns, or
+    // only ones that come down later.
+    for (const sim::VehicleSetup vehicles :
+         {sim::VehicleSetup{.vehicles = 1}, sim::VehicleSetup{.guns = 1}, sim::VehicleSetup{.drop_percent = 5}}) {
+        match.state.setup.bt.vehicles = vehicles;
+        match.key(Key::E, true);
+        const std::vector<sim::Command> commands = match.produce();
+        REQUIRE(commands.size() == 1);
+        CHECK(commands[0].id == sim::MessageId::CLIMB_IN);
+        CHECK(testing::words(commands[0]) == std::vector<std::int32_t>{1});
+        // Held, it asks no more.
+        CHECK(match.produce().empty());
+        match.key(Key::E, false);
+        CHECK(match.produce().empty());
+    }
+}
+
+TEST_CASE("a pad's right shoulder climbs in as the key does", "[vehicles]") {
+    InputMatch match = turn_with_weapon();
+    match.input = MatchInput(ActionReader(EdgeModel::WA, default_bindings()));
+    match.start_turn();
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.vehicles.guns = 2;
+    static_cast<void>(match.devices.apply(GamepadButtonEvent{.button = GamepadButton::RIGHT_SHOULDER, .down = true}));
+    CHECK(match.produce_ids() == Ids{sim::MessageId::CLIMB_IN});
+}
+
+TEST_CASE("a worm in a vehicle fires with no weapon chosen, and drives with the movement keys", "[vehicles]") {
+    InputMatch match;
+    match.start_turn();
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.vehicles.vehicles = 1;
+    match.set_state(sim::WormState::RIDING);
+    REQUIRE(match.team(1).block.weapon == sim::Weapon::NONE);
+    match.key(Key::SPACE, true);
+    match.key(Key::RIGHT, true);
+    CHECK(match.produce_ids() == Ids{sim::MessageId::WALK_RIGHT, sim::MessageId::FIRE});
+    CHECK(match.input.team(1).fire_held);
+    // One press is one shot.
+    CHECK(match.produce_ids() == Ids{sim::MessageId::WALK_RIGHT});
 }

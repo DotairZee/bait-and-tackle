@@ -25,6 +25,7 @@ void receive(Projectile& projectile, const Message& message, MatchDelivery& deli
 void receive(Crate& crate, const Message& message, MatchDelivery& delivery);
 void receive(Mine& mine, const Message& message, MatchDelivery& delivery);
 void receive(OilDrum& drum, const Message& message, MatchDelivery& delivery);
+void receive(Vehicle& vehicle, const Message& message, MatchDelivery& delivery);
 void receive(Fire& fire, const Message& message, MatchDelivery& delivery);
 void receive(Arrow& arrow, const Message& message, MatchDelivery& delivery);
 void receive(GasCloud& cloud, const Message& message, MatchDelivery& delivery);

@@ -12,6 +12,7 @@ namespace wh::sim {
 // Teams and worms are numbered from 1.
 [[nodiscard]] TeamRecord& team_record(MatchState& match, std::uint32_t team);
 [[nodiscard]] WormRecord& worm_record(MatchState& match, std::uint32_t team, std::uint32_t worm);
+[[nodiscard]] const WormRecord& worm_record(const MatchState& match, std::uint32_t team, std::uint32_t worm);
 
 // The dword at `field` of worm `worm`'s record in team `team`'s, where the game
 // finds it from the two numbers with no check: a worm outside 1..8, such as a

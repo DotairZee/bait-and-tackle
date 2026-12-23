@@ -7,6 +7,7 @@
 
 #include <wh/ids/teams.hh>
 #include <wh/sim/state/crafting.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/sim/state/weapon_def.hh>
 
 #include <array>
@@ -153,6 +154,8 @@ struct BtSetup {
     SuddenDeathRule sudden_death{};
     // Weapons and utilities are made from parts.
     CraftingSetup crafting{};
+    // The vehicles and mounted guns on the map.
+    VehicleSetup vehicles{};
 
     friend bool operator==(const BtSetup&, const BtSetup&) = default;
 };
@@ -199,6 +202,10 @@ struct BtState {
     // whether one of them is going off.
     std::array<std::array<std::uint8_t, BT_WORMS>, BT_TEAMS> licked{};
     bool lick_bursts = false;
+    // The most one use of a vehicle's gun does to a worm while a shot of it is
+    // under way, 0 at any other time, and per team and worm what it did.
+    std::int32_t mounted_most = 0;
+    std::array<std::array<std::uint8_t, BT_WORMS>, BT_TEAMS> mounted_hurt{};
     SuddenDeathCount sudden_death{};
     CraftingState<BT_ALLIANCES> crafting{};
 

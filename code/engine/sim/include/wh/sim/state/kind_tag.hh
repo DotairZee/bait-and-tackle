@@ -28,6 +28,7 @@ enum class KindTag : std::uint8_t {
     LANDSCAPE_ENTITY = 28,
     OIL_DRUM = 30,
     COMPUTER = 31,  // a team's computer player
+    VEHICLE = 40,   // Bait & Tackle's own, never in a WA match
 };
 
 }  // namespace wh::sim

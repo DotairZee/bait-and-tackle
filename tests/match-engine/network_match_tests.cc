@@ -155,7 +155,7 @@ std::unique_ptr<session::Session> session_on(std::size_t local, std::vector<sess
                                        .local = local,
                                        .logic_version = version,
                                        .peer_versions = std::vector<std::int32_t>(peers, version),
-                                       .crafting = crafting},
+                                       .own_commands = crafting},
                                       std::move(links));
     REQUIRE(setup.has_value());
     return std::make_unique<session::Session>(std::move(setup).value());

@@ -47,12 +47,14 @@ enum class Id : std::uint8_t {
     BLOB = 112,
     PACKETS_SKIPPED = 116,
     // Bait & Tackle's crafting, which only a match with it carries
-    // (Stream::crafting): a team's order to its alliance's bench {team,
+    // (Stream::own_commands): a team's order to its alliance's bench {team,
     // action, weapon, number} as one of a step's commands, and the same asked of the
     // machine whose team is in play by a machine with none, over a network
     // alone.
     CRAFT_ORDER = 135,
     CRAFT_REQUEST = 136,
+    // And its vehicles': the team's worm climbs into one or out, {team}.
+    CLIMB_IN = 137,
 };
 
 class Payload {
@@ -88,9 +90,9 @@ struct Stream {
     std::int32_t mode = REPLAY_FILE_MODE;  // >= 0 network (the sender's slot), else one of the modes above
     std::int32_t protocol_version = 500;  // the logic version the stream is written at
     std::int32_t format_version = 20;     // the replay file format (decoding only)
-    // The match has Bait & Tackle's crafting, so its commands are carried;
+    // The match has Bait & Tackle's crafting or vehicles, so their commands are carried;
     // without it their ids are no commands, as in WA.exe.
-    bool crafting = false;
+    bool own_commands = false;
 
     [[nodiscard]] constexpr bool network() const { return mode >= 0; }
 

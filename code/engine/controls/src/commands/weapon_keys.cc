@@ -60,6 +60,10 @@ constexpr std::int32_t KEPT_ZERO_FUSE = 0xFF;
     if (match.setup.bt.on) {
         for (std::size_t index = 0; index < ids::BT_KIND_COUNT; ++index) {
             const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
+            if (ids::mounted_weapon(weapon)) {
+                continue;  // no team has one to choose
+            }
+
             if (available_ammo(match, team, weapon) != 0 &&
                 sim::weapon_def(match.setup, weapon).hotkey_group == group) {
                 kinds[count++] = weapon;

@@ -126,7 +126,8 @@ bool struck_by_lightning(const ObjectNode& node) {
     }
 
     return std::holds_alternative<Gravestone>(node.kind) || std::holds_alternative<Mine>(node.kind) ||
-           std::holds_alternative<Crate>(node.kind) || std::holds_alternative<OilDrum>(node.kind);
+           std::holds_alternative<Crate>(node.kind) || std::holds_alternative<OilDrum>(node.kind) ||
+           std::holds_alternative<Vehicle>(node.kind);
 }
 
 void strike(const Projectile& projectile, MatchDelivery& delivery) {

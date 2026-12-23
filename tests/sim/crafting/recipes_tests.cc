@@ -13,11 +13,12 @@
 
 using namespace wh::sim;
 
-TEST_CASE("every weapon and utility is made from parts, but Skip Go and Surrender", "[crafting]") {
+TEST_CASE("every weapon and utility is made from parts, but Skip Go, Surrender, and the mounted ones", "[crafting]") {
     for (std::int32_t number = 1; number < static_cast<std::int32_t>(ALL_WEAPON_COUNT); ++number) {
         CAPTURE(number);
         const Weapon weapon = weapon_kind(number);
-        const bool always_had = weapon == Weapon::SKIP_GO || weapon == Weapon::SURRENDER;
+        const bool always_had =
+            weapon == Weapon::SKIP_GO || weapon == Weapon::SURRENDER || wh::ids::mounted_weapon(weapon);
         CHECK(recipe_of(weapon).has_value() != always_had);
         CHECK(parts_from(weapon).has_value() != always_had);
     }

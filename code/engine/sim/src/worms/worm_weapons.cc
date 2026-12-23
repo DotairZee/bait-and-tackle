@@ -22,6 +22,7 @@
 #include <worms/animation.hh>
 #include <worms/worm.hh>
 #include <worms/worm_actions.hh>
+#include <worms/worm_riding.hh>
 #include <worms/worm_rope.hh>
 #include <worms/worm_sound.hh>
 #include <worms/worm_teleport.hh>
@@ -972,6 +973,9 @@ void fire_key(Worm& worm, MatchDelivery& delivery) {
     case WormState::BUNGEE:
     case WormState::PARACHUTE:
         fire_while_hanging(worm, delivery);
+        return;
+    case WormState::RIDING:
+        riding_fire_key(worm, delivery);
         return;
     default:
         return;

@@ -38,7 +38,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const commands::Stream stream{.mode = MODES[data[2] % std::size(MODES)],
                                   .protocol_version = PROTOCOLS[data[0] % std::size(PROTOCOLS)],
                                   .format_version = (data[1] & 0x7F) % 0x16,
-                                  .crafting = (data[1] & 0x80) != 0};
+                                  .own_commands = (data[1] & 0x80) != 0};
     std::span<const std::uint8_t> rest(data + 3, size - 3);
     std::array<std::uint8_t, 4096> encoded{};
     while (!rest.empty()) {

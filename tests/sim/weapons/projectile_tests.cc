@@ -28,6 +28,7 @@
 #include <wh/sim/events/shown_only.hh>
 #include <wh/sim/messages/push.hh>
 #include <wh/sim/state/bt_hazards.hh>
+#include <wh/sim/state/vehicle.hh>
 
 #include <support/match_checks.hh>
 #include <support/raw_payload.hh>
@@ -3005,6 +3006,20 @@ ObjectId open_hole(Range& range, std::int32_t x, std::int32_t y, std::int32_t te
 WormState worm_state(Range& range, std::uint32_t team) { return worm_state_of(range.worm(team, 1).entity.block); }
 
 }  // namespace
+
+TEST_CASE("a black hole swallows a vehicle at its middle", "[projectile][bt weapons][vehicles]") {
+    Range range;
+    const ObjectId vehicle = range.state.objects.add(range.launcher, Vehicle{});
+    EntityBlock& entity = range.state.objects.get<Vehicle>(vehicle).entity.block;
+    entity.layer = Layer::VEHICLES;
+    entity.x = px(202);
+    entity.y = px(100);
+    range.state.world.entities.append(vehicle);
+    range.state.world.layers.at(static_cast<std::size_t>(Layer::VEHICLES)).append(vehicle);
+    const ObjectId hole = open_hole(range, 200, 100);
+    range.frame(hole);
+    CHECK(range.gone(vehicle));
+}
 
 TEST_CASE("a black hole grenade flies as a grenade does and opens where it rests", "[projectile][bt weapons]") {
     Range range;

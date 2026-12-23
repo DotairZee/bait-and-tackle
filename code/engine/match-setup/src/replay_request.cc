@@ -372,7 +372,8 @@ std::expected<setup::MatchRequest, setup::SetupStop> request_from_header(const w
 
 protocol::commands::Stream command_stream(std::uint16_t container_format, const wagame::Header& header) {
     protocol::commands::Stream stream = wagame::replay_stream(container_format, header.prefix);
-    stream.crafting = bt_choice_of(header.trailing).crafting.on;
+    const sim::setup::BtChoice own = bt_choice_of(header.trailing);
+    stream.own_commands = own.crafting.on || own.vehicles.any();
     return stream;
 }
 

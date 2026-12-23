@@ -222,6 +222,7 @@ std::int32_t place_score(const MatchState& match, const ComputerBlock& block, Ob
             danger = wrapping_sub(danger, PROJECTILE_WEIGHT * (nearness >> 16));
             break;
         case Layer::OIL_DRUMS:
+        case Layer::VEHICLES:
             danger = wrapping_sub(danger, OIL_DRUM_WEIGHT * (nearness >> 16));
             break;
         default:

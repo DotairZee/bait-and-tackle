@@ -28,7 +28,9 @@ namespace setup = sim::setup;
 // each alliance starts with and one for the crates of parts, each a
 // PartSupply. Version 8 has a byte there for each weapon that has another
 // version in W.M.D, 1 for that one, then crafting: a byte for whether it is on,
-// and version 7's two. Bytes of version 1 or 2 have no crates: they read as 0,
+// and version 7's two. Version 9 ends with the vehicles: a byte each for how
+// many vehicles and mounted guns stand on the map and for the chance of one
+// from the sky, and two for the kinds left out, a bit each. Bytes of version 1 or 2 have no crates: they read as 0,
 // so no kind comes in a crate, as when they were made. Every number is least
 // significant byte first.
 constexpr std::array<std::uint8_t, 4> MARK{'B', '&', 'T', 0};
@@ -40,13 +42,16 @@ constexpr std::uint8_t RULE_VERSION = 5;
 constexpr std::uint8_t COUNTED_VERSION = 6;
 constexpr std::uint8_t CRAFTING_VERSION = 7;
 constexpr std::uint8_t WMD_VERSION = 8;
-constexpr std::uint8_t VERSION = WMD_VERSION;
+constexpr std::uint8_t VEHICLES_VERSION = 9;
+constexpr std::uint8_t VERSION = VEHICLES_VERSION;
 constexpr std::size_t FIRST_KINDS = 8;
 constexpr std::size_t WMD_VERSIONS = sim::VERSIONED_WEAPONS.size() - sim::WORMS2_VERSIONS;
 constexpr std::size_t FIRST_SIZE = MARK.size() + 1 + 1 + 4;
 constexpr std::size_t WORD = 4;
 constexpr std::size_t RULE_SIZE = 1 + 1 + WORD;
 constexpr std::size_t CRAFTING_SIZE = 1 + 1;
+constexpr std::size_t VEHICLES_SIZE = 1 + 1 + 1 + 2;
+constexpr std::int32_t MOST_PERCENT = 100;
 constexpr std::uint8_t WATER_BY_ROUND = 1;
 constexpr std::uint8_t NO_WEAPONS = 2;
 constexpr std::size_t OLD_ROW_WORDS = 2;
@@ -172,6 +177,21 @@ sim::CraftingSetup crafting_of(std::span<const std::uint8_t> bytes, std::size_t 
     return {.on = true, .starting_parts = supply_of(bytes[at]), .part_crates = supply_of(bytes[at + 1])};
 }
 
+// The vehicles at `at`, no more than a match may have; none where the bytes
+// end first.
+sim::VehicleSetup vehicles_of(std::span<const std::uint8_t> bytes, std::size_t at) {
+    if (bytes.size() < at + VEHICLES_SIZE) {
+        return {};
+    }
+
+    constexpr std::uint32_t KINDS = (1U << sim::VEHICLE_KINDS) - 1;
+    const std::uint32_t left_out = std::uint32_t{bytes[at + 3]} | (std::uint32_t{bytes[at + 4]} << 8);
+    return {.vehicles = std::min(std::int32_t{bytes[at]}, sim::MOST_VEHICLES),
+            .guns = std::min(std::int32_t{bytes[at + 1]}, sim::MOST_VEHICLES),
+            .drop_percent = std::min(std::int32_t{bytes[at + 2]}, MOST_PERCENT),
+            .left_out = left_out & KINDS};
+}
+
 }  // namespace
 
 std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
@@ -203,6 +223,11 @@ std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
     bytes.push_back(static_cast<std::uint8_t>(choice.crafting.on));
     bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.starting_parts) : std::uint8_t{0});
     bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.part_crates) : std::uint8_t{0});
+    bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.vehicles));
+    bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.guns));
+    bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.drop_percent));
+    bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.left_out));
+    bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.left_out >> 8));
     return bytes;
 }
 
@@ -250,6 +275,10 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
         const std::size_t at = after_shots + WMD_VERSIONS;
         if (bytes.size() > at && bytes[at] != 0) {
             choice.crafting = crafting_of(bytes, at + 1);
+        }
+
+        if (version >= VEHICLES_VERSION) {
+            choice.vehicles = vehicles_of(bytes, at + 1 + CRAFTING_SIZE);
         }
     }
 

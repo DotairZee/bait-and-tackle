@@ -12,9 +12,9 @@
 namespace wh::match_engine {
 
 protocol::commands::Stream recording_stream(std::int32_t logic_version) {
-    // A match without crafting records no command of it.
+    // A match without crafting or vehicles records no command of it.
     return protocol::commands::Stream{
-        .mode = protocol::commands::REPLAY_FILE_MODE, .protocol_version = logic_version, .crafting = true};
+        .mode = protocol::commands::REPLAY_FILE_MODE, .protocol_version = logic_version, .own_commands = true};
 }
 
 protocol::commands::Command wire_command(const sim::Command& command) {

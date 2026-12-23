@@ -31,6 +31,7 @@
 #include <worms/worm_parachute.hh>
 #include <worms/worm_pickup.hh>
 #include <worms/worm_presentation.hh>
+#include <worms/worm_riding.hh>
 #include <worms/worm_rope.hh>
 #include <worms/worm_sound.hh>
 #include <worms/worm_teleport.hh>
@@ -359,6 +360,8 @@ void process_input(Worm& worm, MatchDelivery& delivery) {
         bungee_keys(worm, delivery);
     } else if (state_of(worm) == WormState::JET_PACK) {
         jet_pack_keys(worm, delivery);
+    } else if (state_of(worm) == WormState::RIDING) {
+        riding_keys(worm, delivery);
     } else {
         if (static_cast<std::int32_t>(block.aim_up_cooldown) > 0) {
             --block.aim_up_cooldown;
@@ -519,6 +522,7 @@ void tick_state(Worm& worm, MatchDelivery& delivery, std::int32_t speed_x, std::
     case WormState::IDLE:
     case WormState::STUCK:
     case WormState::IDLE_BLOCKED:
+    case WormState::RIDING:
         keep_idle_animation(worm, match);
         return;
     case WormState::CHARGING:
@@ -921,6 +925,11 @@ bool worm_frame(Worm& worm, MatchDelivery& delivery) {
         }
     }
 
+    // One that dies in its vehicle climbs out to die as any other.
+    if (state_of(worm) == WormState::RIDING && record_of(match, worm).health <= 0) {
+        climb_out(worm, delivery);
+    }
+
     if (block.landing_kind != LandingKind::NONE && !physically_active(worm.entity.block)) {
         const WormState state = state_of(worm);
         if (state == WormState::IDLE || state == WormState::SWIMMING || state == WormState::IDLE_BLOCKED) {
@@ -1049,6 +1058,7 @@ bool worm_frame(Worm& worm, MatchDelivery& delivery) {
     case WormState::NINJA_ROPE:
     case WormState::BUNGEE:
     case WormState::SWIMMING:
+    case WormState::RIDING:
         break;
     case WormState::KNOCKED:
     case WormState::JUMPING:
@@ -1162,6 +1172,11 @@ bool worm_frame(Worm& worm, MatchDelivery& delivery) {
             if (match.data.frame.physics_countdown >= -12) {
                 match.data.frame.physics_countdown = 12;
             }
+        }
+    } else if (current == WormState::RIDING) {
+        // Its turn over it only sits there; its vehicle says if it still moves.
+        if (block.has_turn != 0) {
+            busy();
         }
     } else if (current != WormState::AWAITING_SPAWN && current != WormState::IDLE && current != WormState::WALKING &&
                current != WormState::AIMING && current != WormState::SETTLING && current != WormState::STUCK &&

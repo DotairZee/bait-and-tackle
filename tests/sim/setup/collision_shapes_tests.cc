@@ -118,12 +118,14 @@ TEST_CASE("each aim arrow gives a crop of at most 20 x 20 about its middle", "[s
     CHECK(small.hot_y == 3);
     check_cut(small, sources.aim_arrows[1], 0, 0);
 
-    // An empty picture gives an empty shape at the last subtype.
+    // An empty picture gives an empty shape at the last of the game's.
     const CollisionShape& last = shapes[FIRST_AIM_ARROW_SHAPE + AIM_ARROW_COUNT - 1].value();
     CHECK(last.mask.width == 0);
     CHECK(last.mask.height == 0);
     CHECK(last.mask.rows.empty());
-    CHECK(shapes.size() == FIRST_AIM_ARROW_SHAPE + AIM_ARROW_COUNT);
+    // Bait & Tackle's vehicles' own are made for a match that has them.
+    REQUIRE(shapes.size() == SHAPE_COUNT);
+    CHECK_FALSE(shapes[FIRST_VEHICLE_SHAPE].has_value());
 }
 
 TEST_CASE("masks.img gives the landscape's fifteen cut shapes, each with a clear border of 5", "[setup][shapes]") {

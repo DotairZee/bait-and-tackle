@@ -34,6 +34,7 @@
 #include <wh/sim/messages/team_header.hh>
 #include <wh/sim/messages/team_message.hh>
 #include <wh/sim/messages/weapon_choice.hh>
+#include <wh/sim/messages/weapon_put_away.hh>
 #include <wh/sim/messages/weapon_used.hh>
 #include <wh/sim/messages/worm_message.hh>
 #include <wh/sim/state/bt_match.hh>
@@ -547,8 +548,9 @@ void turn_ends(Team& team, const Message& message, MatchDelivery& delivery) {
 // and the drop in its shots is announced.
 void weapon_used(Team& team, const Message& message, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
-    team.block.ammo_owed = 1;
     const auto used = decode<WeaponUsed>(message);
+    // A vehicle's gun takes none of the team's weapons.
+    team.block.ammo_owed = ids::mounted_weapon(used.weapon) ? 0 : 1;
     if (used.repeats_pending != 0 && used.burst_shots > 1) {
         std::int32_t& count =
             ammo_count(match, static_cast<std::size_t>(alliance_of(match, static_cast<std::uint32_t>(team.block.team))),
@@ -574,14 +576,15 @@ void weapon_used(Team& team, const Message& message, MatchDelivery& delivery) {
 
 // Message WEAPON_PUT_AWAY: the weapon is done with; the weapon to take next turn is
 // chosen, and its ammo taken.
-void weapon_done(Team& team, MatchDelivery& delivery) {
+void weapon_done(Team& team, const Message& message, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
     TeamBlock& block = team.block;
     const auto team_index = static_cast<std::uint32_t>(block.team);
     const WormRecord& record = worm_record(match, team_index, static_cast<std::uint32_t>(block.worm));
     if (record.health <= 0) {
         block.reselect_weapon = Weapon::NONE;
-    } else if (weapon_def(match.setup, block.weapon).kept != 0) {
+    } else if (weapon_def(match.setup, block.weapon).kept != 0 ||
+               ids::mounted_weapon(decode<WeaponPutAway>(message).weapon)) {
         block.reselect_weapon = available_ammo(match, team_index, block.weapon) != 0 ? block.weapon : Weapon::NONE;
     } else {
         block.reselect_weapon = pick_weapon(team, match, block.worm);
@@ -631,6 +634,34 @@ void take_cursor(const Team& team, MatchDelivery& delivery) {
     cursor.x = entity.x;
     cursor.y = math::Fixed::from_raw(math::wrapping_sub(entity.y.raw(), CURSOR_ABOVE_WORM * math::Fixed::ONE_RAW));
     delivery.emit(CursorTaken{.team = block.team, .x = cursor.x.raw(), .y = cursor.y.raw()});
+}
+
+// Whether the turn's worm is in a vehicle or at a mounted gun.
+bool rides(const Team& team, MatchState& match) {
+    return team.block.worm > 0 &&
+           worm_record(match, static_cast<std::uint32_t>(team.block.team), static_cast<std::uint32_t>(team.block.worm))
+                   .control_state == WormState::RIDING;
+}
+
+// Its worm has climbed in or out, or has not: in a vehicle it aims nothing with
+// the cursor, and out of it the weapon it kept in hand again.
+void hand_cursor_over(const Team& team, bool rode, MatchDelivery& delivery) {
+    MatchState& match = delivery.context();
+    const bool rides_now = rides(team, match);
+    if (rides_now == rode) {
+        return;
+    }
+
+    if (rides_now) {
+        delivery.emit(CursorReleased{.team = team.block.team});
+        return;
+    }
+
+    const WeaponTraits& traits = team.transient.weapon_traits;
+    if (match.transient.sync.replaying == 0 && team.block.weapon != Weapon::NONE &&
+        (traits.aims_at_point != 0 || traits.aims_with_direction != 0)) {
+        take_cursor(team, delivery);
+    }
 }
 
 // Messages SELECT_WEAPON and WEAPON_SCAN: a weapon is chosen (SELECT_WEAPON), or aimed with (WEAPON_SCAN), by
@@ -733,6 +764,7 @@ void weapon_chosen(Team& team, const Message& message, MatchDelivery& delivery) 
 
         if ((block.player == match.settings.local_player || block.player >= 0) &&
             (traits.aims_at_point != 0 || traits.aims_with_direction != 0) &&
+            !rides(team, match) &&
             !(rules.retreat_holds_cursor() &&
               match.objects.get<Manager>(match.objects.root()).turn.retreat_active != 0)) {
             take_cursor(team, delivery);
@@ -1080,6 +1112,14 @@ void receive(Team& team, const Message& message, MatchDelivery& delivery) {
         }
 
         return;
+    case MessageId::CLIMB_IN:
+        if (for_this_team(team, message) && block.worm_done == 0 && block.has_turn != 0) {
+            const bool rode = rides(team, match);
+            send_turn_worm(team, delivery, message);
+            hand_cursor_over(team, rode, delivery);
+        }
+
+        return;
     case MessageId::SWIM:
         if (for_this_team(team, message)) {
             delivery.forward(message);
@@ -1216,7 +1256,7 @@ void receive(Team& team, const Message& message, MatchDelivery& delivery) {
         return;
     case MessageId::WEAPON_PUT_AWAY:
         if (for_this_team(team, message)) {
-            weapon_done(team, delivery);
+            weapon_done(team, message, delivery);
         }
 
         return;

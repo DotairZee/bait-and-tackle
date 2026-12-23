@@ -32,6 +32,7 @@ add_library(wh-test-support OBJECT
     include/support/fake_view.hh
     include/support/font_record.hh
     include/support/game_program.hh
+    include/support/garage.hh
     include/support/header_mutations.hh
     include/support/image_record.hh
     include/support/input_match.hh

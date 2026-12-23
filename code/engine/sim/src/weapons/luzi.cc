@@ -4,6 +4,7 @@
 #include <manager/turn.hh>
 #include <match/registry.hh>
 #include <match/send.hh>
+#include <objects/vehicle.hh>
 #include <weapons/projectile.hh>
 #include <weapons/shown.hh>
 #include <weapons/struck_worms.hh>
@@ -118,9 +119,10 @@ void hurt_on_way(Projectile& projectile, const Way& way, std::int32_t steps, Mat
         met.push_back(id);
     }
 
+    const std::uint32_t things = with_vehicles(match, THING_LAYERS);
     for (const ObjectId id : match.world.entities.slots()) {
         const EntityBase* const entity = id != NO_OBJECT ? entity_of(match, id) : nullptr;
-        if (entity != nullptr && ((1U << (std::to_underlying(entity->block.layer) & 31U)) & THING_LAYERS) != 0 &&
+        if (entity != nullptr && ((1U << (std::to_underlying(entity->block.layer) & 31U)) & things) != 0 &&
             on_way(bolt, way, steps, entity->block, THING_HALF)) {
             met.push_back(id);
         }

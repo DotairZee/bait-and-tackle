@@ -87,6 +87,11 @@ std::int32_t owner_team(const MatchState& match, ObjectId id) {
         return drum->block.set_off_by;
     }
 
+    // Whoever is in it, or who wrecked it.
+    if (const auto* vehicle = std::get_if<Vehicle>(&node->kind)) {
+        return occupied(vehicle->block) ? vehicle->block.team : vehicle->block.wrecked_by;
+    }
+
     if (const auto* crate = std::get_if<Crate>(&node->kind)) {
         return crate->block.blown_up_by;
     }
@@ -118,7 +123,7 @@ std::int32_t respond_to_hit(MatchDelivery& delivery, ObjectId receiver, ObjectId
         } else if constexpr (std::same_as<Object, StrikeWorm>) {
             result = strike_worm_respond_to_hit(object, moving, direction, own);
         } else if constexpr (std::same_as<Object, LandscapeEntity> || std::same_as<Object, Crate> ||
-                             std::same_as<Object, OilDrum>) {
+                             std::same_as<Object, OilDrum> || std::same_as<Object, Vehicle>) {
             result = 0;
         } else if constexpr (Entity<Object>) {
             result = base_respond_to_hit(own, object.entity, moving, direction);
@@ -129,7 +134,7 @@ std::int32_t respond_to_hit(MatchDelivery& delivery, ObjectId receiver, ObjectId
 
 namespace {
 
-// A gravestone, a crate and an oil drum, when something runs into them, knock
+// A gravestone, a crate, an oil drum and a vehicle, when something runs into them, knock
 // a fifth as loud as their speed, except while an earthquake shakes the map,
 // then are the base entity's.
 void knock(const EntityBlock& entity, ids::EffectSample sound, MatchDelivery& delivery) {
@@ -153,7 +158,7 @@ bool confirm_hit(MatchDelivery& delivery, ObjectId self, ObjectId other, HitSide
             knock(object.entity.block, ids::EffectSample::CROSS_IMPACT, own);
         } else if constexpr (std::same_as<Object, Crate>) {
             knock(object.entity.block, ids::EffectSample::CRATE_IMPACT, own);
-        } else if constexpr (std::same_as<Object, OilDrum>) {
+        } else if constexpr (std::same_as<Object, OilDrum> || std::same_as<Object, Vehicle>) {
             knock(object.entity.block, ids::EffectSample::OIL_DRUM_IMPACT, own);
         }
 

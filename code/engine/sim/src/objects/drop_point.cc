@@ -306,6 +306,7 @@ private:
         case Layer::CRATES:
         case Layer::UNKNOWN_12:
         case Layer::OIL_DRUMS:
+        case Layer::VEHICLES:
             return true;
         case Layer::SWINGING_WORMS:
         case Layer::FLOATING_WORMS:

@@ -60,8 +60,8 @@ struct PacketHeader {
 // once the room is exactly 0, takes one byte off the length instead (WA.exe
 // adds its 0xFFFFFFFF), so the next command overwrites the last byte written;
 // at the frame's start the game may crash, and the library stays at 0.
-// `crafting` as commands::Stream has it.
+// `own_commands` as commands::Stream has it.
 [[nodiscard]] std::vector<std::uint8_t> serialize_frame(std::deque<commands::Command>& queue, std::size_t capacity,
-                                                        std::int32_t logic_version, bool crafting = false);
+                                                        std::int32_t logic_version, bool own_commands = false);
 
 }  // namespace wh::protocol::session

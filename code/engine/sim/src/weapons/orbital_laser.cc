@@ -31,9 +31,11 @@ using math::Fixed;
 constexpr std::uint32_t STRUCK_LAYERS =
     layer_bit(Layer::STANDING_WORMS) | layer_bit(Layer::MOVING_WORMS) | layer_bit(Layer::JUMPING_WORMS) |
     layer_bit(Layer::SWINGING_WORMS) | layer_bit(Layer::FLOATING_WORMS) | layer_bit(Layer::SWIMMING_WORMS) |
-    layer_bit(Layer::MINES) | layer_bit(Layer::CRATES) | layer_bit(Layer::OIL_DRUMS) | layer_bit(Layer::PROJECTILES);
+    layer_bit(Layer::MINES) | layer_bit(Layer::CRATES) | layer_bit(Layer::OIL_DRUMS) | layer_bit(Layer::PROJECTILES) |
+    layer_bit(Layer::VEHICLES);
 constexpr std::uint32_t SMALL_LAYERS = layer_bit(Layer::MINES);
-constexpr std::uint32_t WIDE_LAYERS = layer_bit(Layer::CRATES) | layer_bit(Layer::OIL_DRUMS);
+constexpr std::uint32_t WIDE_LAYERS =
+    layer_bit(Layer::CRATES) | layer_bit(Layer::OIL_DRUMS) | layer_bit(Layer::VEHICLES);
 // How far they reach to each side, in pixels.
 constexpr std::int32_t SMALL_HALF = 4;
 constexpr std::int32_t WORM_HALF = 8;

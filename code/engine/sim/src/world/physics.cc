@@ -296,8 +296,8 @@ bool physically_active(const EntityBlock& block) {
 }
 
 void fill_default_forces(MatchState& match, EntityBase& entity, ObjectId self) {
-    // A crate, a gravestone and an oil drum keep their own forces.
-    constexpr std::array OWN_FORCES{KindTag::CRATE, KindTag::GRAVESTONE, KindTag::OIL_DRUM};
+    // A crate, a gravestone, an oil drum and a vehicle keep their own forces.
+    constexpr std::array OWN_FORCES{KindTag::CRATE, KindTag::GRAVESTONE, KindTag::OIL_DRUM, KindTag::VEHICLE};
     const std::optional<KindTag> tag = kind_tag_of(match, self);
     if (tag && std::ranges::contains(OWN_FORCES, *tag)) {
         return;

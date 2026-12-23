@@ -31,6 +31,6 @@ TEST_CASE("a speech category's number is the team speech table's, with 21 and 54
 TEST_CASE("Bait & Tackle's sounds follow the last a team's speech can have", "[sound_ids][bt weapons]") {
     CHECK(wh::ids::FIRST_BT_SOUND == 500);
     CHECK(wh::ids::FIRST_BT_SOUND == std::to_underlying(BtSound::BOOMERANG_WHIRL));
-    CHECK(wh::ids::LAST_BT_SOUND == std::to_underlying(BtSound::FIZZLE));
+    CHECK(wh::ids::LAST_BT_SOUND == std::to_underlying(BtSound::VEHICLE_HATCH));
     CHECK(std::to_underlying(wh::ids::bt_effect(BtSound::SENTRY_SHOT)) == 510);
 }

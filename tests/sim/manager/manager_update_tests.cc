@@ -1742,6 +1742,19 @@ TEST_CASE("with crafting on a crate of parts may fall after a turn, and holds th
     CHECK(match.manager().turn.drop_falling == 1u);
 }
 
+TEST_CASE("a vehicle may come down after a turn, and holds the next one back", "[manager update][vehicles]") {
+    for (const bool drops : {true, false}) {
+        CAPTURE(drops);
+        TestMatch match = between_turns();
+        give_map(match);
+        match.state.setup.bt.vehicles = {.vehicles = 1, .drop_percent = static_cast<std::uint8_t>(drops ? 100 : 0)};
+        match.manager().turn.drop_pending = 1;
+        update(match);
+        CHECK(match.manager().turn.team == (drops ? 0U : 1U));
+        CHECK(match.manager().turn.drop_falling == (drops ? 1U : 0U));
+    }
+}
+
 TEST_CASE("one crate falling of several drops after a shot holds the next turn back", "[manager update]") {
     TestMatch match = between_turns();
     give_map(match);

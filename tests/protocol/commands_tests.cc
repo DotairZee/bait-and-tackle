@@ -337,9 +337,9 @@ TEST_CASE("crafting's orders are commands only where the match has it, and its r
     Command request = order;
     request.id = Id::CRAFT_REQUEST;
     Stream network = NETWORK;
-    network.crafting = true;
+    network.own_commands = true;
     Stream replay = REPLAY;
-    replay.crafting = true;
+    replay.own_commands = true;
 
     CHECK(encoded(order, NETWORK).empty());
     CHECK(encoded(order, REPLAY).empty());
@@ -360,4 +360,26 @@ TEST_CASE("crafting's orders are commands only where the match has it, and its r
     CHECK(commands::decode(Bytes{136, 2, 1, 97, 255}, replay).error() == commands::DecodeError::NOT_A_COMMAND);
     CHECK(commands::decode(Bytes{135, 2, 1, 97, 255}, REPLAY).error() == commands::DecodeError::NOT_A_COMMAND);
     CHECK(commands::decode(Bytes{136, 2, 1, 97, 255}, NETWORK).error() == commands::DecodeError::NOT_A_COMMAND);
+}
+
+TEST_CASE("climbing into a vehicle is a command only where the match has Bait & Tackle's own, to a file or a peer",
+          "[commands][vehicles]") {
+    Command climb = make(Id::CLIMB_IN);
+    climb.payload.set_word(0, 3);
+    climb.payload_size = 4;
+    CHECK(encoded(climb, NETWORK).empty());
+    CHECK(encoded(climb, REPLAY).empty());
+    for (Stream stream : {NETWORK, REPLAY}) {
+        CHECK(commands::decode(Bytes{137, 3}, stream).error() == commands::DecodeError::NOT_A_COMMAND);
+        stream.own_commands = true;
+        CHECK(encoded(climb, stream) == Bytes{137, 3});
+        // The byte after it is the next command's.
+        const auto decoded = commands::decode(Bytes{137, 3, 2}, stream);
+        REQUIRE(decoded.has_value());
+        CHECK(decoded->size == 2);
+        CHECK(decoded->command.id == Id::CLIMB_IN);
+        CHECK(decoded->command.payload == climb.payload);
+        CHECK(decoded->command.payload_size == 4);
+        CHECK(commands::decode(Bytes{137}, stream).error() == commands::DecodeError::NEED_MORE_BYTES);
+    }
 }

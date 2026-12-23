@@ -7,6 +7,7 @@
 #include <match/handlers.hh>
 #include <match/registry.hh>
 #include <objects/placed_objects.hh>
+#include <objects/vehicle_places.hh>
 #include <teams/team_construct.hh>
 #include <weapons/sentry_gun.hh>
 #include <world/landscape_entity_construct.hh>
@@ -14,7 +15,10 @@
 #include <wh/math/fixed.hh>
 
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <utility>
 #include <vector>
 
 namespace wh::sim::setup {
@@ -38,6 +42,18 @@ std::expected<void, SetupStop> refusal(const BuiltMatch& built) {
     return {};
 }
 
+// How many of the `places` the map has for vehicles and mounted guns go to the
+// guns: with too few for all, the kind with more to come goes without first.
+std::int32_t guns_among(const VehicleSetup& setup, std::ptrdiff_t places) {
+    std::int32_t vehicles = setup.vehicles;
+    std::int32_t guns = setup.guns;
+    while (vehicles + guns > places) {
+        --(guns >= vehicles ? guns : vehicles);
+    }
+
+    return guns;
+}
+
 }  // namespace
 
 std::expected<void, SetupStop> construct_objects(BuiltMatch& built) {
@@ -55,8 +71,17 @@ std::expected<void, SetupStop> construct_objects(BuiltMatch& built) {
     const ObjectId manager = construct_manager_base(match, settings);
     construct_landscape_entity(match, manager);
     construct_projectile_listener(match, manager);
-    const std::vector<std::int32_t> sentry_keys =
-        seed_spawns(match, settings, match.setup.bt.on ? match.setup.bt.sentry_guns_on_land : 0);
+    const VehicleSetup vehicles = match.setup.bt.on ? match.setup.bt.vehicles : VehicleSetup{};
+    const std::int32_t sentry_guns = match.setup.bt.on ? match.setup.bt.sentry_guns_on_land : 0;
+    std::vector<std::int32_t> sentry_keys =
+        seed_spawns(match, settings, sentry_guns + vehicles.vehicles + vehicles.guns);
+    std::vector<std::int32_t> vehicle_keys;
+    if (std::cmp_greater(sentry_keys.size(), sentry_guns)) {
+        vehicle_keys.assign(sentry_keys.begin() + sentry_guns, sentry_keys.end());
+        sentry_keys.resize(static_cast<std::size_t>(sentry_guns));
+    }
+
+    set_down_vehicles(match, vehicle_keys, guns_among(vehicles, std::ssize(vehicle_keys)));
     if (!sentry_keys.empty()) {
         const ObjectId launcher = find_registered(match.objects, 0, RegistryKind::LAUNCHER);
         stage.call(manager, [&](auto&, MatchDelivery& delivery) {

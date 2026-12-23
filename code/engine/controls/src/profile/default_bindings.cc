@@ -60,6 +60,9 @@ BindingSet default_bindings() {
     // From the panel to the crafting bench, as W.M.D's right shoulder button
     // changes the panel's tab.
     add({Action::PANEL_CRAFTING}, {Key::C, GamepadButton::RIGHT_SHOULDER});
+    // Into a vehicle and out: the button is the pointer's too, which only
+    // drags the view then.
+    add({Action::CLIMB_IN}, {Key::E, GamepadButton::RIGHT_SHOULDER});
     // A front end's own view: the triggers zoom, the right stick moves the
     // pointer.
     add({Action::ZOOM_IN}, {Control::axis(GamepadAxis::RIGHT_TRIGGER, true)});

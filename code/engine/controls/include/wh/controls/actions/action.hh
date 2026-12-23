@@ -167,9 +167,12 @@ enum class Action : std::uint8_t {
     // A front end's own way from the open weapon panel to the crafting bench,
     // read only in a match with crafting on.
     PANEL_CRAFTING,
+    // The worm into the vehicle beside it, or out of its own: read only in a
+    // match with vehicles or mounted guns.
+    CLIMB_IN,
 };
 
-inline constexpr std::size_t ACTION_COUNT = static_cast<std::size_t>(Action::PANEL_CRAFTING) + 1;
+inline constexpr std::size_t ACTION_COUNT = static_cast<std::size_t>(Action::CLIMB_IN) + 1;
 
 // A front end's own weapon panel's actions, which Context::PANEL holds.
 inline constexpr std::array PANEL_ACTIONS{Action::PANEL_LEFT, Action::PANEL_RIGHT, Action::PANEL_UP,

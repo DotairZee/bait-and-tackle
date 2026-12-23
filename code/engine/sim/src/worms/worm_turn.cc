@@ -13,6 +13,7 @@
 #include <worms/animation.hh>
 #include <worms/worm.hh>
 #include <worms/worm_actions.hh>
+#include <worms/worm_riding.hh>
 #include <worms/worm_sound.hh>
 #include <worms/worm_weapons.hh>
 
@@ -134,6 +135,10 @@ void turn_ends(Worm& worm, MatchDelivery& delivery) {
         set_state(worm, WormState::IDLE, delivery);
     }
 
+    if (state_of(worm) == WormState::RIDING && block.shots > 0) {
+        stop_mounted_shot(worm, delivery);
+    }
+
     if (block.shots == 0 && block.repeat_count == 0) {
         drop_weapon(worm, delivery);
     } else {
@@ -149,6 +154,7 @@ void turn_ends(Worm& worm, MatchDelivery& delivery) {
     aim_toward(worm.shown, 0);
     block.turn_ending = 0;
     block.has_turn = 0;
+    forget_mounted_hits(match);
     set_active_worm(match, block.team, 0);
 
     if (keeps_weapon_control(state_of(worm))) {
@@ -202,7 +208,8 @@ void celebrate(Worm& worm, MatchDelivery& delivery) {
     }
 
     const std::uint8_t control = match.setup.control_rules;
-    const bool keeps = (control >= 5 && state == WormState::NINJA_ROPE) || (control >= 9 && state == WormState::BUNGEE);
+    const bool keeps = (control >= 5 && state == WormState::NINJA_ROPE) ||
+                       (control >= 9 && state == WormState::BUNGEE) || state == WormState::RIDING;
     if (!keeps) {
         set_state(worm, WormState::IDLE, delivery);
     }

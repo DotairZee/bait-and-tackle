@@ -448,6 +448,10 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
         if (match.setup.bt.on) {
             for (std::size_t index = 0; index < ids::BT_KIND_COUNT; ++index) {
                 const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
+                if (ids::mounted_weapon(weapon)) {
+                    continue;  // no team has one to choose
+                }
+
                 const auto at = static_cast<std::size_t>(shown);
                 if (sim::stock_count(match, at, weapon) != 0 &&
                     (sim::stock_delay(match, at, weapon) >= -1 || !settings.rules().panel_hides_delayed())) {

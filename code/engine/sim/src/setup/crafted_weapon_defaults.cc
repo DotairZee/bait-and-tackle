@@ -320,7 +320,7 @@ void holy_mine_grenade(WeaponDef& weapon) {
 
 void fill_crafted_defaults(std::array<WeaponDef, BT_KIND_COUNT>& weapons,
                            const std::array<WeaponDef, WEAPON_COUNT>& wa) {
-    for (std::size_t index = BT_WEAPON_COUNT; index < BT_KIND_COUNT; ++index) {
+    for (std::size_t index = BT_WEAPON_COUNT; index < BT_WEAPON_COUNT + ids::CRAFTED_WEAPON_COUNT; ++index) {
         const Weapon kind = weapon_kind(WEAPON_COUNT + index);
         WeaponDef& weapon = weapons[index];
         weapon = wa[ids::weapon_index(ids::crafted_from(kind))];

@@ -16,6 +16,7 @@
 #include <world/wind_field.hh>
 #include <worms/worm_actions.hh>
 #include <worms/worm_presentation.hh>
+#include <worms/worm_riding.hh>
 #include <worms/worm_rope.hh>
 #include <worms/worm_sound.hh>
 #include <worms/worm_teleport.hh>
@@ -64,6 +65,7 @@ void front_tables(Worm& worm, MessageId id, const Message& message, MatchDeliver
     case MessageId::JUMP:
     case MessageId::BACKFLIP:
     case MessageId::FIRE:
+    case MessageId::CLIMB_IN:
         counts = true;
         break;
     case MessageId::AIM_UP:
@@ -169,6 +171,9 @@ void jump_key(Worm& worm, MatchDelivery& delivery) {
         block.jump_direction = 1;
         block.backflip = 0;
         set_state(worm, WormState::JUMP_WIND_UP, delivery);
+        return;
+    case WormState::RIDING:
+        riding_jump_key(worm, delivery);
         return;
     case WormState::KNOCKED:
         jump_while_flung(worm, delivery);
@@ -287,6 +292,10 @@ void receive(Worm& worm, const Message& message, MatchDelivery& delivery) {
     case MessageId::BACKFLIP:
         front_tables(worm, id, message, delivery);
         backspace_key(worm, delivery);
+        return;
+    case MessageId::CLIMB_IN:
+        front_tables(worm, id, message, delivery);
+        climb_key(worm, delivery);
         return;
     case MessageId::LOCK_FACING:
         worm.block.facing_locked = 1;

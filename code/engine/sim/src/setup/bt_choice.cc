@@ -118,6 +118,7 @@ void apply_bt_choice(MatchSetup& setup, const BtChoice& choice) {
     setup.bt.on = true;
     setup.bt.sudden_death = choice.sudden_death;
     setup.bt.crafting = choice.crafting;
+    setup.bt.vehicles = choice.vehicles;
     if (!choice.weapons) {
         setup.bt.rows = {};
         setup.bt.sentry_guns_on_land = 0;

@@ -4,6 +4,7 @@
 #include <setup/bt_versions.hh>
 #include <setup/bt_weapon_defaults.hh>
 #include <setup/crafted_weapon_defaults.hh>
+#include <setup/mounted_weapon_defaults.hh>
 #include <setup/weapon_defaults.hh>
 #include <state/wa_teams.hh>
 #include <weapons/traits.hh>
@@ -225,6 +226,10 @@ std::expected<void, SetupStop> build_weapon_table(SettingsBlock& settings, Match
 
         if (setup.bt.crafting.on) {
             weapon_defaults::fill_crafted_defaults(setup.bt.weapons, setup.weapons);
+        }
+
+        if (setup.bt.vehicles.any()) {
+            weapon_defaults::fill_mounted_defaults(setup.bt.weapons, setup.weapons);
         }
     }
 

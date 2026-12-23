@@ -148,6 +148,9 @@ enum class MessageId : std::int32_t {
     // The same order as a player whose turn it isn't sends it: the machine
     // whose team is in play puts it in its own next step as a CRAFT_ORDER.
     CRAFT_REQUEST = 136,
+    // Bait & Tackle's own, only in a match with vehicles: the worm climbs into
+    // the vehicle beside it, or out of its own.
+    CLIMB_IN = 137,
 };
 
 struct Message {

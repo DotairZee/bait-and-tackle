@@ -15,6 +15,7 @@
 #include <match/draws.hh>
 #include <match/send.hh>
 #include <objects/drop_point.hh>
+#include <objects/vehicle_places.hh>
 #include <teams/team_records.hh>
 #include <weapons/flare.hh>
 
@@ -662,6 +663,11 @@ bool before_next_turn(Manager& manager, MatchDelivery& delivery) {
 
         if (match.setup.bt.crafting.on) {
             dropped = drop_part_crate(delivery) || dropped;
+            attempted = true;
+        }
+
+        if (match.setup.bt.vehicles.drop_percent > 0) {
+            dropped = drop_vehicle(delivery) || dropped;
             attempted = true;
         }
 

@@ -20,6 +20,7 @@
 #include <worms/worm.hh>
 #include <worms/worm_actions.hh>
 #include <worms/worm_revival.hh>
+#include <worms/worm_riding.hh>
 #include <worms/worm_sound.hh>
 
 #include <wh/math/angle.hh>
@@ -227,6 +228,11 @@ void hit_by_explosion(Worm& worm, const Message& message, MatchDelivery& deliver
         return;
     }
 
+    // Its vehicle takes the blast.
+    if (entity.layer == Layer::RIDING_WORMS) {
+        return;
+    }
+
     if (message.id == MessageId::EXPLOSION_WARNING) {
         if (arc_passes_near(match, worm.entity, blast.x, blast.y, blast.strength)) {
             set_state(worm, WormState::KNOCKED, delivery);
@@ -272,7 +278,8 @@ void hit_by_explosion(Worm& worm, const Message& message, MatchDelivery& deliver
     }
 
     shed_particles(delivery, hit, entry_x, entry_y, blast.x, blast.y);
-    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, licked_hit(match, worm.block, hit))), false,
+    const std::int32_t capped = mounted_hit(match, worm.block, licked_hit(match, worm.block, hit));
+    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, capped)), false,
                  static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
 
     if (entity.halve_impulse != 0) {
@@ -315,6 +322,11 @@ void struck(Worm& worm, const Message& message, MatchDelivery& delivery, Fixed e
         const Fixed speed_x = entity.speed_x;
         receive_as_entity(worm.entity, message, delivery);
         entity.speed_x = settings.rules().swimmer_keeps_sideways_speed() ? speed_x : Fixed{};
+        return;
+    }
+
+    // Its vehicle takes the blow.
+    if (entity.layer == Layer::RIDING_WORMS) {
         return;
     }
 
@@ -422,7 +434,8 @@ void struck(Worm& worm, const Message& message, MatchDelivery& delivery, Fixed e
         return;
     }
 
-    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, hit)), false,
+    const std::int32_t capped = mounted_hit(match, worm.block, hit);
+    spend_health(worm, marked_hit(match, worm.block, charmed_hit(match, capped)), false,
                  static_cast<std::int32_t>(match.data.frame.movement_speed), delivery);
 }
 

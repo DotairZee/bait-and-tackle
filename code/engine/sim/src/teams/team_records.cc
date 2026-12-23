@@ -116,6 +116,12 @@ WormRecord& worm_record(MatchState& match, std::uint32_t team, std::uint32_t wor
     return team_record(match, team).worms[worm - 1];
 }
 
+const WormRecord& worm_record(const MatchState& match, std::uint32_t team, std::uint32_t worm) {
+    assert(team >= 1 && team <= match.data.teams.teams.size());
+    assert(worm >= 1 && worm <= 8);
+    return match.data.teams.teams[team - 1].worms[worm - 1];
+}
+
 std::uint32_t worm_record_word(MatchState& match, std::uint32_t team, std::int32_t worm, std::size_t field) {
     // A match of WA's teams reads WA.exe's blocks where the numbers are past a
     // team's worms, or past its teams; a worm's own record is the same in both.

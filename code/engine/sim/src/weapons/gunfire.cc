@@ -4,6 +4,7 @@
 #include <effects/effects.hh>
 #include <match/draws.hh>
 #include <match/send.hh>
+#include <objects/vehicle.hh>
 #include <teams/team_records.hh>
 #include <weapons/luzi.hh>
 #include <weapons/melee.hh>
@@ -24,6 +25,9 @@
 namespace wh::sim {
 
 namespace {
+
+// A vehicle is a bigger mark than a worm.
+constexpr std::int32_t VEHICLE_RADIUS = 0x160000;
 
 using math::Fixed;
 using math::wrapping_add;
@@ -133,7 +137,7 @@ std::int32_t ray_to_entity(MatchState& match, ObjectId shooter, std::int32_t x, 
                            std::int32_t dy, std::int32_t range, std::uint32_t layers) {
     const std::uint32_t team = match.objects.get<Worm>(shooter).block.team;
     const std::int32_t own_alliance = alliance_of(match, team);
-    layers &= 0xFFBFFFFDU;
+    layers = with_vehicles(match, layers) & 0xFFBFFFFDU;
     std::int32_t nearest = -1;
 
     for (std::size_t index = 0; index < match.world.entities.size(); ++index) {
@@ -147,7 +151,9 @@ std::int32_t ray_to_entity(MatchState& match, ObjectId shooter, std::int32_t x, 
             continue;
         }
 
-        const std::int32_t radius = block.layer == Layer::MINES ? 0x80000 : 0x100000;
+        const std::int32_t radius = block.layer == Layer::MINES      ? 0x80000
+                                    : block.layer == Layer::VEHICLES ? VEHICLE_RADIUS
+                                                                     : 0x100000;
         const std::int32_t off_y = wrapping_sub(block.y.raw(), Fixed::from_int(y).raw());
         const std::int32_t off_x = wrapping_sub(block.x.raw(), Fixed::from_int(x).raw());
         const std::int32_t along = wrapping_add(times(dy, off_y), times(dx, off_x));

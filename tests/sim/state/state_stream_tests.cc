@@ -432,6 +432,33 @@ TEST_CASE("a gas cloud is read back under the launcher with its whole block", "[
     CHECK(read_cloud->block == cloud.block);
 }
 
+TEST_CASE("a vehicle is read back under the launcher with its whole block", "[state stream]") {
+    Builder builder;
+    const ObjectId launcher = builder.state.objects.at(builder.root).children[1];
+    Vehicle vehicle{};
+    vehicle.entity.block.layer = Layer::VEHICLES;
+    vehicle.block.kind = VehicleKind::DRILL_BOAT;
+    vehicle.block.health = 77;
+    vehicle.block.bubble_phase = 0x4000;
+    const ObjectId id = builder.state.objects.add(launcher, vehicle);
+    builder.state.world.entities.append(id);
+    builder.state.world.layers[std::to_underlying(Layer::VEHICLES)].append(id);
+    StateLayout layout;
+    const StateImage image = write_state(builder.state, &layout);
+    CHECK(std::ranges::any_of(
+        layout, [](const StateSpan& span) { return span.what == "vehicle block" && span.object == "vehicle"; }));
+    const auto read = read_state(image, builder.state.settings);
+    REQUIRE(read.has_value());
+    CHECK(write_state(*read) == image);
+    const auto& children = read->objects.at(read->objects.at(read->objects.root()).children[1]).children;
+    REQUIRE(children.size() == 1);
+    const auto* read_vehicle = std::get_if<Vehicle>(&read->objects.at(children[0]).kind);
+    REQUIRE(read_vehicle != nullptr);
+    CHECK(read_vehicle->block.kind == VehicleKind::DRILL_BOAT);
+    CHECK(read_vehicle->block.health == 77);
+    CHECK(read_vehicle->block.bubble_phase == 0x4000);
+}
+
 TEST_CASE("a strike is read back under the launcher with its whole block", "[state stream]") {
     Builder builder;
     const ObjectId launcher = builder.state.objects.at(builder.root).children[1];

@@ -127,6 +127,16 @@ std::uint32_t bt_checksum(const MatchState& state) {
         }
     }
 
+    // What the attack under way with a vehicle has done to each worm.
+    constexpr std::int32_t HURT = 103;
+    if (state.bt.mounted_most != 0) {
+        add(HURT);
+        add(state.bt.mounted_most);
+        for (std::size_t team = 0; team < BT_TEAMS; ++team) {
+            std::ranges::for_each(state.bt.mounted_hurt.at(team), add);
+        }
+    }
+
     if (state.setup.bt.sudden_death != SuddenDeathRule{}) {
         const SuddenDeathCount& count = state.bt.sudden_death;
         for (const std::int32_t value :

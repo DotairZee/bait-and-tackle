@@ -159,7 +159,8 @@ void feel_radial_field(MatchState& match, ObjectId id, EntityBase& entity) {
     const FieldPull pull = field_pull(match, block, true);
     // Pulled in, the resting kinds and worms keep at most 0xFF7C of their
     // speed.
-    constexpr std::array HELD{KindTag::GRAVESTONE, KindTag::OIL_DRUM, KindTag::MINE, KindTag::CRATE, KindTag::WORM};
+    constexpr std::array HELD{KindTag::GRAVESTONE, KindTag::OIL_DRUM, KindTag::MINE, KindTag::CRATE, KindTag::WORM,
+                              KindTag::VEHICLE};
     const std::optional<KindTag> tag = kind_tag_of(match, id);
     constexpr std::int32_t HELD_SCALE = 0xFF7C;
 

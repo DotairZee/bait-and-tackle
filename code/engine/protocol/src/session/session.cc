@@ -87,7 +87,7 @@ Session::Session(Setup setup)
     , local_(setup.options_.local)
     , logic_version_(setup.options_.logic_version)
     , frame_capacity_(setup.options_.frame_capacity)
-    , crafting_(setup.options_.crafting)
+    , own_commands_(setup.options_.own_commands)
     , links_(std::move(setup.links_))
     , peers_(peer_count_) {
     statuses_.fill(PeerStatus::LEAVING);
@@ -113,7 +113,7 @@ Link& Session::link_for(std::size_t peer) const { return host() ? *links_[peer -
 
 bool Session::flush(std::deque<commands::Command>& queue) {
     barrier_phase_ = BarrierPhase::ARMED;
-    return outbound_.push(serialize_frame(queue, frame_capacity_, logic_version_, crafting_));
+    return outbound_.push(serialize_frame(queue, frame_capacity_, logic_version_, own_commands_));
 }
 
 void Session::service() {
@@ -529,7 +529,7 @@ void Session::decode(std::size_t sender, std::span<const std::uint8_t> body) {
     const commands::Stream stream{.mode = static_cast<std::int32_t>(sender),
                                   .protocol_version = logic_version_,
                                   .format_version = static_cast<std::int32_t>(local_),
-                                  .crafting = crafting_};
+                                  .own_commands = own_commands_};
     const bool sender_playing = playing(sender);
     // {sender, the bytes left}, for what the decoder could not read.
     const auto rest_payload = [&](std::span<const std::uint8_t> rest) {

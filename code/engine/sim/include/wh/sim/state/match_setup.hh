@@ -11,6 +11,7 @@
 #include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/landscape.hh>
 #include <wh/sim/state/mission_script.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/sim/state/weapon_def.hh>
 
 #include <array>
@@ -70,8 +71,12 @@ struct CollisionShape {
 // its parameter to 0x1C bytes before its end, copied as 0x5E four-byte words.
 inline constexpr std::size_t SHEEP_COPY_SIZE = 0x178;
 
-// The shapes by entity subtype, 1..41.
-inline constexpr std::size_t SHAPE_COUNT = 42;
+// The shapes by entity subtype: WA.exe's, 1..41, then one for each kind of
+// vehicle and mounted gun, which only a Bait & Tackle match has, and the round
+// one of a Drillboat in its tunnel.
+inline constexpr std::size_t FIRST_VEHICLE_SHAPE = 42;
+inline constexpr std::size_t BORING_SHAPE = FIRST_VEHICLE_SHAPE + VEHICLE_KINDS;
+inline constexpr std::size_t SHAPE_COUNT = BORING_SHAPE + 1;
 inline constexpr std::size_t LANDSCAPE_SHAPE = 1;
 
 // The shapes some weapons cut out of the landscape, by type 1..15.

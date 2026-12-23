@@ -31,6 +31,8 @@ struct BtChoice {
     SuddenDeathRule sudden_death{};
     // Crafting, off unless chosen.
     CraftingSetup crafting{};
+    // The vehicles and mounted guns on the map, none unless chosen.
+    VehicleSetup vehicles{};
 
     friend bool operator==(const BtChoice&, const BtChoice&) = default;
 };

@@ -44,7 +44,7 @@ using MatchEvent =
                  CratesShownUpdated, LandCut, LandImaged, CameraFocusReset, CameraHold, DetonateQueued, EmbersThrown,
                  SmokeThrown, ParticlesShed, DustPuffed, ImpactPuffed, RainPuffed, TargetSparkled, TrailLeft,
                  SparkThrown, CaseEjected, ShotSpun, BubbleReleased, DamageFigureRises, FireSmoked, PlacementSparkled,
-                 StrikePuffed, FlameSparked, ChipThrown, DudSmoked, ReplayRequested, SessionDrain>;
+                 StrikePuffed, FlameSparked, ChipThrown, DudSmoked, ReplayRequested, SessionDrain, LandBored>;
 
 static_assert(std::is_trivially_copyable_v<MatchEvent>, "events are values: nothing points back into the match");
 

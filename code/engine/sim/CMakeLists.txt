@@ -159,6 +159,8 @@ add_library(wh-sim STATIC
     include/wh/sim/state/timed_charge.hh
     include/wh/sim/state/transient_image.hh
     include/wh/sim/state/unported.hh
+    include/wh/sim/state/vehicle.hh
+    include/wh/sim/state/vehicle_kind.hh
     include/wh/sim/state/weapon_def.hh
     include/wh/sim/state/weapon_parameters.hh
     include/wh/sim/state/weapon_stock.hh
@@ -166,6 +168,7 @@ add_library(wh-sim STATIC
     include/wh/sim/state/worm.hh
     include/wh/sim/state/worm_state.hh
     include/wh/sim/teams/cursor_view.hh
+    include/wh/sim/vehicles.hh
     src/checksum/match_checksum.cc
     src/checksum/sync_hash.cc
     src/checksum/sync_stream.cc
@@ -274,6 +277,11 @@ add_library(wh-sim STATIC
     src/objects/strike_worm.hh
     src/objects/timed_charge.cc
     src/objects/timed_charge.hh
+    src/objects/vehicle.cc
+    src/objects/vehicle_effects.cc
+    src/objects/vehicle.hh
+    src/objects/vehicle_places.cc
+    src/objects/vehicle_places.hh
     src/setup/alliance_order.cc
     src/setup/alliance_weapon_rows.cc
     src/setup/block_bytes.hh
@@ -290,6 +298,8 @@ add_library(wh-sim STATIC
     src/setup/match_objects.cc
     src/setup/match_world.cc
     src/setup/mission_choice.cc
+    src/setup/mounted_weapon_defaults.cc
+    src/setup/mounted_weapon_defaults.hh
     src/setup/next_round.cc
     src/setup/participant_rules.cc
     src/setup/participant_traits.cc
@@ -482,6 +492,8 @@ add_library(wh-sim STATIC
     src/worms/worm_presentation.hh
     src/worms/worm_revival.cc
     src/worms/worm_revival.hh
+    src/worms/worm_riding.cc
+    src/worms/worm_riding.hh
     src/worms/worm_rope.cc
     src/worms/worm_rope.hh
     src/worms/worm_sound.cc

@@ -24,11 +24,11 @@ namespace wh::sim {
 // loops count the same turns.
 //
 // In a Bait & Tackle match, after the placed objects and before the thinning,
-// the setup's Sentry Guns on land each take a key drawn by weight, while more
-// keys than worms are left; the keys they took are returned, for the guns to
-// be set down once the match can deliver messages.
+// `extras` keys drawn by weight are taken, while more keys than worms are left,
+// and returned: for the setup's Sentry Guns on land, its vehicles and its
+// mounted guns, which are set down once the match can deliver messages.
 [[nodiscard]] std::vector<std::int32_t> seed_spawns(MatchState& match, const SettingsBlock& settings,
-                                                    std::int32_t sentry_guns);
+                                                    std::int32_t extras);
 void seed_spawns(MatchState& match, const SettingsBlock& settings);
 
 }  // namespace wh::sim

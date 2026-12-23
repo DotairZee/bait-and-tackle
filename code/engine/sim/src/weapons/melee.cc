@@ -2,6 +2,7 @@
 #include <weapons/melee.hh>
 
 #include <match/send.hh>
+#include <objects/vehicle.hh>
 #include <teams/team_records.hh>
 #include <world/entities.hh>
 #include <world/entity_sound.hh>
@@ -28,13 +29,14 @@ bool at_rest(const EntityBlock& block) {
 }  // namespace
 
 constexpr std::int32_t HIT_PRIORITY = 3;
+constexpr std::int32_t WORM_HALF = 8;
 
 bool strike(MatchDelivery& delivery, const Strike& strike) {
     MatchState& match = delivery.context();
     const ObjectId self = delivery.self();
     const auto team = static_cast<std::int32_t>(match.objects.get<Worm>(self).block.team);
     const std::int32_t own_alliance = alliance_of(match, static_cast<std::uint32_t>(team));
-    const std::uint32_t layers = strike.layers & ~2U;
+    const std::uint32_t layers = with_vehicles(match, strike.layers) & ~2U;
     const std::int32_t reach = (strike.reach_x + strike.reach_y) >> 16;
     bool struck = false;
 
@@ -57,7 +59,12 @@ bool strike(MatchDelivery& delivery, const Strike& strike) {
             continue;
         }
 
-        const std::int32_t across = math::wrapping_abs(math::wrapping_sub(strike.x.raw(), block.x.raw()));
+        // A vehicle is wider than a worm.
+        const std::int32_t wide = block.layer == Layer::VEHICLES
+                                      ? math::Fixed::from_int(vehicle_half_width(match, target) - WORM_HALF).raw()
+                                      : 0;
+        const std::int32_t across =
+            std::max(math::wrapping_abs(math::wrapping_sub(strike.x.raw(), block.x.raw())) - wide, 0);
         if (across >= strike.reach_x) {
             continue;
         }

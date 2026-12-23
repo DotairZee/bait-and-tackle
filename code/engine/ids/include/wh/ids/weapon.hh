@@ -17,8 +17,11 @@ inline constexpr std::size_t WEAPON_COUNT = 71;
 inline constexpr std::size_t BT_WEAPON_COUNT = 52;
 // The kinds only crafting makes (wh::sim::CraftingSetup), after those.
 inline constexpr std::size_t CRAFTED_WEAPON_COUNT = 20;
+// The kinds that belong to a vehicle or a mounted gun on the map
+// (wh::sim::Vehicle), which a worm has while it is in or at one, after those.
+inline constexpr std::size_t MOUNTED_WEAPON_COUNT = 10;
 // Every kind WA.exe never had.
-inline constexpr std::size_t BT_KIND_COUNT = BT_WEAPON_COUNT + CRAFTED_WEAPON_COUNT;
+inline constexpr std::size_t BT_KIND_COUNT = BT_WEAPON_COUNT + CRAFTED_WEAPON_COUNT + MOUNTED_WEAPON_COUNT;
 inline constexpr std::size_t ALL_WEAPON_COUNT = WEAPON_COUNT + BT_KIND_COUNT;
 
 // The weapon kinds, each definition's place in the table. Named as WA.exe
@@ -176,6 +179,19 @@ enum class Weapon : std::int32_t {
     FULL_BLOW_TORCH,
     SAFE_TELEPORT,
     WORMAGEDDON,
+
+    // The vehicles' and the mounted guns', in the order of wh::sim::VehicleKind.
+    // None is ever in a scheme, a crate or a worm's own hands.
+    TANK_GUN = WEAPON_COUNT + BT_WEAPON_COUNT + CRAFTED_WEAPON_COUNT,
+    HELICOPTER_GUN,
+    MECH_SLAM,
+    BOAT_DRILL,
+    ROCKET_FLIP,
+    MOUNTED_MACHINE_GUN,
+    MOUNTED_SNIPER_RIFLE,
+    MOUNTED_MORTAR,
+    MOUNTED_FLAMETHROWER,
+    DUBSTEP_GUN,
 };
 
 // A kind's place in a table of weapon_count entries.
@@ -188,11 +204,20 @@ constexpr bool bt_weapon(Weapon kind) {
 }
 
 // A Bait & Tackle kind's place in a table of BT_KIND_COUNT entries; the first
-// BT_WEAPON_COUNT are the kinds a scheme stocks, the rest the crafted ones.
+// BT_WEAPON_COUNT are the kinds a scheme stocks, then the crafted ones, then
+// the mounted ones.
 constexpr std::size_t bt_weapon_index(Weapon kind) { return weapon_index(kind) - WEAPON_COUNT; }
 
 // Whether only crafting makes the kind.
-constexpr bool crafted_weapon(Weapon kind) { return bt_weapon(kind) && bt_weapon_index(kind) >= BT_WEAPON_COUNT; }
+constexpr bool crafted_weapon(Weapon kind) {
+    return bt_weapon(kind) && bt_weapon_index(kind) >= BT_WEAPON_COUNT &&
+           bt_weapon_index(kind) < BT_WEAPON_COUNT + CRAFTED_WEAPON_COUNT;
+}
+
+// Whether the kind belongs to a vehicle or a mounted gun.
+constexpr bool mounted_weapon(Weapon kind) {
+    return bt_weapon(kind) && bt_weapon_index(kind) >= BT_WEAPON_COUNT + CRAFTED_WEAPON_COUNT;
+}
 
 // The weapon a crafted kind is made after, which it is aimed, held and used
 // like; any other kind itself.

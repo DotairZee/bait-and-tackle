@@ -58,8 +58,8 @@ std::int32_t fragments(const WeaponDef& weapon) { return shots(weapon).fragments
 TEST_CASE("every crafted kind is held and used as the weapon it is made after, and none is in a crate",
           "[setup][crafting]") {
     const Tables tables;
-    for (std::size_t index = BT_WEAPON_COUNT; index < BT_KIND_COUNT; ++index) {
-        const Weapon kind = weapon_kind(WEAPON_COUNT + index);
+    for (std::size_t index = 0; index < wh::ids::CRAFTED_WEAPON_COUNT; ++index) {
+        const Weapon kind = weapon_kind(WEAPON_COUNT + BT_WEAPON_COUNT + index);
         CAPTURE(std::to_underlying(kind));
         REQUIRE(wh::ids::crafted_weapon(kind));
         const WeaponDef& weapon = tables.crafted(kind);

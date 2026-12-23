@@ -27,6 +27,11 @@ void produce_worm_keys(ProduceContext& context, const sim::Team& team, TeamInput
         return;
     }
 
+    const bool riding = state == sim::WormState::RIDING;
+    if (context.match.setup.bt.vehicles.any() && context.pressed_once(Action::CLIMB_IN)) {
+        context.push(sim::TeamMessage<sim::MessageId::CLIMB_IN>{.team = block.team});
+    }
+
     if (context.match.data.frame.worm_select != 0 && record->turn_running == 0 &&
         context.pressed_once(Action::NEXT_WORM)) {
         context.push(sim::NextWorm{.team = block.team});
@@ -106,7 +111,8 @@ void produce_worm_keys(ProduceContext& context, const sim::Team& team, TeamInput
         input.fire_held = false;
     }
 
-    if ((block.weapon != sim::Weapon::NONE || state == sim::WormState::KNOCKED) && context.pressed_once(fire)) {
+    if ((block.weapon != sim::Weapon::NONE || state == sim::WormState::KNOCKED || riding) &&
+        context.pressed_once(fire)) {
         context.push(sim::TeamMessage<sim::MessageId::FIRE>{.team = block.team});
         input.fire_held = true;
         input.fire_action = fire;

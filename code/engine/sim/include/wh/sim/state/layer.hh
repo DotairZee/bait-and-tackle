@@ -26,6 +26,10 @@ enum class Layer : std::uint32_t {
     PROJECTILES = 15,
     ARROWS = 16,
     OIL_DRUMS = 17,
+    // Bait & Tackle's own, never in a WA match: the vehicles and mounted guns,
+    // and the worms inside a vehicle, whom nothing touches there.
+    VEHICLES = 18,
+    RIDING_WORMS = 19,
     WATER = 22,  // no entity's list: a mask's bit for floating on the water
 };
 

@@ -60,6 +60,8 @@ add_executable(wh-sim-tests
     objects/gravestone_tests.cc
     objects/strike_worm_tests.cc
     objects/timed_charge_tests.cc
+    objects/vehicle_places_tests.cc
+    objects/vehicle_tests.cc
     setup/landscape_setup_tests.cc
     setup/match_world_tests.cc
     setup/mission_choice_tests.cc
@@ -156,6 +158,7 @@ add_executable(wh-sim-tests
     worms/worm_physics_tests.cc
     worms/worm_presentation_tests.cc
     worms/worm_pickup_tests.cc
+    worms/worm_riding_tests.cc
     worms/worm_sound_tests.cc
     worms/worm_state_tests.cc
     worms/worm_tests.cc

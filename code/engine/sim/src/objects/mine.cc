@@ -455,6 +455,11 @@ ObjectId build_mine(MatchState& match, MatchDelivery* heard, ObjectId owner, con
     block.strength = settings.strength;
     block.trigger_radius = settings.trigger_radius;
     block.target_layers = settings.target_layers;
+    // One in a vehicle sets it off too.
+    if (match.setup.bt.vehicles.any()) {
+        block.target_layers |= layer_bit(Layer::RIDING_WORMS);
+    }
+
     block.fuse_ms = settings.fuse_ms;
     block.arm_ms = settings.arm_ms;
     block.fuse_quarter = settings.fuse_ms / 250;

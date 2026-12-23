@@ -40,6 +40,8 @@ std::vector<Trigger> added_keys(Action action) {
         return {{Key::W}, {Key::S}};
     case Action::PANEL_CRAFTING:
         return {{Key::C}};
+    case Action::CLIMB_IN:
+        return {{Key::E}};
     default:
         return {};
     }

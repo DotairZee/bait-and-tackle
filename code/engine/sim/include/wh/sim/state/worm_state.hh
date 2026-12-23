@@ -68,6 +68,9 @@ enum class WormState : std::int32_t {
     TUMBLING_NEW = 137,
     FIRING_AGAIN = 138,      // a later shot of the weapon
     IDLE_BLOCKED = 139,
+    // Bait & Tackle's own, never in a WA match: in a vehicle or at a mounted
+    // gun (worms/worm_riding.hh).
+    RIDING = 140,
 };
 
 // The jet pack, the ninja rope, the bungee and the parachute: the states in
