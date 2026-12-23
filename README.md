@@ -43,10 +43,22 @@ and the `DATA` folder. The folder must be writable, because your teams, schemes 
 replays are saved there.
 
 **Updates.** Bait & Tackle looks for a new version shortly after it starts and every
-six hours while it runs, and says when there is one. **Settings > General** downloads
-it, then installs it when you quit (or restarts to install it now). Turn on **Install
-updates automatically** there to have new versions downloaded by themselves, or turn
-off **Look for updates** to stop looking.
+six hours while it runs. When there is one, a window over the menu says so, never over a
+match: **Update now** downloads it while you play on, and once it is ready, **Restart
+now** installs it at once, or **When I quit** installs it as you leave. A copy that can't
+install updates itself, such as one unpacked from a `.zip`, gets a button to the download
+page. **Settings > General** has the same buttons. Turn on **Install updates
+automatically** there to have new versions downloaded by themselves, or turn off **Look
+for updates** to stop looking.
+
+**Something went wrong?** Tell us, whether it crashed or just didn't look right. In
+**Settings > General > Report a problem**, press **Make**: it puts a zip file with Bait &
+Tackle's logs, and its crash file if it crashed, on your Desktop. Then press **Open**
+under it, which opens a form on GitHub (you need a free account there). Say what
+happened, drag the zip into the form, and send it. Nothing is sent until you do, and
+everyone can read what you send: the logs show folder names, which can include the name
+you sign in to your computer with. If Bait & Tackle doesn't start at all, use the form
+for that on the [issues page](../../issues/new/choose).
 
 ### On a Mac
 
