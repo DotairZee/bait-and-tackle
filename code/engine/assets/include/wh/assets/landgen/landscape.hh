@@ -51,6 +51,13 @@ inline constexpr std::int32_t LANDSCAPE_SHAPES = 13;
 // wrap.
 inline constexpr std::uint16_t MOST_LANDSCAPE_SIDE = 5120;
 
+// The colours a landscape's picture has at most, black among them. A match
+// has 112 for a land and what is drawn round it, and a colour map's theme
+// takes 48 of them: 32 for the soil and the hills behind, 16 for the sky. A
+// generated land's art alone has 96, which would leave the hills white and the
+// sky in the land's colours.
+inline constexpr std::uint16_t MOST_LANDSCAPE_COLOURS = 65;
+
 struct LandscapeRequest {
     LandscapeShape shape = LandscapeShape::SINGLE_ISLAND;
     // Multiples of 8, at least 640 x 256 and at most MOST_LANDSCAPE_SIDE.
@@ -70,7 +77,7 @@ struct LandscapeRequest {
 };
 
 // The land's picture and its palette, on the theme whose Level.dir (in
-// DATA\Level\<theme>) `level` is, of 113 colours or fewer; its header is left
+// DATA\Level\<theme>) `level` is, of MOST_LANDSCAPE_COLOURS or fewer; its header is left
 // for the caller. PICTURE_INVALID for a size outside LandscapeRequest's.
 [[nodiscard]] std::expected<MapPicture, LandBuildFailure> draw_landscape(const LandscapeRequest& request,
                                                                          const DirArchive& level);

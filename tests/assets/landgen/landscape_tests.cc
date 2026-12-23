@@ -7,7 +7,6 @@
 #include <wh/assets/landgen/random_terrain.hh>
 #include <wh/assets/maps/land.hh>
 #include <wh/assets/maps/map.hh>
-#include <wh/assets/pictures/colour_cut.hh>
 
 #include <support/archive_builder.hh>
 #include <support/level_archive_builder.hh>
@@ -217,22 +216,36 @@ TEST_CASE("a larger land has as many more bridges and objects as it is larger", 
     CHECK(huge > 2 * classic);
 }
 
-TEST_CASE("a landscape of more than 113 colours is cut to 113", "[landgen]") {
+TEST_CASE("a landscape of more than 65 colours is cut to 65, and keeps its shape", "[landgen]") {
+    // Shades from nearly black up, the darkest of which the cut makes black.
     constexpr std::uint8_t SHADES = 200;
     std::vector<wh::assets::Rgb> colours;
     colours.reserve(SHADES);
     for (std::uint8_t shade = 0; shade < SHADES; ++shade) {
-        colours.push_back({.red = shade, .green = static_cast<std::uint8_t>(255 - shade), .blue = 90});
+        colours.push_back({.red = static_cast<std::uint8_t>(shade / 2), .green = shade, .blue = 1});
     }
 
-    auto records = without(terrain_records(), "text.img");
-    records.push_back(
-        {"text.img", wh::assets::test::palette_picture(256, 256, colours, [](std::uint16_t x, std::uint16_t y) {
-             return static_cast<std::uint8_t>(1 + (x + y) % 200);
-         })});
-    const auto picture = draw_landscape(bare(LandscapeShape::FLAT, 640, 256, 1), level_archive(records));
-    REQUIRE(picture);
-    CHECK(picture->palette_count == wh::assets::MOST_MAP_COLOURS);
+    const auto textured = [&colours](std::uint8_t shades) {
+        auto records = without(terrain_records(), "text.img");
+        const std::vector<wh::assets::Rgb> used(colours.begin(), colours.begin() + shades);
+        records.push_back(
+            {"text.img", wh::assets::test::palette_picture(256, 256, used, [shades](std::uint16_t x, std::uint16_t y) {
+                 return static_cast<std::uint8_t>(1 + ((x + y) % shades));
+             })});
+        return level_archive(records);
+    };
+    const LandscapeRequest flat = bare(LandscapeShape::FLAT, 640, 256, 1);
+    const auto cut = draw_landscape(flat, textured(SHADES));
+    REQUIRE(cut);
+    CHECK(cut->palette_count == wh::assets::MOST_LANDSCAPE_COLOURS);
+
+    // The same land in few enough colours isn't cut.
+    const auto whole = draw_landscape(flat, textured(8));
+    REQUIRE(whole);
+    CHECK(whole->palette_count < wh::assets::MOST_LANDSCAPE_COLOURS);
+    REQUIRE(cut->pixels.size() == whole->pixels.size());
+    const auto solid = [](std::uint8_t pixel) { return pixel != 0; };
+    CHECK(std::ranges::equal(cut->pixels, whole->pixels, {}, solid, solid));
 }
 
 TEST_CASE("a landscape of a size no landscape has, or on a theme that doesn't read, is refused", "[landgen]") {

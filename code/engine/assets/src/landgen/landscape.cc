@@ -15,6 +15,8 @@
 #include <wh/assets/pictures/colour_cut.hh>
 #include <wh/assets/pictures/palette_registry.hh>
 #include <wh/assets/pictures/paletted_picture.hh>
+#include <wh/assets/pictures/rgb.hh>
+#include <wh/assets/pictures/rgb_picture.hh>
 
 #include <algorithm>
 #include <array>
@@ -67,6 +69,33 @@ void mirror_left_half(Image& art) {
     }
 }
 
+// The land with MOST_LANDSCAPE_COLOURS colours, as an imported picture is cut,
+// but with its shape kept: what was empty stays empty, and land the cut made
+// black, entry 0, takes the darkest colour instead.
+PalettedPicture cut_land(const PalettedPicture& land) {
+    RgbPicture coloured{.width = land.width, .height = land.height, .pixels = {}};
+    coloured.pixels.reserve(land.pixels.size());
+    for (const std::uint8_t pixel : land.pixels) {
+        coloured.pixels.push_back(land.palette.at(pixel));
+    }
+
+    PalettedPicture cut = cut_colours(coloured, {.colours = MOST_LANDSCAPE_COLOURS - 1, .dither = true});
+    const auto colours = std::span(cut.palette).first(cut.palette_count).subspan(1);
+    const auto darkest = std::ranges::min_element(colours, {}, [](const Rgb& colour) {
+        return std::int32_t{colour.red} + std::int32_t{colour.green} + std::int32_t{colour.blue};
+    });
+    const auto darkest_entry = static_cast<std::uint8_t>(std::ranges::distance(colours.begin(), darkest) + 1);
+    for (std::size_t at = 0; at < cut.pixels.size(); ++at) {
+        if (land.pixels[at] == 0) {
+            cut.pixels[at] = 0;
+        } else if (cut.pixels[at] == 0) {
+            cut.pixels[at] = darkest_entry;
+        }
+    }
+
+    return cut;
+}
+
 // The art's colours in the order they are first met, after entry 0, black.
 MapPicture picture_of(const Image& art, const PaletteRegistry& registry) {
     PalettedPicture picture{.width = art.width, .height = art.height, .palette = {}, .palette_count = 1, .pixels = {}};
@@ -84,10 +113,8 @@ MapPicture picture_of(const Image& art, const PaletteRegistry& registry) {
         }
     }
 
-    // The game's themes have 96 colours each; one of more is cut as the Map
-    // editor cuts a colour map.
-    if (picture.palette_count > MOST_MAP_COLOURS) {
-        picture = cut_map_colours(picture);
+    if (picture.palette_count > MOST_LANDSCAPE_COLOURS) {
+        picture = cut_land(picture);
     }
 
     MapPicture map;
