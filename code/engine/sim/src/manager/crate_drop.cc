@@ -210,6 +210,26 @@ bool fill_weapon(MatchState& match, const SpawnKeys& list, CrateContents& conten
     return true;
 }
 
+// The crate comes down, the camera looking. With `announce` a line is said; a
+// crate of weapons or utilities, announced or not, clacks on the screen.
+void send_down(MatchDelivery& delivery, const CrateContents& contents, bool announce) {
+    if (announce) {
+        say_random_line(delivery, MATCH_LINE,
+                        contents.kind == CrateKind::HEALTH    ? HEALTH_CRATE_LIST
+                        : contents.kind == CrateKind::UTILITY ? UTILITY_CRATE_LIST
+                                                              : WEAPON_CRATE_LIST);
+    }
+
+    if (contents.kind != CrateKind::HEALTH) {
+        queue_screen_sound(delivery, ids::EffectSample::SHOTGUN_RELOAD);
+    }
+
+    spawn_crate(delivery, contents, contents.drop_y <= PARACHUTE_HEIGHT ? CrateEntry::PARACHUTE : CrateEntry::DROPPED);
+    MatchState& match = delivery.context();
+    match.objects.get<Manager>(match.objects.root()).turn.drop_announced = 1;
+    hold_physics(match, 12);
+}
+
 }  // namespace
 
 bool drop_crate(MatchDelivery& delivery, std::int32_t team, bool announce) {
@@ -282,22 +302,32 @@ bool drop_crate(MatchDelivery& delivery, std::int32_t team, bool announce) {
         ++turn.drops;
     }
 
-    // A line is said, and the camera looks; a crate of weapons or utilities,
-    // announced or not, clacks on the screen.
-    if (announce) {
-        say_random_line(delivery, MATCH_LINE,
-                        contents.kind == CrateKind::HEALTH    ? HEALTH_CRATE_LIST
-                        : contents.kind == CrateKind::UTILITY ? UTILITY_CRATE_LIST
-                                                              : WEAPON_CRATE_LIST);
+    send_down(delivery, contents, announce);
+    return true;
+}
+
+bool drop_flare_crate(MatchDelivery& delivery, std::int32_t team) {
+    MatchState& match = delivery.context();
+    if (team == 0 || !flare_burns(match)) {
+        return false;
     }
 
-    if (contents.kind != CrateKind::HEALTH) {
-        queue_screen_sound(delivery, ids::EffectSample::SHOTGUN_RELOAD);
+    const std::optional<ComesIn> from = drop_by_flare(match);
+    if (!from) {
+        return false;
     }
 
-    spawn_crate(delivery, contents, contents.drop_y <= PARACHUTE_HEIGHT ? CrateEntry::PARACHUTE : CrateEntry::DROPPED);
-    turn.drop_announced = 1;
-    hold_physics(match, 12);
+    CrateContents contents{};
+    contents.drop_x = from->x;
+    contents.drop_y = from->y;
+    if (fill_weapon(match, plain_list(match, team, WEAPON_TOKEN), contents)) {
+        contents.kind = CrateKind::WEAPON;
+    } else {
+        contents.kind = CrateKind::HEALTH;
+        contents.health = match.settings.crate_health;
+    }
+
+    send_down(delivery, contents, true);
     return true;
 }
 

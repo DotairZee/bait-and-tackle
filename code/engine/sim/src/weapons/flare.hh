@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Bait & Tackle's Flare (Worms Battle Islands), never in a WA match: it burns
-// for four turns where it is set down, and the crates come down near it.
+// where it is set down for the rest of the turn and the four after it. When each
+// of them ends a crate comes down near it, whatever the scheme's chance of one;
+// one the scheme sends comes there too, in its stead.
 #pragma once
 
 #include <match/handlers.hh>
@@ -33,8 +35,12 @@ void light_flare(Projectile& projectile, MatchDelivery& delivery);
 // above an open map, or from the top of the free space there under a roof.
 [[nodiscard]] ComesIn comes_in_at(const MatchState& match, std::int32_t x, std::int32_t y);
 
-// Where the turn's crate comes in for a burning flare, two match draws; none
-// without a flare, and then nothing is drawn.
+// Whether one burns.
+[[nodiscard]] bool flare_burns(const MatchState& match);
+
+// Where the turn's crate comes in for a burning flare, two match draws: over
+// land in its reach, or over the flare itself with none there. None without a
+// flare, and then nothing is drawn.
 [[nodiscard]] std::optional<ComesIn> drop_by_flare(MatchState& match);
 
 }  // namespace wh::sim

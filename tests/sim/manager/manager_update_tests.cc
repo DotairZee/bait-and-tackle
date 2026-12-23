@@ -11,6 +11,7 @@
 #include <wh/math/random.hh>
 #include <wh/sim/events/camera.hh>
 #include <wh/sim/events/line_queued.hh>
+#include <wh/sim/state/projectile.hh>
 
 #include <support/match_checks.hh>
 #include <support/test_match.hh>
@@ -1635,6 +1636,31 @@ TEST_CASE("a crate may fall for the next team after a turn", "[manager update]")
     CHECK(turn.drop_announced == 1u);
     CHECK(turn.drops == 1);
     CHECK(match.state.data.frame.gravity_percent == 100);
+}
+
+TEST_CASE("after a turn a burning Flare brings a crate of its own, one and no more", "[manager update][bt weapons]") {
+    for (const bool scheme_sends : {false, true}) {
+        CAPTURE(scheme_sends);
+        TestMatch match = between_turns();
+        give_map(match);
+        match.state.settings.crate_limit = 5;
+        match.state.setup.bt.on = true;
+        Projectile flare{};
+        flare.block.shot.flight = Flight::FLARE_BURNING;
+        flare.entity.block.x = wh::math::Fixed::from_int(32);
+        flare.entity.block.y = wh::math::Fixed::from_int(49);
+        match.state.objects.add(match.root, flare);
+        ManagerTurnBlock& turn = match.manager().turn;
+        turn.drop_pending = 1;
+        if (scheme_sends) {
+            fill_crate_bag(match, 7);
+        }
+
+        update(match);
+        CHECK(match.state.transient.crate_count == 1);
+        CHECK(turn.drop_pending == 0u);
+        CHECK(turn.drop_falling == 1u);
+    }
 }
 
 TEST_CASE("no crate falls from an empty kind, an empty bag or a full map", "[manager update]") {

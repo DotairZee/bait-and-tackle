@@ -16,6 +16,7 @@
 #include <match/send.hh>
 #include <objects/drop_point.hh>
 #include <teams/team_records.hh>
+#include <weapons/flare.hh>
 
 #include <wh/math/wrapping.hh>
 #include <wh/sim/events/local_request.hh>
@@ -650,6 +651,12 @@ bool before_next_turn(Manager& manager, MatchDelivery& delivery) {
                 announce = false;
             }
 
+            attempted = true;
+        }
+
+        // A burning Flare never waits for a crate the scheme may not send.
+        if (!dropped && flare_burns(match)) {
+            dropped = drop_flare_crate(delivery, next);
             attempted = true;
         }
 

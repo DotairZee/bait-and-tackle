@@ -419,6 +419,27 @@ TEST_CASE("the crates come down near a burning Flare", "[mobile weapons][bt weap
     CHECK(across.back() - across.front() > FLARE_REACH);
 }
 
+TEST_CASE("a Flare's crate comes down on land, not in the water beside it", "[mobile weapons][bt weapons]") {
+    Field field = in_play();
+    CHECK_FALSE(flare_burns(field.state));
+    left(field, Weapon::FLARE, 250);
+    CHECK(flare_burns(field.state));
+    // Water to the right of the flare's own ledge.
+    constexpr std::int32_t SHORE = 260;
+    field.state.landscape.mask = testing::empty_mask(SIDE, SIDE);
+    field.solid(0, GROUND, SHORE, SIDE);
+    for (std::int32_t drop = 0; drop < 100; ++drop) {
+        CHECK(drop_by_flare(field.state).value().x < px(SHORE));
+    }
+
+    // With no land about at all it comes where the flare is.
+    field.state.landscape.mask = testing::empty_mask(SIDE, SIDE);
+    CHECK(drop_by_flare(field.state).value().x == px(250));
+    // A WA match looks for none.
+    field.state.setup.bt.on = false;
+    CHECK_FALSE(flare_burns(field.state));
+}
+
 TEST_CASE("a crate comes in from the sky, or from under a cave's roof", "[mobile weapons][bt weapons]") {
     Field field = in_play();
     CHECK(comes_in_at(field.state, 250, 150).x == px(250));

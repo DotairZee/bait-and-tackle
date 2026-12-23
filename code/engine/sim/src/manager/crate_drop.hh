@@ -20,6 +20,12 @@ namespace wh::sim {
 // fell. Team 0, no next team, drops nothing.
 bool drop_crate(MatchDelivery& delivery, std::int32_t team, bool announce);
 
+// The crate a burning Flare brings after a turn that had no other: a weapon the
+// next team may have, or health where the scheme lets it have none. The
+// scheme's chance of a crate and its limit don't hold it back. Whether one
+// falls.
+bool drop_flare_crate(MatchDelivery& delivery, std::int32_t team);
+
 // With crafting on, a crate of parts after a turn, as often as the match's
 // setup has them. Whether one falls.
 bool drop_part_crate(MatchDelivery& delivery);

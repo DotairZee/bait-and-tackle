@@ -449,6 +449,42 @@ TEST_CASE("a burning Flare draws the crate to it", "[crate drop][bt weapons]") {
     CHECK(drops.contents().drop_x <= Fixed::from_int(64 - SIDE_MARGIN));
 }
 
+TEST_CASE("a burning Flare brings a crate where the scheme sends none", "[crate drop][bt weapons]") {
+    const auto dropped = [](Drops& drops, std::int32_t team = 1) {
+        bool fell = false;
+        drops.call(drops.root, [&](auto&, MatchDelivery& delivery) { fell = drop_flare_crate(delivery, team); });
+        return fell;
+    };
+    const auto light = [](Drops& drops) {
+        drops.state.setup.bt.on = true;
+        drops.state.data.random.bags[6].remaining = 0;
+        drops.state.settings.crate_limit = 0;
+        Projectile flare{};
+        flare.block.shot.flight = Flight::FLARE_BURNING;
+        flare.entity.block.x = Fixed::from_int(32);
+        flare.entity.block.y = Fixed::from_int(49);
+        drops.state.objects.add(drops.root, flare);
+    };
+    Drops drops;
+    drops.weigh(Weapon::GRENADE, 1);
+    CHECK_FALSE(dropped(drops));
+    light(drops);
+    CHECK_FALSE(drops.drop());
+    CHECK_FALSE(dropped(drops, 0));
+    CHECK(dropped(drops));
+    CHECK(drops.contents().kind == CrateKind::WEAPON);
+    CHECK(drops.contents().weapon == Weapon::GRENADE);
+    CHECK(drops.manager().turn.drop_announced == 1);
+
+    // Health, where the team may have no weapon.
+    Drops bare;
+    light(bare);
+    bare.state.settings.crate_health = 25;
+    CHECK(dropped(bare));
+    CHECK(bare.contents().kind == CrateKind::HEALTH);
+    CHECK(bare.contents().health == 25);
+}
+
 TEST_CASE("a utility crate and a WA match never hold Bait & Tackle's kinds", "[crate drop][bt weapons]") {
     Drops utility(4);
     utility.weigh(Weapon::JET_PACK, 5);
