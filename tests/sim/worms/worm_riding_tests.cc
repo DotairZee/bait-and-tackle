@@ -112,9 +112,7 @@ TEST_CASE("a worm climbs in in its turn, on its feet and before it has fired", "
     CHECK(stopped_by([](Garage&, Worm& other) { other.block.rope_flying = 1; }));
     CHECK(stopped_by([](Garage& other, Worm&) { other.record(1, 1).health = 0; }));
     CHECK(stopped_by([](Garage& other, Worm&) { other.record(1, 1).turn_running = 1; }));
-    CHECK(stopped_by([](Garage&, Worm& other) {
-        other.entity.block.state = static_cast<std::int32_t>(std::to_underlying(WormState::FLYING));
-    }));
+    CHECK(stopped_by([](Garage&, Worm& other) { other.entity.block.state = std::to_underlying(WormState::FLYING); }));
 }
 
 TEST_CASE("the key takes the worm into a vehicle and out again", "[riding]") {
