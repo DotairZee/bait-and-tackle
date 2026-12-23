@@ -279,6 +279,7 @@ add_library(wh-sim STATIC
     src/objects/timed_charge.hh
     src/objects/vehicle.cc
     src/objects/vehicle_effects.cc
+    src/objects/vehicle_effects.hh
     src/objects/vehicle.hh
     src/objects/vehicle_places.cc
     src/objects/vehicle_places.hh

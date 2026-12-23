@@ -46,6 +46,6 @@ add_library(wh-app-bot STATIC
 )
 target_include_directories(wh-app-bot PUBLIC include)
 target_compile_features(wh-app-bot PUBLIC cxx_std_23)
-target_link_libraries(wh-app-bot PUBLIC wh-controls wh-ids wh-match-engine wh-sim PRIVATE wh-app-utils)
+target_link_libraries(wh-app-bot PUBLIC wh-controls wh-ids wh-match-engine wh-math wh-sim PRIVATE wh-app-utils)
 wh_warnings(wh-app-bot)
 wh_source_groups(wh-app-bot)

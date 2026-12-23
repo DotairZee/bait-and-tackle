@@ -28,7 +28,7 @@ endif()
 # with keys alone, each item drilled or the whole arsenal, and the round is
 # saved as WA saves it: only with the app.
 if(TARGET wh-app-game)
-    add_executable(wh-bot-proof bot_proof.cc)
+    add_executable(wh-bot-proof bot_proof.cc bot_tastes.hh bot_turn_use.hh)
     target_link_libraries(wh-bot-proof
         PRIVATE wh-app-bot wh-app-game wh-assets wh-controls wh-filesystem wh-ids wh-match-engine wh-match-setup
                 wh-protocol wh-sim)
@@ -37,7 +37,7 @@ if(TARGET wh-app-game)
 
     # The bot thinks each turn of players' replays through from the match as
     # it stands, beside what the player did.
-    add_executable(wh-bot-turns bot_turns.cc)
+    add_executable(wh-bot-turns bot_turns.cc bot_tastes.hh bot_turn_use.hh)
     target_link_libraries(wh-bot-turns PRIVATE wh-app-bot wh-controls wh-filesystem wh-match-engine wh-match-setup
                                                wh-protocol wh-sim)
     wh_warnings(wh-bot-turns)
