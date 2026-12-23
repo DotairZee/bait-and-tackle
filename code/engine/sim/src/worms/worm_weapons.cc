@@ -579,8 +579,8 @@ void aimed_shot_sound(Worm& worm, const WeaponDef& weapon, MatchDelivery& delive
         restart_action(worm, delivery, ids::EffectSample::MINIGUN_FIRE, true, true);
         return;
     case AimedType::SHOTGUN:
-        queue(worm.block.weapon == std::to_underlying(Weapon::LASER_SHOTGUN) ? ids::bt_effect(ids::BtSound::LASER_PEW)
-                                                                             : ids::EffectSample::SHOTGUN_FIRE);
+        queue(static_cast<Weapon>(worm.block.weapon) == Weapon::LASER_SHOTGUN ? ids::bt_effect(ids::BtSound::LASER_PEW)
+                                                                              : ids::EffectSample::SHOTGUN_FIRE);
         return;
     case AimedType::HANDGUN:
         queue(ids::EffectSample::HANDGUN_FIRE);
