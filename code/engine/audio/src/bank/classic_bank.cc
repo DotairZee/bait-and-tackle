@@ -164,6 +164,14 @@ std::string_view bt_sound_path(ids::BtSound sound) {
         return "wav\\virus-bubble.wav";
     case ids::BtSound::LASER_PEW:
         return "wav\\laser-pew.wav";
+    case ids::BtSound::CHAINSAW_START:
+        return "wav\\chainsaw-start.wav";
+    case ids::BtSound::CHAINSAW_BITE:
+        return "wav\\chainsaw-bite.wav";
+    case ids::BtSound::PROD_POKE:
+        return "wav\\prod-poke.wav";
+    case ids::BtSound::FIZZLE:
+        return "wav\\fizzle.wav";
     }
 
     return {};

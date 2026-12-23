@@ -12,6 +12,7 @@
 #include <worms/idle_animations.hh>
 #include <worms/worm.hh>
 #include <worms/worm_actions.hh>
+#include <worms/worm_axe.hh>
 #include <worms/worm_blow_torch.hh>
 #include <worms/worm_bungee.hh>
 #include <worms/worm_drill.hh>
@@ -345,8 +346,7 @@ void set_state(Worm& worm, WormState state, MatchDelivery& delivery) {
         enter_teleporting(worm, match);
         break;
     case WormState::AXE:
-        reset_animation(worm.animation);
-        queue_animation(worm.animation, 400, match);
+        enter_axe(worm, delivery);
         break;
     case WormState::KNOCKED:
     case WormState::FLYING:

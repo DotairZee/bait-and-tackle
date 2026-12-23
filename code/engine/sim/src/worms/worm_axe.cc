@@ -7,6 +7,7 @@
 #include <worms/worm.hh>
 #include <worms/worm_sound.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/math/wrapping.hh>
 
 #include <cstdint>
@@ -39,7 +40,20 @@ void play(Worm& worm, std::int32_t glyph, MatchState& match) {
     queue_animation(worm.animation, glyph, match);
 }
 
+// Bait & Tackle's Chainsaw is swung as the Axe is. It does all of its damage,
+// whatever the worm's health, and sounds as itself.
+bool swings_chainsaw(const MatchState& match, const Worm& worm) {
+    return match.setup.bt.on && (held_kind_def(match.setup, worm.block.weapon).options & FLAT_DAMAGE) != 0;
+}
+
 }  // namespace
+
+void enter_axe(Worm& worm, MatchDelivery& delivery) {
+    play(worm, RAISE_GLYPH, delivery.context());
+    if (swings_chainsaw(delivery.context(), worm)) {
+        restart_action(worm, delivery, ids::bt_effect(ids::BtSound::CHAINSAW_START));
+    }
+}
 
 void tick_axe(Worm& worm, MatchDelivery& delivery) {
     MatchState& match = delivery.context();
@@ -48,8 +62,12 @@ void tick_axe(Worm& worm, MatchDelivery& delivery) {
     case RAISE_GLYPH:
         if (frame.value >= WHOLE_ANIMATION) {
             play(worm, SWING_GLYPH, match);
-            // The swing's sound.
-            restart_action(worm, delivery, ids::EffectSample::VIKING_AXE_RELEASE);
+            // The swing's sound: the saw runs until it is put away.
+            const bool chainsaw = swings_chainsaw(match, worm);
+            restart_action(
+                worm, delivery,
+                chainsaw ? ids::bt_effect(ids::BtSound::CHAINSAW_RUN) : ids::EffectSample::VIKING_AXE_RELEASE,
+                chainsaw);
         }
 
         return;
@@ -77,24 +95,27 @@ void tick_axe(Worm& worm, MatchDelivery& delivery) {
         }
 
         // The weapon's damage is the low byte of its options.
-        // Bait & Tackle's Chainsaw does all of its damage, whatever the worm's
-        // health.
-        const bool flat = match.setup.bt.on && (weapon.options & FLAT_DAMAGE) != 0;
+        const bool chainsaw = swings_chainsaw(match, worm);
         strike(delivery, Strike{.x = entity.x + Fixed::from_raw(math::wrapping_mul(block.facing, STRIKE_AHEAD)),
                                 .y = entity.y,
                                 .reach_x = STRIKE_REACH_X,
                                 .reach_y = STRIKE_REACH_Y,
-                                .damage = weapon.options & (flat ? FLAT_DAMAGE | 0xFF : 0xFF),
+                                .damage = weapon.options & (chainsaw ? FLAT_DAMAGE | 0xFF : 0xFF),
                                 .dx = 0,
                                 .dy = STRIKE_PUSH_DOWN,
                                 .kind = PushKind::AXE,
                                 .layers = layers,
                                 .at_rest_only = true,
-                                .hit_sound = ids::EffectSample::VIKING_AXE_IMPACT});
+                                .hit_sound = chainsaw ? ids::bt_effect(ids::BtSound::CHAINSAW_BITE)
+                                                      : ids::EffectSample::VIKING_AXE_IMPACT});
         return;
     }
     case RECOVER_GLYPH:
         if (frame.value >= WHOLE_ANIMATION) {
+            if (swings_chainsaw(match, worm)) {
+                stop_action(delivery);
+            }
+
             set_state(worm, WormState::IDLE, delivery);
         }
 

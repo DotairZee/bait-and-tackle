@@ -6,6 +6,8 @@
 #include <setup/weapon_defaults.hh>
 #include <weapons/chain.hh>
 #include <weapons/homing_shot.hh>
+#include <weapons/projectile.hh>
+#include <weapons/projectile_sound.hh>
 #include <weapons/traits.hh>
 #include <weapons/weapon_settings.hh>
 #include <worms/worm_weapons.hh>
@@ -424,6 +426,33 @@ TEST_CASE("the weapons aimed with the cursor each act once at the point", "[setu
         CHECK(weapon_traits(weapon).shows_fuse == (kind == Weapon::W1_ROCKET ? 1 : 0));
         CHECK(weapon_traits(weapon).shows_bounce == 0);
     }
+}
+
+TEST_CASE("only what a plane brings sounds like one", "[setup][bt weapons]") {
+    const Tables tables;
+    const auto call = [&tables](Weapon kind) { return strike_settings(tables.bt_weapon(kind)).sound; };
+    for (const Weapon kind : {Weapon::OMG_STRIKE, Weapon::MARKED_FOR_DEATH, Weapon::STEAL, Weapon::LIGHTNING_STRIKE,
+                              Weapon::WINGED_MONKEY, Weapon::BOGGY_B, Weapon::TELESWAP, Weapon::TELESHIELD}) {
+        CAPTURE(kind);
+        CHECK(call(kind) == 0);
+    }
+
+    const std::int32_t plane = table_sound_id(wh::ids::EffectSample::AIR_STRIKE);
+    CHECK(call(Weapon::BOVINE_BLITZ) == plane);
+    CHECK(call(Weapon::POISON_STRIKE) == plane);
+    CHECK(call(Weapon::BUNKER_BUSTER) == plane);
+    CHECK(call(Weapon::W1_ROCKET) == table_sound_id(wh::ids::EffectSample::COMMUNICATOR));
+}
+
+TEST_CASE("a cushion, a can and a buffalo are heard as themselves", "[setup][bt weapons]") {
+    using wh::ids::BtSound;
+    const Tables tables;
+    const auto id_of = [](BtSound sound) { return table_sound_id(wh::ids::bt_effect(sound)); };
+    CHECK(bounce_sound(shots_of(tables.bt_weapon(Weapon::WHOOPSIE_CUSHION)).first_shot) ==
+          id_of(BtSound::WHOOPSIE_BOUNCE));
+    CHECK(bounce_sound(shots_of(tables.bt_weapon(Weapon::CANNED_HEAT)).first_shot) == id_of(BtSound::CAN_CLATTER));
+    CHECK(shots_of(tables.bt_weapon(Weapon::BUFFALO_OF_LIES)).fragments[fragment::SOUND] ==
+          id_of(BtSound::BUFFALO_SNORT));
 }
 
 TEST_CASE("the weapons of close combat are the Prod with another blow", "[setup][bt weapons]") {

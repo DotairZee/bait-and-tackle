@@ -281,6 +281,8 @@ TEST_CASE("the Bovine Blitz's plane crosses its target the way its worm faces, a
         CHECK(field.shots().size() == static_cast<std::size_t>(BLITZ_COWS));
         CHECK(frames == ((BLITZ_COWS - 1) * BLITZ_GAP_FRAMES) + 1);
         CHECK(field.flight(field.shots().front()) == Flight::COW);
+        CHECK(std::ranges::count(field.events.told<SoundQueued>(), wh::ids::Sound{wh::ids::EffectSample::COW_MOO},
+                                 &SoundQueued::sound) == BLITZ_COWS);
     }
 
     // With none dropped it flies out the other side; and with its worm gone it
@@ -505,6 +507,9 @@ TEST_CASE("a Knock-Out puts the worm in front to sleep", "[clan wars weapons][bt
     CHECK(field.state.bt.asleep.at(1).at(0) == 1);
     CHECK(field.health(2) == 100);
     CHECK(queued(field, BtSound::KNOCK_OUT) == 1);
+    // Each of the five swings was heard.
+    CHECK(std::ranges::count(field.events.told<SoundQueued>(),
+                             wh::ids::Sound{wh::ids::EffectSample::BASEBALL_BAT_RELEASE}, &SoundQueued::sound) == 5);
 }
 
 TEST_CASE("a sleeping worm misses its turn while a team-mate can play", "[clan wars weapons][bt weapons]") {
@@ -565,6 +570,8 @@ TEST_CASE("The Equaliser shares two worms' health out, the odd point lost", "[cl
     use(field, Weapon::EQUALISER);
     CHECK(field.health(1) == 100);
     CHECK(field.shots().empty());
+    CHECK(queued(field, BtSound::EQUALISE) == 0);
+    CHECK(queued(field, BtSound::FIZZLE) == 2);
 }
 
 TEST_CASE("a Gravedigger digs a crate out beside a gravestone, and nothing anywhere else",

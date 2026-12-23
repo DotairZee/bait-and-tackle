@@ -6,6 +6,7 @@
 #include <worms/worm.hh>
 #include <worms/worm_weapons.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/distance.hh>
 #include <wh/math/random.hh>
@@ -3953,6 +3954,40 @@ TEST_CASE("a shot's own sound: queued releases, held gun loops", "[worm weapons]
             CHECK(stopped[0].slot == worm_field(match, ACTION_FIELD));
         }
     }
+}
+
+TEST_CASE("Bait & Tackle's weapons that fire as WA's do are heard as themselves", "[worm weapons][bt weapons]") {
+    const auto heard = [](const auto& arm_with) {
+        TestMatch match({1});
+        add_launcher(match);
+        match.state.setup.bt.on = true;
+        arm_with(match);
+        run(match, fire);
+        return match.events.told<SoundQueued>();
+    };
+    // A chain or a bolt has a sound of its own, and is no rocket.
+    const auto chain = heard([](TestMatch& match) {
+        WeaponDef& weapon = arm(match, AimedType::BAZOOKA, FiringMode::CHARGED);
+        change_weapon_settings<LaunchSettings>(
+            weapon, [](LaunchSettings& launch) { launch.shots.fragments[fragment::SOUND] = 539; });
+    });
+    CHECK(std::ranges::none_of(
+        chain, [](const SoundQueued& cue) { return cue.sound == Sound{EffectSample::ROCKET_RELEASE}; }));
+
+    const auto teleport = heard([](TestMatch& match) { arm(match, InPlaceType::EMERGENCY_TELEPORT); });
+    REQUIRE_FALSE(teleport.empty());
+    CHECK(teleport[0].sound == Sound{EffectSample::TELEPORT});
+
+    const auto prod = heard([](TestMatch& match) { arm(match, InPlaceType::PROD); });
+    REQUIRE(prod.size() == 1);
+    CHECK(prod[0].sound == Sound{wh::ids::bt_effect(wh::ids::BtSound::PROD_POKE)});
+
+    // WA's own Prod is silent in its own matches.
+    TestMatch wa({1});
+    add_launcher(wa);
+    arm(wa, InPlaceType::PROD);
+    run(wa, fire);
+    CHECK(wa.events.told<SoundQueued>().empty());
 }
 
 TEST_CASE("a burst's shots reaching its length clear the camera's boxes", "[worm weapons]") {

@@ -8,6 +8,9 @@
 
 namespace wh::sim {
 
+// The state's start: the axe is raised, or Bait & Tackle's Chainsaw started.
+void enter_axe(Worm& worm, MatchDelivery& delivery);
+
 // Every frame of state AXE.
 void tick_axe(Worm& worm, MatchDelivery& delivery);
 

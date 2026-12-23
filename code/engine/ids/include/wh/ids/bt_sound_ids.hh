@@ -62,11 +62,15 @@ enum class BtSound : std::uint16_t {
     VOODOO_PIN = 546,  // a worm is bewitched, and its harm comes back
     EMP_PULSE = 547,  // its pulse
     VIRUS_BUBBLE = 548,  // the germs drift (a loop)
-    LASER_PEW = 549,  // a bolt of the Luzi
+    LASER_PEW = 549,  // a bolt of the Luzi or the Laser Shotgun
+    CHAINSAW_START = 550,  // its cord is pulled, and it catches
+    CHAINSAW_BITE = 551,  // it cuts into something
+    PROD_POKE = 552,  // a prod
+    FIZZLE = 553,  // a weapon finds nothing to work on
 };
 
 inline constexpr std::uint16_t FIRST_BT_SOUND = 500;
-inline constexpr std::uint16_t LAST_BT_SOUND = 549;
+inline constexpr std::uint16_t LAST_BT_SOUND = 553;
 
 // The sample a match's sound cue names for `sound`: the number past the
 // game's own, carried as an effect's.

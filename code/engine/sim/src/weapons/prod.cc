@@ -2,9 +2,11 @@
 #include <weapons/prod.hh>
 
 #include <weapons/melee.hh>
+#include <weapons/projectile_sound.hh>
 #include <weapons/weapon_settings.hh>
 #include <worms/worm.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
 #include <wh/math/angle.hh>
 #include <wh/math/wrapping.hh>
 
@@ -26,7 +28,13 @@ constexpr std::uint32_t STRUCK_LAYERS = 0xC4C;
 
 void prod(MatchDelivery& delivery, const WeaponDef& weapon, const LaunchParams& launch) {
     const MatchState& match = delivery.context();
-    const std::int32_t facing = match.objects.get<Worm>(delivery.self()).block.facing;
+    const Worm& worm = match.objects.get<Worm>(delivery.self());
+    const std::int32_t facing = worm.block.facing;
+    // WA's Prod is silent; in a Bait & Tackle match every weapon is heard.
+    if (match.setup.bt.on) {
+        queue_bt_sound(delivery, worm.entity.block, ids::BtSound::PROD_POKE);
+    }
+
     const ProdSettings prod_settings = weapon_settings<ProdSettings>(weapon);
     const std::int32_t degrees = prod_settings.degrees;
     const math::Angle angle{static_cast<std::uint16_t>(Fixed::from_int(degrees).raw() / 360)};

@@ -561,6 +561,14 @@ void aimed_shot_sound(Worm& worm, const WeaponDef& weapon, MatchDelivery& delive
         stop_action(delivery);
         return;
     case AimedType::BAZOOKA:
+        // Bait & Tackle's bolts and chains, which are no rockets, are heard as
+        // themselves as they are let go.
+        if (weapon_settings<LaunchSettings>(weapon).shots.fragments[fragment::SOUND] == 0) {
+            queue(ids::EffectSample::ROCKET_RELEASE);
+        }
+
+        stop_action(delivery);
+        return;
     case AimedType::HOMING_PIGEON:
     case AimedType::MORTAR:
     case AimedType::HOMING_MISSILE:
@@ -571,7 +579,8 @@ void aimed_shot_sound(Worm& worm, const WeaponDef& weapon, MatchDelivery& delive
         restart_action(worm, delivery, ids::EffectSample::MINIGUN_FIRE, true, true);
         return;
     case AimedType::SHOTGUN:
-        queue(ids::EffectSample::SHOTGUN_FIRE);
+        queue(worm.block.weapon == std::to_underlying(Weapon::LASER_SHOTGUN) ? ids::bt_effect(ids::BtSound::LASER_PEW)
+                                                                             : ids::EffectSample::SHOTGUN_FIRE);
         return;
     case AimedType::HANDGUN:
         queue(ids::EffectSample::HANDGUN_FIRE);
@@ -605,6 +614,9 @@ void in_place_shot_sound(Worm& worm, const WeaponDef& weapon, MatchDelivery& del
             queue(ids::EffectSample::TELEPORT);
         }
 
+        return;
+    case InPlaceType::EMERGENCY_TELEPORT:
+        queue(ids::EffectSample::TELEPORT);
         return;
     case InPlaceType::BLOW_TORCH:
         restart_action(worm, delivery, ids::EffectSample::BLOW_TORCH, true, true);

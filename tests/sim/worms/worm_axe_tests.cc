@@ -6,6 +6,8 @@
 #include <worms/worm.hh>
 #include <worms/worm_axe.hh>
 
+#include <wh/ids/bt_sound_ids.hh>
+
 #include <support/test_world.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -182,4 +184,38 @@ TEST_CASE("the axe's swing starts with its sound, and its blow is heard", "[axe]
     const auto queued = field.events.told<SoundQueued>();
     REQUIRE(queued.size() == 1);
     CHECK(queued[0].sound == wh::ids::Sound{wh::ids::EffectSample::VIKING_AXE_IMPACT});
+}
+
+TEST_CASE("Bait & Tackle's Chainsaw starts, runs, bites and stops", "[axe]") {
+    using wh::ids::BtSound;
+    const auto sound_of = [](BtSound sound) { return wh::ids::Sound{wh::ids::bt_effect(sound)}; };
+    Swing field;
+    field.state.setup.bt.on = true;
+    field.state.setup.weapons[AXE].options = 45 | FLAT_DAMAGE;
+    field.as_worm([&field](Worm&, MatchDelivery& delivery) {
+        launch_shot(delivery, field.state.setup.weapons[AXE], LaunchParams{});
+    });
+    field.show(400, 0x10000);
+    field.tick();
+    const auto started = field.events.told<SoundStarted>();
+    REQUIRE(started.size() == 2);
+    CHECK(started[0].sound == sound_of(BtSound::CHAINSAW_START));
+    CHECK_FALSE(started[0].loop);
+    CHECK(started[1].sound == sound_of(BtSound::CHAINSAW_RUN));
+    CHECK(started[1].loop);
+    CHECK(started[1].slot == started[0].slot);
+
+    field.show(403, 0x4000);
+    field.tick();
+    const auto queued = field.events.told<SoundQueued>();
+    REQUIRE(queued.size() == 1);
+    CHECK(queued[0].sound == sound_of(BtSound::CHAINSAW_BITE));
+
+    const std::size_t stops = field.events.told<SoundStopped>().size();
+    field.show(406, 0x10000);
+    field.tick();
+    CHECK(state_of(field.swinger()) == WormState::IDLE);
+    const auto stopped = field.events.told<SoundStopped>();
+    REQUIRE(stopped.size() > stops);
+    CHECK(stopped[stops].slot == started[1].slot);
 }

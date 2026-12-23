@@ -14,6 +14,7 @@
 #include <weapons/set_down.hh>
 #include <weapons/weapon_settings.hh>
 #include <world/collision.hh>
+#include <world/entity_sound.hh>
 #include <world/explosions.hh>
 #include <world/line.hh>
 
@@ -41,6 +42,8 @@ constexpr std::int32_t MS_A_TURN = 1000;
 // The room an oil drum takes, in pixels.
 constexpr std::int32_t DRUM_HALF_WIDTH = 12;
 constexpr std::int32_t DRUM_HALF_HEIGHT = 18;
+// A cow's moo is heard as the shots' own sounds are.
+constexpr std::int32_t MOO_PRIORITY = 5;
 // The rocket comes from this far above the map.
 constexpr std::int32_t ROCKET_ABOVE = 300;
 // What the strike's crates may hold: Clan Wars' twenty, each once at most.
@@ -200,6 +203,7 @@ void drop_cow(Projectile& projectile, MatchDelivery& delivery) {
 
     --block.dig_frames;
     block.surfaced = BLITZ_GAP_FRAMES;
+    queue_sound_at(delivery, projectile.entity.block, ids::EffectSample::COW_MOO, MOO_PRIORITY);
     ShotSet cow{};
     cow.shape = block.shape;
     cow.first_shot = block.second_shot;

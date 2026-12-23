@@ -14,6 +14,7 @@
 #include <weapons/shown.hh>
 #include <weapons/worms_at_hand.hh>
 #include <world/entities.hh>
+#include <world/entity_sound.hh>
 #include <worms/worm.hh>
 #include <worms/worm_actions.hh>
 
@@ -68,6 +69,9 @@ constexpr std::array GRAVE_GOODS{
     Weapon::DONKEY,      Weapon::OLD_WOMAN,    Weapon::BOGGY_B,     Weapon::BOVINE_BLITZ,
 };
 
+// The Knock-Out's swing is heard as WA's Baseball Bat's is.
+constexpr std::int32_t SWING_PRIORITY = 3;
+
 Worm& worm_of(MatchState& match, ObjectId id) { return match.objects.get<Worm>(id); }
 
 // How far ahead of the striker the thing is, the way the striker faces.
@@ -96,6 +100,9 @@ ObjectId worm_in_front(const MatchState& match, ObjectId self, std::int32_t reac
 
 void knock_out(MatchDelivery& delivery) {
     MatchState& match = delivery.context();
+    // The swing is heard whether or not it lands.
+    queue_sound_at(delivery, worm_of(match, delivery.self()).entity.block, ids::EffectSample::BASEBALL_BAT_RELEASE,
+                   SWING_PRIORITY);
     const ObjectId id = worm_in_front(match, delivery.self(), KNOCK_OUT_REACH);
     if (id == NO_OBJECT || shielded(match, worm_of(match, id).block)) {
         return;
@@ -127,6 +134,7 @@ void share_health(MatchDelivery& delivery) {
     const ObjectId self = delivery.self();
     const ObjectId id = worm_in_front(match, self, EQUALISER_REACH);
     if (id == NO_OBJECT || shielded(match, worm_of(match, id).block)) {
+        queue_bt_sound(delivery, worm_of(match, self).entity.block, ids::BtSound::FIZZLE);
         return;
     }
 

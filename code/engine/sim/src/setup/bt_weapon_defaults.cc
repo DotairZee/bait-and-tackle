@@ -11,6 +11,7 @@
 #include <weapons/drone.hh>
 #include <weapons/emp.hh>
 #include <weapons/homing_shot.hh>
+#include <weapons/projectile.hh>
 #include <weapons/projectile_sound.hh>
 #include <weapons/rope_sheep.hh>
 #include <weapons/sky_drops.hh>
@@ -251,6 +252,7 @@ WeaponDef buffalo_of_lies(const WeaponDef& sheep) {
         buffalo.detonation = Detonation::NONE;
         buffalo.bounces_left = BUFFALO_CHARGES;
         set_stuck_jump(buffalo, {.degrees = EXPLODES_WHERE_STUCK});
+        launch.shots.fragments[fragment::SOUND] = table_sound_id(ids::bt_effect(ids::BtSound::BUFFALO_SNORT));
     });
     return weapon;
 }
@@ -463,6 +465,9 @@ WeaponDef omg_strike(const WeaponDef& air_strike) {
     change_strike_settings(weapon, [](AirStrikeWeapon& strike) {
         // Its beam leans the way its worm chose, which this speed keeps.
         strike.drop_speed = SPEED_DIVISOR;
+        // No plane brings it, nor anything else that is pointed at: each is
+        // heard as itself.
+        strike.sound = 0;
         ShotSet shots = drop_shots(strike);
         ShotConfig& beam = shots.first_shot;
         beam.flight = Flight::LASER;
@@ -631,6 +636,7 @@ WeaponDef whoopsie_cushion(const WeaponDef& grenade) {
         cushion.flight = Flight::WHOOPSIE;
         cushion.sprite = std::to_underlying(ids::BtSprite::WHOOPSIE);
         cushion.bounce_percent = WHOOPSIE_BOUNCE_PERCENT;
+        set_bounce_sound(cushion, table_sound_id(ids::bt_effect(ids::BtSound::WHOOPSIE_BOUNCE)));
         cushion.explosion_size = WHOOPSIE_BLAST;
         cushion.fuse_ms = WHOOPSIE_MOST_MS;
         cushion.fuse_shown_ms = 0;
@@ -662,6 +668,7 @@ WeaponDef bovine_blitz(const WeaponDef& air_strike) {
     change_strike_settings(weapon, [&missile](AirStrikeWeapon& strike) {
         ShotSet shots = drop_shots(strike);
         shots.first_shot.detonation = Detonation::ACTS;
+        strike.sound = table_sound_id(ids::EffectSample::AIR_STRIKE);
         ShotConfig& cow = shots.second_shot;
         cow = missile;
         cow.flight = Flight::COW;
@@ -778,6 +785,8 @@ WeaponDef w1_rocket(const WeaponDef& air_strike) {
     change_strike_settings(weapon, [&missile](AirStrikeWeapon& strike) {
         ShotSet shots = drop_shots(strike);
         shots.first_shot.fuse_ms = 0;
+        // It is ordered now and comes later.
+        strike.sound = table_sound_id(ids::EffectSample::COMMUNICATOR);
         ShotConfig& rocket = shots.second_shot;
         rocket = missile;
         rocket.sprite = std::to_underlying(ids::BtSprite::W1_ROCKET);
@@ -804,6 +813,7 @@ WeaponDef canned_heat(const WeaponDef& grenade) {
         ShotConfig& can = launch.shots.first_shot;
         can.sprite = std::to_underlying(ids::BtSprite::CANNED_HEAT);
         can.explosion_size = CAN_BLAST;
+        set_bounce_sound(can, table_sound_id(ids::bt_effect(ids::BtSound::CAN_CLATTER)));
         can.fuse_ms = CAN_FUSE_MS;
         make_pack(launch.shots);
         launch.shots.fragments[pack_fragment::LEFT] = CANS_AFTER_FIRST;
