@@ -12,6 +12,7 @@
 #include <utility>
 
 using wh::app::download_size;
+using wh::app::update_action;
 using wh::app::update_asked;
 using wh::app::update_automatic_chosen;
 using wh::app::update_check_chosen;
@@ -102,6 +103,11 @@ TEST_CASE("the General section's update steppers and buttons ask for what they s
     CHECK(update_asked("settings:update:download") == UpdateAsked::DOWNLOAD);
     CHECK(update_asked("settings:update:restart") == UpdateAsked::RESTART);
     CHECK(update_asked("settings:update:release-page") == UpdateAsked::RELEASE_PAGE);
+
+    for (const UpdateAsked asked :
+         {UpdateAsked::CHECK, UpdateAsked::DOWNLOAD, UpdateAsked::RESTART, UpdateAsked::RELEASE_PAGE}) {
+        CHECK(update_asked(update_action(asked)) == asked);
+    }
 
     const char* other =
         GENERATE("settings:update-check:", "settings:update-check:ON", "settings:update-automatic",

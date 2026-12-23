@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The tests' way into an App: what it shows, its notice, its match mark, what
-// the Reset all settings button shows and what the game hears, and a match
-// loaded at the tests' pace and what its loading screen showed and drew, none
-// of which main.cc needs.
+// The tests' way into an App: what it shows, its notice, its update window,
+// its match mark, what the Reset all settings button shows and what the game
+// hears, and a match loaded at the tests' pace and what its loading screen
+// showed and drew, none of which main.cc needs.
 #pragma once
 
 #include <overlays/match_mark.hh>
 #include <overlays/toast.hh>
+#include <overlays/update_window.hh>
 #include <pages/reset_step.hh>
 #include <running_app.hh>
 #include <screens/loading_screen.hh>
@@ -47,6 +48,8 @@ struct wh::app::test::AppAccess {
     [[nodiscard]] static const Screen& screen(const App& app) { return app.running_->screen(); }
 
     [[nodiscard]] static const Toast& toast(const App& app) { return app.running_->toast(); }
+
+    [[nodiscard]] static const UpdateWindow& update_window(const App& app) { return app.running_->update_window_; }
 
     [[nodiscard]] static const MatchMark& match_mark(const App& app) { return app.running_->match_mark_; }
 

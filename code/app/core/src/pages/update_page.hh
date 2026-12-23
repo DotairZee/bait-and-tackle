@@ -15,7 +15,7 @@
 
 namespace wh::app {
 
-// What the General section's Update button asks for.
+// What the General section's Update button and the update window's ask for.
 enum class UpdateAsked : std::uint8_t {
     // Look for a new version now.
     CHECK,
@@ -45,8 +45,11 @@ void show_update(rmlui::UI& ui, const updates::UpdateStatus& status, std::string
 [[nodiscard]] std::optional<bool> update_check_chosen(std::string_view action);
 [[nodiscard]] std::optional<bool> update_automatic_chosen(std::string_view action);
 
-// What the General section's update buttons ask for; none for any other
-// action.
+// The action of a button that asks for `asked`, on the General section and in
+// the update window (overlays/update_window.hh).
+[[nodiscard]] std::string_view update_action(UpdateAsked asked);
+
+// What such a button's action asks for; none for any other action.
 [[nodiscard]] std::optional<UpdateAsked> update_asked(std::string_view action);
 
 }  // namespace wh::app

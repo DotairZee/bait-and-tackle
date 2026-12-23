@@ -29,15 +29,6 @@ constexpr std::array<std::pair<std::string_view, UpdateAsked>, 4> ASKED{{
 
 constexpr double BYTES_A_MEGABYTE = 1'000'000.0;
 
-std::string_view action_of(UpdateAsked asked) {
-    for (const auto& [action, what] : ASKED) {
-        if (what == asked) {
-            return action;
-        }
-    }
-    return {};
-}
-
 std::optional<bool> switched(std::string_view action, std::string_view named) {
     if (!action.starts_with(named)) {
         return std::nullopt;
@@ -98,7 +89,7 @@ rmlui::PageValues update_values(const updates::UpdateStatus& status, std::string
         {"this_version", std::string(version)},
         {"update_line", now.line},
         {"update_button", std::string(now.button)},
-        {"update_action", now.asked ? std::string(action_of(*now.asked)) : std::string()},
+        {"update_action", now.asked ? std::string(update_action(*now.asked)) : std::string()},
         {"update_news", news},
     };
 }
@@ -118,6 +109,15 @@ void show_update(rmlui::UI& ui, const updates::UpdateStatus& status, std::string
 std::optional<bool> update_check_chosen(std::string_view action) { return switched(action, CHECK_ACTION); }
 
 std::optional<bool> update_automatic_chosen(std::string_view action) { return switched(action, AUTOMATIC_ACTION); }
+
+std::string_view update_action(UpdateAsked asked) {
+    for (const auto& [action, what] : ASKED) {
+        if (what == asked) {
+            return action;
+        }
+    }
+    return {};
+}
 
 std::optional<UpdateAsked> update_asked(std::string_view action) {
     for (const auto& [named, asked] : ASKED) {

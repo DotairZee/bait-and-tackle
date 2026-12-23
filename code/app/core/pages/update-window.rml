@@ -1,0 +1,38 @@
+<rml>
+<head>
+<title>Update</title>
+<link type="text/rcss" href="base.rcss"/>
+<link type="text/rcss" href="menu.rcss"/>
+</head>
+<!--
+The window over the menu that tells of a new version of Bait & Tackle, from
+the data model "update_window" (overlays/update_window.cc): one that is out,
+its download, or one ready to install. The big button downloads it, restarts
+to install it, or for a copy that can't install one itself opens its page.
+WHAT'S NEW opens the release's page, and the button beside it, Esc or B put
+the window away. It is a dialog, so the menu under it gets no mouse, and its
+foot lies over the menu's, whose buttons don't work meanwhile.
+-->
+<body id="update-window-page" class="update-page" data-model="update_window">
+<div class="menu-window-veil update-veil">
+<div class="drop menu-window-drop">
+<div class="menu-window-face">
+<div id="update-title" class="menu-window-title">{{ title }}</div>
+<div id="update-words" class="menu-window-line">{{ line }}</div>
+<div class="menu-window-buttons" data-if="go != ''">
+<div class="drop big-drop menu-window-button"><div id="update-go" class="face play-face" data-attr-action="go_action" sound="click"><div>{{ go }}</div></div></div>
+</div>
+<div class="menu-window-buttons">
+<div class="drop big-drop menu-window-button" data-if="whats_new"><div id="update-news" class="face cancel-face" action="settings:update:release-page" sound="click"><div>WHAT'S NEW</div></div></div>
+<div class="drop big-drop menu-window-button"><div id="update-later" class="face cancel-face" action="update-window:close" sound="click"><div>{{ later }}</div></div></div>
+</div>
+</div>
+</div>
+</div>
+<div class="page-foot update-foot">
+<div class="help"/>
+<div class="hint"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
+<div class="hint pressable" action="update-window:close" sound="click"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div>{{ later_hint }}</div></div>
+</div>
+</body>
+</rml>

@@ -21,6 +21,7 @@
 #include <overlays/match_mark.hh>
 #include <overlays/shown_page.hh>
 #include <overlays/toast.hh>
+#include <overlays/update_window.hh>
 #include <pages/crash_report_page.hh>
 #include <pages/deathmatch_page.hh>
 #include <pages/reset_step.hh>
@@ -201,9 +202,14 @@ private:
     // as it left them, even within one frame.
     void handle_ui_requests();
 
-    // Takes what the updater found, tells the player, and shows it in the
-    // General section.
+    // Takes what the updater found, tells the player, in the update window or
+    // by a toast where that can't open yet, and shows it in the General
+    // section.
     void follow_updates(std::uint64_t now_ms);
+    // Whether the menu shows with nothing under way that a window over it
+    // would disturb: no lobby, no match between its rounds, no way into a
+    // match or out of it, and no control asking for a key.
+    [[nodiscard]] bool on_free_menu() const;
     void tell_update(updates::UpdateNews news, const updates::UpdateStatus& status);
     // The General section's update steppers and buttons.
     void set_update_check(bool check);
@@ -717,6 +723,8 @@ private:
     MatchMark match_mark_;
     // The crafting page over a match with crafting on.
     CraftingBench crafting_bench_;
+    // Tells of a new version over the menu.
+    UpdateWindow update_window_;
     // Over the menu while a match loading makes its land.
     ShownPage please_wait_;
     // In the corner of the menu while a match loads in the modern way.

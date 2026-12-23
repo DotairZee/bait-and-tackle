@@ -30,6 +30,7 @@ add_executable(wh-app-core-tests
     overlays/crafting_bench_tests.cc
     overlays/match_mark_tests.cc
     overlays/toast_tests.cc
+    overlays/update_window_tests.cc
     pages/add_team_page_tests.cc
     pages/controls_page_tests.cc
     pages/crafting_options_tests.cc

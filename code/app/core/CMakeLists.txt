@@ -70,6 +70,8 @@ add_library(wh-app-core STATIC
     src/overlays/shown_page.hh
     src/overlays/toast.cc
     src/overlays/toast.hh
+    src/overlays/update_window.cc
+    src/overlays/update_window.hh
     src/pages/add_team_page.cc
     src/pages/add_team_page.hh
     src/pages/controls_page.cc
@@ -210,7 +212,8 @@ function(wh_app_files target)
                    ${folder}/pages/scheme-weapons.rml ${folder}/pages/join-game.rml
                    ${folder}/pages/host-game.rml ${folder}/pages/lobby.rml ${folder}/pages/training.rml
                    ${folder}/pages/missions.rml ${folder}/pages/single-player.rml
-                   ${folder}/pages/deathmatch.rml ${folder}/pages/crafting.rml ${folder}/pages/crafting.rcss)
+                   ${folder}/pages/deathmatch.rml ${folder}/pages/crafting.rml ${folder}/pages/crafting.rcss
+                   ${folder}/pages/update-window.rml)
     wh_rmlui_copy(${target} art ${folder}/art/bt.dir)
 endfunction()
 

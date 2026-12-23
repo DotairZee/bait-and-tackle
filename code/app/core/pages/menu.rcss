@@ -4155,6 +4155,16 @@ body {
     font-size: 28dp;
 }
 
+/* The update window (pages/update-window.rml) is a page of its own, with its
+   own foot in the place of the menu's. */
+.update-veil {
+    bottom: 40dp;
+}
+
+.update-foot {
+    background-color: #120C2C;
+}
+
 /* The password window's own parts: the lock and the game it joins, and
    the field with its notes. */
 .password-head, .password-game {

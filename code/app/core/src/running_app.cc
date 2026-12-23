@@ -131,6 +131,7 @@ constexpr std::array FONT_FILES = {"fonts/Nunito-Bold.ttf", "fonts/LilitaOne-Reg
 constexpr const char* TOAST_PAGE = "pages/toast.rml";
 constexpr const char* MATCH_MARK_PAGE = "pages/match-mark.rml";
 constexpr const char* CRAFTING_PAGE = "pages/crafting.rml";
+constexpr const char* UPDATE_WINDOW_PAGE = "pages/update-window.rml";
 constexpr const char* PLEASE_WAIT_PAGE = "pages/please-wait.rml";
 constexpr const char* LOADING_SPINNER_PAGE = "pages/loading-spinner.rml";
 // A match on this machine needs two teams, as the Game page says.
@@ -386,6 +387,7 @@ RunningApp::RunningApp(sdl::Video&& video, sdl::Gamepads&& gamepads, sdl::Window
     , toast_(pages_folder / TOAST_PAGE)
     , match_mark_(pages_folder / MATCH_MARK_PAGE)
     , crafting_bench_(pages_folder / CRAFTING_PAGE)
+    , update_window_(pages_folder / UPDATE_WINDOW_PAGE)
     , please_wait_("please-wait", pages_folder / PLEASE_WAIT_PAGE, rmlui::PageLayer::DIALOG)
     , loading_spinner_("loading-spinner", pages_folder / LOADING_SPINNER_PAGE, rmlui::PageLayer::OVERLAY)
     , sound_(std::move(sound)) {
@@ -557,6 +559,10 @@ std::expected<RunningApp, std::string> RunningApp::create(AppOptions&& options) 
     }
 
     if (const auto model = CraftingBench::add_model(*ui); !model) {
+        return std::unexpected(model.error());
+    }
+
+    if (const auto model = UpdateWindow::add_model(*ui); !model) {
         return std::unexpected(model.error());
     }
 
@@ -2685,6 +2691,10 @@ void RunningApp::handle_ui_requests() {
             continue;
         }
 
+        if (update_window_.apply_action(action, ui_)) {
+            continue;
+        }
+
         if (const auto chosen = volume_chosen(action)) {
             set_volume(chosen->which, chosen->volume);
             continue;
@@ -3778,11 +3788,26 @@ void RunningApp::follow_updates(std::uint64_t now_ms) {
 
     const updates::UpdateNews news = updater_->follow(now_ms, settings_.updates.check, settings_.updates.automatic);
     const updates::UpdateStatus status = updater_->status();
+    // Installing automatically, a version downloaded is told by the toast
+    // alone, unless the window tells of its download.
+    const bool asks =
+        news == updates::UpdateNews::FOUND || (news == updates::UpdateNews::DOWNLOADED && !settings_.updates.automatic);
+    if (asks) {
+        update_window_.tell();
+    }
+
+    update_window_.follow(ui_, status, build_version().number, on_free_menu());
     tell_update(news, status);
     if (status != update_shown_) {
         update_shown_ = status;
         show_update(ui_, status, build_version().number);
     }
+}
+
+bool RunningApp::on_free_menu() const {
+    const auto* menu = std::get_if<MenuScreen>(&screen_);
+    return menu != nullptr && !welcome_ && !menu->holds_lobby() && !round_menu_ && !offline_ && !entrance_ && !exit_ &&
+           !control_question_.asked();
 }
 
 void RunningApp::tell_update(updates::UpdateNews news, const updates::UpdateStatus& status) {
@@ -3791,15 +3816,21 @@ void RunningApp::tell_update(updates::UpdateNews news, const updates::UpdateStat
     case updates::UpdateNews::NONE:
         return;
     case updates::UpdateNews::FOUND:
-        toast_.show(ui_, {.heading = "A new version is out",
-                          .name = name,
-                          .reason = status.can_install ? "Settings, General downloads it."
-                                                       : "Settings, General opens its page."});
+        if (!update_window_.shown()) {
+            toast_.show(ui_, {.heading = "A new version is out",
+                              .name = name,
+                              .reason = status.can_install ? "Settings, General downloads it."
+                                                           : "Settings, General opens its page."});
+        }
+
         // Told once: the checks every six hours after don't tell it again.
         updater_->not_now();
         return;
     case updates::UpdateNews::DOWNLOADED:
-        toast_.show(ui_, {.heading = "A new version is ready", .name = name, .reason = "It installs as you quit."});
+        if (!update_window_.shown()) {
+            toast_.show(ui_, {.heading = "A new version is ready", .name = name, .reason = "It installs as you quit."});
+        }
+
         return;
     case updates::UpdateNews::UP_TO_DATE:
         toast_.show(ui_, {.heading = "This is the newest version",
@@ -3941,9 +3972,9 @@ bool RunningApp::to_interface(const Happened& happened) {
         }
 
         // The screen hears its own keys and buttons before the pages, and the
-        // crafting page over it before the screen.
+        // update window and the crafting page over it before the screen.
         const bool used =
-            crafting_bench_.apply_input(event, ui_) ||
+            update_window_.apply_input(event, ui_) || crafting_bench_.apply_input(event, ui_) ||
             std::visit([this, &event](auto& screen) { return screen.apply_input(event, ui_); }, screen_) ||
             ui_.apply(event);
         taken = used || taken;
