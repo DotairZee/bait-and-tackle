@@ -129,6 +129,10 @@ public:
     // The match's fade in from black over at once (Match::skip_fade_in).
     void skip_fade_in();
 
+    // The key that climbs into a vehicle, as its prompt writes it; empty
+    // where nobody plays.
+    void name_climb_key(std::string name) { climb_key_ = std::move(name); }
+
     // A recording played again keeps the tags Delete left off in the world
     // `before`, as WA.exe's restart leaves them.
     void keep_tags_of(const MatchWorld& before) { tags_left_off_ = before.tags_left_off_; }
@@ -271,6 +275,7 @@ private:
     // How many of the worms' tags Delete has left off (1 as a match starts),
     // and Shift+Delete pressed since the last slide.
     std::int32_t tags_left_off_ = 1;
+    std::string climb_key_;
     bool panel_key_ = false;
     PictureSize world_;
     // The HUD's own picture, and whether the HUD is drawn on it.

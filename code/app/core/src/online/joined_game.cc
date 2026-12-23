@@ -387,6 +387,7 @@ void JoinedGame::show(rmlui::UI& ui) {
         .bt_weapons = bt.on && bt.weapons,
         .sudden_death = bt.sudden_death,
         .crafting = bt.crafting,
+        .vehicles = bt.vehicles,
         .side = LobbyJoin{.step = lobby_->step(),
                           .end = lobby_->end(),
                           .nick = nick_,

@@ -22,6 +22,7 @@
 #include <pages/sections_page.hh>
 #include <pages/settings_page.hh>
 #include <pages/sudden_death_rows.hh>
+#include <pages/vehicle_rows.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/team_steps.hh>
 #include <pages/version_line.hh>
@@ -2921,6 +2922,14 @@ void RunningApp::handle_ui_requests() {
                 host_game_.switch_crafting(menu->choices().crafting, ui_);
             }
 
+            continue;
+        }
+
+        // On Match setup the same window changes its own match.
+        if (const auto* menu = std::get_if<MenuScreen>(&screen_); menu != nullptr &&
+                                                                  menu->page() == menu::MenuPage::LOBBY &&
+                                                                  vehicles_after({}, action).has_value()) {
+            host_game_.change_vehicles(action, ui_);
             continue;
         }
 

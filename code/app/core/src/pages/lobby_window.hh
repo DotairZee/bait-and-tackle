@@ -9,6 +9,7 @@ namespace wh::app {
 enum class LobbyWindow : std::uint8_t {
     MAP,
     SUDDEN_DEATH,
+    VEHICLES,
 };
 
 }  // namespace wh::app

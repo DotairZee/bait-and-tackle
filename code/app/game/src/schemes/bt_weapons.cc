@@ -100,6 +100,17 @@ constexpr std::array<std::string_view, ids::BT_KIND_COUNT> BT_WEAPON_NAMES{
     "Full Blow Torch",
     "Safe Teleport",
     "Wormageddon",
+    // What the vehicles and the mounted guns fire.
+    "Tank Gun",
+    "Helicopter Gun",
+    "Mech Slam",
+    "Boat Drill",
+    "Rocket Flip",
+    "Mounted Machine Gun",
+    "Mounted Sniper Rifle",
+    "Mounted Mortar",
+    "Mounted Flamethrower",
+    "Dubstep Gun",
 };
 
 // The parts' pictures in bt.dir, by sim::CraftingPart.

@@ -62,6 +62,7 @@ add_executable(wh-app-core-tests
     pages/deathmatch_page_tests.cc
     pages/lessons_page_tests.cc
     pages/update_page_tests.cc
+    pages/vehicle_rows_tests.cc
     pages/weapon_names_tests.cc
     pages/welcome_page_tests.cc
     screens/match_exit_tests.cc

@@ -9,6 +9,7 @@
 #include <wh/match_setup/quick_options.hh>
 #include <wh/rmlui/page_values.hh>
 #include <wh/rmlui/ui.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 
 #include <cstddef>
 #include <cstdint>
@@ -110,6 +111,10 @@ void show_setup_windows(rmlui::UI& ui, SetupWindow window);
 [[nodiscard]] std::expected<void, std::string> add_match_setup_model(rmlui::UI& ui, const game::MatchScheme& scheme);
 
 void show_match_setup(rmlui::UI& ui, const game::MatchScheme& scheme);
+
+// The page shows the vehicles and mounted guns on the match's map
+// (vehicle_values), and the window that sets them, or hides it.
+void show_vehicles(rmlui::UI& ui, const sim::VehicleSetup& setup, bool window);
 void show_match_teams(rmlui::UI& ui, const game::MatchTeams& teams, std::optional<std::size_t> open,
                       const MatchRounds* rounds);
 void show_match_rounds(rmlui::UI& ui, const MatchRounds* rounds, const game::MatchTeams& teams);

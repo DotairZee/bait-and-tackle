@@ -405,7 +405,8 @@ WorldFrame MatchWorld::frame(const sim::MatchState& match, const FrameTimes& tim
         .drawn_part = times.toward_next,
         .camera = camera_,
         .cursor = cursor_,
-        .weapon_panel = resources_.panel_scene()};
+        .weapon_panel = resources_.panel_scene(),
+        .climb_key = climb_key_};
     std::ranges::copy(resources_.art().ui, input.look.palette.begin());
     input.look.view_width = hud.width;
     input.look.view_height = hud.height;

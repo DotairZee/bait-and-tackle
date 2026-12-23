@@ -9,6 +9,7 @@
 #include <pages/sections_page.hh>
 #include <pages/team_steps.hh>
 #include <pages/team_texts.hh>
+#include <pages/vehicle_rows.hh>
 
 #include <wh/assets/game_files/team.hh>
 #include <wh/game/maps/match_map.hh>
@@ -162,6 +163,9 @@ rmlui::PageValues every_scheme_value(const game::MatchScheme& scheme) {
     return values;
 }
 
+// Whether the window of the vehicles is over the page.
+constexpr std::string_view VEHICLES_WINDOW = "vehicles_window";
+
 }  // namespace
 
 rmlui::PageValues rules_guess_values(const game::MatchScheme& scheme) {
@@ -177,12 +181,24 @@ std::expected<void, std::string> add_match_setup_model(rmlui::UI& ui, const game
     values.merge(setup_rounds_values(nullptr, game::MatchTeams()));
     values.merge(match_map_values(nullptr));
     values.merge(map_kind_values(game::seeded_map(0), 0));
+    values.merge(vehicle_values({}));
+    values.emplace(VEHICLES_WINDOW, false);
     values.emplace(ABOUT, std::string());
     return ui.add_model(MATCH_SETUP_MODEL, values);
 }
 
 void show_match_setup(rmlui::UI& ui, const game::MatchScheme& scheme) {
     for (const auto& [name, value] : every_scheme_value(scheme)) {
+        if (const auto set = ui.set_value(MATCH_SETUP_MODEL, name, value); !set) {
+            spdlog::error("Match setup can't show {}: {}", name, set.error());
+        }
+    }
+}
+
+void show_vehicles(rmlui::UI& ui, const sim::VehicleSetup& setup, bool window) {
+    rmlui::PageValues values = vehicle_values(setup);
+    values.emplace(VEHICLES_WINDOW, window);
+    for (const auto& [name, value] : values) {
         if (const auto set = ui.set_value(MATCH_SETUP_MODEL, name, value); !set) {
             spdlog::error("Match setup can't show {}: {}", name, set.error());
         }

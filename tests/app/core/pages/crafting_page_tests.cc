@@ -139,8 +139,8 @@ TEST_CASE("the card says what the lit kind takes, what it gives and what stands 
 
 TEST_CASE("every crafted kind says what it does", "[app][crafting]") {
     Benched bench(PartSupply::SOME);
-    for (std::size_t kind = wh::ids::WEAPON_COUNT + wh::ids::BT_WEAPON_COUNT; kind < wh::ids::ALL_WEAPON_COUNT;
-         ++kind) {
+    for (std::size_t kind = wh::ids::WEAPON_COUNT + wh::ids::BT_WEAPON_COUNT;
+         kind < wh::ids::WEAPON_COUNT + wh::ids::BT_WEAPON_COUNT + wh::ids::CRAFTED_WEAPON_COUNT; ++kind) {
         CAPTURE(kind);
         CHECK(bench.values(static_cast<Weapon>(kind)).at("lit_about") != text(""));
     }

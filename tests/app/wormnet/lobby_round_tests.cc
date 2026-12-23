@@ -336,6 +336,25 @@ TEST_CASE("the round has crafting as the host chose it on every machine, with or
     }
 }
 
+TEST_CASE("the round has the vehicles and mounted guns the host chose on every machine, by themselves",
+          "[wormnet][vehicles]") {
+    Game game;
+    REQUIRE(game.run([&] { return game.joined.step() == lobby::Step::LOBBY; }));
+    CHECK_FALSE(game.joined.bt_choice().vehicles.any());
+    wh::sim::setup::BtChoice rules{.on = true, .weapons = false};
+    rules.vehicles = {.vehicles = 4, .guns = 2, .drop_percent = 10, .left_out = 0x201};
+    game.hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
+    CHECK(game.hosted.bt_choice().vehicles == rules.vehicles);
+    REQUIRE(game.start());
+    CHECK(game.joined.bt_choice().vehicles == rules.vehicles);
+    for (const wh::sim::setup::BtChoice& played : {game.hosted.round()->choices.bt, game.joined.round()->choices.bt}) {
+        CHECK(played.on);
+        CHECK_FALSE(played.weapons);
+        CHECK_FALSE(played.crafting.on);
+        CHECK(played.vehicles == rules.vehicles);
+    }
+}
+
 TEST_CASE("a host's B&T rules no match could play are bounded, alike on every machine", "[wormnet][bt weapons]") {
     constexpr std::int32_t HUGE_COUNT = 2'000'000'000;
     Game game;

@@ -62,6 +62,7 @@ constexpr std::array PANEL_DOWN{Action::PANEL_DOWN};
 constexpr std::array PANEL_PICK{Action::PANEL_PICK};
 constexpr std::array PANEL_CLOSE{Action::PANEL_CLOSE};
 constexpr std::array PANEL_CRAFTING{Action::PANEL_CRAFTING};
+constexpr std::array CLIMB_IN{Action::CLIMB_IN};
 constexpr std::array DETAIL_LEVEL{Action::CYCLE_BACKGROUND};
 constexpr std::array WORM_TAGS{Action::CYCLE_WORM_LABELS};
 constexpr std::array SEE_THROUGH_TAGS{Action::TOGGLE_TRANSPARENT_LABELS};
@@ -103,6 +104,7 @@ constexpr std::array ROWS{
     ControlRow{.name = "Next fuse or count", .pad = SETTING, .keys_fixed = "1 to 5"},
     ControlRow{.name = "Switch the bounce", .pad = BOUNCE, .keys_fixed = "- / +"},
     ControlRow{.name = "Keep facing", .keys = KEEP_FACING_KEYS, .pad = KEEP_FACING_PAD},
+    ControlRow{.name = "Get in or out of a vehicle", .keys = CLIMB_IN, .pad = CLIMB_IN},
     ControlRow{.name = "Centre the camera", .keys = CENTRE_CAMERA_KEYS, .pad = CENTRE_CAMERA_PAD},
     ControlRow{.name = "Instant replay", .keys = INSTANT_REPLAY, .pad = INSTANT_REPLAY},
     ControlRow{.name = "Pause menu", .keys = PAUSE_MENU, .pad = PAUSE_MENU},

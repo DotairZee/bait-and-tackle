@@ -12,6 +12,7 @@
 #include <wh/rmlui/ui.hh>
 #include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/crafting.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/steam/friends.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
@@ -223,6 +224,8 @@ struct LobbyShown {
     sim::SuddenDeathRule sudden_death{};
     // Whether it has crafting, and the parts it gives.
     sim::CraftingSetup crafting{};
+    // The vehicles and mounted guns on its map.
+    sim::VehicleSetup vehicles{};
     // The player's side of the game: the host's, or the join's.
     std::variant<LobbyHosting, LobbyJoin> side;
     // Between the rounds of a match, which the page shows in place of the
@@ -324,7 +327,8 @@ void light_place_left(rmlui::UI& ui, std::size_t place, std::size_t rows);
 // "Off", `bt_action`, what a press of that row asks for, the host's alone,
 // `crafting`, "On" or "Off", its `crafting_action`, and `crafting_parts`, the
 // parts it gives in words, `sudden_death` with what its window's rows show
-// (sudden_death_values) and `sudden_death_action`, `map_name`, and
+// (sudden_death_values) and `sudden_death_action`, `vehicles` with what its
+// window's rows show (vehicle_values) and `vehicles_action`, `map_name`, and
 // `match_left`, where Left goes from its rows.
 // Under the players: the player's ready switch, `ready_on` while its row is
 // ready, `ready_takes` while a press turns it over, `ready_flash` while the
@@ -362,7 +366,7 @@ void show_lobby(rmlui::UI& ui, const LobbyShown& shown, rmlui::PageValues& value
 void show_leave_question(rmlui::UI& ui, bool shown);
 
 // The host's window over the lobby's panels shows (`map_window` or
-// `sudden_death_window`), or with none goes.
+// `sudden_death_window`, `vehicles_window`), or with none goes.
 void show_lobby_window(rmlui::UI& ui, std::optional<LobbyWindow> window);
 
 // The host's Friends window, over the lobby's panels, shows or goes

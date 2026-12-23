@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <pages/lobby_page.hh>
+#include <pages/vehicle_rows.hh>
 
 #include <online/join_end_text.hh>
 #include <pages/crafting_options.hh>
@@ -46,6 +47,7 @@ constexpr std::string_view ABOUT = "about";
 constexpr std::string_view LEAVE_ASKED = "leave_asked";
 constexpr std::string_view MAP_WINDOW = "map_window";
 constexpr std::string_view SUDDEN_DEATH_WINDOW = "sudden_death_window";
+constexpr std::string_view VEHICLES_WINDOW = "vehicles_window";
 constexpr std::string_view FRIENDS_WINDOW = "friends_window";
 constexpr std::string_view REMOVE_ASKED = "remove_asked";
 constexpr std::string_view REMOVE_TITLE = "remove_title";
@@ -751,6 +753,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyHosting& hosti
         {"scheme_up", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_SCHEME_UP_ACTION : "")},
         {"bt_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_BT_WEAPONS_ACTION : "")},
         {"sudden_death_action", std::string(takes_changes(hosting) && !shown.rounds ? SUDDEN_DEATH_WINDOW_ACTION : "")},
+        {"vehicles_action", std::string(takes_changes(hosting) && !shown.rounds ? OPEN_VEHICLES_ACTION : "")},
         {"crafting_action", std::string(takes_changes(hosting) && !shown.rounds ? LOBBY_CRAFTING_ACTION : "")},
         {"start_shows", start_shows(shown.rounds)},
         {"typed", std::string(hosting.typed)},
@@ -815,6 +818,7 @@ rmlui::PageValues side_values(const LobbyShown& shown, const LobbyJoin& join,
         {"scheme_up", std::string()},
         {"bt_action", std::string()},
         {"sudden_death_action", std::string()},
+        {"vehicles_action", std::string()},
         {"crafting_action", std::string()},
         {"start_shows", false},
         {"typed", std::string(join.typed)},
@@ -923,6 +927,11 @@ rmlui::PageValues lobby_values(const LobbyShown& shown) {
     values.merge(
         std::visit([&shown, &players](const auto& side) { return side_values(shown, side, players); }, shown.side));
     values.merge(sudden_death_values(shown.sudden_death));
+    values.merge(vehicle_values(shown.vehicles));
+    if (!shown.scheme) {
+        values["vehicles"] = std::string();
+    }
+
     values.merge(open_team_values(shown));
     values.merge(own_teams_values(shown));
     values.merge(rounds_values(shown));
@@ -947,6 +956,7 @@ std::expected<void, std::string> add_lobby_model(rmlui::UI& ui) {
     values.emplace(LEAVE_ASKED, false);
     values.emplace(MAP_WINDOW, false);
     values.emplace(SUDDEN_DEATH_WINDOW, false);
+    values.emplace(VEHICLES_WINDOW, false);
     values.emplace(FRIENDS_WINDOW, false);
     values.merge(friends_values({}));
     values.emplace(REMOVE_ASKED, false);
@@ -1028,6 +1038,8 @@ LobbyWindowIds lobby_window_ids(LobbyWindow window) {
         return {.row = "match-map", .first = "lobby-new-map"};
     case LobbyWindow::SUDDEN_DEATH:
         return {.row = "match-sudden-death", .first = "lobby-sudden-death-start"};
+    case LobbyWindow::VEHICLES:
+        return {.row = "match-vehicles", .first = VEHICLE_COUNT_ID};
     }
 
     std::unreachable();
@@ -1035,7 +1047,8 @@ LobbyWindowIds lobby_window_ids(LobbyWindow window) {
 
 void show_lobby_window(rmlui::UI& ui, std::optional<LobbyWindow> window) {
     for (const auto& [name, shown] : {std::pair(MAP_WINDOW, window == LobbyWindow::MAP),
-                                      std::pair(SUDDEN_DEATH_WINDOW, window == LobbyWindow::SUDDEN_DEATH)}) {
+                                      std::pair(SUDDEN_DEATH_WINDOW, window == LobbyWindow::SUDDEN_DEATH),
+                                      std::pair(VEHICLES_WINDOW, window == LobbyWindow::VEHICLES)}) {
         if (const auto set = ui.set_value(LOBBY_MODEL, name, shown); !set) {
             spdlog::error("the lobby page can't show {}: {}", name, set.error());
         }

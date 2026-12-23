@@ -72,6 +72,7 @@
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/crafting.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/steam/friends.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
@@ -734,14 +735,14 @@ TEST_CASE("in Settings > Controls the arrows move between its rows, and never re
         SKIP("no video driver or GPU device");
     }
 
-    // The open weapon panel's first row is the 20th; the keys of the fuse,
+    // The open weapon panel's first row is the 21st; the keys of the fuse,
     // the bounce and the view, which no key changes, are passed over.
-    constexpr std::size_t DOWNS_TO_PANEL = 16;
+    constexpr std::size_t DOWNS_TO_PANEL = 17;
     const std::vector<Key> to_panel(DOWNS_TO_PANEL, Key::DOWN);
     std::vector<Key> to_panel_pad = to_panel;
     to_panel_pad.push_back(Key::RIGHT);
-    // The screen's first row is the 26th, after the panel's six.
-    constexpr std::size_t PANEL_ROWS = 6;
+    // The screen's first row is the 28th, after the panel's seven.
+    constexpr std::size_t PANEL_ROWS = 7;
     std::vector<Key> to_screen = to_panel;
     to_screen.insert(to_screen.end(), PANEL_ROWS, Key::DOWN);
     std::vector<Key> to_screen_pad = to_screen;
@@ -754,11 +755,11 @@ TEST_CASE("in Settings > Controls the arrows move between its rows, and never re
                                                {{Key::UP}, {"tab:settings"}},
                                                {{Key::UP, Key::DOWN}, {"settings:controls:0:keys"}},
                                                // Down past the match's rows, the panel's own keys and buttons.
-                                               {to_panel, {"settings:controls:19:keys"}},
-                                               {to_panel_pad, {"settings:controls:19:pad"}},
+                                               {to_panel, {"settings:controls:20:keys"}},
+                                               {to_panel_pad, {"settings:controls:20:pad"}},
                                                // Down past the panel's, the screen's.
-                                               {to_screen, {"settings:controls:25:keys"}},
-                                               {to_screen_pad, {"settings:controls:25:pad"}}});
+                                               {to_screen, {"settings:controls:27:keys"}},
+                                               {to_screen_pad, {"settings:controls:27:pad"}}});
 }
 
 TEST_CASE("the Controls card says what the row asking takes: a key, a button, or for the view's row a stick", "[app]") {
@@ -768,8 +769,8 @@ TEST_CASE("the Controls card says what the row asking takes: a key, a button, or
 
     // The rows' Fire, the view's, and the screen's Detail level.
     constexpr std::size_t FIRE = 6;
-    constexpr std::size_t MOVE_VIEW = 18;
-    constexpr std::size_t DETAIL_LEVEL = 26;
+    constexpr std::size_t MOVE_VIEW = 19;
+    constexpr std::size_t DETAIL_LEVEL = 27;
 
     const HiddenWindow window = hidden_window();
     UI ui = must(UI::create(window.device, window.swapchain));
@@ -3831,8 +3832,9 @@ TEST_CASE("Q and E go between Match setup's windows, which a narrow window shows
     CHECK(screen.apply_input(KeyChanged{.key = Key::E, .down = true}, ui));
     ui.update({.width = NARROW, .height = SHORT});
     CHECK(MenuScreen::focused(ui) == "new-map");
-    // Down goes to Map library, then Map editor, and no further.
-    for (const Key key : {Key::UP, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::UP, Key::UP, Key::RETURN}) {
+    // Down goes to Map library, Map editor, then Vehicles, and no further.
+    for (const Key key :
+         {Key::UP, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::UP, Key::UP, Key::UP, Key::RETURN}) {
         CHECK(ui.apply(KeyChanged{.key = key, .down = true}));
         ui.update({.width = NARROW, .height = SHORT});
     }
@@ -8718,7 +8720,8 @@ TEST_CASE("between an offline match's rounds Match setup's windows are refused, 
         SKIP("no video driver or GPU device");
     }
 
-    refused_between_rounds(GENERATE("match:rules", "match:weapons", "match:map-editor", "match:map-library"));
+    refused_between_rounds(
+        GENERATE("match:rules", "match:weapons", "match:map-editor", "match:map-library", "vehicles:open"));
 }
 
 TEST_CASE("between an offline match's rounds Match setup isn't left for another tab, but back can end the match",
@@ -8797,6 +8800,183 @@ TEST_CASE("the match's teams dropped for another game folder's end an offline ma
     MenuScreen screen = between_rounds(ui, first_round_won());
     screen.drop_teams();
     CHECK_FALSE(screen.rounds().has_value());
+}
+
+TEST_CASE("Match setup's Vehicles and guns opens a window of its rows, which the match started has",
+          "[app][vehicles]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    const CapturedLogs logs;
+    MenuScreen screen = must(menu_screen(ui, must(base_folder())));
+    // Match setup's alone, and its steps only while it shows.
+    CHECK(screen.apply_action("vehicles:open", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("game:play", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "vehicles-title"));
+    CHECK(screen.apply_action("vehicles:usual", ui) == ScreenRequest::NONE);
+    CHECK_FALSE(screen.choices().vehicles.any());
+    CHECK_FALSE(screen.choices().bt_choice().on);
+    CHECK(shown_words(ui, "menu", "vehicles-note") == "None");
+
+    REQUIRE(MenuScreen::focus(ui, "vehicles"));
+    CHECK(screen.apply_action("vehicles:open", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(shows(ui, "vehicles-title"));
+    CHECK_FALSE(shows(ui, "start-hint"));
+    CHECK(MenuScreen::focused(ui) == "vehicle-count");
+    // The arrows stay in it: the three rows, the kinds in two columns, then
+    // the usual and DONE.
+    CHECK(pressed(ui, Key::UP) == "vehicle-count");
+    CHECK(pressed(ui, Key::DOWN) == "gun-count");
+    CHECK(pressed(ui, Key::DOWN) == "vehicle-drops");
+    CHECK(pressed(ui, Key::DOWN) == "vehicle-kind-0");
+    CHECK(pressed(ui, Key::RIGHT) == "vehicle-kind-5");
+    CHECK(pressed(ui, Key::LEFT) == "vehicle-kind-0");
+    for (const std::string_view id : {"vehicle-kind-1", "vehicle-kind-2", "vehicle-kind-3", "vehicle-kind-4"}) {
+        CHECK(pressed(ui, Key::DOWN) == id);
+    }
+
+    CHECK(pressed(ui, Key::DOWN) == "vehicles-usual");
+    CHECK(pressed(ui, Key::RIGHT) == "vehicles-done");
+    CHECK(pressed(ui, Key::DOWN) == "vehicles-done");
+    for (const std::string_view id : {"vehicles-title", "vehicle-kind-4", "vehicle-kind-9", "vehicles-done"}) {
+        CAPTURE(id);
+        const wh::rmlui::PageBox box = ui.box("menu", id).value();
+        CHECK(box.left >= 0);
+        CHECK(box.top >= 0);
+        CHECK(box.left + box.width <= WIDE);
+        CHECK(box.top + box.height <= TALL);
+    }
+
+    for (const std::string_view action :
+         {"vehicles:usual", "vehicles:count:up", "vehicles:guns:down", "vehicles:drops:up", "vehicles:kind:0"}) {
+        CHECK(screen.apply_action(action, ui) == ScreenRequest::NONE);
+    }
+
+    const wh::sim::VehicleSetup chosen = screen.choices().vehicles;
+    CHECK(chosen.vehicles == 4);
+    CHECK(chosen.guns == 1);
+    CHECK_FALSE(chosen.has(wh::sim::VehicleKind::TANK));
+    CHECK(chosen.has(wh::sim::VehicleKind::HELICOPTER));
+    ui.refresh();
+    CHECK(shown_words(ui, "menu", "vehicle-kind-0").value_or("").ends_with("Off"));
+    CHECK(shown_words(ui, "menu", "vehicle-kind-1").value_or("").ends_with("On"));
+
+    // Nothing else is pressed under it, and the keys don't leave the page.
+    CHECK(screen.apply_action("match:start", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("scheme:pick:up", ui) == ScreenRequest::NONE);
+    CHECK_FALSE(screen.apply_input(KeyChanged{.key = Key::PAGE_DOWN, .down = true}, ui));
+    CHECK(screen.page() == MenuPage::MATCH_SETUP);
+
+    CHECK(screen.apply_action("vehicles:close", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "vehicles-title"));
+    CHECK(MenuScreen::focused(ui) == "vehicles");
+    CHECK(shown_words(ui, "menu", "vehicles-note") == "4 vehicles, 1 gun");
+
+    // By themselves they are Bait & Tackle's rules without its weapons, and
+    // another scheme keeps them.
+    CHECK(screen.apply_action("scheme:pick:down", ui) == ScreenRequest::STEP_SCHEME);
+    CHECK(screen.step_scheme(wh::assets::test::made_builtin_schemes(), {}, ui).empty());
+    CHECK(screen.apply_action("match:start", ui) == ScreenRequest::START_MATCH);
+    CHECK(screen.choices().bt_choice().on);
+    CHECK_FALSE(screen.choices().bt_choice().weapons);
+    CHECK_FALSE(screen.choices().bt_choice().crafting.on);
+    CHECK(screen.choices().bt_choice().vehicles == chosen);
+    for (const wh::testing::Logged& warning : logs.warnings()) {
+        UNSCOPED_INFO(warning.text);
+    }
+
+    CHECK(logs.warnings().empty());
+}
+
+TEST_CASE("back closes Match setup's vehicles window with a click, and what was set stays", "[app][vehicles]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    MenuScreen screen = must(menu_screen(ui, must(base_folder())));
+    CHECK(screen.apply_action("game:play", ui) == ScreenRequest::NONE);
+    for (const Event& back : {Event{KeyChanged{.key = Key::ESCAPE, .down = true}},
+                              Event{ActionChanged{.action = UIAction::BACK, .down = true}}}) {
+        const std::int32_t before = screen.choices().vehicles.vehicles;
+        CHECK(screen.apply_action("vehicles:open", ui) == ScreenRequest::NONE);
+        CHECK(screen.apply_action("vehicles:count:up", ui) == ScreenRequest::NONE);
+        ui.update({.width = WIDE, .height = TALL});
+        CHECK(shows(ui, "vehicles-title"));
+        std::ignore = screen.take_sounds();
+        // Let go, it closes nothing.
+        CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = false}, ui));
+        CHECK(screen.take_sounds().empty());
+        CHECK(screen.apply_input(back, ui));
+        ui.update({.width = WIDE, .height = TALL});
+        CHECK_FALSE(shows(ui, "vehicles-title"));
+        CHECK(screen.take_sounds() == std::vector<Sound>{Sound::CLICK});
+        CHECK(screen.page() == MenuPage::MATCH_SETUP);
+        CHECK(MenuScreen::focused(ui) == "vehicles");
+        CHECK(screen.choices().vehicles.vehicles == before + 1);
+    }
+}
+
+TEST_CASE("the host's Vehicles row opens a window of its rows over the lobby, and back puts it away",
+          "[app][vehicles]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    const CapturedLogs logs;
+    MenuScreen screen = lobby_screen(ui);
+    REQUIRE(MenuScreen::focus(ui, "match-vehicles"));
+    CHECK(screen.apply_action("vehicles:open", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK(shows(ui, "vehicles-title"));
+    CHECK_FALSE(shows(ui, "lobby-chat-hint"));
+    CHECK_FALSE(shows(ui, "lobby-start-hint"));
+    CHECK(MenuScreen::focused(ui) == "vehicle-count");
+    // No other window opens over it.
+    CHECK(screen.apply_action("lobby:map", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "lobby-map-title"));
+    CHECK(shows(ui, "vehicles-title"));
+    CHECK(pressed(ui, Key::UP) == "vehicle-count");
+    CHECK(pressed(ui, Key::DOWN) == "gun-count");
+    CHECK(pressed(ui, Key::DOWN) == "vehicle-drops");
+    CHECK(pressed(ui, Key::DOWN) == "vehicle-kind-0");
+    // Its steps are the hosted game's, not Match setup's.
+    std::ignore = screen.apply_action("vehicles:count:up", ui);
+    CHECK_FALSE(screen.choices().vehicles.any());
+
+    std::ignore = screen.take_sounds();
+    CHECK(screen.apply_input(ActionChanged{.action = UIAction::BACK, .down = true}, ui));
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "vehicles-title"));
+    CHECK(MenuScreen::focused(ui) == "match-vehicles");
+    CHECK(screen.take_sounds() == std::vector<Sound>{Sound::CLICK});
+
+    // DONE closes it too, and with none open closes nothing.
+    CHECK(screen.apply_action("vehicles:open", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("vehicles:close", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("vehicles:close", ui) == ScreenRequest::NONE);
+    ui.update({.width = WIDE, .height = TALL});
+    CHECK_FALSE(shows(ui, "vehicles-title"));
+    CHECK(MenuScreen::focused(ui) == "match-vehicles");
+    CHECK(screen.page() == MenuPage::LOBBY);
+    for (const wh::testing::Logged& warning : logs.warnings()) {
+        UNSCOPED_INFO(warning.text);
+    }
+
+    CHECK(logs.warnings().empty());
 }
 
 TEST_CASE("the scheme's Weapons page turns crafting on and chooses its parts, which stepping the scheme keeps",

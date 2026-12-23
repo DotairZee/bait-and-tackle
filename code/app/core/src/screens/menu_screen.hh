@@ -42,6 +42,7 @@
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/bt_match.hh>
 #include <wh/sim/state/crafting.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/lobby/lobby_rows.hh>
@@ -86,6 +87,8 @@ struct MatchChoices {
     sim::SuddenDeathRule sudden_death{};
     // Whether the match has crafting, and the parts it gives.
     sim::CraftingSetup crafting{};
+    // The vehicles and mounted guns on its map.
+    sim::VehicleSetup vehicles{};
     // How often some of WA's weapons fire, as a Worms 2 mode has them: a
     // scheme past the modes takes WA's again.
     sim::BtCounts bt_counts{};
@@ -625,6 +628,9 @@ private:
     // The scheme's window opens as `window`, the focus on `lit`, or closes,
     // the focus going back to `lit`.
     void switch_scheme_window(std::optional<SchemeWindow> window, std::string_view lit, rmlui::UI& ui);
+
+    // Opens or closes the window of the vehicles, over Match setup or the lobby.
+    void switch_vehicles_window(bool shown, rmlui::UI& ui);
     // The map the Map library marks as chosen: over the lobby the lobby's,
     // else the match's when it is a library map. Its name, empty for none,
     // and the map with its seed, none while no seed is known.
@@ -649,6 +655,8 @@ private:
     // The way the scheme's stepper asked to step, until the app steps it.
     match_setup::StepWay scheme_way_ = match_setup::StepWay::UP;
     std::optional<SchemeWindow> scheme_window_;
+    // Match setup's window of the vehicles and mounted guns shows.
+    bool vehicles_window_ = false;
     std::optional<SchemeSave> scheme_save_;
     MapFilesWindow map_files_;
     // The team whose colour, worms and handicap show.

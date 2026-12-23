@@ -16,6 +16,7 @@
 #include <pages/sudden_death_rows.hh>
 #include <pages/team_editor_page.hh>
 #include <pages/team_steps.hh>
+#include <pages/vehicle_rows.hh>
 #include <pages/welcome_page.hh>
 #include <screens/menu_world.hh>
 #include <screens/stage_place.hh>
@@ -230,6 +231,7 @@ constexpr std::string_view MAP_WINDOW_CLASS = "map-window";
 constexpr std::string_view NEW_MAP_ID = "new-map";
 constexpr std::string_view MAP_LIBRARY_ID = "map-library";
 constexpr std::string_view MAP_EDITOR_ID = "map-editor";
+constexpr std::string_view VEHICLES_ID = "vehicles";
 // The Map editor's saved maps: its two rows, and its window's controls.
 constexpr std::string_view LOAD_MAP_ID = "load-map";
 constexpr std::string_view SAVE_MAP_ID = "save-map";
@@ -259,7 +261,7 @@ SetupWindow window_of(std::string_view control) {
         return SetupWindow::TEAMS;
     }
 
-    if (control == NEW_MAP_ID || control == MAP_LIBRARY_ID || control == MAP_EDITOR_ID) {
+    if (control == NEW_MAP_ID || control == MAP_LIBRARY_ID || control == MAP_EDITOR_ID || control == VEHICLES_ID) {
         return SetupWindow::MAP;
     }
 
@@ -271,7 +273,7 @@ SetupWindow window_of(std::string_view control) {
 bool changes_match(std::string_view action) {
     if (scheme_step(action) || team_step(action) || scheme_window_action(action) || action == NEW_MAP_ACTION ||
         action == BT_WEAPONS_ACTION || bt_version_chosen(action) || action == CRAFTING_ACTION ||
-        action == STARTING_PARTS_ACTION || action == PART_CRATES_ACTION) {
+        action == STARTING_PARTS_ACTION || action == PART_CRATES_ACTION || action == OPEN_VEHICLES_ACTION) {
         return true;
     }
 
@@ -421,13 +423,14 @@ std::optional<game::TeamSample> sample_stepped(const assets::Team& before, const
 game::MatchScheme MatchChoices::match_scheme() const { return game::scheme_of_games(scheme, games); }
 
 sim::setup::BtChoice MatchChoices::bt_choice() const {
-    return {.on = bt_weapons || crafting.on || sudden_death != sim::SuddenDeathRule{},
+    return {.on = bt_weapons || crafting.on || vehicles.any() || sudden_death != sim::SuddenDeathRule{},
             .rows = game::bt_rows_of_games(bt_rows, games),
             .versions = bt_versions,
             .counts = bt_counts,
             .weapons = bt_weapons,
             .sudden_death = sudden_death,
-            .crafting = crafting};
+            .crafting = crafting,
+            .vehicles = vehicles};
 }
 
 void MatchChoices::turn_bt_weapons(bool on) {
@@ -635,6 +638,21 @@ bool MenuScreen::apply_input(const ui::Event& event, rmlui::UI& ui) {
         return true;
     }
 
+    // So does its window of the vehicles, which back closes too.
+    if (vehicles_window_ && menu_.page() == menu::MenuPage::MATCH_SETUP) {
+        if (!back) {
+            return false;
+        }
+
+        const bool pressed = back_key != nullptr ? back_key->down && !back_key->repeat : back_button->down;
+        if (pressed) {
+            switch_vehicles_window(false, ui);
+            sounds_.push_back(ui::Sound::CLICK);
+        }
+
+        return true;
+    }
+
     // The Team editor's window asking before a delete keeps them too: back
     // is its CANCEL.
     if (delete_asked_ && menu_.page() == menu::MenuPage::TEAM_EDITOR) {
@@ -735,6 +753,22 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
 
     // While the scheme's window shows, its controls alone are pressed.
     if (scheme_window_) {
+        return ScreenRequest::NONE;
+    }
+
+    if (action == OPEN_VEHICLES_ACTION || action == CLOSE_VEHICLES_ACTION) {
+        switch_vehicles_window(action == OPEN_VEHICLES_ACTION, ui);
+        return ScreenRequest::NONE;
+    }
+
+    // While the window of the vehicles shows, so are its own. The lobby's rows
+    // are the hosted game's.
+    if (vehicles_window_) {
+        if (const auto after = vehicles_after(choices_.vehicles, action)) {
+            choices_.vehicles = *after;
+            show_vehicles(ui, choices_.vehicles, true);
+        }
+
         return ScreenRequest::NONE;
     }
 
@@ -1160,6 +1194,10 @@ menu::MenuRequest MenuScreen::apply(const menu::MenuAction& action, rmlui::UI& u
     // lobby's lit control.
     if (lobby_window_ && next.page() != menu::MenuPage::LOBBY) {
         switch_lobby_window(std::nullopt, ui);
+    }
+
+    if (vehicles_window_ && next.page() != menu::MenuPage::MATCH_SETUP) {
+        switch_vehicles_window(false, ui);
     }
 
     if (friends_window_ && next.page() != menu::MenuPage::LOBBY) {
@@ -1873,6 +1911,28 @@ void MenuScreen::switch_scheme_window(std::optional<SchemeWindow> window, std::s
     }
 }
 
+void MenuScreen::switch_vehicles_window(bool shown, rmlui::UI& ui) {
+    if (menu_.page() == menu::MenuPage::LOBBY) {
+        if (shown != lobby_window_.has_value()) {
+            switch_lobby_window(shown ? std::optional(LobbyWindow::VEHICLES) : std::nullopt, ui);
+        }
+
+        return;
+    }
+
+    if (menu_.page() != menu::MenuPage::MATCH_SETUP || vehicles_window_ == shown) {
+        return;
+    }
+
+    vehicles_window_ = shown;
+    show_vehicles(ui, choices_.vehicles, shown);
+    ui.refresh();
+    const std::string_view lit = shown ? VEHICLE_COUNT_ID : VEHICLES_ID;
+    if (!focus(ui, lit)) {
+        spdlog::warn("Match setup's {} takes no focus", lit);
+    }
+}
+
 void MenuScreen::ask_save_over(rmlui::UI& ui) {
     scheme_save_.reset();
     if (!scheme_window_) {
@@ -2450,6 +2510,7 @@ std::expected<void, std::string> MenuScreen::show(rmlui::UI& ui, menu::MenuPage 
         show_match_teams(ui, choices_.teams, open_team_, rounds_ ? &*rounds_ : nullptr);
         show_match_rounds(ui, rounds_ ? &*rounds_ : nullptr, choices_.teams);
         show_map_kind(ui, choices_.map.value_or(game::seeded_map(0)), crowd().teams);
+        show_vehicles(ui, choices_.vehicles, vehicles_window_);
     }
 
     if (page == menu::MenuPage::SCHEME_RULES) {

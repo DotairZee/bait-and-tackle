@@ -719,6 +719,26 @@ TEST_CASE("the Crafting row says whether the game has it and how many parts, and
     CHECK(text(lobby_values(lobby), "crafting").empty());
 }
 
+TEST_CASE("the Vehicles row says what is on the map, and opens its window for the host alone, before the round",
+          "[app][vehicles]") {
+    LobbyShown lobby = shown(HostedStatus::OPEN);
+    CHECK(text(lobby_values(lobby), "vehicles") == "None");
+    CHECK(text(lobby_values(lobby), "vehicles_action") == "vehicles:open");
+    lobby.vehicles = {.vehicles = 2, .guns = 1, .left_out = 1};
+    CHECK(text(lobby_values(lobby), "vehicles") == "2 vehicles, 1 gun");
+    CHECK(text(lobby_values(lobby), "vehicle_count") == "2");
+    CHECK(text(lobby_values(lobby), "gun_count") == "1");
+    CHECK(text(lobby_values(lobby), "vehicle_kind_0") == "Off");
+    CHECK(text(lobby_values(lobby), "vehicle_kind_1") == "On");
+    CHECK(text(lobby_values(shown(HostedStatus::LISTING)), "vehicles_action").empty());
+
+    lobby.side = joined_at(Step::LOBBY);
+    CHECK(text(lobby_values(lobby), "vehicles") == "2 vehicles, 1 gun");
+    CHECK(text(lobby_values(lobby), "vehicles_action").empty());
+    lobby.scheme = {};
+    CHECK(text(lobby_values(lobby), "vehicles").empty());
+}
+
 TEST_CASE("the host's Map row names its own map file so, and a joined player's leaves it blank, as WA.exe's does",
           "[app]") {
     LobbyShown own = shown(HostedStatus::OPEN);

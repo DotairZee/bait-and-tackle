@@ -35,8 +35,8 @@ const PageRows& rows_of(const wh::rmlui::PageValues& values, const char* name) {
 std::string text(const PageField& field) { return std::get<std::string>(field); }
 
 constexpr std::size_t FIRE = 6;
-constexpr std::size_t MOVE_VIEW = 18;
-constexpr std::size_t DETAIL_LEVEL = 26;
+constexpr std::size_t MOVE_VIEW = 19;
+constexpr std::size_t DETAIL_LEVEL = 27;
 
 }  // namespace
 

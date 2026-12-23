@@ -97,7 +97,7 @@ std::expected<match_setup::SetUpMatch, sim::setup::SetupStop> set_up_online(cons
 }
 
 std::expected<std::unique_ptr<protocol::session::Session>, std::string> round_session(
-    const sim::Settings& settings, std::vector<protocol::session::Link*> links, bool crafting) {
+    const sim::Settings& settings, std::vector<protocol::session::Link*> links, bool own_commands) {
     if (settings.local_player < 0) {
         return std::unexpected("this machine has no player in the round");
     }
@@ -108,7 +108,7 @@ std::expected<std::unique_ptr<protocol::session::Session>, std::string> round_se
                                               .logic_version = settings.logic_version,
                                               .peer_versions = {},
                                               .frame_capacity = protocol::session::FRAME_CAPACITY,
-                                              .crafting = crafting};
+                                              .own_commands = own_commands};
     options.peer_versions.assign(settings.participant_versions.begin(),
                                  std::next(settings.participant_versions.begin(), static_cast<std::ptrdiff_t>(peers)));
     auto setup = protocol::session::Setup::make(std::move(options), std::move(links));

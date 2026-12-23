@@ -7442,6 +7442,33 @@ constexpr float MAP_EDITOR_Y = 395.0F;
 
 }  // namespace
 
+TEST_CASE("the lobby's Vehicles window sets the vehicles of the game hosted, not of Match setup", "[app][vehicles]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    HostingApp hosting;
+    hosting.light_the_game();
+    hosting.keys({{SDL_SCANCODE_UP, SDLK_UP}, {SDL_SCANCODE_UP, SDLK_UP}, {SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    REQUIRE(hosting.page() == MenuPage::HOST_GAME);
+    hosting.keys({{SDL_SCANCODE_RETURN, SDLK_RETURN}});
+    REQUIRE(hosting.page() == MenuPage::LOBBY);
+    push_click(LOBBY_MAP_ROW_X, LOBBY_MAP_ROW_Y);
+    hosting.frame();
+    // Back from the Map window its row is lit, and Vehicles is under it:
+    // Enter opens the window, lit on how many, where Right is one more.
+    hosting.keys({{SDL_SCANCODE_ESCAPE, SDLK_ESCAPE},
+                  {SDL_SCANCODE_DOWN, SDLK_DOWN},
+                  {SDL_SCANCODE_RETURN, SDLK_RETURN},
+                  {SDL_SCANCODE_RIGHT, SDLK_RIGHT}});
+    CHECK(logged(hosting.logs, "the game Ola's game has on its map: 1 vehicle") == 1);
+    // Down is the mounted guns' row, and Left goes round to the most.
+    hosting.keys({{SDL_SCANCODE_DOWN, SDLK_DOWN}, {SDL_SCANCODE_LEFT, SDLK_LEFT}});
+    CHECK(logged(hosting.logs, "the game Ola's game has on its map: 1 vehicle, 10 guns") == 1);
+    CHECK_FALSE(AppAccess::menu_choices(hosting.app).vehicles.any());
+    CHECK(hosting.page() == MenuPage::LOBBY);
+}
+
 TEST_CASE("the lobby's New random map and the Map editor's CONFIRM go to the game hosted, not to Match setup",
           "[app]") {
     if (!gpu_available()) {
@@ -8648,7 +8675,7 @@ TEST_CASE("a screen row of Settings > Controls takes a key with Shift held, and 
     // Controls; the screen's first row, Detail level, is 23 rows down, past
     // the keys no press changes.
     constexpr int SECTIONS_TO_CONTROLS = 4;
-    constexpr int ROWS_TO_SCREEN = 23;
+    constexpr int ROWS_TO_SCREEN = 24;
     App app = hidden_app();
     app.handle_events();
     REQUIRE(app.draw().has_value());

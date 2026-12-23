@@ -14,8 +14,10 @@ Large, 4 teams"), and how many places for worms it has; its box stays blank whil
 the app builds it, or keeps the map before while it builds another, and a
 note under it says so when it can't be built. The line under the box keeps
 its room, so the row under it stays put. New random map asks the app for
-another, Map library opens the game's own maps (pages/map-library.rml), and
-Map editor opens the Map editor (pages/map-editor.rml). The
+another, Map library opens the game's own maps (pages/map-library.rml), Map
+editor opens the Map editor (pages/map-editor.rml), and Vehicles and guns,
+which says how many are on the map (`vehicles`), the window that sets them
+(`vehicles_window`), whose rows are the lobby's (pages/vehicle_rows.hh). The
 Scheme window has a stepper for the scheme, through WA's built-ins, then
 Bait & Tackle's five Worms 2 modes (Standard, Original, Director's Cut,
 United and Tournament, built from WA's Intermediate) and then the player's
@@ -98,6 +100,11 @@ between rounds, End the match ends it, as B or Esc lights it.
 </div>
 <div id="map-editor" class="face team-row" action="match:map-editor" focus-shows="match.about=map-editor">
 <div class="team-text"><div class="team-name">Map editor</div></div>
+<div class="team-arrow">›</div>
+</div>
+<div id="vehicles" class="face team-row" action="vehicles:open" sound="click" focus-shows="match.about=vehicles">
+<div class="team-text"><div class="team-name">Vehicles and guns</div></div>
+<div id="vehicles-note" class="row-note">{{ vehicles }}</div>
 <div class="team-arrow">›</div>
 </div>
 </div>
@@ -296,10 +303,70 @@ between rounds, End the match ends it, as B or Esc lights it.
 </div>
 </div>
 </div>
+<div class="menu-window-veil vehicles-veil" data-model="match" data-if="vehicles_window">
+<div class="drop menu-window-drop">
+<div class="menu-window-face">
+<div id="vehicles-title" class="menu-window-title">Vehicles and guns</div>
+<div class="well">
+<div class="setting" focus-lights="">
+<div class="setting-text">Vehicles</div>
+<div id="vehicle-count" class="face stepper" focus-shows="match.about=vehicle-count" action="vehicles:count:up" step-left="vehicles:count:down" step-right="vehicles:count:up">
+<div class="step-arrow" action="vehicles:count:down">‹</div>
+<div class="step-value">{{ vehicle_count }}</div>
+<div class="step-arrow" action="vehicles:count:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Mounted guns</div>
+<div id="gun-count" class="face stepper" focus-shows="match.about=gun-count" action="vehicles:guns:up" step-left="vehicles:guns:down" step-right="vehicles:guns:up">
+<div class="step-arrow" action="vehicles:guns:down">‹</div>
+<div class="step-value">{{ gun_count }}</div>
+<div class="step-arrow" action="vehicles:guns:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Dropped by parachute</div>
+<div id="vehicle-drops" class="face stepper" focus-shows="match.about=vehicle-drops" action="vehicles:drops:up" step-left="vehicles:drops:down" step-right="vehicles:drops:up">
+<div class="step-arrow" action="vehicles:drops:down">‹</div>
+<div class="step-value">{{ vehicle_drops }}</div>
+<div class="step-arrow" action="vehicles:drops:up">›</div>
+</div>
+</div>
+</div>
+<div class="vehicle-kinds">
+<div class="vehicle-column">
+<div id="vehicle-kind-0" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:0"><div class="switch-name">Tank</div><div class="switch-value">{{ vehicle_kind_0 }}</div></div>
+<div id="vehicle-kind-1" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:1"><div class="switch-name">Helicopter</div><div class="switch-value">{{ vehicle_kind_1 }}</div></div>
+<div id="vehicle-kind-2" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:2"><div class="switch-name">Mech</div><div class="switch-value">{{ vehicle_kind_2 }}</div></div>
+<div id="vehicle-kind-3" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:3"><div class="switch-name">Drillboat</div><div class="switch-value">{{ vehicle_kind_3 }}</div></div>
+<div id="vehicle-kind-4" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:4"><div class="switch-name">Rocket Car</div><div class="switch-value">{{ vehicle_kind_4 }}</div></div>
+</div>
+<div class="vehicle-column">
+<div id="vehicle-kind-5" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:5"><div class="switch-name">Machine Gun</div><div class="switch-value">{{ vehicle_kind_5 }}</div></div>
+<div id="vehicle-kind-6" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:6"><div class="switch-name">Sniper Rifle</div><div class="switch-value">{{ vehicle_kind_6 }}</div></div>
+<div id="vehicle-kind-7" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:7"><div class="switch-name">Mortar</div><div class="switch-value">{{ vehicle_kind_7 }}</div></div>
+<div id="vehicle-kind-8" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:8"><div class="switch-name">Flamethrower</div><div class="switch-value">{{ vehicle_kind_8 }}</div></div>
+<div id="vehicle-kind-9" class="face switch-face" focus-shows="match.about=vehicle-kind" action="vehicles:kind:9"><div class="switch-name">Dubstep Gun</div><div class="switch-value">{{ vehicle_kind_9 }}</div></div>
+</div>
+</div>
+<div class="vehicle-buttons">
+<div class="drop scheme-button"><div id="vehicles-usual" class="face cancel-face" action="vehicles:usual" sound="click" focus-shows="match.about=vehicles-usual"><div>W.M.D'S USUAL</div></div></div>
+<div class="drop scheme-button"><div id="vehicles-done" class="face cancel-face" action="vehicles:close" sound="click" focus-shows="match.about=vehicles-done"><div>DONE</div></div></div>
+</div>
+</div>
+</div>
+</div>
 <div class="page-foot" data-model="match">
 <div class="help" data-if="about == 'new-map'">Another random map: a new seed rolls its shape, theme and objects.</div>
 <div class="help" data-if="about == 'map-library'">Choose one of the game's own maps.</div>
 <div class="help" data-if="about == 'map-editor'">Make another map: choose its type, size, theme, bridges and objects.</div>
+<div class="help" data-if="about == 'vehicles'">How many vehicles and mounted guns are on the map, and which.</div>
+<div class="help" data-if="about == 'vehicle-count'">How many vehicles stand on the map at the start. Worms climb in, drive them, and fire them as their turn's attack.</div>
+<div class="help" data-if="about == 'gun-count'">How many guns stand on the map at the start, for any worm to take over.</div>
+<div class="help" data-if="about == 'vehicle-drops'">How often another comes down by parachute after a turn.</div>
+<div class="help" data-if="about == 'vehicle-kind'">Which kinds the match has.</div>
+<div class="help" data-if="about == 'vehicles-usual'">3 vehicles and 2 guns at the start, and now and then another by parachute.</div>
+<div class="help" data-if="about == 'vehicles-done'">The window closes, and the match has them as you set them.</div>
 <div class="help" data-if="about == 'scheme'">The scheme the match plays by: one of the game's, or one you saved. Changing it sets every option below to its own.</div>
 <!-- The quick options' lines, Turn time to Placing worms, are the lobby's (lobby.rml) word for word: keep the two alike. -->
 <div class="help" data-if="about == 'turn-time'">How long each turn lasts.</div>
@@ -330,12 +397,15 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div id="start-match-help" class="help" data-if="about == 'start-match'">{{ start_help }}</div>
 <div id="end-match-help" class="help" data-if="about == 'end-match'">The match ends here, every team's wins cleared, and Match setup opens for the next match.</div>
 <div class="help" data-if="about == '' &amp;&amp; !between">Left and right change the lit option.</div>
-<div class="hint" data-if="!between &amp;&amp; about != 'save-scheme' &amp;&amp; about != 'delete-scheme' &amp;&amp; about != 'save-name' &amp;&amp; about != 'delete-file' &amp;&amp; about != 'window-cancel' &amp;&amp; about != 'team' &amp;&amp; about != 'add-team' &amp;&amp; about != 'team-remove' &amp;&amp; about != 'start-match' &amp;&amp; about != 'all-rules' &amp;&amp; about != 'weapons' &amp;&amp; about != 'new-map' &amp;&amp; about != 'map-library' &amp;&amp; about != 'map-editor'"><div class="glyph">‹ ›</div><div>Change</div></div>
-<div class="hint" data-if="!between &amp;&amp; about != 'scheme' &amp;&amp; about != 'save-scheme' &amp;&amp; about != 'delete-scheme' &amp;&amp; about != 'save-name' &amp;&amp; about != 'delete-file' &amp;&amp; about != 'window-cancel' &amp;&amp; about != 'team' &amp;&amp; about != 'add-team' &amp;&amp; about != 'team-remove' &amp;&amp; about != 'start-match' &amp;&amp; about != 'all-rules' &amp;&amp; about != 'weapons' &amp;&amp; about != 'new-map' &amp;&amp; about != 'map-library' &amp;&amp; about != 'map-editor' &amp;&amp; (about != 'team-worms' || !most_worms)"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change</div></div>
+<div class="hint" data-if="!between &amp;&amp; about != 'save-scheme' &amp;&amp; about != 'delete-scheme' &amp;&amp; about != 'save-name' &amp;&amp; about != 'delete-file' &amp;&amp; about != 'window-cancel' &amp;&amp; about != 'team' &amp;&amp; about != 'add-team' &amp;&amp; about != 'team-remove' &amp;&amp; about != 'start-match' &amp;&amp; about != 'all-rules' &amp;&amp; about != 'weapons' &amp;&amp; about != 'new-map' &amp;&amp; about != 'map-library' &amp;&amp; about != 'map-editor' &amp;&amp; about != 'vehicles' &amp;&amp; about != 'vehicle-kind' &amp;&amp; about != 'vehicles-usual' &amp;&amp; about != 'vehicles-done'"><div class="glyph">‹ ›</div><div>Change</div></div>
+<div class="hint" data-if="!between &amp;&amp; about != 'scheme' &amp;&amp; about != 'save-scheme' &amp;&amp; about != 'delete-scheme' &amp;&amp; about != 'save-name' &amp;&amp; about != 'delete-file' &amp;&amp; about != 'window-cancel' &amp;&amp; about != 'team' &amp;&amp; about != 'add-team' &amp;&amp; about != 'team-remove' &amp;&amp; about != 'start-match' &amp;&amp; about != 'all-rules' &amp;&amp; about != 'weapons' &amp;&amp; about != 'new-map' &amp;&amp; about != 'map-library' &amp;&amp; about != 'map-editor' &amp;&amp; about != 'vehicles' &amp;&amp; about != 'vehicle-kind' &amp;&amp; about != 'vehicles-usual' &amp;&amp; about != 'vehicles-done' &amp;&amp; (about != 'team-worms' || !most_worms)"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change</div></div>
 <div class="hint" data-if="about == 'team' &amp;&amp; !between"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Show or hide</div></div>
 <div class="hint" data-if="about == 'new-map'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>New map</div></div>
 <div class="hint" data-if="about == 'map-library'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Map library</div></div>
 <div class="hint" data-if="about == 'map-editor'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Map editor</div></div>
+<div class="hint" data-if="about == 'vehicles'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Vehicles and guns</div></div>
+<div id="vehicle-kind-hint" class="hint" data-if="about == 'vehicle-kind'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
+<div class="hint" data-if="about == 'vehicles-usual' || about == 'vehicles-done'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
 <div class="hint" data-if="about == 'all-rules'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>All rules</div></div>
 <div class="hint" data-if="about == 'weapons'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Weapons</div></div>
 <div class="hint" data-if="about == 'add-team'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose a team</div></div>
@@ -345,8 +415,8 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div id="delete-scheme-hint" class="hint" data-if="about == 'delete-scheme' &amp;&amp; can_delete"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Delete</div></div>
 <div id="save-window-hint" class="hint" data-if="about == 'save-name'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>{{ save_hint }}</div></div>
 <div id="delete-window-hint" class="hint" data-if="about == 'delete-file'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Delete</div></div>
-<div id="start-hint" class="hint pressable" extra="" action="match:start" sound="click" data-if="scheme_window == '' &amp;&amp; !match_over"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>{{ start_hint }}</div></div>
-<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div data-if="scheme_window == '' &amp;&amp; !between">Back to Game</div><div id="end-match-back" data-if="between &amp;&amp; !match_over">End the match</div><div id="match-over-back" data-if="match_over">Match setup</div><div id="scheme-window-back" data-if="scheme_window != ''">Cancel</div></div>
+<div id="start-hint" class="hint pressable" extra="" action="match:start" sound="click" data-if="scheme_window == '' &amp;&amp; !vehicles_window &amp;&amp; !match_over"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>{{ start_hint }}</div></div>
+<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div data-if="scheme_window == '' &amp;&amp; !vehicles_window &amp;&amp; !between">Back to Game</div><div id="vehicles-back" data-if="vehicles_window">Done</div><div id="end-match-back" data-if="between &amp;&amp; !match_over">End the match</div><div id="match-over-back" data-if="match_over">Match setup</div><div id="scheme-window-back" data-if="scheme_window != ''">Cancel</div></div>
 </div>
 </body>
 </rml>

@@ -32,6 +32,10 @@ TEST_CASE("Bait & Tackle's weapons have their own names, and the game's none her
     CHECK(bt_weapon_name(Weapon::BLACK_HOLE_GRENADE) == "Black Hole Grenade");
     CHECK(bt_weapon_name(Weapon::TRIPLE_BARREL_SHOTGUN) == "Triple Barrel Shotgun");
     CHECK(bt_weapon_name(Weapon::WORMAGEDDON) == "Wormageddon");
+    CHECK(bt_weapon_name(Weapon::TANK_GUN) == "Tank Gun");
+    CHECK(bt_weapon_name(Weapon::ROCKET_FLIP) == "Rocket Flip");
+    CHECK(bt_weapon_name(Weapon::MOUNTED_MORTAR) == "Mounted Mortar");
+    CHECK(bt_weapon_name(Weapon::DUBSTEP_GUN) == "Dubstep Gun");
     CHECK(bt_weapon_name(Weapon::BAZOOKA).empty());
 }
 

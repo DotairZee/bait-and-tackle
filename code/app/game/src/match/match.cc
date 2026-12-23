@@ -33,6 +33,7 @@
 #include <wh/controls/engine/chat_setup.hh>
 #include <wh/controls/engine/local_action.hh>
 #include <wh/controls/events/control.hh>
+#include <wh/controls/events/control_name.hh>
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
 #include <wh/filesystem/game_folder.hh>
@@ -394,6 +395,17 @@ controls::ChatOptions kept_chat(const controls::ChatOptions& given, const contro
     return kept;
 }
 
+// The name of the first key `action` is on, or of whatever else it is on.
+std::string key_of(controls::Action action, const controls::BindingSet& bindings) {
+    const auto triggers = bindings.triggers(action);
+    const auto key = std::ranges::find_if(triggers, [](const auto& trigger) { return trigger.control.is_key(); });
+    if (key != triggers.end()) {
+        return controls::control_name(key->control);
+    }
+
+    return triggers.empty() ? std::string{} : controls::control_name(triggers.front().control);
+}
+
 // The player's keys and buttons for watching a recording, but the chat
 // line's: a recording has no line to type in.
 controls::BindingSet watching_bindings(const controls::BindingSet& player) {
@@ -466,7 +478,8 @@ struct Match::Playing {
             const std::filesystem::path& game_folder, std::vector<std::uint8_t>&& land,
             std::shared_ptr<sound::MatchSound>&& heard_with, const controls::BindingSet& bindings,
             std::optional<RoundLog>&& round_log, std::unique_ptr<OnlinePlay> round = nullptr)
-        : settings(set_up_with)
+        : bindings_kept(bindings)
+        , settings(set_up_with)
         , folder(game_folder)
         , land_dat(std::move(land))
         , sound(std::move(heard_with))
@@ -1247,7 +1260,8 @@ std::expected<Match, std::string> Match::start_online(const OnlineRound& round,
         return std::unexpected("the game's files don't set the round up");
     }
 
-    auto session = round_session(set_up->built->state.settings, round.links, set_up->built->state.setup.bt.crafting.on);
+    const sim::BtSetup& bt = set_up->built->state.setup.bt;
+    auto session = round_session(set_up->built->state.settings, round.links, bt.crafting.on || bt.vehicles.any());
     if (!session) {
         spdlog::warn("{}", session.error());
         return std::unexpected("the round's connections don't make a session");
@@ -1433,6 +1447,7 @@ void Match::Playing::show_world(std::int32_t width, std::int32_t height, const M
         chat_host = std::make_unique<ScreenChatHost>(width, height, resources->fonts());
         input.set_chat_host(chat_host.get());
         world->show_chat(input.chat());
+        world->name_climb_key(key_of(controls::Action::CLIMB_IN, bindings_kept));
     }
 }
 

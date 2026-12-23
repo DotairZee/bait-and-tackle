@@ -1936,11 +1936,11 @@ body {
 
 /* Right of the Map window is the window beside it, though its rows are
    team rows: none on a narrow window, where it shows alone. */
-#new-map, #map-editor {
+#new-map, #map-editor, #vehicles {
     nav-right: auto;
 }
 
-#map-editor {
+#vehicles {
     nav-down: none;
 }
 
@@ -1963,7 +1963,7 @@ body {
         left: 66.67%;
     }
 
-    #new-map, #map-editor {
+    #new-map, #map-editor, #vehicles {
         nav-right: #scheme;
     }
 
@@ -2005,7 +2005,7 @@ body {
         nav-left: none;
     }
 
-    #new-map, #map-editor {
+    #new-map, #map-editor, #vehicles {
         nav-right: none;
     }
 
@@ -2941,11 +2941,11 @@ body {
     nav-right: none;
 }
 
-/* On a window as short as 480dp Match setup's map is smaller, so both its
-   windows end above the footer. */
-@media (max-height: 500dp) {
+/* On a short window Match setup's map is smaller, so both its windows end
+   above the footer. */
+@media (max-height: 560dp) {
     .map-drop .map-box {
-        max-width: 400dp;
+        max-width: 250dp;
     }
 }
 
@@ -4306,6 +4306,164 @@ body {
     nav-down: none;
     nav-left: none;
     nav-right: none;
+}
+
+/* The window of the vehicles and mounted guns, over Match setup and the lobby:
+   the rows that count them, a column of switches for the vehicles and one for
+   the guns, and two buttons under them. The arrows stay in it. */
+.vehicle-kinds {
+    display: flex;
+    flex-direction: row;
+    gap: 10dp;
+}
+
+.vehicle-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6dp;
+}
+
+.vehicle-column .switch-name {
+    flex: 1;
+}
+
+.vehicles-veil .switch-face {
+    background-color: #241845;
+}
+
+.vehicles-veil .switch-face:focus {
+    background-color: #3D2A6B;
+}
+
+.vehicle-buttons {
+    display: flex;
+    flex-direction: row;
+    gap: 14dp;
+}
+
+#vehicle-count {
+    nav-up: none;
+    nav-down: #gun-count;
+    nav-left: none;
+    nav-right: none;
+}
+
+#gun-count {
+    nav-up: #vehicle-count;
+    nav-down: #vehicle-drops;
+    nav-left: none;
+    nav-right: none;
+}
+
+#vehicle-drops {
+    nav-up: #gun-count;
+    nav-down: #vehicle-kind-0;
+    nav-left: none;
+    nav-right: none;
+}
+
+#vehicle-kind-0 {
+    nav-up: #vehicle-drops;
+    nav-down: #vehicle-kind-1;
+    nav-left: none;
+    nav-right: #vehicle-kind-5;
+}
+
+#vehicle-kind-1 {
+    nav-up: #vehicle-kind-0;
+    nav-down: #vehicle-kind-2;
+    nav-left: none;
+    nav-right: #vehicle-kind-6;
+}
+
+#vehicle-kind-2 {
+    nav-up: #vehicle-kind-1;
+    nav-down: #vehicle-kind-3;
+    nav-left: none;
+    nav-right: #vehicle-kind-7;
+}
+
+#vehicle-kind-3 {
+    nav-up: #vehicle-kind-2;
+    nav-down: #vehicle-kind-4;
+    nav-left: none;
+    nav-right: #vehicle-kind-8;
+}
+
+#vehicle-kind-4 {
+    nav-up: #vehicle-kind-3;
+    nav-down: #vehicles-usual;
+    nav-left: none;
+    nav-right: #vehicle-kind-9;
+}
+
+#vehicle-kind-5 {
+    nav-up: #vehicle-drops;
+    nav-down: #vehicle-kind-6;
+    nav-left: #vehicle-kind-0;
+    nav-right: none;
+}
+
+#vehicle-kind-6 {
+    nav-up: #vehicle-kind-5;
+    nav-down: #vehicle-kind-7;
+    nav-left: #vehicle-kind-1;
+    nav-right: none;
+}
+
+#vehicle-kind-7 {
+    nav-up: #vehicle-kind-6;
+    nav-down: #vehicle-kind-8;
+    nav-left: #vehicle-kind-2;
+    nav-right: none;
+}
+
+#vehicle-kind-8 {
+    nav-up: #vehicle-kind-7;
+    nav-down: #vehicle-kind-9;
+    nav-left: #vehicle-kind-3;
+    nav-right: none;
+}
+
+#vehicle-kind-9 {
+    nav-up: #vehicle-kind-8;
+    nav-down: #vehicles-done;
+    nav-left: #vehicle-kind-4;
+    nav-right: none;
+}
+
+#vehicles-usual {
+    nav-up: #vehicle-kind-4;
+    nav-down: none;
+    nav-left: none;
+    nav-right: #vehicles-done;
+}
+
+#vehicles-done {
+    nav-up: #vehicle-kind-9;
+    nav-down: none;
+    nav-left: #vehicles-usual;
+    nav-right: none;
+}
+
+@media (max-height: 560dp) {
+    .vehicles-veil .menu-window-face {
+        gap: 6dp;
+        padding: 10dp 18dp;
+    }
+
+    .vehicles-veil .menu-window-title {
+        font-size: 22dp;
+    }
+
+    .vehicles-veil .switch-face {
+        padding: 2dp 10dp;
+    }
+
+    .vehicle-column {
+        gap: 3dp;
+    }
 }
 
 /* Match setup's scheme window: a box for the name as the password

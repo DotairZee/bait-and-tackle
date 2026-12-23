@@ -42,7 +42,10 @@
 #include <wh/sim/setup/pre_match.hh>
 #include <wh/sim/state/crafting.hh>
 #include <wh/sim/state/settings.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/sim/state/weapon_stock.hh>
+#include <wh/sim/state/worm.hh>
+#include <wh/sim/state/worm_state.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/installed_schemes.hh>
@@ -582,6 +585,99 @@ TEST_CASE("each machine's crafting orders reach the other's bench, in its turn o
 
     CHECK(host.finish_online(RANDOM).has_value());
     CHECK(guest.finish_online(RANDOM).has_value());
+}
+
+TEST_CASE("a player's worm gets to a mounted gun on every machine alike, and in the recording",
+          "[game][online][vehicles]") {
+    constexpr auto ROUND_SECONDS = static_cast<std::uint8_t>(-12);
+    constexpr std::size_t KEY_FRAMES = 5;
+    // Machine guns alone, as many as there can be, so that one is near.
+    constexpr std::uint32_t OTHERS =
+        ((1U << wh::sim::VEHICLE_KINDS) - 1) & ~(1U << std::to_underlying(wh::sim::VehicleKind::MACHINE_GUN));
+    const wh::sim::VehicleSetup guns{.guns = wh::sim::MOST_VEHICLES, .left_out = OTHERS};
+    Machines machines;
+    const auto start = [&](std::uint8_t slot) {
+        OnlineChoices choices = round_choices(slot);
+        choices.scheme.at(std::to_underlying(SchemeOption::TURN_TIME)) = 5;
+        choices.scheme.at(std::to_underlying(SchemeOption::ROUND_TIME)) = ROUND_SECONDS;
+        choices.bt = {.on = true, .weapons = false, .vehicles = guns};
+        auto match = machines.start(choices);
+        REQUIRE(match);
+        CHECK(match->state().setup.bt.vehicles == guns);
+        return std::move(match).value();
+    };
+    // Whether a worm is at a gun.
+    const auto riding = [](const Match& match) {
+        return std::ranges::any_of(match.state().objects, [](const auto& node) {
+            const auto* const worm = std::get_if<wh::sim::Worm>(&node.kind);
+            return worm != nullptr && worm->entity.block.state == std::to_underlying(wh::sim::WormState::RIDING);
+        });
+    };
+    Match host = start(HOST_ROW);
+    Match guest = start(GUEST_ROW);
+
+    // The guest's player alone presses its keys: it walks, and tries to get in
+    // every few frames until it is in.
+    Devices host_keys;
+    Devices guest_keys;
+    const auto press = [&guest_keys](wh::controls::Key key, bool down) {
+        guest_keys.apply(wh::controls::KeyEvent{.key = key, .down = down});
+    };
+    press(wh::controls::Key::RIGHT, true);
+    Checksums host_states;
+    std::size_t compared = 0;
+    // The steps after which one was.
+    std::set<std::size_t> ridden_on_host;
+    std::set<std::size_t> ridden_on_guest;
+    std::size_t frame = 0;
+    for (std::uint64_t now = 0; now <= MOST_TIME_MS && !(host.end() && guest.end()); now += FrameClock::FRAME_MS) {
+        if (ridden_on_guest.empty()) {
+            press(wh::controls::Key::E, ++frame % (2 * KEY_FRAMES) < KEY_FRAMES);
+        }
+
+        host.advance(now, host_keys);
+        guest.advance(now, guest_keys);
+        if (riding(host)) {
+            ridden_on_host.insert(host.steps());
+        }
+
+        if (riding(guest)) {
+            press(wh::controls::Key::RIGHT, false);
+            ridden_on_guest.insert(guest.steps());
+        }
+
+        host_states.try_emplace(host.steps(), host.checksum());
+        if (const auto same_step = host_states.find(guest.steps()); same_step != host_states.end()) {
+            REQUIRE(same_step->second == guest.checksum());
+            ++compared;
+        }
+    }
+
+    CHECK(host.end() == MatchEnd::ROUND_ENDED);
+    CHECK(guest.end() == MatchEnd::ROUND_ENDED);
+    CHECK(compared > 0);
+    REQUIRE_FALSE(ridden_on_guest.empty());
+    REQUIRE_FALSE(ridden_on_host.empty());
+    CHECK(*ridden_on_host.begin() == *ridden_on_guest.begin());
+
+    // The host's recording has the guest's keys, and its worm gets there again.
+    const auto saved = host.save_recording();
+    REQUIRE(saved.has_value());
+    REQUIRE(saved->has_value());
+    const auto listed = wh::game::list_replays(machines.game.folder().root());
+    REQUIRE(listed.size() == 1);
+    auto replay = Match::load(listed[0].file, machines.game.folder().root(),
+                              wh::testing::folder_builtin_schemes(machines.game.folder().root()),
+                              wh::controls::default_bindings());
+    REQUIRE(replay.has_value());
+    CHECK(replay->state().setup.bt.vehicles == guns);
+    Devices nothing;
+    for (std::uint64_t now = 0; now <= MOST_TIME_MS && !replay->end() && !riding(*replay);
+         now += FrameClock::FRAME_MS) {
+        replay->advance(now, nothing);
+    }
+
+    CHECK(riding(*replay));
 }
 
 TEST_CASE("each machine saves an online round's recording as WA does, its own player marked, and it plays back",

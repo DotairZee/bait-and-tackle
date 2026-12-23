@@ -67,7 +67,9 @@ row, with arrows no other player's has, goes through the schemes
 Match setup's (`scheme_action`); its B&T weapons row turns them on and off
 (`bt_action`), Sudden death
 (`sudden_death_action`) opens a window of its own (`sudden_death_window`),
-whose steppers are the scheme page's (pages/sudden_death_rows.hh), and Map
+whose steppers are the scheme page's (pages/sudden_death_rows.hh), Vehicles
+(`vehicles_action`) one too (`vehicles_window`), whose rows are Match setup's
+(pages/vehicle_rows.hh), and Map
 (`map_action`) opens the Map window over the panels (`map_window`,
 which the app sets, as it does the other), lit on its first row, with the arrows kept in it.
 While the game is open on WormNET, Invite friends beside the status line
@@ -324,6 +326,10 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="setting-text">Map</div>
 <div id="match-map" class="face stepper" data-style-nav-left="match_left" data-attr-action="map_action" data-attr-sound="map_action == '' ? 'refused' : 'click'" focus-shows="lobby.about=map" blur-shows="lobby.about="><div id="match-map-name" class="step-value">{{ map_name }}</div></div>
 </div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Vehicles</div>
+<div id="match-vehicles" class="face stepper" data-style-nav-left="match_left" data-attr-action="vehicles_action" data-attr-sound="vehicles_action == '' ? 'refused' : 'click'" focus-shows="lobby.about=vehicles" blur-shows="lobby.about="><div class="step-value">{{ vehicles }}</div></div>
+</div>
 </div>
 <div class="lock-line" data-if="lock_line != ''"><div class="game-lock"><div class="lock-bow"/><div class="lock-case"/></div><div id="lobby-lock-line" class="lock-words">{{ lock_line }}</div></div>
 </div>
@@ -413,6 +419,59 @@ a lock line under the map says when they open again (`lock_line`).
 </div>
 </div>
 </div>
+<div class="menu-window-veil vehicles-veil" data-model="lobby" data-if="vehicles_window">
+<div class="drop menu-window-drop">
+<div class="menu-window-face">
+<div id="vehicles-title" class="menu-window-title">Vehicles and guns</div>
+<div class="well">
+<div class="setting" focus-lights="">
+<div class="setting-text">Vehicles</div>
+<div id="vehicle-count" class="face stepper" focus-shows="lobby.about=vehicle-count" blur-shows="lobby.about=" action="vehicles:count:up" step-left="vehicles:count:down" step-right="vehicles:count:up">
+<div class="step-arrow" action="vehicles:count:down">‹</div>
+<div class="step-value">{{ vehicle_count }}</div>
+<div class="step-arrow" action="vehicles:count:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Mounted guns</div>
+<div id="gun-count" class="face stepper" focus-shows="lobby.about=gun-count" blur-shows="lobby.about=" action="vehicles:guns:up" step-left="vehicles:guns:down" step-right="vehicles:guns:up">
+<div class="step-arrow" action="vehicles:guns:down">‹</div>
+<div class="step-value">{{ gun_count }}</div>
+<div class="step-arrow" action="vehicles:guns:up">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
+<div class="setting-text">Dropped by parachute</div>
+<div id="vehicle-drops" class="face stepper" focus-shows="lobby.about=vehicle-drops" blur-shows="lobby.about=" action="vehicles:drops:up" step-left="vehicles:drops:down" step-right="vehicles:drops:up">
+<div class="step-arrow" action="vehicles:drops:down">‹</div>
+<div class="step-value">{{ vehicle_drops }}</div>
+<div class="step-arrow" action="vehicles:drops:up">›</div>
+</div>
+</div>
+</div>
+<div class="vehicle-kinds">
+<div class="vehicle-column">
+<div id="vehicle-kind-0" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:0"><div class="switch-name">Tank</div><div class="switch-value">{{ vehicle_kind_0 }}</div></div>
+<div id="vehicle-kind-1" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:1"><div class="switch-name">Helicopter</div><div class="switch-value">{{ vehicle_kind_1 }}</div></div>
+<div id="vehicle-kind-2" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:2"><div class="switch-name">Mech</div><div class="switch-value">{{ vehicle_kind_2 }}</div></div>
+<div id="vehicle-kind-3" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:3"><div class="switch-name">Drillboat</div><div class="switch-value">{{ vehicle_kind_3 }}</div></div>
+<div id="vehicle-kind-4" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:4"><div class="switch-name">Rocket Car</div><div class="switch-value">{{ vehicle_kind_4 }}</div></div>
+</div>
+<div class="vehicle-column">
+<div id="vehicle-kind-5" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:5"><div class="switch-name">Machine Gun</div><div class="switch-value">{{ vehicle_kind_5 }}</div></div>
+<div id="vehicle-kind-6" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:6"><div class="switch-name">Sniper Rifle</div><div class="switch-value">{{ vehicle_kind_6 }}</div></div>
+<div id="vehicle-kind-7" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:7"><div class="switch-name">Mortar</div><div class="switch-value">{{ vehicle_kind_7 }}</div></div>
+<div id="vehicle-kind-8" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:8"><div class="switch-name">Flamethrower</div><div class="switch-value">{{ vehicle_kind_8 }}</div></div>
+<div id="vehicle-kind-9" class="face switch-face" focus-shows="lobby.about=vehicle-kind" blur-shows="lobby.about=" action="vehicles:kind:9"><div class="switch-name">Dubstep Gun</div><div class="switch-value">{{ vehicle_kind_9 }}</div></div>
+</div>
+</div>
+<div class="vehicle-buttons">
+<div class="drop scheme-button"><div id="vehicles-usual" class="face cancel-face" action="vehicles:usual" sound="click" focus-shows="lobby.about=vehicles-usual" blur-shows="lobby.about="><div>W.M.D'S USUAL</div></div></div>
+<div class="drop scheme-button"><div id="vehicles-done" class="face cancel-face" action="vehicles:close" sound="click" focus-shows="lobby.about=vehicles-done" blur-shows="lobby.about="><div>DONE</div></div></div>
+</div>
+</div>
+</div>
+</div>
 <div class="menu-window-veil" data-model="lobby" data-if="friends_window">
 <div class="drop menu-window-drop">
 <div class="menu-window-face">
@@ -475,6 +534,14 @@ a lock line under the map says when they open again (`lock_line`).
 <div class="help" data-if="about == 'placing-worms'">Whether players place their worms on the map as the match starts.</div>
 <div class="help" data-if="about == 'map' &amp;&amp; map_action == ''">The map the game plays on, from the game's own maps.</div>
 <div id="lobby-map-help" class="help" data-if="about == 'map' &amp;&amp; map_action != ''">The map the game plays on. Make a new one or choose another: every player gets it, and everyone's ready goes back.</div>
+<div class="help" data-if="about == 'vehicles' &amp;&amp; vehicles_action != ''">The vehicles and mounted guns on the map, and which. Every player needs this version of Bait &amp; Tackle to start.</div>
+<div class="help" data-if="about == 'vehicles' &amp;&amp; vehicles_action == ''">The vehicles and mounted guns on the map.</div>
+<div class="help" data-if="about == 'vehicle-count'">How many vehicles stand on the map at the start. Worms climb in, drive them, and fire them as their turn's attack.</div>
+<div class="help" data-if="about == 'gun-count'">How many guns stand on the map at the start, for any worm to take over.</div>
+<div class="help" data-if="about == 'vehicle-drops'">How often another comes down by parachute after a turn.</div>
+<div class="help" data-if="about == 'vehicle-kind'">Which kinds the match has.</div>
+<div class="help" data-if="about == 'vehicles-usual'">3 vehicles and 2 guns at the start, and now and then another by parachute.</div>
+<div class="help" data-if="about == 'vehicles-done'">The window closes, and the match has them as you set them.</div>
 <div id="lobby-new-map-help" class="help" data-if="about == 'new-map'">A new map made at random, sent to every player.</div>
 <div id="lobby-map-library-help" class="help" data-if="about == 'map-library'">Choose one of the game's own maps.</div>
 <div id="lobby-map-editor-help" class="help" data-if="about == 'map-editor'">Make a map of your own: its type, size, theme, bridges and objects.</div>
@@ -499,16 +566,20 @@ a lock line under the map says when they open again (`lock_line`).
 <div id="lobby-map-hint" class="hint" data-if="about == 'map' &amp;&amp; map_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change the map</div></div>
 <div id="lobby-sudden-death-hint" class="hint" data-if="about == 'sudden-death' &amp;&amp; sudden_death_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change it</div></div>
 <div id="lobby-sudden-death-window-hint" class="hint" data-if="sudden_death_window"><div class="glyph">‹ ›</div><div>Change</div></div>
+<div id="lobby-vehicles-hint" class="hint" data-if="about == 'vehicles' &amp;&amp; vehicles_action != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change them</div></div>
+<div class="hint" data-if="about == 'vehicle-count' || about == 'gun-count' || about == 'vehicle-drops'"><div class="glyph">‹ ›</div><div>Change</div></div>
+<div class="hint" data-if="about == 'vehicle-kind'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
+<div class="hint" data-if="about == 'vehicles-usual' || about == 'vehicles-done'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
 <div id="lobby-map-window-hint" class="hint" data-if="map_window"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Choose</div></div>
 <div class="hint" data-if="about == 'invite' || about == 'friend'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Invite</div></div>
 <div class="hint" data-if="about == 'copy-invite'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Copy</div></div>
 <div class="hint" data-if="about == 'team-remove'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Take out</div></div>
 <div id="lobby-remove-hint" class="hint" data-if="about == 'guest' &amp;&amp; !remove_asked"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Remove player</div></div>
-<div id="lobby-ready-hint" class="hint pressable" alternate="" action="lobby:ready" data-attr-sound="ready_takes ? 'click' : 'refused'" data-if="ready_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !friends_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Ready on or off</div></div>
-<div id="lobby-chat-hint" class="hint pressable" extra="" action="lobby:chat" sound="click" data-if="say_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !friends_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>Chat</div></div>
+<div id="lobby-ready-hint" class="hint pressable" alternate="" action="lobby:ready" data-attr-sound="ready_takes ? 'click' : 'refused'" data-if="ready_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !vehicles_window &amp;&amp; !friends_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Ready on or off</div></div>
+<div id="lobby-chat-hint" class="hint pressable" extra="" action="lobby:chat" sound="click" data-if="say_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !vehicles_window &amp;&amp; !friends_window &amp;&amp; !remove_asked"><div class="glyph round pad-only">Y</div><div class="glyph key-only">F5</div><div>Chat</div></div>
 <div id="lobby-password-hint" class="hint" data-if="asks_password"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Join</div></div>
-<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div id="lobby-leave-say" data-if="about == 'say'">Leave the chat</div><div data-if="about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !friends_window &amp;&amp; !remove_asked">{{ back_hint }}</div><div id="lobby-leave-cancel" data-if="leave_asked">Cancel</div><div id="lobby-map-cancel" data-if="map_window || sudden_death_window || friends_window">Cancel</div><div id="lobby-remove-back" data-if="remove_asked">Cancel</div></div>
-<div id="lobby-start-hint" class="hint pressable" menu="" action="lobby:start" data-attr-sound="start_on ? 'click' : 'refused'" data-if="start_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !friends_window &amp;&amp; !remove_asked"><div class="glyph pad-only">MENU</div><div class="glyph key-only">F7</div><div>{{ start_hint }}</div></div>
+<div class="hint"><div class="glyph round pad-only">B</div><div class="glyph key-only">Esc</div><div id="lobby-leave-say" data-if="about == 'say'">Leave the chat</div><div data-if="about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !vehicles_window &amp;&amp; !friends_window &amp;&amp; !remove_asked">{{ back_hint }}</div><div id="lobby-leave-cancel" data-if="leave_asked">Cancel</div><div id="lobby-map-cancel" data-if="map_window || sudden_death_window || friends_window">Cancel</div><div id="lobby-vehicles-back" data-if="vehicles_window">Done</div><div id="lobby-remove-back" data-if="remove_asked">Cancel</div></div>
+<div id="lobby-start-hint" class="hint pressable" menu="" action="lobby:start" data-attr-sound="start_on ? 'click' : 'refused'" data-if="start_shows &amp;&amp; about != 'say' &amp;&amp; !leave_asked &amp;&amp; !map_window &amp;&amp; !sudden_death_window &amp;&amp; !vehicles_window &amp;&amp; !friends_window &amp;&amp; !remove_asked"><div class="glyph pad-only">MENU</div><div class="glyph key-only">F7</div><div>{{ start_hint }}</div></div>
 </div>
 </body>
 </rml>

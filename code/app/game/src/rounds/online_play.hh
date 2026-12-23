@@ -38,10 +38,11 @@ namespace wh::game {
     const match_setup::OnlineRequest& launch, const filesystem::GameFolder& folder, match_setup::SetupTrace& trace);
 
 // The round's session on the round's `links`, for this machine's player
-// among the round's participants as the settings count them; `crafting`
-// whether the match has Bait & Tackle's crafting.
+// among the round's participants as the settings count them; `own_commands`
+// whether the match has Bait & Tackle's crafting or vehicles, whose commands
+// WA.exe has none of.
 [[nodiscard]] std::expected<std::unique_ptr<protocol::session::Session>, std::string> round_session(
-    const sim::Settings& settings, std::vector<protocol::session::Link*> links, bool crafting = false);
+    const sim::Settings& settings, std::vector<protocol::session::Link*> links, bool own_commands = false);
 
 // An online round as the match plays it: the session its commands go
 // through, and what its end is counted from.

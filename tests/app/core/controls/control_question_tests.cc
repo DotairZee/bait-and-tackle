@@ -42,10 +42,10 @@ namespace {
 constexpr std::size_t WALK_LEFT = 0;
 constexpr std::size_t FIRE = 6;
 constexpr std::size_t PICK = 9;
-constexpr std::size_t MOVE_VIEW = 18;
+constexpr std::size_t MOVE_VIEW = 19;
 // The screen's Detail level and Energy bars.
-constexpr std::size_t DETAIL_LEVEL = 26;
-constexpr std::size_t ENERGY_BARS = 29;
+constexpr std::size_t DETAIL_LEVEL = 27;
+constexpr std::size_t ENERGY_BARS = 30;
 
 ControlQuestion asking(ControlDevice device) {
     ControlQuestion question;

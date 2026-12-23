@@ -17,6 +17,7 @@
 #include <pages/settings_page.hh>
 #include <pages/sudden_death_rows.hh>
 #include <pages/team_editor_page.hh>
+#include <pages/vehicle_rows.hh>
 #include <pages/version_line.hh>
 #include <screens/menu_screen.hh>
 #include <screens/screen_request.hh>
@@ -50,6 +51,7 @@
 #include <wh/sdl/window/window.hh>
 #include <wh/sim/setup/bt_choice.hh>
 #include <wh/sim/state/crafting.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/ui/input.hh>
 #include <wh/ui/sound.hh>
 #include <wh/wormnet/game_list.hh>
@@ -1483,6 +1485,110 @@ TEST_CASE("the host's Crafting row and B&T weapons row each leave the other as i
     CHECK(rows() == Rows("Off", "Off"));
     CHECK(logged(hosting.logs, "the game Ola's game plays with crafting") == 1);
     CHECK(logged(hosting.logs, "the game Ola's game plays without crafting") == 1);
+    CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("the host's Vehicles window sets the game's own, and leaves the B&T weapons and crafting as they are",
+          "[app][vehicles]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    const wh::sim::setup::BtChoice weapons{.on = true, .rows = wh::sim::setup::bt_starting_rows()};
+    const wh::sim::CraftingSetup crafting{.on = true, .starting_parts = wh::sim::PartSupply::LOTS};
+    // With no game, there is nothing to set.
+    game.change_vehicles("vehicles:usual", hosting.ui);
+    CHECK(logged(hosting.logs, "the game  has on its map: 3 vehicles, 2 guns") == 0);
+
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    hosting.run_on(game);
+    // What the rows show: the B&T weapons, crafting, then the vehicles.
+    const auto rows = [&hosting] {
+        hosting.ui.refresh();
+        std::vector<std::string> shown;
+        for (const std::string_view id : {"match-bt-weapons", "match-crafting", "match-vehicles"}) {
+            shown.push_back(wh::rmlui::test::shown_words(hosting.ui, "menu", id).value_or(""));
+        }
+
+        return shown;
+    };
+    using Rows = std::vector<std::string>;
+    CHECK(rows() == Rows{"Off", "Off", "None"});
+
+    // By themselves: Bait & Tackle's rules without its weapons.
+    game.change_vehicles("vehicles:usual", hosting.ui);
+    CHECK(rows() == Rows{"Off", "Off", "3 vehicles, 2 guns"});
+    // Not a step of the window's.
+    game.change_vehicles("vehicles:open", hosting.ui);
+    CHECK(rows() == Rows{"Off", "Off", "3 vehicles, 2 guns"});
+    game.switch_bt_weapons(weapons, hosting.ui);
+    game.switch_crafting(crafting, hosting.ui);
+    CHECK(rows() == Rows{"On", "On", "3 vehicles, 2 guns"});
+    game.change_vehicles("vehicles:guns:down", hosting.ui);
+    CHECK(rows() == Rows{"On", "On", "3 vehicles, 1 gun"});
+    game.switch_bt_weapons(weapons, hosting.ui);
+    game.switch_crafting(crafting, hosting.ui);
+    CHECK(rows() == Rows{"Off", "Off", "3 vehicles, 1 gun"});
+    CHECK(logged(hosting.logs, "the game Ola's game has on its map: 3 vehicles, 2 guns") == 1);
+    CHECK(logged(hosting.logs, "the game Ola's game has on its map: 3 vehicles, 1 gun") == 1);
+    CHECK(hosting.logs.warnings().empty());
+}
+
+TEST_CASE("the host's vehicles reach a ready player, take the ready flags back, stay with the scheme, and start",
+          "[app][vehicles]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Hosting hosting;
+    const wh::app::HostingOptions options = hosting.local_options();
+    HostGame game{wh::app::HostingOptions(options), THROUGH_WORMNAT2};
+    game.choose_place(ON_LOCAL_NETWORK, "Ola", hosting.ui);
+    game.open("Ola", wh::assets::test::builtin_schemes_folder(), hosting.builtins, ANY_RANDOM, hosting.ui);
+    const wh::app::MenuScreen menu = hosting.lobby_page();
+    LobbyPlayer& ewa =
+        hosting.join_locally("Ewa", options.game_at.port, std::nullopt, wh::match_setup::BT_RULES_VERSION);
+    REQUIRE(hosting.settle(game, ewa));
+    REQUIRE(ewa.client().bring_team(0, stored_team("Robaki")));
+    const auto both_ready = [&] {
+        REQUIRE(hosting.run(game, [&] { return ewa.client().can_press_ready(); }));
+        game.press_ready(hosting.ui);
+        REQUIRE(ewa.client().press_ready());
+        REQUIRE(hosting.run(
+            game, [&] { return ewa.client().own_ready() && ewa.client().rows()[0][lobby::row::READY] != 0; }));
+    };
+    const auto vehicles = [&ewa] { return wh::match_setup::bt_choice_of(ewa.client().bt_rules()).vehicles; };
+    both_ready();
+
+    wh::sim::VehicleSetup expected = wh::app::vehicles_after({}, "vehicles:usual").value();
+    game.change_vehicles("vehicles:usual", hosting.ui);
+    REQUIRE(hosting.run(game, [&] { return vehicles() == expected; }));
+    CHECK_FALSE(ewa.client().own_ready());
+    CHECK(ewa.client().rows()[0][lobby::row::READY] == 0);
+    // A kind left out goes too, and another scheme keeps them all.
+    game.change_vehicles("vehicles:kind:0", hosting.ui);
+    expected = wh::app::vehicles_after(expected, "vehicles:kind:0").value();
+    REQUIRE(hosting.run(game, [&] { return vehicles() == expected; }));
+    CHECK_FALSE(vehicles().has(wh::sim::VehicleKind::TANK));
+    const auto scheme = ewa.client().scheme_builtin();
+    CHECK(game.step_scheme(hosting.builtins, wh::match_setup::StepWay::UP, {}, {}, hosting.ui).empty());
+    REQUIRE(hosting.run(game, [&] { return ewa.client().scheme_builtin() != scheme; }));
+    hosting.run_on(game);
+    CHECK(vehicles() == expected);
+
+    // Once the game starts, they are the round's.
+    both_ready();
+    hosting.run_on(game);
+    game.start({}, ANY_RANDOM, hosting.ui);
+    REQUIRE(hosting.run(game, [&] { return ewa.client().end() == lobby::End::STARTED; }));
+    game.change_vehicles("vehicles:count:up", hosting.ui);
+    CHECK(vehicles() == expected);
+    CHECK(logged(hosting.logs, "the game Ola's game has on its map: 4 vehicles, 2 guns") == 0);
     CHECK(hosting.logs.warnings().empty());
 }
 

@@ -153,6 +153,9 @@ public:
     // And its Crafting row: crafting on with the parts `crafting` has for an
     // offline match, or off again, for the same players.
     void switch_crafting(const sim::CraftingSetup& crafting, rmlui::UI& ui);
+    // And its Vehicles window's: the vehicles and mounted guns on the map as
+    // `action` changes them (vehicles_after).
+    void change_vehicles(std::string_view action, rmlui::UI& ui);
 
     // The game opened last plays with them from the start, as `choice` has
     // them: they come on as soon as its lobby opens, which on WormNET is once

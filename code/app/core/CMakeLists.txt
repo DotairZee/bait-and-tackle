@@ -141,6 +141,8 @@ add_library(wh-app-core STATIC
     src/pages/team_texts.hh
     src/pages/version_line.cc
     src/pages/version_line.hh
+    src/pages/vehicle_rows.cc
+    src/pages/vehicle_rows.hh
     src/pages/weapon_names.cc
     src/pages/weapon_names.hh
     src/pages/welcome_page.cc

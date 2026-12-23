@@ -6,6 +6,7 @@
 #include <wh/assets/maps/map.hh>
 #include <wh/controls/actions/action.hh>
 #include <wh/controls/actions/binding_set.hh>
+#include <wh/controls/actions/trigger.hh>
 #include <wh/controls/devices/devices.hh>
 #include <wh/controls/engine/chat_setup.hh>
 #include <wh/controls/events/gamepad_button.hh>
@@ -52,6 +53,8 @@
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/settings_block.hh>
 #include <wh/sim/state/team.hh>
+#include <wh/sim/state/vehicle.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/sim/state/worm.hh>
 #include <wh/sound/match_sound.hh>
 #include <wh/sound/sound_rate.hh>
@@ -83,6 +86,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -1233,6 +1237,33 @@ TEST_CASE("the bench takes a team's order as the match plays on, and refuses wha
     CHECK(wa.match.craft(order(1, wh::sim::Weapon::BAZOOKA)) == wh::sim::CraftRefusal::OFF);
 }
 
+TEST_CASE("a match has the vehicles and guns its setup chose on its map, and shows them however CLIMB_IN is bound",
+          "[game][vehicles]") {
+    using wh::controls::Action;
+    const wh::sim::VehicleSetup chosen{.vehicles = 1, .guns = 1};
+    const auto on_map = [](const Match& match) {
+        return std::ranges::count_if(match.state().objects, [](const auto& node) {
+            return std::holds_alternative<wh::sim::Vehicle>(node.kind);
+        });
+    };
+    // The key, the pad's button where no key is bound, and none at all.
+    std::vector<wh::controls::BindingSet> bindings(3, wh::controls::default_bindings());
+    std::vector<wh::controls::Trigger> pad(std::from_range, bindings[1].triggers(Action::CLIMB_IN));
+    std::erase_if(pad, [](const wh::controls::Trigger& trigger) { return trigger.control.is_key(); });
+    REQUIRE_FALSE(pad.empty());
+    bindings[1].bind(Action::CLIMB_IN, pad);
+    bindings[2].bind(Action::CLIMB_IN, {});
+    for (const wh::controls::BindingSet& bound : bindings) {
+        PlayedHere played({.bindings = bound, .bt = {.on = true, .weapons = false, .vehicles = chosen}});
+        CHECK(played.match.state().setup.bt.vehicles == chosen);
+        CHECK(on_map(played.match) == 2);
+        CHECK(played.play_until(CHOOSING_MS).drawn == 0);
+    }
+
+    const PlayedHere wa;
+    CHECK(on_map(wa.match) == 0);
+}
+
 TEST_CASE("looking around with the panel shut, the player's pointer pans the camera", "[game]") {
     constexpr std::int32_t PANNED = 40;
 
@@ -1522,8 +1553,8 @@ TEST_CASE("a match of ten teams of eight is recorded as a Bait & Tackle match, w
     CHECK(played_back(game, saved[0]) == match.steps());
     const auto facts = wh::game::read_replay_facts(saved[0].file);
     REQUIRE(facts.has_value());
-    REQUIRE(facts->teams.size() == 10);
-    CHECK(facts->teams[9] == wh::game::ReplayTeam{.name = "Team 9", .alliance = 9, .worms = 8});
+    REQUIRE(facts.value().teams.size() == 10);
+    CHECK(facts.value().teams[9] == wh::game::ReplayTeam{.name = "Team 9", .alliance = 9, .worms = 8});
 }
 
 TEST_CASE("a match played here is saved as WA saves its round's recording, which plays back as it was played",

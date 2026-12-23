@@ -33,6 +33,8 @@
 #include <wh/sdl/gpu/gpu.hh>
 #include <wh/sdl/window/video.hh>
 #include <wh/sdl/window/window.hh>
+#include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/wormnet/hosted_game.hh>
 #include <wh/wormnet/listed_game.hh>
 #include <wh/wormnet/lobby/hosted_lobby.hh>
@@ -43,6 +45,7 @@
 #include <support/fake_wormnet.hh>
 #include <support/loopback_ports.hh>
 #include <support/scripted_host.hh>
+#include <support/shown_words.hh>
 #include <support/waiting.hh>
 
 #include <catch2/catch_test_macros.hpp>
@@ -414,6 +417,36 @@ TEST_CASE("the player brings its saved teams into a game joined, and takes back 
     REQUIRE(hosted.bring_team(1, wh::assets::loaded_team(saved("Zuki"))));
     REQUIRE(joining.run({&hosted}, joined,
                         [&] { return logged(joining.logs, "the game Garden didn't take the team Zuki") == 1; }));
+    CHECK(joining.logs.warnings().empty());
+}
+
+TEST_CASE("a player sees which vehicles and guns the host has on the map, which the host alone changes",
+          "[app][vehicles]") {
+    if (!wh::sdl::gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    Joining joining;
+    const wh::app::MenuScreen menu = joining.lobby_page();
+    HostedLobbyOptions options = joining.local_game("Garden");
+    options.lobby.version.bt_rules = wh::match_setup::BT_RULES_VERSION;
+    HostedLobby hosted(HostedLobbyOptions(options), joining.schemes, 0);
+    JoinedGame joined;
+    REQUIRE_FALSE(joined.join(Joining::listed(options, std::nullopt), "Ewa", joining.builtins, ANY_SEED, joining.ui));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return logged(joining.logs, "in the game Garden of Ola") == 1; }));
+    const auto row = [&joining] {
+        joining.ui.refresh();
+        return wh::rmlui::test::shown_words(joining.ui, "menu", "match-vehicles").value_or("");
+    };
+    CHECK(row() == "None");
+
+    wh::sim::setup::BtChoice rules{.on = true, .weapons = false};
+    rules.vehicles = {.vehicles = 1, .guns = 4};
+    hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return row() == "1 vehicle, 4 guns"; }));
+    rules.vehicles = {.drop_percent = 25};
+    hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
+    REQUIRE(joining.run({&hosted}, joined, [&] { return row() == "Dropped only"; }));
     CHECK(joining.logs.warnings().empty());
 }
 
