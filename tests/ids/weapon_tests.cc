@@ -49,7 +49,7 @@ TEST_CASE("the kinds of the vehicles and the mounted guns are the last, and none
         const bool last = kind >= wh::ids::ALL_WEAPON_COUNT - wh::ids::MOUNTED_WEAPON_COUNT;
         CHECK(wh::ids::mounted_weapon(weapon) == (last && kind < wh::ids::ALL_WEAPON_COUNT));
         CHECK_FALSE((wh::ids::mounted_weapon(weapon) && wh::ids::crafted_weapon(weapon)));
-        mounted += wh::ids::mounted_weapon(weapon) ? 1 : 0;
+        mounted += wh::ids::mounted_weapon(weapon) ? 1U : 0U;
     }
 
     CHECK(mounted == wh::ids::MOUNTED_WEAPON_COUNT);
