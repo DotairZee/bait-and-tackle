@@ -133,8 +133,8 @@ TEST_CASE("each personality cares the more for the weapons that suit it", "[craf
 TEST_CASE("a crafted weapon is played as the one it is made after", "[crafting]") {
     const testing::BotMatch match = crafting_match(wh::sim::PartSupply::SOME);
     const wh::sim::MatchState& state = match.live->state();
-    for (std::size_t kind = wh::ids::WEAPON_COUNT + wh::ids::BT_WEAPON_COUNT; kind < wh::ids::ALL_WEAPON_COUNT;
-         ++kind) {
+    for (std::size_t kind = wh::ids::WEAPON_COUNT + wh::ids::BT_WEAPON_COUNT;
+         kind < wh::ids::WEAPON_COUNT + wh::ids::BT_WEAPON_COUNT + wh::ids::CRAFTED_WEAPON_COUNT; ++kind) {
         const Weapon weapon = wh::sim::weapon_kind(kind);
         const Weapon base = wh::ids::crafted_from(weapon);
         CAPTURE(kind);

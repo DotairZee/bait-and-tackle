@@ -66,6 +66,9 @@ Plan missed(const Plan& plan, const Spread& spread, std::uint32_t draw) {
     for (Step& step : off.steps) {
         if (step.what == Do::SELECT) {
             chosen = step.weapon;
+        } else if (step.what == Do::TAP && step.key == Key::E) {
+            // In or at a vehicle there is no item to choose.
+            chosen = Weapon::TANK_GUN;
         }
 
         switch (chosen) {
@@ -84,6 +87,8 @@ Plan missed(const Plan& plan, const Spread& spread, std::uint32_t draw) {
             step.a += bell.off(spread.aim);
         } else if (step.what == Do::HOLD && step.key == Key::SPACE) {
             step.a = std::max(step.a + whole(bell.off(spread.power)), 1);
+        } else if (step.what == Do::DRIVE) {
+            step.a += whole(bell.off(spread.point));
         } else if (step.what == Do::POINT) {
             step.a += whole(bell.off(spread.point));
             step.b += whole(bell.off(spread.point));

@@ -3,7 +3,10 @@
 #include <wh/bot/position.hh>
 
 #include <wh/bot/match_facts.hh>
+#include <wh/bot/vehicle_plans.hh>
 #include <wh/bot/way_field.hh>
+#include <wh/sim/state/vehicle.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <algorithm>
@@ -86,7 +89,9 @@ std::int64_t exposure_value(const sim::MatchState& state, Turn turn) {
         }
     }
 
-    return value;
+    // A vehicle takes half of what hits it, and its worm is not knocked away.
+    const sim::Vehicle* const vehicle = vehicle_ridden(state, turn);
+    return vehicle != nullptr && !sim::mounted_gun(vehicle->block.kind) ? value / 2 : value;
 }
 
 std::int64_t setup_value(const sim::MatchState& state, Turn turn) {

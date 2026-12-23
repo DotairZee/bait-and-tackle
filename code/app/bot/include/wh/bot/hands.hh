@@ -53,6 +53,8 @@ private:
     // button opens it, the pointer goes to the item's cell, the first button
     // picks it.
     void pick_from_panel(const controls::WeaponPanel& panel, Weapon weapon, controls::Devices& devices);
+    // A frame of a DRIVE step: whether the step is over.
+    bool drive(const sim::MatchState& state, const Step& step, controls::Devices& devices);
     void next();
     void stop();
 
@@ -70,6 +72,10 @@ private:
     std::int32_t arrows_ = 0;
     bool started_ = false;
     std::int32_t count_at_pick_ = 0;
+    // While a DRIVE step drives: where the vehicle was at its last look, and
+    // the looks since it got anywhere.
+    std::int32_t driven_x_ = 0;
+    std::int32_t blocked_ = 0;
     bool stopped_ = false;
 };
 

@@ -68,6 +68,9 @@ enum class Do : std::uint8_t {
     KEYS,         // the arrow keys in mask `b` (ARROW_LEFT...) down for `a` frames: a key the next KEYS step
                   // wants too stays down, and the next step starts at once; `key`, if any, is tapped as the
                   // step starts (down its first frame, up its second)
+    DRIVE,        // the vehicle the worm is in driven or flown to (`a`, `b`), or its drill steered there as it
+                  // bores: until it is within `within` pixels, and the plan ends if `frames` pass first; with
+                  // `within` 0, for all of `frames`, or until the drill stops
 };
 
 struct Step {
@@ -77,6 +80,8 @@ struct Step {
     std::int32_t b = 0;
     Weapon weapon = Weapon::NONE;
     Key other = Key::NONE;
+    std::int32_t frames = 0;
+    std::int32_t within = 0;
 };
 
 // A plan: its steps, and a few words for the log.

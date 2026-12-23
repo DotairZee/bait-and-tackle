@@ -3,12 +3,14 @@
 #include <wh/bot/hands.hh>
 
 #include <wh/bot/match_facts.hh>
+#include <wh/bot/vehicle_plans.hh>
 #include <wh/controls/events/key_event.hh>
 #include <wh/controls/events/pointer_button_event.hh>
 #include <wh/controls/events/pointer_motion.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
+#include <wh/sim/state/vehicle.hh>
 
 #include <algorithm>
 #include <array>
@@ -38,12 +40,20 @@ std::int32_t arrows_down(const wh::controls::Devices& devices) {
     return arrows;
 }
 
+// A frame of an aim key moves a vehicle's gun this much.
+constexpr std::int32_t VEHICLE_AIM_STEP = 0x2C0;
+// A vehicle that gains fewer pixels than this between two looks this many
+// frames apart is against something, and jumps on it.
+constexpr std::int32_t DRIVE_LOOK = 14;
+constexpr std::int32_t BLOCKED_PIXELS = 3;
+
 // Whether the worm stands with its last shot over, so that the fire key fires
 // its next one of the turn: the match lets it once every worm the last shot
 // knocked away has come to rest, a second or more after the shot.
 bool shot_over(const wh::sim::MatchState& state, Turn turn) {
     const wh::sim::WormRecord& record = state.data.teams.teams.at(turn.team - 1).worms.at(turn.worm - 1);
-    return (record.control_state == WormState::AIMING || record.control_state == WormState::IDLE) &&
+    return (record.control_state == WormState::AIMING || record.control_state == WormState::IDLE ||
+            record.control_state == WormState::RIDING) &&
            record.turn_running == 0 &&
            state.objects.get<wh::sim::Manager>(state.objects.root()).turn.worm_turn_ended == 0;
 }
@@ -84,7 +94,7 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
     // The arrows of KEYS steps come up as another kind of step starts; a tap
     // goes down in the same frame (on the Ninja Rope, letting go as a swing
     // ends), anything else after the gap.
-    if (arrows_ != 0 && steps_[index_].what != Do::KEYS) {
+    if (arrows_ != 0 && steps_[index_].what != Do::KEYS && steps_[index_].what != Do::DRIVE) {
         set_arrows(devices, 0);
         if (steps_[index_].what != Do::TAP) {
             wait_ = KEY_GAP;
@@ -148,8 +158,12 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
         tap(devices, step.a < 0 ? Key::LEFT : Key::RIGHT);
         return;
     case Do::AIM: {
-        const std::int32_t aim = worm != nullptr ? worm->block.aim_angle : step.a;
-        const Key wanted = std::abs(aim - step.a) <= AIM_STEP / 2 ? Key::NONE : aim < step.a ? Key::UP : Key::DOWN;
+        const sim::Vehicle* const vehicle = vehicle_ridden(state, turn_);
+        const std::int32_t aim = vehicle != nullptr ? vehicle->block.aim
+                                 : worm != nullptr  ? worm->block.aim_angle
+                                                    : step.a;
+        const std::int32_t moves = vehicle != nullptr ? VEHICLE_AIM_STEP : AIM_STEP;
+        const Key wanted = std::abs(aim - step.a) <= moves / 2 ? Key::NONE : aim < step.a ? Key::UP : Key::DOWN;
         if (held_ != wanted && held_ != Key::NONE) {
             key(devices, held_, false);
             held_ = Key::NONE;
@@ -288,7 +302,60 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
         }
 
         return;
+    case Do::DRIVE:
+        if (drive(state, step, devices)) {
+            next();
+        }
+
+        return;
     }
+}
+
+bool Hands::drive(const sim::MatchState& state, const Step& step, controls::Devices& devices) {
+    const sim::Vehicle* const vehicle = vehicle_ridden(state, turn_);
+    if (vehicle == nullptr) {
+        stop();
+        return false;
+    }
+
+    const Place to{.x = step.a, .y = step.b};
+    const bool bores = vehicle->block.action == sim::VehicleAction::DRILL;
+    const bool stays = step.within == 0;
+    const bool flies = vehicle->block.kind == sim::VehicleKind::HELICOPTER;
+    const std::int32_t x = vehicle->entity.block.x.whole();
+    if (tries_ == 0) {
+        driven_x_ = x;
+        blocked_ = 0;
+    }
+
+    ++tries_;
+    // The drill starts the frame after its key.
+    const bool over =
+        stays ? tries_ > step.frames || (!flies && !bores && tries_ > 1) : arrived(*vehicle, to, step.within);
+    if (over) {
+        return true;
+    }
+
+    if (tries_ > step.frames) {
+        set_arrows(devices, 0);
+        stop();
+        return false;
+    }
+
+    set_arrows(devices, arrows_to(state, *vehicle, to, step.within));
+    if (flies || bores || tries_ % DRIVE_LOOK != 0) {
+        return false;
+    }
+
+    if (std::abs(x - driven_x_) < BLOCKED_PIXELS && vehicle->block.crouch == 0 && vehicle->block.falling == 0 &&
+        ++blocked_ > 1) {
+        // Down for this frame: it comes up before the next key.
+        tap(devices, Key::RETURN);
+        blocked_ = 0;
+    }
+
+    driven_x_ = x;
+    return false;
 }
 
 void Hands::set_arrows(wh::controls::Devices& devices, std::int32_t arrows) {

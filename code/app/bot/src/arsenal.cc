@@ -16,8 +16,12 @@
 #include <wh/bot/rope_search.hh>
 #include <wh/bot/rules.hh>
 #include <wh/bot/turn_record.hh>
+#include <wh/bot/vehicle_plans.hh>
 #include <wh/bot/way_field.hh>
+#include <wh/sim/stage/object_id.hh>
 #include <wh/sim/state/manager.hh>
+#include <wh/sim/state/vehicle.hh>
+#include <wh/sim/state/vehicle_kind.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
 
@@ -36,6 +40,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -57,6 +62,7 @@ constexpr std::array WALK_TUNING{-25, -10, 10, 25};
 constexpr std::array WAIT_TUNING{-15, 15};
 constexpr std::array POINT_TUNING{-20, -8, 8, 20};  // pixels
 constexpr std::array FUSE_TUNING{-1, 1};
+constexpr std::array DRIVE_TUNING{-12, 12};  // pixels
 constexpr std::int32_t SHORTEST_FUSE = 1;
 constexpr std::int32_t LONGEST_FUSE = 5;
 // A plan's frames are at least one, so the budget always runs down.
@@ -105,6 +111,12 @@ constexpr std::int64_t REACH_UNTIL = 8;
 constexpr std::int64_t REACH_TRAVELS_UNTIL = 18;
 constexpr std::int64_t AIM_UNTIL = 38;
 constexpr std::int64_t ROUGH_UNTIL = 55;
+// With a vehicle or a mounted gun in reach, after the shots from where the worm
+// stands: the shells of a Tank or a Mortar aimed, what else can be done with
+// them, and then the rough plans.
+constexpr std::int64_t SHELLS_UNTIL = 44;
+constexpr std::int64_t VEHICLES_UNTIL = 53;
+constexpr std::int64_t ROUGH_VEHICLES_UNTIL = 61;
 constexpr std::int64_t PLACES_AIM_UNTIL = 70;
 constexpr std::int64_t PLACES_UNTIL = 78;
 constexpr std::int64_t TUNE_UNTIL = 90;
@@ -204,8 +216,9 @@ struct Judged {
 std::string key_of(const Plan& plan) {
     std::string key;
     for (const Step& step : plan.steps) {
-        key += std::format("{}:{}:{}:{}:{}:{};", std::to_underlying(step.what), std::to_underlying(step.key), step.a,
-                           step.b, std::to_underlying(step.weapon), std::to_underlying(step.other));
+        key += std::format("{}:{}:{}:{}:{}:{}:{}:{};", std::to_underlying(step.what), std::to_underlying(step.key),
+                           step.a, step.b, std::to_underlying(step.weapon), std::to_underlying(step.other), step.frames,
+                           step.within);
     }
 
     return key;
@@ -315,6 +328,13 @@ std::vector<Plan> neighbours(const Plan& plan) {
                 moved = step;
                 moved.b = step.b + pixels;
                 near.push_back(changed(plan, index, moved, std::format("point y {:+}", pixels)));
+            }
+
+            break;
+        case Do::DRIVE:
+            for (const std::int32_t pixels : DRIVE_TUNING) {
+                moved.a = step.a + pixels;
+                near.push_back(changed(plan, index, moved, std::format("stop {:+}", pixels)));
             }
 
             break;
@@ -1572,12 +1592,61 @@ std::vector<Candidate> place_moves(const sim::MatchState& from, Turn turn, const
     return moves;
 }
 
+// The vehicles and mounted guns the worm can get to, each used from the place
+// soonest reached beside it: their shells to aim into `shots`, the rest into
+// `blows`.
+void vehicle_attacks(const Moment& from, Turn turn, const Reach& found, std::vector<std::vector<Candidate>>& shots,
+                     std::vector<std::vector<Candidate>>& blows) {
+    const auto add = [&](const std::shared_ptr<const Spot>& place, const sim::MatchState& state) {
+        std::vector<Candidate> aimed_ones;
+        std::vector<Candidate> others;
+        for (VehiclePlan& made : vehicle_plans(state, turn)) {
+            (made.use == Use::SHOT ? aimed_ones : others)
+                .push_back({.plan = std::move(made.plan),
+                            .weapon = made.weapon,
+                            .use = made.use,
+                            .at = place,
+                            .cost = place == nullptr ? 0 : place->cost});
+        }
+
+        for (auto [plans, all] : {std::pair{&aimed_ones, &shots}, std::pair{&others, &blows}}) {
+            if (!plans->empty()) {
+                all->push_back(std::move(*plans));
+            }
+        }
+    };
+    if (vehicle_ridden(from.state, turn) != nullptr) {
+        add(nullptr, from.state);
+        return;
+    }
+
+    std::vector<std::pair<sim::ObjectId, const Spot*>> soonest;
+    for (const Spot& spot : found.spots) {
+        const sim::ObjectId id = vehicle_to_take(spot.copy->state(), turn);
+        if (id == sim::NO_OBJECT) {
+            continue;
+        }
+
+        const auto known = std::ranges::find(soonest, id, &std::pair<sim::ObjectId, const Spot*>::first);
+        if (known == soonest.end()) {
+            soonest.emplace_back(id, &spot);
+        } else if (spot.frames < known->second->frames) {
+            known->second = &spot;
+        }
+    }
+
+    for (const auto& [id, spot] : soonest) {
+        // Where the worm stands takes no way there.
+        add(spot->steps.empty() ? nullptr : std::make_shared<const Spot>(*spot), spot->copy->state());
+    }
+}
+
 // The best attacks played on: from where each leaves the worm, with the
 // hands at rest, the places it can walk or jump to in the time it has left,
 // and the attack judged with a retreat to the best covered few of them.
 // `done` holds the attacks played on already, which it leaves alone.
-void retreat(const Moment& from, Turn turn, Search& search, std::size_t workers, const RuleSet& rules,
-             std::set<std::string>& done) {
+void retreat(const Moment& from, Turn turn, Search& search, const ThinkOptions& options, std::set<std::string>& done) {
+    const bool vehicles = options.vehicles && !search.ruled();
     std::vector<Judged> attacks = search.finalists();
     std::erase_if(attacks, [&done](const Judged& one) {
         return one.candidate.moves || done.contains(key_of(one.candidate.plan));
@@ -1600,6 +1669,20 @@ void retreat(const Moment& from, Turn turn, Search& search, std::size_t workers,
             ++frames;
         }
 
+        // Out of a mounted gun once it is done, which is no cover.
+        std::vector<Step> played = attack.candidate.plan.steps;
+        if (const sim::Vehicle* const at = vehicle_ridden(copy.state(), turn);
+            at != nullptr && sim::mounted_gun(at->block.kind)) {
+            const std::array<Step, 3> leaving{wait_for_shot(NEXT_SHOT_FRAMES), tap(Key::E), wait(KEY_GAP)};
+            Hands out({.steps = {leaving.begin(), leaving.end()}, .words = {}}, turn);
+            while (!out.idle() && frames < MOST_REHEARSAL_FRAMES) {
+                copy.frame(out);
+                ++frames;
+            }
+
+            played.insert(played.end(), leaving.begin(), leaving.end());
+        }
+
         search.took(1, frames);
         // Each attack's share of what the stage has left.
         const std::int64_t begun = search.progress();
@@ -1609,31 +1692,49 @@ void retreat(const Moment& from, Turn turn, Search& search, std::size_t workers,
                   {.longest = LONGEST_RETREAT,
                    .travels = false,
                    .enough = [&search, until](std::int64_t more) { return search.progress(more) >= until; },
-                   .workers = workers,
-                   .rules = rules});
+                   .workers = options.workers,
+                   .rules = options.rules});
         search.took(found.tried, found.frames);
-        if (found.spots.size() < 2) {
+        if (found.spots.empty()) {
             continue;
         }
 
         const auto cover = [turn](const Spot& spot) { return cover_value(spot.copy->state(), turn); };
         const std::int64_t stands = cover(found.spots.front());
         std::vector<Candidate> retreats;
-        for (const Spot* const spot : picked_spots(found.spots, RETREAT_PLACES, RETREAT_SPACING, cover)) {
-            if (cover(*spot) <= stands) {
-                continue;
-            }
-
-            Spot whole_way = *spot;
-            whole_way.steps = attack.candidate.plan.steps;
-            whole_way.steps.insert(whole_way.steps.end(), spot->steps.begin(), spot->steps.end());
-            whole_way.words = std::format("{}; then to cover, {}", attack.candidate.plan.words, spot->words);
+        const auto go = [&](const Spot& spot, std::span<const Step> after, std::string_view words) {
+            Spot whole_way = spot;
+            whole_way.steps = played;
+            whole_way.steps.insert(whole_way.steps.end(), spot.steps.begin(), spot.steps.end());
+            whole_way.steps.insert(whole_way.steps.end(), after.begin(), after.end());
+            whole_way.words = std::format("{}; then to cover, {}{}", attack.candidate.plan.words, spot.words, words);
             retreats.push_back({.plan = {},
                                 .weapon = attack.candidate.weapon,
                                 .use = attack.candidate.use,
                                 .at = std::make_shared<const Spot>(std::move(whole_way)),
                                 .cost = attack.candidate.cost});
             done.insert(key_of(whole(retreats.back())));
+        };
+        for (const Spot* const spot : picked_spots(found.spots, RETREAT_PLACES, RETREAT_SPACING, cover)) {
+            if (cover(*spot) > stands) {
+                go(*spot, {}, "");
+            }
+        }
+
+        // Or into a vehicle, the one soonest reached: it takes half of what
+        // hits it, and nothing knocks its worm away.
+        const Spot* by_vehicle = nullptr;
+        for (const Spot& spot : found.spots) {
+            const sim::ObjectId id = vehicle_to_take(spot.copy->state(), turn);
+            if (id != sim::NO_OBJECT &&
+                !sim::mounted_gun(spot.copy->state().objects.get<sim::Vehicle>(id).block.kind) &&
+                (by_vehicle == nullptr || spot.frames < by_vehicle->frames)) {
+                by_vehicle = &spot;
+            }
+        }
+
+        if (vehicles && by_vehicle != nullptr) {
+            go(*by_vehicle, std::array{tap(Key::E), wait(KEY_GAP)}, ", into a vehicle");
         }
 
         search.judge_all(std::move(retreats));
@@ -1742,7 +1843,7 @@ void finish(const Moment& from, Turn turn, Search& search, const ThinkOptions& o
     };
     tune(search, until(TUNE_UNTIL));
     std::set<std::string> retreated;
-    retreat(from, turn, search, options.workers, options.rules, retreated);
+    retreat(from, turn, search, options, retreated);
     // What is left goes to the rough plans not reached, and to tuning the
     // better ones among them and finding those their retreats.
     while (!until(LEFTOVER_UNTIL)()) {
@@ -1754,7 +1855,7 @@ void finish(const Moment& from, Turn turn, Search& search, const ThinkOptions& o
         }
     }
 
-    retreat(from, turn, search, options.workers, options.rules, retreated);
+    retreat(from, turn, search, options, retreated);
     tune(search, until(HUNDREDTHS));
 }
 
@@ -1780,15 +1881,32 @@ void search_turn(const Moment& from, Turn turn, Search& search, const ThinkOptio
                                               search.progress(more) >= (travels ? REACH_TRAVELS_UNTIL : REACH_UNTIL);
                                    },
                                .workers = options.workers,
-                               .rules = options.rules});
+                               .rules = options.rules,
+                               .vehicles = options.vehicles});
     search.took(found.tried, found.frames);
 
     std::vector<std::vector<Candidate>> items = coarse_candidates(from.state, turn, options.taste);
     aim_shots(from.state, turn, items, search, until(AIM_UNTIL));
+
+    // The community's schemes, whose rules a turn may keep to, know no
+    // vehicles.
+    std::vector<std::vector<Candidate>> shells;
+    std::vector<std::vector<Candidate>> driven;
+    if (options.vehicles && from.state.setup.bt.vehicles.any() && !search.ruled()) {
+        vehicle_attacks(from, turn, found, shells, driven);
+    }
+
+    const bool vehicles = !shells.empty() || !driven.empty();
+    if (vehicles) {
+        aim_shots(from.state, turn, shells, search, until(SHELLS_UNTIL));
+        search.judge_all(interleaved(std::move(driven)), until(VEHICLES_UNTIL));
+    }
+
     items.push_back(place_moves(from.state, turn, options.rules, found));
     std::ranges::move(move_candidates(from.state, turn, options.taste), std::back_inserter(items));
     const std::vector<Candidate> rough = likely_first(from.state, turn, std::move(items));
-    search.judge_all(std::vector(rough), until(ROUGH_UNTIL));
+    const std::int64_t rough_until = vehicles ? ROUGH_VEHICLES_UNTIL : ROUGH_UNTIL;
+    search.judge_all(std::vector(rough), until(rough_until));
 
     std::vector<std::vector<Candidate>> shots;
     std::vector<std::vector<Candidate>> blows;
@@ -1800,7 +1918,7 @@ void search_turn(const Moment& from, Turn turn, Search& search, const ThinkOptio
                      variation(from.state, turn, options.taste), shots, blows);
     }
 
-    search.judge_all(interleaved(std::move(blows)), until((ROUGH_UNTIL + PLACES_AIM_UNTIL) / 2));
+    search.judge_all(interleaved(std::move(blows)), until((rough_until + PLACES_AIM_UNTIL) / 2));
     aim_shots(from.state, turn, shots, search, until(PLACES_AIM_UNTIL));
     search.judge_all(other_kinds(from.state, turn, search), until(PLACES_UNTIL));
 
@@ -1947,6 +2065,26 @@ void search_crate_first(const Moment& from, Turn turn, Search& search, const Thi
     finish(from, turn, search, options, rough);
 }
 
+// Whether the worm of `turn` stands still with its turn going on.
+[[nodiscard]] bool at_rest(const sim::MatchState& state, Turn turn) {
+    const WormState now = state_of(state, turn.team, turn.worm);
+    return playing_team(state) == turn.team && (now == WormState::IDLE || now == WormState::AIMING);
+}
+
+// Whether the teams' health `after` one turn is as good for `turn`'s side as
+// after `other`.
+[[nodiscard]] bool as_good(const sim::MatchState& state, Turn turn, std::span<const std::int32_t> after,
+                           std::span<const std::int32_t> other) {
+    const std::vector<std::size_t> sides = sides_of(state);
+    std::int64_t better = 0;
+    for (std::size_t team = 0; team < after.size() && team < other.size(); ++team) {
+        const std::int64_t more = std::int64_t{after[team]} - other[team];
+        better += sides[team] == sides[turn.team - 1] ? more : -more;
+    }
+
+    return better >= 0;
+}
+
 // The turn think() chooses, its keys as quick as the hands go.
 Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options) {
     const bool easy = options.taste.difficulty == Difficulty::EASY;
@@ -2036,6 +2174,55 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
             .frames = search.frames()};
 }
 
+// quick_thought() for a worm that starts its turn in a vehicle, as it may have
+// ended its last: it climbs out first, so that every item it has is thought of
+// with the vehicle among them. Where it can't, as over water, or where what it
+// finds is to climb in again and that goes as well without climbing out, the
+// turn is played from its seat.
+Thought seated_thought(const Moment& from, Turn turn, const ThinkOptions& options) {
+    if (!options.vehicles || vehicle_ridden(from.state, turn) == nullptr) {
+        return quick_thought(from, turn, options);
+    }
+
+    const std::vector<Step> out{tap(Key::E), wait(KEY_GAP * 2)};
+    Rehearsal copy(from);
+    Hands hands({.steps = out, .words = {}}, turn);
+    std::int32_t frames = 0;
+    while (!hands.idle() && frames < MOST_REHEARSAL_FRAMES) {
+        copy.frame(hands);
+        ++frames;
+    }
+
+    // On its feet and at rest, or falling from where the vehicle was.
+    if (!at_rest(copy.state(), turn)) {
+        return quick_thought(from, turn, options);
+    }
+
+    Thought thought = quick_thought(copy.moment(), turn, options);
+    thought.frames += frames;
+    std::vector<Step>& steps = thought.plan.steps;
+    if (steps.empty()) {
+        return thought;
+    }
+
+    if (steps.front().what == Do::TAP && steps.front().key == Key::E) {
+        const Plan stay{.steps = {steps.begin() + 1, steps.end()}, .words = thought.plan.words};
+        const Rehearsed done = rehearse(from, stay, turn);
+        ++thought.plans_tried;
+        thought.frames += done.frames;
+        if (!done.stopped && as_good(from.state, turn, done.after, thought.after)) {
+            thought.plan = stay;
+            thought.after = done.after;
+            thought.checksum = done.checksum;
+            return thought;
+        }
+    }
+
+    steps.insert(steps.begin(), out.begin(), out.end());
+    thought.plan.words = std::format("climb out; {}", thought.plan.words);
+    return thought;
+}
+
 }  // namespace
 
 Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
@@ -2044,7 +2231,7 @@ Thought think(const Moment& from, Turn turn, const ThinkOptions& options) {
     const TurnRecord begun = options.rules.any() ? record_of(from.state, turn) : TurnRecord{};
     Moment recorded = from;
     recorded.record = options.rules.any() ? &begun : nullptr;
-    Thought thought = quick_thought(recorded, turn, options);
+    Thought thought = seated_thought(recorded, turn, options);
     // Plays `plan` in the thought's plan's place, as its rehearsal `done`
     // left it.
     const auto play = [&thought](Plan plan, const Rehearsed& done) {

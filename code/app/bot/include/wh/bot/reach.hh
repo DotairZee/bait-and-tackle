@@ -65,6 +65,9 @@ struct ReachOptions {
     // they ask for a crate, the places nearest one are moved on from first,
     // and a place reached with it taken is not the same as the place without.
     RuleSet rules = {};
+    // Whether the worm looks for a vehicle or a mounted gun to climb into: the
+    // places nearest each are among those moved on from.
+    bool vehicles = false;
 };
 
 struct Reach {

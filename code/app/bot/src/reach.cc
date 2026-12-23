@@ -10,6 +10,7 @@
 #include <wh/bot/rope_search.hh>
 #include <wh/bot/rules.hh>
 #include <wh/bot/turn_record.hh>
+#include <wh/bot/vehicle_plans.hh>
 #include <wh/bot/way_field.hh>
 #include <wh/sim/state/worm.hh>
 
@@ -49,6 +50,8 @@ constexpr std::int32_t FAR = std::numeric_limits<std::int32_t>::max();
 // nearest it, and as many with it taken for being nearest an enemy worm; the
 // rest of the round is spread as ever.
 constexpr std::size_t SEEKING = 4;
+// A vehicle farther than this is not made for.
+constexpr std::int32_t FARTHEST_VEHICLE = 600;
 
 // What one move from a place found: the places, and the frames it took.
 struct Found {
@@ -94,6 +97,13 @@ public:
             if (const std::vector<Place> sought = crates_asked_for(from.state, options_.rules.crate); !sought.empty()) {
                 to_crate_.emplace(from.state, sought);
             }
+        }
+
+        if (options_.vehicles) {
+            free_vehicles_ = free_vehicles(from.state);
+            const Place at = place_of(*worm);
+            std::erase_if(free_vehicles_, [at](Place vehicle) { return distance(at, vehicle) > FARTHEST_VEHICLE; });
+            std::ranges::stable_sort(free_vehicles_, {}, [at](Place vehicle) { return distance(at, vehicle); });
         }
 
         Rehearsal copy(from);
@@ -202,6 +212,17 @@ private:
         if (to_crate_) {
             lead(true, [this](std::size_t index) { return to_crate_->from(reach_.spots[index].at); });
             lead(false, away);
+        }
+
+        // The nearest few to each vehicle and gun nobody sits in, for the worm
+        // to climb into.
+        for (const Place vehicle : free_vehicles_) {
+            const auto best = std::ranges::min_element(
+                open, {}, [&](std::size_t index) { return distance(reach_.spots[index].at, vehicle); });
+            if (best != open.end() && round.size() < REACH_ROUND / 2) {
+                round.push_back(*best);
+                open.erase(best);
+            }
         }
 
         while (round.size() < REACH_ROUND && !open.empty()) {
@@ -497,6 +518,7 @@ private:
     std::int32_t health_ = 0;
     std::set<std::tuple<std::int32_t, std::int32_t, bool, bool>> squares_;
     std::optional<WayField> to_crate_;  // the ways to the crates sought, while any is
+    std::vector<Place> free_vehicles_;  // within reach at a guess, the nearest first
     Reach reach_;
 };
 

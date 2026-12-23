@@ -78,6 +78,9 @@ struct ThinkOptions {
     // cost the bot its best shot on many turns in the expert replays' weapon
     // fights; tried first, a thought stopped late lost the weapons' plans.
     bool rope = false;
+    // Whether the worm climbs into the vehicles and mounted guns it can reach
+    // (vehicle_plans.hh).
+    bool vehicles = true;
     // Whether the hands miss as the difficulty's do (misses.hh): the plans
     // weighed at the end are each played with a few misses too, so the turn
     // chosen is a good one for such hands, and it plays with a miss of its

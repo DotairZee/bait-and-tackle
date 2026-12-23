@@ -6,7 +6,7 @@
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--alliances SIDES] [--worms N] [--most-turns N]
 //                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1]
-//                [--rules NAME] [--scheme NAME] [--land SIZE]
+//                [--rules NAME] [--scheme NAME] [--land SIZE] [--vehicles N] [--on-foot TEAMS]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
@@ -46,6 +46,9 @@
 // is a Bait & Tackle match with nine of it and none of the others, and its
 // recording is a .BTgame. A match of more than six teams is one whatever
 // --bt says; the tenth team is A where a team is named by its number.
+//
+// With --vehicles N the match is a Bait & Tackle match with N vehicles and N
+// mounted guns on the map; the arsenal teams named by --on-foot leave them be.
 //
 // With --land the match is on a land the Map editor's generator makes, of the
 // size named: small, classic, large, huge, giant, wide or tall.
@@ -130,6 +133,7 @@
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/mine.hh>
 #include <wh/sim/state/team.hh>
+#include <wh/sim/state/vehicle.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
 #include <wh/sim/state/worm_state.hh>
@@ -189,6 +193,8 @@ static_assert(FRAME_MS == wh::bot::FRAME_MS);
 // A turn in which no key comes ends by itself; past this many frames of a
 // match the bot gives up.
 constexpr std::uint64_t MOST_FRAMES = 400'000;
+// Far more than a turn takes with all that follows it.
+constexpr std::uint64_t LONGEST_TURN = 20'000;
 constexpr std::uint64_t MS_A_SECOND = 1000;
 // The most teams a match has.
 constexpr std::size_t MOST_TEAMS = wh::ids::MOST_TEAMS;
@@ -427,6 +433,32 @@ Moment moment_of(wh::game::Match& match, const wh::controls::Devices& devices, s
             .now_ms = now_ms,
             .timing = match.timing_phase(),
             .online = match.online()};
+}
+
+// The worms and vehicles of `state` that still move, for a match that hangs.
+std::string still_moving(const wh::sim::MatchState& state) {
+    std::string words = std::format(" physics held {} frames", state.data.frame.physics_countdown);
+    const auto add = [&words](std::string_view name, std::int32_t kind, const wh::sim::EntityBlock& entity) {
+        words += std::format("; {} {} at {} {} speed {} {}, resting {}, active {}, drowned {}", name, kind,
+                             entity.x.whole(), entity.y.whole(), entity.speed_x.raw(), entity.speed_y.raw(),
+                             entity.resting, entity.active_this_tick, entity.drowned);
+    };
+    for (const auto& node : state.objects) {
+        if (node.removed) {
+            continue;
+        }
+
+        if (const auto* const vehicle = std::get_if<wh::sim::Vehicle>(&node.kind)) {
+            add("vehicle", std::to_underlying(vehicle->block.kind), vehicle->entity.block);
+            words +=
+                std::format(", drive {}, wrecked {}, action {}, falling {}", vehicle->block.drive,
+                            vehicle->block.wrecked, std::to_underlying(vehicle->block.action), vehicle->block.falling);
+        } else if (const auto* const worm = std::get_if<wh::sim::Worm>(&node.kind)) {
+            add("worm in state", worm->entity.block.state, worm->entity.block);
+        }
+    }
+
+    return words;
 }
 
 // The name ITEMS gives `weapon`.
@@ -858,6 +890,10 @@ int main(int argc, char** argv) {
     std::array<bool, MOST_TEAMS + 1> replies{};
     // The arsenal teams that try the rope's turns.
     std::array<bool, MOST_TEAMS + 1> rope{};
+    // The vehicles on the map, and as many mounted guns; the arsenal teams that
+    // never climb into one.
+    std::uint32_t vehicles = 0;
+    std::array<bool, MOST_TEAMS + 1> on_foot{};
     // The rules the arsenal teams keep to, and the community scheme the match
     // is played on, those rules' own unless --scheme says.
     std::optional<wh::bot::SchemeRules> rules;
@@ -917,14 +953,20 @@ int main(int argc, char** argv) {
             online = *count;
         } else if (args[index] == "--bt" && count) {
             bt = *count != 0;
+        } else if (args[index] == "--vehicles" && count && *count <= std::uint32_t{wh::sim::MOST_VEHICLES}) {
+            vehicles = *count;
         } else if (args[index] == "--display-hz" && count && *count > 0) {
             display_hz = *count;
         } else if (args[index] == "--workers" && count) {
             workers = *count;
         } else if (args[index] == "--think" && count) {
             think_frames = static_cast<std::int64_t>(*count) * THINK_UNIT;
-        } else if (args[index] == "--arsenal" || args[index] == "--replies" || args[index] == "--rope") {
-            auto& named_teams = args[index] == "--arsenal" ? arsenal : args[index] == "--replies" ? replies : rope;
+        } else if (args[index] == "--arsenal" || args[index] == "--replies" || args[index] == "--rope" ||
+                   args[index] == "--on-foot") {
+            auto& named_teams = args[index] == "--arsenal"   ? arsenal
+                                : args[index] == "--replies" ? replies
+                                : args[index] == "--rope"    ? rope
+                                                             : on_foot;
             for (const char name : value) {
                 const std::optional<std::size_t> team = team_named(name);
                 understood = understood && team.has_value();
@@ -953,7 +995,7 @@ int main(int argc, char** argv) {
                      "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
                      "TEAMS] [--think N] "
                      "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--rules NAME] "
-                     "[--scheme NAME] [--land SIZE] [--training N | --mission N]");
+                     "[--scheme NAME] [--land SIZE] [--vehicles N] [--on-foot TEAMS] [--training N | --mission N]");
         return 2;
     }
 
@@ -1047,7 +1089,9 @@ int main(int argc, char** argv) {
                                        .teams = {},
                                        .map = std::move(*map),
                                        .rolling_seed = seed * SEED_SPREAD,
-                                       .bt = bt_choice(bt, item.weapon, !any_arsenal)};
+                                       .bt = bt_choice(bt || vehicles > 0, item.weapon, !any_arsenal)};
+        choices.bt.vehicles.vehicles = static_cast<std::int32_t>(vehicles);
+        choices.bt.vehicles.guns = static_cast<std::int32_t>(vehicles);
         for (std::uint32_t team = 0; team < teams; ++team) {
             wh::assets::Team saved;
             saved.name = wh::assets::make_team_name(bot_name(team));
@@ -1199,6 +1243,7 @@ int main(int argc, char** argv) {
                                                                        .lull = machine.lulls.of(turn.team)},
                                                              .weigh_replies = replies.at(turn.team),
                                                              .rope = rope.at(turn.team),
+                                                             .vehicles = !on_foot.at(turn.team),
                                                              .misses = misses,
                                                              .workers = workers,
                                                              .rules = kept_rules});
@@ -1378,6 +1423,8 @@ int main(int argc, char** argv) {
         return std::ranges::all_of(machines, [](const auto& machine) { return machine->match.end().has_value(); });
     };
 
+    std::uint64_t turn_began = 0;
+    std::uint32_t turns_seen = 0;
     for (std::uint64_t frame = 0; frame < MOST_FRAMES && !all_ended(); ++frame) {
         for (auto& machine : machines) {
             before_keys(*machine);
@@ -1419,6 +1466,15 @@ int main(int argc, char** argv) {
 
         for (auto& machine : machines) {
             after_step(*machine, frame);
+        }
+
+        // A turn that has not ended after so long never will: what still moves
+        // says why.
+        if (std::exchange(turns_seen, turns) != turns) {
+            turn_began = frame;
+        } else if (frame - turn_began > LONGEST_TURN) {
+            std::println("the match hangs after turn {}:{}", turns, still_moving(first.match.state()));
+            break;
         }
 
         for (std::size_t slot = 0; online != 0 && slot < machines.size(); ++slot) {

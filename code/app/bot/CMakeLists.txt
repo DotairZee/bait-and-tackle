@@ -21,6 +21,7 @@ add_library(wh-app-bot STATIC
     include/wh/bot/rope_search.hh
     include/wh/bot/rules.hh
     include/wh/bot/turn_record.hh
+    include/wh/bot/vehicle_plans.hh
     include/wh/bot/way_field.hh
     src/arsenal.cc
     src/choice.cc
@@ -40,6 +41,7 @@ add_library(wh-app-bot STATIC
     src/rope_search.cc
     src/rules.cc
     src/turn_record.cc
+    src/vehicle_plans.cc
     src/way_field.cc
 )
 target_include_directories(wh-app-bot PUBLIC include)
