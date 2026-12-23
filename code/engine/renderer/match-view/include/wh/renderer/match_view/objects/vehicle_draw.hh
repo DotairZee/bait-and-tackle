@@ -43,8 +43,8 @@ struct VehicleScene {
 // What a vehicle's drawing reads. `climb_key` is the key's name on this
 // machine, empty where no player here has the turn.
 [[nodiscard]] VehicleScene vehicle_scene(const sim::MatchState& match, sim::ObjectId id, const sim::Vehicle& vehicle,
-                                         const sim::EntityBlock& drawn, const HudLook& look,
-                                         const ObjectLabels& labels, std::string_view climb_key);
+                                         const sim::EntityBlock& drawn, const HudLook& look, const ObjectLabels& labels,
+                                         std::string_view climb_key);
 
 [[nodiscard]] std::expected<void, ObjectDrawError> draw_vehicle(const VehicleScene& vehicle, ObjectPictures& texts,
                                                                 renderer::DrawList& list);

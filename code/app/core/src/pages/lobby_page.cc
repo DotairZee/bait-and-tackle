@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <pages/lobby_page.hh>
-#include <pages/vehicle_rows.hh>
 
 #include <online/join_end_text.hh>
 #include <pages/crafting_options.hh>
@@ -10,6 +9,7 @@
 #include <pages/sudden_death_rows.hh>
 #include <pages/team_steps.hh>
 #include <pages/team_texts.hh>
+#include <pages/vehicle_rows.hh>
 #include <screens/menu_screen.hh>
 
 #include <wh/game/match/match_teams.hh>

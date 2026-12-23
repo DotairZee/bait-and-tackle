@@ -411,8 +411,8 @@ void HostGame::send_scheme() {
 
 void HostGame::set_bt_choice(sim::setup::BtChoice choice) {
     // WA's rules are no bytes.
-    choice.on = choice.weapons || choice.crafting.on || choice.vehicles.any() ||
-                choice.sudden_death != sim::SuddenDeathRule{};
+    choice.on =
+        choice.weapons || choice.crafting.on || choice.vehicles.any() || choice.sudden_death != sim::SuddenDeathRule{};
     lobby_->set_bt_rules(choice.on ? match_setup::bt_rules_bytes(choice) : std::vector<std::uint8_t>{});
 }
 

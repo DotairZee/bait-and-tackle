@@ -763,8 +763,7 @@ void weapon_chosen(Team& team, const Message& message, MatchDelivery& delivery) 
         const WeaponTraits& traits = team.transient.weapon_traits;
 
         if ((block.player == match.settings.local_player || block.player >= 0) &&
-            (traits.aims_at_point != 0 || traits.aims_with_direction != 0) &&
-            !rides(team, match) &&
+            (traits.aims_at_point != 0 || traits.aims_with_direction != 0) && !rides(team, match) &&
             !(rules.retreat_holds_cursor() &&
               match.objects.get<Manager>(match.objects.root()).turn.retreat_active != 0)) {
             take_cursor(team, delivery);
