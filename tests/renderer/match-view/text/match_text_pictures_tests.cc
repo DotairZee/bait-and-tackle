@@ -164,6 +164,19 @@ TEST_CASE("each object's own pictures are made when drawn and forgotten with it"
     CHECK(pictures->find(distance.value().image).has_value());
 }
 
+TEST_CASE("a vehicle's health is sized as a mine's fuse, and its prompt as a crate's contents",
+          "[match-text-pictures][vehicles]") {
+    Fonts fonts;
+    auto pictures = MatchTextPictures::make(fonts.driver, 640, false).value();
+    const auto width = [&](ObjectText text) {
+        const auto drawn = pictures->objects(wh::sim::ObjectId{7}).render(text, request());
+        REQUIRE(drawn.has_value());
+        return pictures->find(drawn.value().image).value().width;
+    };
+    CHECK(width(ObjectText::VEHICLE_HEALTH) == width(ObjectText::MINE_FUSE));
+    CHECK(width(ObjectText::VEHICLE_PROMPT) == width(ObjectText::CRATE_CONTENTS));
+}
+
 TEST_CASE("each score popup's text is its own, in kind 4 of its face, forgotten with it", "[match-text-pictures]") {
     Fonts fonts;
     auto pictures = MatchTextPictures::make(fonts.driver, 640, false).value();

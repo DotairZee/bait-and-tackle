@@ -57,6 +57,8 @@ public:
     // scorch, the Blow Torch, the Fire Punch. Nothing for a shape the game data
     // did not give.
     void cut(std::size_t type, std::int32_t x, std::int32_t y);
+    // A crater of `radius` about pixel (x, y).
+    void carve(std::int32_t radius, std::int32_t x, std::int32_t y);
 
     // A picture lands as landscape centred on (x, y): a girder's (its target
     // picture), a Longbow arrow's (its aim-arrow picture). The view keeps no

@@ -9,6 +9,9 @@
 #include <wh/math/fixed.hh>
 #include <wh/renderer/match_view/match_view.hh>
 #include <wh/sim/state/bt_match.hh>
+#include <wh/sim/state/layer.hh>
+#include <wh/sim/state/vehicle.hh>
+#include <wh/sim/vehicles.hh>
 
 #include <support/match_view_fakes.hh>
 
@@ -196,7 +199,7 @@ TEST_CASE("a marked, a shielded and a sleeping worm show it in a Bait & Tackle m
     const auto shield = key_of(BtSprite::BUBBLE_SHIELD);
     REQUIRE(storm.has_value());
     REQUIRE(shield.has_value());
-    CHECK(wh::renderer::compare_keys(*storm, *shield) < 0);
+    CHECK(wh::renderer::compare_keys(storm.value(), shield.value()) < 0);
 
     match.bt.marks.at(0).at(0) = 0;
     match.bt.shields.at(0).at(0) = 0;
@@ -350,4 +353,62 @@ TEST_CASE("a worm's rope, and what it holds, take the highlight and text border 
     MatchView view = fixture.view();
     CHECK(ropes(frame(view, fixture, {}, input).list) ==
           std::vector<std::pair<std::int32_t, std::int32_t>>{{109, 107}, {109, 107}, {109, 107}});
+}
+
+TEST_CASE("a worm in a vehicle shows no crosshair of its own", "[match-view][worms][vehicles]") {
+    constexpr std::uint32_t LAID = 0x2000000;
+    Fixture fixture;
+    sim::MatchState& match = *fixture.base.match;
+    // It would show whatever the worm's state: the turn runs.
+    match.data.teams.teams[0].worms[0].turn_running = 1;
+    fixture.worm().block.aim_shown = 1;
+    fixture.worm().block.aim_ease_ramp = Fixed::ONE_RAW;
+    fixture.worm().block.weapon = static_cast<std::uint32_t>(sim::Weapon::BAZOOKA);
+    fixture.worm().block.has_turn = 1;
+    fixture.worm().block.active = 1;
+    const auto crosshair_shows = [&fixture] {
+        MatchView view = fixture.view();
+        view.after_step(*fixture.base.match);
+        return std::ranges::any_of(frame(view, fixture).list.records(), [](const auto& record) {
+            const auto* const sprite = std::get_if<wh::renderer::WorldSprite>(&record);
+            return sprite != nullptr && (sprite->sprite & LAID) != 0;
+        });
+    };
+    fixture.worm().entity.block.state = std::to_underlying(sim::WormState::AIMING);
+    CHECK(crosshair_shows());
+    fixture.worm().entity.block.state = std::to_underlying(sim::WormState::RIDING);
+    CHECK_FALSE(crosshair_shows());
+}
+
+TEST_CASE("a worm that stands still hops while a Dubstep Gun plays, and one that moves does not",
+          "[match-view][worms][vehicles]") {
+    Fixture fixture;
+    sim::MatchState& match = *fixture.base.match;
+    match.setup.bt.on = true;
+    match.setup.bt.vehicles.guns = 1;
+    sim::Vehicle gun{};
+    gun.block.kind = sim::VehicleKind::DUBSTEP_GUN;
+    gun.block.action = sim::VehicleAction::BURST;
+    gun.block.action_frames = 60;  // the middle of a hop
+    const sim::ObjectId id = match.objects.add(match.objects.root(), gun);
+    const auto height = [&fixture] {
+        MatchView view = fixture.view();
+        const Drawn drawn = frame(view, fixture);
+        const auto found = std::ranges::find_if(drawn.list.records(), [](const auto& record) {
+            return std::holds_alternative<wh::renderer::WorldSprite>(record);
+        });
+        REQUIRE(found != drawn.list.records().end());
+        return std::get<wh::renderer::WorldSprite>(*found).y;
+    };
+    // The gun is not on the map yet.
+    const Fixed standing = height();
+    match.world.layers[static_cast<std::size_t>(sim::Layer::VEHICLES)].append(id);
+    const std::int32_t hop = sim::dance_hop(match);
+    REQUIRE(hop > 0);
+    CHECK(height() == standing - Fixed::from_int(hop));
+    fixture.worm().entity.block.speed_x = Fixed::from_raw(1);
+    CHECK(height() == standing);
+    fixture.worm().entity.block.speed_x = Fixed{};
+    fixture.worm().entity.block.speed_y = Fixed::from_raw(1);
+    CHECK(height() == standing);
 }

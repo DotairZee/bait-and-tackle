@@ -37,6 +37,7 @@ add_executable(wh-renderer-match-view-tests
     match_view_worms_tests.cc
     objects/objects_binding_tests.cc
     objects/objects_tests.cc
+    objects/vehicle_draw_tests.cc
     teams/team_binding_tests.cc
     teams/team_draw_tests.cc
     teams/teams_seen_tests.cc

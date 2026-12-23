@@ -172,6 +172,36 @@ std::string_view bt_sound_path(ids::BtSound sound) {
         return "wav\\prod-poke.wav";
     case ids::BtSound::FIZZLE:
         return "wav\\fizzle.wav";
+    case ids::BtSound::TANK_ENGINE:
+        return "wav\\tank-engine.wav";
+    case ids::BtSound::TANK_SHOT:
+        return "wav\\tank-shot.wav";
+    case ids::BtSound::HELICOPTER_FLY:
+        return "wav\\helicopter-fly.wav";
+    case ids::BtSound::MECH_STEP:
+        return "wav\\mech-step.wav";
+    case ids::BtSound::MECH_JETS:
+        return "wav\\mech-jets.wav";
+    case ids::BtSound::MECH_SWING:
+        return "wav\\mech-swing.wav";
+    case ids::BtSound::BOAT_ENGINE:
+        return "wav\\boat-engine.wav";
+    case ids::BtSound::BOAT_DRILL:
+        return "wav\\boat-drill.wav";
+    case ids::BtSound::CAR_ENGINE:
+        return "wav\\car-engine.wav";
+    case ids::BtSound::CAR_BOOST:
+        return "wav\\car-boost.wav";
+    case ids::BtSound::MOUNTED_SHOT:
+        return "wav\\mounted-shot.wav";
+    case ids::BtSound::SNIPER_SHOT:
+        return "wav\\sniper-shot.wav";
+    case ids::BtSound::MORTAR_SHOT:
+        return "wav\\mortar-shot.wav";
+    case ids::BtSound::DUBSTEP_BEAT:
+        return "wav\\dubstep-beat.wav";
+    case ids::BtSound::VEHICLE_HATCH:
+        return "wav\\vehicle-hatch.wav";
     }
 
     return {};

@@ -2,14 +2,19 @@
 // wh::renderer::match_view::MatchView's objects: oil drums, gravestones and
 // mines drawn at the look-ahead's place, each before its children, in the
 // tree's order.
+#include <wh/ids/bt_sprite_ids.hh>
 #include <wh/renderer/match_view/match_view.hh>
+#include <wh/sim/state/vehicle.hh>
 
 #include <support/match_view_fakes.hh>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -139,4 +144,41 @@ TEST_CASE("a precise mine's fuse label goes through the objects' pictures", "[ma
     CHECK(pictures.store.object_texts.texts.size() == 1);
     pictures.store.object_texts.fail = true;
     CHECK(view.frame(*fixture.base.match, input, pictures.match, list).objects == ObjectDrawError::TEXT_NO_FONT);
+}
+
+TEST_CASE("a vehicle draws in the tree's order with its health, and its label's refusal is told",
+          "[match-view][vehicles]") {
+    constexpr auto TANK = static_cast<std::uint32_t>(std::to_underlying(wh::ids::BtSprite::TANK_BODY));
+    constexpr std::int32_t WHOLE = 175;
+    Fixture fixture;
+    sim::MatchState& match = *fixture.base.match;
+    sim::Vehicle tank{};
+    tank.entity = at(200, 300);
+    tank.block.health = WHOLE;
+    const sim::ObjectId id = match.objects.add(match.objects.root(), tank);
+    MatchView view = fixture.view();
+    fakes::Pictures pictures;
+    wh::renderer::DrawList list;
+    CHECK(fakes::nothing_refused(view.frame(match, fakes::input(), pictures.match, list)));
+    const std::vector<WorldSprite> sprites = sprites_of(list);
+    REQUIRE(sprites.size() == 5);
+    CHECK(sprites[2].sprite == MINE_SPRITE);
+    CHECK(sprites[3].sprite == TANK);
+    CHECK(sprites[3].x == Fixed::from_int(200));
+    CHECK(std::ranges::contains(pictures.store.object_texts.texts, std::to_string(WHOLE)));
+
+    pictures.store.object_texts.fail = true;
+    wh::renderer::DrawList again;
+    CHECK(view.frame(match, fakes::input(), pictures.match, again).objects == ObjectDrawError::TEXT_NO_FONT);
+    CHECK(sprites_of(again).size() == 5);
+
+    // Blown up, its pictures are given back.
+    match.objects.remove(id);
+    match.objects.sweep();
+    view.after_step(match);
+    pictures.store.object_texts.fail = false;
+    wh::renderer::DrawList gone;
+    CHECK(fakes::nothing_refused(view.frame(match, fakes::input(), pictures.match, gone)));
+    CHECK(sprites_of(gone).size() == 3);
+    CHECK(pictures.store.forgotten == std::vector<sim::ObjectId>{id});
 }

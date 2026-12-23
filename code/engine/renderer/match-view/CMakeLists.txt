@@ -36,6 +36,7 @@ add_library(wh-renderer-match-view STATIC
     include/wh/renderer/match_view/objects/object_view.hh
     include/wh/renderer/match_view/objects/objects.hh
     include/wh/renderer/match_view/objects/objects_binding.hh
+    include/wh/renderer/match_view/objects/vehicle_draw.hh
     include/wh/renderer/match_view/teams/team_binding.hh
     include/wh/renderer/match_view/teams/team_draw.hh
     include/wh/renderer/match_view/teams/teams_seen.hh
@@ -95,6 +96,7 @@ add_library(wh-renderer-match-view STATIC
     src/objects/object_view.cc
     src/objects/objects_binding.cc
     src/objects/oil_drum.cc
+    src/objects/vehicle_draw.cc
     src/teams/team_binding.cc
     src/teams/team_draw.cc
     src/teams/teams_seen.cc

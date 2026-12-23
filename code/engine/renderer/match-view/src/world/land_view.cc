@@ -113,14 +113,16 @@ void LandView::on_event(const sim::MatchEvent& event) {
         return;
     }
 
-    const auto* const blast = std::get_if<sim::ExplosionEffects>(&event);
-    if (blast == nullptr) {
-        return;
+    if (const auto* const bored = std::get_if<sim::LandBored>(&event)) {
+        carve(bored->radius, bored->x, bored->y);
+    } else if (const auto* const blast = std::get_if<sim::ExplosionEffects>(&event)) {
+        carve(blast->crater_radius, pixel_of(blast->blast.x), pixel_of(blast->blast.y));
     }
+}
 
+void LandView::carve(std::int32_t radius, std::int32_t x, std::int32_t y) {
     LandArt land = edit();
-    if (const auto changed = carve_crater(land, stencils_, blast->crater_radius, pixel_of(blast->blast.x),
-                                          pixel_of(blast->blast.y), rules_)) {
+    if (const auto changed = carve_crater(land, stencils_, radius, x, y, rules_)) {
         changes_.push_back(*changed);
     }
 }

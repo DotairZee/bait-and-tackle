@@ -27,9 +27,9 @@ constexpr std::int32_t BAR_WIDTH = 128;
 constexpr std::int32_t SMALL_STYLE = 1;
 constexpr std::int32_t LARGE_STYLE = 2;
 // The objects' own texts' kinds: a mine's fuse, a crate's contents, distance
-// and timer, in ObjectText's order; a shot's fuse and distance, in
+// and timer, a vehicle's health and its prompt, in ObjectText's order; a shot's fuse and distance, in
 // ProjectileText's.
-constexpr std::array<std::int32_t, 4> OBJECT_KINDS{4, 10, 3, 2};
+constexpr std::array<std::int32_t, 6> OBJECT_KINDS{4, 10, 3, 2, 4, 10};
 constexpr std::array<std::int32_t, 2> SHOT_KINDS{5, 3};
 // A worm's texts, in WormText's order, and its icon box (the full 28 and a
 // pixel each side).

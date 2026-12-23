@@ -5,8 +5,10 @@
 
 #include <wh/math/wrapping.hh>
 #include <wh/renderer/match_view/effects/thrown_effects.hh>
+#include <wh/renderer/match_view/objects/vehicle_draw.hh>
 #include <wh/renderer/match_view/world/debris_draw.hh>
 #include <wh/sim/state/bt_shot_poses.hh>
+#include <wh/sim/vehicles.hh>
 
 #include <algorithm>
 #include <array>
@@ -547,7 +549,10 @@ void MatchView::draw_worm(const sim::MatchState& match, sim::ObjectId id, const 
                           FrameRefusals& refusals) {
     const HudLook& look = input.look;
     WormLook& view = worm_look(id, worm);
-    const sim::EntityBase at = worm_drawn_at(worm, id, ahead, look.between_steps);
+    sim::EntityBase at = worm_drawn_at(worm, id, ahead, look.between_steps);
+    if (at.block.speed_x.raw() == 0 && at.block.speed_y.raw() == 0) {
+        at.block.y -= math::Fixed::from_int(sim::dance_hop(match));
+    }
 
     if (!worm_drawn(match, worm, team_seen_)) {
         return;
@@ -594,7 +599,12 @@ void MatchView::draw_worm(const sim::MatchState& match, sim::ObjectId id, const 
     refused(draw_tags(scene, texts, list));
     draw_shield_and_stars(scene, list);
     draw_death_mark(scene, list);
-    draw_crosshair(crosshair_scene(match, worm, at.block, look, team_seen_), view.crosshair, MatchLand(match), list);
+    // In a vehicle the gun's own crosshair shows (draw_vehicle).
+    if (scene.state != sim::WormState::RIDING) {
+        draw_crosshair(crosshair_scene(match, worm, at.block, look, team_seen_), view.crosshair, MatchLand(match),
+                       list);
+    }
+
     draw_turn_arrow(scene, list);
     std::vector<std::int32_t> turns;
     if (const auto rope = rope_scene(at, look, turns)) {
@@ -630,6 +640,11 @@ void MatchView::draw_object(const sim::MatchState& match, sim::ObjectId id, sim:
         draw_landscape_entity(match, *entity, input, pictures, list, refusals);
     } else if (const auto* drum = std::get_if<sim::OilDrum>(&node->kind)) {
         refused(draw_oil_drum(oil_drum_scene(match, *drum, drawn(), look), list));
+    } else if (const auto* vehicle = std::get_if<sim::Vehicle>(&node->kind)) {
+        pictured_.insert(id);
+        refused(draw_vehicle(vehicle_scene(match, id, *vehicle, drawn(), look,
+                                           object_labels(match, settings_, look, input.labels), input.climb_key),
+                             pictures.per_object.objects(id), list));
     } else if (const auto* grave = std::get_if<sim::Gravestone>(&node->kind)) {
         draw_gravestone(gravestone_scene(match, *grave, drawn(), settings_,
                                          pictures.graves.at(static_cast<std::size_t>(grave->block.team - 1))),

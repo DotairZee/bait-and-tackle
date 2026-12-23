@@ -106,6 +106,38 @@ TEST_CASE("an explosion's crater shows the soil inside and the rim around it", "
     CHECK(frozen.art().at(16, 16) == GROUND);
 }
 
+TEST_CASE("the Drillboat's tunnel is cut as an explosion of its size cuts its crater", "[land-view][vehicles]") {
+    auto match = whole_land();
+    match->settings.logic_version = 500;
+    LandView view(land(), *match);
+    static_cast<void>(view.take_changes());
+    view.on_event(wh::sim::LandBored{.radius = 10, .x = 16, .y = 16});
+    const auto changes = view.take_changes();
+    CHECK(changes.size() == 1);
+    CHECK(view.art().at(16, 16) == SOIL);
+    CHECK_FALSE(view.collision().at(16, 16));
+    CHECK(view.art().at(16, 30) == RIM);
+    CHECK(view.art().at(0, 0) == GROUND);
+
+    LandView blown(land(), *match);
+    static_cast<void>(blown.take_changes());
+    blown.on_event(crater(10));
+    CHECK(blown.take_changes() == changes);
+    for (std::int32_t y = 0; y < SIDE; ++y) {
+        for (std::int32_t x = 0; x < SIDE; ++x) {
+            CAPTURE(x, y);
+            CHECK(view.art().at(x, y) == blown.art().at(x, y));
+        }
+    }
+
+    // About where it bores, not the middle of the map.
+    LandView aside(land(), *match);
+    static_cast<void>(aside.take_changes());
+    aside.on_event(wh::sim::LandBored{.radius = 5, .x = 6, .y = 24});
+    CHECK_FALSE(aside.collision().at(6, 24));
+    CHECK(aside.collision().at(24, 6));
+}
+
 TEST_CASE("each row the water rises over floods", "[land-view]") {
     auto match = whole_land();
     match->data.frame.water_level = 30;

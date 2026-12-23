@@ -41,6 +41,8 @@ enum class ObjectText : std::uint8_t {
     CRATE_CONTENTS,
     CRATE_DISTANCE,
     CRATE_TIMER,
+    VEHICLE_HEALTH,
+    VEHICLE_PROMPT,
 };
 
 // Where the labels are drawn: wh::renderer::match_view's own pictures or a

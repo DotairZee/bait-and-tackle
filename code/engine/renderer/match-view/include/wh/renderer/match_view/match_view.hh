@@ -136,6 +136,9 @@ struct FrameInput {
     renderer::Camera camera{};
     CursorInput cursor{};
     std::optional<WeaponPanelScene> weapon_panel{};
+    // The name of the key that climbs into a vehicle, while a player here has
+    // the turn: shown over the one its worm could take.
+    std::string_view climb_key{};
     // A front end's own HUD shows the turn clock, the board, the team panel
     // and the wind bar instead of WA.exe's: theirs are worked out as ever
     // (their pictures, bars and box go on as WA.exe's do) but left out of
