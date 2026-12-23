@@ -69,7 +69,7 @@ constexpr std::string_view SYSTEM_NAME = "Linux";
 #endif
 constexpr bool WIDE_POINTERS = sizeof(void*) == sizeof(std::uint64_t);
 // Set, the run starts by writing a crash file of a crash that didn't happen,
-// for the General section's crash report to be tried with.
+// for the General section's problem report to be tried with.
 constexpr const char* TEST_CRASH_FILE = "BAIT_AND_TACKLE_TEST_CRASH_FILE";
 
 // Without a log file the app still runs, logging to the console alone.
@@ -223,7 +223,7 @@ std::optional<wh::updates::UpdaterOptions> update_options(
                                        .install = std::move(install)};
 }
 
-// The General section's crash report, made from the user folder onto the
+// The General section's problem report, made from the user folder onto the
 // Desktop; none without a user folder.
 std::optional<wh::app::CrashReports> crash_reports(const std::expected<std::filesystem::path, std::string>& folder,
                                                    const std::string& about) {

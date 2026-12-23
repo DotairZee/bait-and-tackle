@@ -1,14 +1,14 @@
 name: Idea or request
-description: Something you'd like WORMHEAD to have or do differently.
+description: Something you'd like Bait & Tackle to have or do differently.
 title: "[Idea] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. Some things are already planned: the [roadmap](https://github.com/wormhead-dev/wormhead/blob/main/docs/roadmap.md) lists them, and the [README](https://github.com/wormhead-dev/wormhead#limitations) lists what WORMHEAD can't do yet. Have a look there first.
+        Thanks for the idea. The [roadmap](https://github.com/DotairZee/bait-and-tackle/blob/main/docs/roadmap.md) lists some things already planned. Have a look there first.
 
-        WORMHEAD plays matches exactly as Worms Armageddon 3.8.1 does, so players on both can play together. Ideas that change how a match plays may have to wait or stay optional.
+        With only Worms Armageddon's own weapons and rules, Bait & Tackle plays matches exactly as Worms Armageddon 3.8.1 does, so players on both can play together. Ideas that change how a match plays stay optional.
 
   - type: textarea
     id: idea
@@ -31,8 +31,8 @@ body:
     attributes:
       label: Does Worms Armageddon have it?
       options:
-        - Yes, Worms Armageddon has it and WORMHEAD doesn't yet
-        - No, it's something new
+        - Yes, Worms Armageddon has it and Bait & Tackle doesn't yet
+        - No, it's something new or from another Worms game
         - I'm not sure
     validations:
       required: false

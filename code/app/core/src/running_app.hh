@@ -209,7 +209,7 @@ private:
     void set_update_check(bool check);
     void set_update_automatic(bool automatic);
     void carry_out_update(UpdateAsked asked);
-    // The General section's crash report: what the user folder has for one,
+    // The General section's problem report: what the user folder has for one,
     // read each time the section opens, and its buttons.
     void follow_crash_section();
     void show_crash_section();
@@ -733,7 +733,7 @@ private:
     std::unique_ptr<updates::Updater> updater_;
     // What the General section shows of it.
     updates::UpdateStatus update_shown_;
-    // Where a crash report is made from, when the run gave it, and what the
+    // Where a problem report is made from, when the run gave it, and what the
     // General section shows of one.
     std::optional<CrashReports> crash_reports_;
     bool crash_section_shown_ = false;

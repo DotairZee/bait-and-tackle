@@ -119,7 +119,7 @@ TEST_CASE("a report zips the parts with an about.txt, named for its time, in the
                                               .out_folder = desktop.root(),
                                               .now = NOW});
     REQUIRE(made.has_value());
-    CHECK(*made == desktop.root() / "Bait and Tackle crash report 2026-12-16 2218.zip");
+    CHECK(*made == desktop.root() / "Bait and Tackle problem report 2026-12-16 2218.zip");
 
     const std::string zip = read(*made);
     CHECK(zip.size() < log.size() / 10);
@@ -151,10 +151,38 @@ TEST_CASE("with nothing to send, or nowhere to put it, no report is made", "[app
     CHECK(nowhere.error().ends_with("couldn't be written"));
 }
 
-TEST_CASE("the report page's link opens a new issue, its title and form filled in", "[app crash]") {
-    const std::string url = wh::crash::issue_url("Bait and Tackle crash report 2026-12-16 2218.zip", "B&T 1.2.3");
-    CHECK(url.starts_with(std::string(wh::crash::ISSUE_PAGE) + "?title=Crash%3A%20&body="));
-    CHECK(url.contains("drag%20%22Bait%20and%20Tackle%20crash%20report%202026-12-16%202218.zip%22"));
-    CHECK(url.contains("%28B%26T%201.2.3%29"));
-    CHECK_FALSE(url.contains(' '));
+TEST_CASE("a report is made when nothing crashed, of the logs alone", "[app crash]") {
+    const TempFolder folder("wh-crash-report");
+    write(folder.root() / "this.log", "it looked wrong\n");
+    const auto made = wh::crash::make_report({.folder = folder.root(),
+                                              .parts = PARTS,
+                                              .about = "Bait & Tackle 1.2.3 on Linux",
+                                              .out_folder = folder.root(),
+                                              .now = NOW});
+    REQUIRE(made.has_value());
+    const auto files = unzipped(read(*made));
+    REQUIRE(files.size() == 2);
+    CHECK(files.at("this.log") == "it looked wrong\n");
+    CHECK(files.at("about.txt").starts_with("Bait & Tackle 1.2.3 on Linux\n"));
+}
+
+TEST_CASE("the report page's link opens the problem form, its version and its report filled in", "[app crash]") {
+    CHECK(wh::crash::issue_url("Bait and Tackle problem report 2026-12-16 2218.zip", "B&T 1.2.3 on Linux, 64-bit") ==
+          "https://github.com/DotairZee/bait-and-tackle/issues/new?template=1-problem.yml"
+          "&version=B%26T%201.2.3%20on%20Linux%2C%2064-bit"
+          "&report=Drag%20%22Bait%20and%20Tackle%20problem%20report%202026-12-16%202218.zip%22%20from%20your%20Desktop"
+          "%20into%20this%20box.");
+}
+
+TEST_CASE("before a report is made, the link leaves the form to ask for one", "[app crash]") {
+    CHECK(wh::crash::issue_url("", "B&T 1.2.3") ==
+          "https://github.com/DotairZee/bait-and-tackle/issues/new?template=1-problem.yml&version=B%26T%201.2.3");
+}
+
+TEST_CASE("the form the link opens has the fields it fills in", "[app crash]") {
+    const std::filesystem::path form = std::filesystem::path(WH_ISSUE_FORMS_DIR) / wh::crash::PROBLEM_FORM;
+    REQUIRE(std::filesystem::exists(form));
+    const std::string text = read(form);
+    CHECK(text.contains("  - type: input\n    id: " + std::string(wh::crash::VERSION_FIELD) + "\n"));
+    CHECK(text.contains("  - type: textarea\n    id: " + std::string(wh::crash::REPORT_FIELD) + "\n"));
 }

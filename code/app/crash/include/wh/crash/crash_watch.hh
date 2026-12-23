@@ -2,8 +2,8 @@
 // Crash and hang reports (owner, 2026-12-16: a crash after a match left
 // nothing but libc++'s one line). A crash writes the crash file in the user
 // folder and adds its report to the run's log; a main loop that has stopped
-// beating has its stack added to the log. The Settings tab's Report a crash
-// page zips them for the people who make the game (crash_report.hh).
+// beating has its stack added to the log. The General section's Report a
+// problem zips them for the people who make the game (crash_report.hh).
 //
 // On Linux and macOS the crash file is the report as text: what happened
 // (the signal, an uncaught exception's message), what the main loop was

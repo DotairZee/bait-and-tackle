@@ -1,5 +1,5 @@
 name: Something went wrong
-description: A problem while playing, watching a replay, online or in the menus.
+description: A crash, a freeze, or anything else that went wrong while playing, watching a replay, online or in the menus.
 title: "[Problem] "
 labels: ["bug"]
 body:
@@ -8,17 +8,41 @@ body:
       value: |
         Thanks for telling us. Answer what you can and leave the rest empty.
 
-        If WORMHEAD doesn't start at all, or can't find your Worms Armageddon, use the form **"WORMHEAD won't start or can't find the game"** instead.
+        The quickest way here is from Bait & Tackle itself: in **SETTINGS > GENERAL > Report a problem**, press **MAKE**, then **OPEN** under it. That fills in the version below and names the file to add.
 
+        If Bait & Tackle doesn't start at all, or can't find your Worms Armageddon, use the form **"Bait & Tackle won't start or can't find the game"** instead.
+
+  # The app fills in `version` and `report` by their ids, and opens this form
+  # by its file's name (code/app/crash/include/wh/crash/crash_report.hh).
   - type: input
     id: version
     attributes:
-      label: WORMHEAD version
+      label: Version and system
       description: |
-        It's in the top left corner of the menu, under the WORMHEAD name. Copy it as it is shown.
-      placeholder: 0.1.0 (1a2b3c4d5e6f)
+        The version is in the top left corner of the menu, under the Bait & Tackle name. Then Windows, Mac or Linux, and which one if you know.
+      placeholder: Bait & Tackle 0.3.2 on Windows 11
     validations:
       required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Tell us what you were doing, what you saw, and what you expected to happen instead. A screenshot helps a lot.
+      placeholder: My worm fell through the ground after the bazooka hit it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: |
+        Drag the report's zip into this box. **SETTINGS > GENERAL > Report a problem > MAKE** puts it on your Desktop. It holds Bait & Tackle's logs and, after a crash, its crash file, and these tell us the most.
+
+        Everyone can see what you add here. The logs show your folder names, which can include the name you sign in to your computer with, and can show the names of players you met online.
+    validations:
+      required: false
 
   - type: dropdown
     id: where
@@ -27,22 +51,15 @@ body:
       options:
         - In a match on this computer
         - In an online or LAN game
+        - In a mission, a training or a deathmatch
         - Watching a replay
+        - In the map editor
         - In the menus
         - Sound or music
         - Keyboard, mouse or gamepad
         - Somewhere else
     validations:
       required: false
-
-  - type: textarea
-    id: what-happened
-    attributes:
-      label: What happened?
-      description: Tell us what you saw, and what you expected to happen instead. A screenshot helps a lot.
-      placeholder: My worm fell through the ground after the bazooka hit it.
-    validations:
-      required: true
 
   - type: textarea
     id: steps
@@ -57,15 +74,11 @@ body:
       required: false
 
   - type: textarea
-    id: files
+    id: replay
     attributes:
-      label: Replay and log
+      label: The match's replay
       description: |
-        These two files tell us the most. Drag them into this box.
-
-        **The replay** (for anything that went wrong in a match): it's in your Worms Armageddon folder, under **User\Games**. Its name starts with the date of the match and lists the players. WORMHEAD shows where your Worms Armageddon folder is in **SETTINGS > GENERAL > Game folder**. GitHub only takes it inside a zip: right-click it and choose **Compress to ZIP file** (on Windows 10: **Send to > Compressed (zipped) folder**).
-
-        **The log**: press **Windows key + R**, paste `%APPDATA%\wormlab\wormhead` and press Enter. Attach **wormhead.log**. If you have started WORMHEAD again since the problem, attach **wormhead.1.log** too, which is the run before. The log shows your folder names, which can include your Windows user name; you can blank that out.
+        For anything that went wrong in a match, if you don't mind sharing it: a replay shows the whole match, with its players' names and chat. It's in your Worms Armageddon folder, in **Games** inside **User**, and its name starts with the date of the match. **SETTINGS > GENERAL > Game folder** shows where that folder is. GitHub only takes a replay inside a zip, so compress it first, then drag the zip into this box.
     validations:
       required: false
 
@@ -73,25 +86,12 @@ body:
     id: renderer
     attributes:
       label: Renderer
-      description: In WORMHEAD, **SETTINGS > DISPLAY > Renderer**.
+      description: In Bait & Tackle, **SETTINGS > DISPLAY > Renderer**.
       options:
         - SDL VULKAN
         - SDL DX12
+        - SDL METAL
         - CPU
-        - I don't know
-    validations:
-      required: false
-
-  - type: dropdown
-    id: system
-    attributes:
-      label: Windows version
-      options:
-        - Windows 11
-        - Windows 10
-        - Older Windows
-        - Linux (I built WORMHEAD myself)
-        - Something else
         - I don't know
     validations:
       required: false

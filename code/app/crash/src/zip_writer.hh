@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A zip file's bytes, each file in it deflated: what a crash report is
+// A zip file's bytes, each file in it deflated: what a problem report is
 // sent as (crash_report.hh).
 #pragma once
 

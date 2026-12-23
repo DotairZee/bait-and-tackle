@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The General section's crash report (pages/settings-general.rml): what a
-// report would hold, Make, which zips it onto the Desktop, Open, which opens
-// a new issue on GitHub to drag it into, and Show, which opens the folder
-// the report was made in (wh::crash).
+// The General section's problem report (pages/settings-general.rml), for a
+// crash or anything else that went wrong: what a report would hold, Make,
+// which zips it onto the Desktop, Open, which opens a new issue on GitHub to
+// drag it into, and Show, which opens the folder the report was made in
+// (wh::crash).
 #pragma once
 
 #include <wh/crash/crash_report.hh>

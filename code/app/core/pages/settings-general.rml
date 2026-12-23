@@ -4,9 +4,9 @@
 <link type="text/template" href="menu-frame.rml"/>
 </head>
 <!--
-WA's folder, the player's name, updates, the crash report and Reset all
+WA's folder, the player's name, updates, the problem report and Reset all
 settings, from the data model "settings" (made by the app,
-pages/settings_page.cc, with the crash report's values from
+pages/settings_page.cc, with the problem report's values from
 pages/crash_report_page.cc): the folder's button opens the folder dialog,
 and the name's field says each change as it is typed. Reset all settings
 asks to be pressed again (`reset_step`), and the app takes that back once
@@ -70,7 +70,7 @@ page opens with the focus on the folder's button.
 </div>
 <div class="setting" focus-lights="">
 <div class="setting-text">
-<div>Report a crash</div>
+<div>Report a problem</div>
 <div id="crash-made" class="note" data-if="crash_made != ''">Made {{ crash_made }}</div>
 <div id="crash-problem" class="warning" data-if="crash_problem != ''">{{ crash_problem }}</div>
 <div id="crash-none" class="note" data-if="!crash_any &amp;&amp; crash_problem == ''">Nothing to send yet</div>
@@ -128,8 +128,8 @@ page opens with the focus on the folder's button.
 <div class="about-text">Opens the new version's page on GitHub in your web browser: what changed, and every download.</div>
 </div>
 <div data-if="about == 'crash-make' || about == 'crash-page' || about == 'crash-show'">
-<div class="about-title">Report a crash</div>
-<div class="about-text">If Bait &amp; Tackle crashed or froze, you can send its report to the people who make it, so they can find out why. Make puts the report, a zip file, on your Desktop. Open takes you to GitHub, which needs a free account: say what you were doing, and drag the zip into the box.</div>
+<div class="about-title">Report a problem</div>
+<div class="about-text">If anything went wrong, a crash or not, you can tell the people who make Bait &amp; Tackle. Make puts a report, a zip file, on your Desktop. Open takes you to GitHub, which needs a free account: say what happened, and drag the zip into the box.</div>
 <div class="about-text" data-if="crash_any">What goes in it:</div>
 <div class="about-text" data-for="part : crash_parts">{{ part.what }}, {{ part.written }}</div>
 <div class="about-text">The logs say what the game was doing, and name your teams, your maps, the players you played, and your computer's folders. Nothing is sent until you send it.</div>

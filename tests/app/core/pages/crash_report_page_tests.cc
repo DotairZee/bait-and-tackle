@@ -20,7 +20,7 @@ using wh::app::report_parts;
 using wh::rmlui::PageRows;
 using wh::rmlui::PageValues;
 
-TEST_CASE("a crash report holds the crash file, the last run's log and this run's, in that order", "[app]") {
+TEST_CASE("a problem report holds the crash file, the last run's log and this run's, in that order", "[app]") {
     const auto parts = report_parts();
     REQUIRE(parts.size() == 3);
     CHECK(parts[0].file == wh::crash::CRASH_FILE_NAME);
@@ -46,7 +46,7 @@ TEST_CASE("the General section lists what a report holds, the report made and wh
                      {"crash_problem", std::string("No room")}});
 }
 
-TEST_CASE("the crash report's buttons are its actions alone", "[app]") {
+TEST_CASE("the problem report's buttons are its actions alone", "[app]") {
     CHECK(crash_asked("crash:make") == CrashAsked::MAKE);
     CHECK(crash_asked("crash:report-page") == CrashAsked::REPORT_PAGE);
     CHECK(crash_asked("crash:show") == CrashAsked::SHOW);

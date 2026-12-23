@@ -1,5 +1,5 @@
-name: WORMHEAD won't start or can't find the game
-description: WORMHEAD doesn't open, closes at once, shows a black screen, or can't find Worms Armageddon.
+name: Bait & Tackle won't start or can't find the game
+description: Bait & Tackle doesn't open, closes at once, shows a black screen, or can't find Worms Armageddon.
 title: "[Setup] "
 labels: ["bug"]
 body:
@@ -8,10 +8,11 @@ body:
       value: |
         Before you write, a few things that fix most problems:
 
-        - **Windows says "Windows protected your PC".** WORMHEAD's builds aren't signed yet. Choose **More info**, then **Run anyway**.
-        - **You need your own Worms Armageddon, updated to 3.8.1.** WORMHEAD finds a Steam copy by itself. For a GOG or CD copy, choose its folder: **SETTINGS > GENERAL > Game folder > CHANGE**.
-        - **The game folder must be one WORMHEAD can write to**, because your teams, schemes and replays are saved there.
-        - **32-bit Windows** needs the zip whose name ends in **-windows-x86.zip**.
+        - **Windows says "Windows protected your PC".** The installer isn't signed. Choose **More info**, then **Run anyway**.
+        - **A Mac says it can't check Bait & Tackle.** Click **Done**, open **System Settings > Privacy & Security**, and click **Open Anyway** beside the message about Bait & Tackle.
+        - **On Linux nothing happens.** Make the AppImage executable first, in its **Properties** or with `chmod +x`.
+        - **You need your own Worms Armageddon, version 3.8.1.** Bait & Tackle finds a Steam copy by itself. For a GOG or CD copy, choose its folder when it asks. The [README](https://github.com/DotairZee/bait-and-tackle#on-a-mac) says how to get the game's files on a Mac.
+        - **The game folder must be one Bait & Tackle can write to**, because your teams, schemes and replays are saved there.
 
         Still stuck? Tell us below. Answer what you can and leave the rest empty.
 
@@ -20,12 +21,29 @@ body:
     attributes:
       label: What happens?
       options:
-        - Nothing happens when I start wormhead.exe
+        - Nothing happens when I start Bait & Tackle
         - An error message appears
         - The window opens and closes at once
         - The screen stays black
         - It can't find my Worms Armageddon, or says its files aren't in the folder
+        - It doesn't install, or an update doesn't
         - Something else
+    validations:
+      required: true
+
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Windows 11
+        - Windows 10
+        - Older Windows
+        - Mac with Apple Silicon (M1 or later)
+        - Mac with Intel
+        - Linux
+        - Something else
+        - I don't know
     validations:
       required: true
 
@@ -40,10 +58,10 @@ body:
   - type: input
     id: version
     attributes:
-      label: WORMHEAD version
+      label: Bait & Tackle version
       description: |
-        If the menu opens, it's in its top left corner, under the WORMHEAD name. If it doesn't, give the name of the zip you downloaded.
-      placeholder: wormhead-0.1.0-windows-x64.zip
+        If the menu opens, it's in its top left corner, under the Bait & Tackle name. If it doesn't, give the name of the file you downloaded and when.
+      placeholder: BaitAndTackle-Setup.exe, downloaded today
     validations:
       required: false
 
@@ -66,7 +84,7 @@ body:
     attributes:
       label: Your Worms Armageddon folder
       description: |
-        The folder WORMHEAD is set to is shown in **SETTINGS > GENERAL > Game folder**. On Steam you can find it by right-clicking Worms Armageddon in your library and choosing **Manage > Browse local files**.
+        The folder that holds **WA.exe** and **DATA**. On Steam you can find it by right-clicking Worms Armageddon in your library and choosing **Manage > Browse local files**.
       placeholder: C:\Program Files (x86)\Steam\steamapps\common\Worms Armageddon
     validations:
       required: false
@@ -76,21 +94,13 @@ body:
     attributes:
       label: Log
       description: |
-        Press **Windows key + R**, paste `%APPDATA%\wormlab\wormhead` and press Enter. Drag **wormhead.log** into this box. If the folder isn't there, say so: that helps too. The log shows your folder names, which can include your Windows user name; you can blank that out.
-    validations:
-      required: false
+        Drag **bait-and-tackle.log** into this box. If the folder isn't there, say so: that helps too. It is in
 
-  - type: dropdown
-    id: system
-    attributes:
-      label: Windows version
-      options:
-        - Windows 11
-        - Windows 10
-        - Older Windows
-        - Linux (I built WORMHEAD myself)
-        - Something else
-        - I don't know
+        - Windows: `%APPDATA%\bait-and-tackle\bait-and-tackle` (press **Windows key + R**, paste that and press Enter)
+        - Mac: `~/Library/Application Support/bait-and-tackle/bait-and-tackle` (in Finder, **Go > Go to Folder**, and paste that)
+        - Linux: `~/.local/share/bait-and-tackle/bait-and-tackle`
+
+        Everyone can see what you add here. The log shows your folder names, which can include the name you sign in to your computer with; you can blank that out.
     validations:
       required: false
 

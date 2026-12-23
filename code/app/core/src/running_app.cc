@@ -789,12 +789,12 @@ void RunningApp::make_crash_report() {
                                           .out_folder = out,
                                           .now = crash::local_now()});
     if (!made) {
-        spdlog::warn("no crash report: {}", made.error());
+        spdlog::warn("no problem report: {}", made.error());
         crash_problem_ = sentence(made.error());
         return;
     }
 
-    spdlog::info("crash report made: {}", utils::utf8_text(*made));
+    spdlog::info("problem report made: {}", utils::utf8_text(*made));
     crash_made_ = *made;
     crash_problem_.clear();
 }
@@ -806,9 +806,8 @@ void RunningApp::carry_out_crash(CrashAsked asked) {
         make_crash_report();
         break;
     case CrashAsked::REPORT_PAGE:
-        url =
-            crash::issue_url(crash_made_.empty() ? std::string("the report") : utils::utf8_text(crash_made_.filename()),
-                             crash_reports_ ? crash_reports_->about : std::string());
+        url = crash::issue_url(crash_made_.empty() ? std::string() : utils::utf8_text(crash_made_.filename()),
+                               crash_reports_ ? crash_reports_->about : std::string());
         break;
     case CrashAsked::SHOW:
         if (!crash_made_.empty()) {

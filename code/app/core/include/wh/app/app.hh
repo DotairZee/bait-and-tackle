@@ -34,7 +34,7 @@ struct FirstRun {
     std::optional<std::filesystem::path> found;
 };
 
-// Where the General section's crash report is made from: the user folder,
+// Where the General section's problem report is made from: the user folder,
 // which has the crash file and the logs, the line that says what the
 // program is, and where the report goes, the Desktop (the user folder when
 // it is no folder).
@@ -67,7 +67,7 @@ struct AppOptions {
     // download and how this copy installs one. None, as a test's app has,
     // looks nowhere.
     std::optional<updates::UpdaterOptions> updates{};
-    // Where a crash report is made from. None, as a test's app has, makes
+    // Where a problem report is made from. None, as a test's app has, makes
     // none.
     std::optional<CrashReports> crash_reports{};
     // The link of a game to join as the run starts, as a friend's

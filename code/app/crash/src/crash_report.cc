@@ -133,7 +133,7 @@ std::expected<std::filesystem::path, std::string> make_report(const ReportOption
 
     const LocalTime& now = options.now;
     std::filesystem::path out =
-        options.out_folder / std::format("Bait and Tackle crash report {}-{:02}-{:02} {:02}{:02}.zip", now.year,
+        options.out_folder / std::format("Bait and Tackle problem report {}-{:02}-{:02} {:02}{:02}.zip", now.year,
                                          now.month, now.day, now.hour, now.minute);
     std::ofstream file(out, std::ios::binary);
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the zip's bytes to a stream of char
@@ -148,12 +148,13 @@ std::expected<std::filesystem::path, std::string> make_report(const ReportOption
 }
 
 std::string issue_url(std::string_view report, std::string_view about) {
-    const std::string body = std::format(
-        "**What were you doing when Bait & Tackle crashed?**\n\n\n\n"
-        "**The report:** drag \"{}\" from your Desktop into this box.\n\n"
-        "({})\n",
-        report, about);
-    return std::format("{}?title={}&body={}", ISSUE_PAGE, url_encoded("Crash: "), url_encoded(body));
+    std::string url = std::format("{}?template={}&{}={}", ISSUE_PAGE, PROBLEM_FORM, VERSION_FIELD, url_encoded(about));
+    if (!report.empty()) {
+        url += std::format("&{}={}", REPORT_FIELD,
+                           url_encoded(std::format("Drag \"{}\" from your Desktop into this box.", report)));
+    }
+
+    return url;
 }
 
 }  // namespace wh::crash

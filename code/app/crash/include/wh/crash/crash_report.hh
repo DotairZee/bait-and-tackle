@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The crash report a player sends (owner, 2026-12-16, as Zeetures' Help >
-// Report a crash): the crash file and the logs, zipped with an about.txt
-// onto the Desktop, and the GitHub page a new issue is opened on, its form
-// saying to drag the zip in. Nothing is sent by the game itself.
+// The problem report a player sends (owner, 2026-12-16 and 2026-12-22, as
+// Zeetures' Help > Report a crash), after a crash or for anything else that
+// went wrong: the crash file, if there is one, and the logs, zipped with an
+// about.txt onto the Desktop, and the GitHub page a new issue is opened on,
+// its form saying to drag the zip in. Nothing is sent by the game itself.
 #pragma once
 
 #include <cstdint>
@@ -17,6 +18,13 @@ namespace wh::crash {
 
 // Where a player opens a new issue.
 inline constexpr std::string_view ISSUE_PAGE = "https://github.com/DotairZee/bait-and-tackle/issues/new";
+
+// The issue form it opens, by its file's name in .github/ISSUE_TEMPLATE, and
+// the ids of the form's fields the link fills in: a form's fields are named
+// in the link by their ids (GitHub's "Syntax for GitHub's form schema").
+inline constexpr std::string_view PROBLEM_FORM = "1-problem.yml";
+inline constexpr std::string_view VERSION_FIELD = "version";
+inline constexpr std::string_view REPORT_FIELD = "report";
 
 // A file a report holds, in the user folder, and what it is in the player's
 // words.
@@ -67,8 +75,9 @@ struct ReportOptions {
 // nothing to put in it, or it couldn't be written.
 [[nodiscard]] std::expected<std::filesystem::path, std::string> make_report(const ReportOptions& options);
 
-// The new issue's page, its title and form filled in: what the player was
-// doing, and the zip named `report` to drag in.
+// The new issue's page, on the problem form: its version filled in with
+// `about`, and its report with the zip named `report` to drag in. The form
+// asks for a report itself when `report` is empty.
 [[nodiscard]] std::string issue_url(std::string_view report, std::string_view about);
 
 }  // namespace wh::crash
