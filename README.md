@@ -11,8 +11,32 @@
 > name of its own, as WORMHEAD's [TRADEMARK.md](TRADEMARK.md) asks of forks. It is not
 > made or endorsed by the WORMHEAD project, nor by Team17. You need your own copy of
 > Worms Armageddon 3.8.1. [Download and play](#download-and-play) is Bait & Tackle's;
-> the page below the line is WORMHEAD's own README, which describes WORMHEAD (its
-> Windows-only builds, for one).
+> the page below the line is WORMHEAD's own README, which describes WORMHEAD: its
+> Windows-only builds, and its limits on computer teams and missions, are not Bait &
+> Tackle's.
+
+## What it adds
+
+Worms Armageddon plays in it as it always has, online with players on Worms Armageddon
+too. On top of that, all of it optional:
+
+* **Weapons from the other Worms games.** 52 more, made again for this engine after the
+  ones in Worms 2, Open Warfare 2, Reloaded, Revolution, Clan Wars and W.M.D. **Match setup >
+  Weapons** turns on one game's set, several, or all of them.
+* **Vehicles and mounted guns** after W.M.D's: a tank, a mech, a helicopter, a drillboat
+  and a rocket car, and five guns to climb behind. **Match setup > Map** says how many
+  there are.
+* **Crafting.** Break weapons down for parts, and make others from them, 20 of them made
+  no other way.
+* **Up to 10 teams of 8 worms**, offline or online, with more than one team on each
+  computer.
+* **A computer opponent** that moves, takes cover and tries to knock you into the sea, at
+  four levels and with five personalities.
+* **Single player.** All of Worms Armageddon's training and missions, and Deathmatch.
+* **A map editor** that makes landscapes to your settings and sizes them for the teams
+  that will play.
+
+Everyone in an online game that uses these needs Bait & Tackle, of the same version.
 
 ## Download and play
 
