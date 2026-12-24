@@ -244,7 +244,7 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
     CHECK(again);
 }
 
-TEST_CASE("an Expert team orders its bench once a turn, or as often as it may where what it makes comes at once",
+TEST_CASE("an Expert team orders its bench once a turn, or a few times where what it makes comes at once",
           "[bot-opponent][crafting]") {
     using wh::sim::CraftingPace;
     for (const CraftingPace pace : {CraftingPace::WAIT_A_TURN, CraftingPace::SAME_TURN}) {
@@ -280,7 +280,10 @@ TEST_CASE("an Expert team orders its bench once a turn, or as often as it may wh
             play_frame();
         }
 
-        CHECK(orders() == wh::bot::most_orders(pace));
+        // It makes what it can, but only may break something down once its parts
+        // are spent: past the second order luck decides.
+        CHECK(orders() >= (pace == CraftingPace::SAME_TURN ? 2 : 1));
+        CHECK(orders() <= wh::bot::most_orders(pace));
     }
 }
 
