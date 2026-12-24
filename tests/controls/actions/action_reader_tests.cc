@@ -62,6 +62,24 @@ TEST_CASE("WA's model: one press is taken for every action on its key") {
     CHECK(reader.pressed(devices, Action::SHAPE_PREVIOUS));
 }
 
+TEST_CASE("an action has a control down while any key it is on is, pressed already or not") {
+    for (const EdgeModel model : {EdgeModel::WA, EdgeModel::PER_ACTION}) {
+        Devices devices;
+        BindingSet set;
+        set.bind(Action::FIRE, {{Key::SPACE}, {Key::RETURN}});
+        ActionReader reader(model, std::move(set));
+        press(devices, Key::LEFT);
+        CHECK_FALSE(reader.any_down(devices, Action::FIRE));
+        CHECK_FALSE(reader.any_down(devices, Action::WALK_LEFT));
+        press(devices, Key::RETURN);
+        CHECK(reader.any_down(devices, Action::FIRE));
+        CHECK(reader.pressed_once(devices, Action::FIRE));
+        CHECK(reader.any_down(devices, Action::FIRE));
+        lift(devices, Key::RETURN);
+        CHECK_FALSE(reader.any_down(devices, Action::FIRE));
+    }
+}
+
 TEST_CASE("the per-action model: each action keeps its own edges") {
     Devices devices;
     ActionReader reader(EdgeModel::PER_ACTION, left_shared());

@@ -50,6 +50,10 @@ public:
 
     [[nodiscard]] bool taken(Devices& devices, Action action) { return query(devices, action, Query::TAKEN); }
 
+    // Whether a control of the action is down: with none down no query of it
+    // answers with a press.
+    [[nodiscard]] bool any_down(const Devices& devices, Action action) const;
+
     // A CONTROL_LOCKS action's lock (WA's Ctrl+Home).
     [[nodiscard]] bool locked(Action action) const;
 

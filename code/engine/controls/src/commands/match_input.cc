@@ -186,6 +186,11 @@ bool MatchInput::menu_key(Devices& devices) { return reader_.pressed_once(device
 bool MatchInput::menu_back(Devices& devices) { return reader_.pressed_once(devices, Action::MENU_BACK); }
 
 bool MatchInput::would_press(const Devices& devices, Action action) const {
+    // Asked every frame, of copies as an answer may latch the key.
+    if (!reader_.any_down(devices, action)) {
+        return false;
+    }
+
     ActionReader reader = reader_;
     Devices copy = devices;
     return reader.pressed_once(copy, action);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/controls/actions/action_reader.hh>
 
+#include <algorithm>
 #include <utility>
 
 namespace wh::controls {
@@ -47,6 +48,12 @@ void ActionReader::reset_edges() {
 bool ActionReader::locked(Action action) const {
     const auto index = std::to_underlying(action);
     return index < ACTION_COUNT && locks_.test(index);
+}
+
+bool ActionReader::any_down(const Devices& devices, Action action) const {
+    return std::ranges::any_of(bindings_.triggers(action), [&](const Trigger& trigger) {
+        return model_ == EdgeModel::WA ? devices.slot_down(trigger.control) : devices.down(trigger.control);
+    });
 }
 
 bool ActionReader::query(Devices& devices, Action action, Query query) {
