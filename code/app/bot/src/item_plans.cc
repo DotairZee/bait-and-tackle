@@ -370,14 +370,23 @@ std::vector<Place> nearest_enemies(const wh::sim::MatchState& state, std::uint32
     return places;
 }
 
+// Whether the weapon needs its cursor on an enemy worm: a click beside one
+// does nothing.
+bool picks_a_worm(Weapon weapon) { return weapon == Weapon::MARKED_FOR_DEATH || weapon == Weapon::STEAL; }
+
 // A weapon aimed at a point picked with the cursor (the strikes, the MB
 // Bomb, the Concrete Donkey): a way with an arrow, for those that come from
-// a side, then a click on or beside an enemy worm.
+// a side, then a click on or beside an enemy worm; on it alone, from one side,
+// for one that picks a worm.
 std::vector<Plan> targeted_plans(const wh::sim::MatchState& state, Turn turn, Place from, Weapon weapon) {
+    constexpr std::array WAYS{Key::LEFT, Key::RIGHT};
+    constexpr std::array BESIDE{-40, -15, 0, 15, 40};
+    constexpr std::array ON_IT{0};
+    const bool on_it = picks_a_worm(weapon);
     std::vector<Plan> plans;
-    for (const Key way : {Key::LEFT, Key::RIGHT}) {
+    for (const Key way : std::span(WAYS).first(on_it ? 1 : WAYS.size())) {
         for (const Place enemy : nearest_enemies(state, turn.team, from)) {
-            for (const std::int32_t dx : {-40, -15, 0, 15, 40}) {
+            for (const std::int32_t dx : on_it ? std::span<const std::int32_t>(ON_IT) : std::span(BESIDE)) {
                 const Place target{.x = enemy.x + dx, .y = enemy.y};
                 plans.push_back(
                     {.steps = {select(weapon), wait(4), tap(way), wait(4), point(target), wait(2), click(), wait(10)},

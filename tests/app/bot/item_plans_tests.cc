@@ -109,6 +109,26 @@ TEST_CASE("every use but those that need a crate or a rope's catch has plans, ea
     }
 }
 
+TEST_CASE("a weapon that picks a worm is clicked on one, and a strike beside it too", "[plans]") {
+    const testing::BotMatch match;
+    const wh::sim::MatchState& state = match.live->state();
+    // Whether every click of the weapon's plans is on an enemy worm.
+    const auto all_on_worms = [&](Weapon weapon) {
+        const std::vector<Plan> plans = plans_for(weapon, Use::TARGETED, state, match.turn, {});
+        REQUIRE_FALSE(plans.empty());
+        const std::vector<Place> others = enemies(state, match.turn.team);
+        return std::ranges::all_of(plans, [&others](const Plan& plan) {
+            const auto click = std::ranges::find(plan.steps, Do::POINT, &Step::what);
+            return click != plan.steps.end() && std::ranges::any_of(others, [&click](Place enemy) {
+                       return enemy.x == click->a && enemy.y == click->b;
+                   });
+        });
+    };
+    CHECK(all_on_worms(Weapon::MARKED_FOR_DEATH));
+    CHECK(all_on_worms(Weapon::STEAL));
+    CHECK_FALSE(all_on_worms(Weapon::AIR_STRIKE));
+}
+
 TEST_CASE("each shot a gun or a bow is allowed a turn leaves it", "[plans]") {
     const testing::BotMatch match;
     const auto state = std::make_unique<wh::sim::MatchState>(match.live->state());
