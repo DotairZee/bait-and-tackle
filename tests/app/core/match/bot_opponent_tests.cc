@@ -193,6 +193,14 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
     }
 
     REQUIRE(bot_turn);
+    // The player's cursor is free, as over another window: the bot's keys go
+    // in all the same.
+    wh::controls::WindowState free = own.window();
+    free.captured = false;
+    own.set_window(free);
+    CHECK(bot.keys(offline.match, wh::app::bot_teams(teams), own, now).window().captured);
+    free.captured = true;
+    own.set_window(free);
     const auto play_frame = [&] {
         offline.match.advance(now, bot.keys(offline.match, wh::app::bot_teams(teams), own, now));
         now += FRAME_MS;

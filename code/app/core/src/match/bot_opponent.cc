@@ -89,9 +89,10 @@ controls::Devices& BotOpponent::keys(game::Match& match, const BotTeams& teams, 
 
     controls::Devices& bot = player_->devices();
     controls::WindowState window = own.window();
-    // An online match doesn't wait for a player who let go of the cursor:
-    // the bot's keys go in all the same.
-    window.captured = window.captured || online;
+    // The match doesn't wait for a player who let go of the cursor, for
+    // another window or a page over the match: the bot's keys go in all the
+    // same.
+    window.captured = true;
     bot.set_window(window);
     const bool turn = player_->act({.state = match.state(),
                                     .input = *input,
