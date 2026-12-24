@@ -216,7 +216,10 @@ public:
         }
     }
 
-    [[nodiscard]] bool spent() const { return left_ <= 0 || (options_.stop != nullptr && options_.stop->load()); }
+    [[nodiscard]] bool spent() const {
+        return left_ <= 0 || (options_.stop != nullptr && options_.stop->load()) ||
+               (options_.enough && options_.enough());
+    }
 
     RopeTurns run() {
         std::vector<Part> beam;

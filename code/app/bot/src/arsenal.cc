@@ -1275,38 +1275,70 @@ void guessed(const Moment& from, Turn turn, std::vector<Judged>& finalists, Sear
     }
 
     const Spread spread = misses ? spread_of(options.taste.difficulty) : Spread{};
-    const std::uint32_t guesses = misses ? MISS_GUESSES : LUCK_GUESSES;
-    for (Judged& finalist : finalists) {
-        if ((options.stop != nullptr && options.stop->load()) || search.frames_in_time(0) <= 0) {
-            break;
-        }
+    const std::uint32_t guesses = (misses ? MISS_GUESSES : LUCK_GUESSES) - 1;
+    const std::size_t count = finalists.size();
+    std::vector<Before> before;
+    before.reserve(count);
+    for (const Judged& finalist : finalists) {
+        before.push_back(before_of(from.state, finalist.candidate.weapon));
+    }
 
-        const Before before = before_of(from.state, finalist.candidate.weapon);
-        std::int64_t total = finalist.value - finalist.beside;
-        std::int64_t count = 1;
-        for (std::uint32_t draw = 1; draw < guesses; ++draw) {
+    struct Guess {
+        std::int64_t frames = 0;  // none for a guess there was no time for
+        std::optional<std::int64_t> value;
+        bool same = false;
+    };
+
+    // The first guess of each, then the second: a thought that runs out of
+    // time has weighed them all alike.
+    const std::vector<Guess> played =
+        in_parallel<Guess>(count * guesses, options.workers, [&](std::size_t index) -> Guess {
+            if ((options.stop != nullptr && options.stop->load()) ||
+                (options.clock != nullptr && options.clock->ms_left() <= 0)) {
+                return {};
+            }
+
+            const Judged& finalist = finalists[index % count];
+            const auto draw = static_cast<std::uint32_t>(index / count) + 1;
             Moment other = from;
             other.luck = from.luck == 0 ? 0 : luck_after(from.luck, GUESS_DRAWS + draw);
             const Plan plan = missed(finalist.candidate.plan, spread, luck_after(GUESS_DRAWS, draw));
             const Rehearsed done = rehearse(other, plan, turn);
-            search.spent_elsewhere(1, done.frames);
             if (done.stopped) {
-                continue;
+                return {.frames = done.frames, .value = std::nullopt, .same = false};
             }
 
             // A turn that chance or a miss may make break a rule is worth
             // less than one that skips.
-            total += lawful(options.rules, done)
-                         ? judge_turn(finalist.candidate.weapon, before, done.rehearsal->state(), turn, options.taste) -
-                               finalist.candidate.cost
-                         : -OWN_KILLED;
-            ++count;
-            if (!misses && draw == 1 && done.after == finalist.after) {
+            return {.frames = done.frames,
+                    .value = lawful(options.rules, done) ? judge_turn(finalist.candidate.weapon, before[index % count],
+                                                                      done.rehearsal->state(), turn, options.taste) -
+                                                               finalist.candidate.cost
+                                                         : -OWN_KILLED,
+                    .same = done.after == finalist.after};
+        });
+
+    for (std::size_t index = 0; index < count; ++index) {
+        Judged& finalist = finalists[index];
+        std::int64_t total = finalist.value - finalist.beside;
+        std::int64_t weighed_plays = 1;
+        for (std::uint32_t draw = 0; draw < guesses; ++draw) {
+            const Guess& guess = played[(draw * count) + index];
+            search.spent_elsewhere(guess.frames > 0 ? 1 : 0, guess.frames);
+            if (!guess.value) {
+                continue;
+            }
+
+            total += *guess.value;
+            ++weighed_plays;
+            // A plan whose second play leaves the teams' health as its first
+            // did has no luck in it.
+            if (!misses && draw == 0 && guess.same) {
                 break;
             }
         }
 
-        finalist.value = (total / count) + finalist.beside;
+        finalist.value = (total / weighed_plays) + finalist.beside;
     }
 
     std::ranges::stable_sort(finalists, std::greater{}, &Judged::value);
@@ -2114,17 +2146,31 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     // of them are weighed with the plans the search kept.
     const std::int64_t rope_frames = std::min(options.most_frames / ROPE_SHARE, search.frames_in_time(end_ms));
     if (ropes_too && rope_frames > 0) {
-        RopeTurns ropes = rope_turns(
-            from, turn,
-            {.most_frames = rope_frames, .stop = options.stop, .taste = options.taste, .rules = options.rules});
-        search.spent_elsewhere(ropes.tried, ropes.frames);
-        search.allow(static_cast<std::int64_t>(ropes.plans.size()) * MOST_REHEARSAL_FRAMES);
+        // Shared between a few searches, as the pace the frames are reckoned
+        // by is all the workers': one search alone would run on through the
+        // time the end needs.
+        const std::vector<RopeTurns> searches =
+            in_parallel<RopeTurns>(ROPE_SEARCHES, options.workers, [&](std::size_t index) {
+                return rope_turns(
+                    from, turn,
+                    {.most_frames = rope_frames / static_cast<std::int64_t>(ROPE_SEARCHES),
+                     .stop = options.stop,
+                     .enough = [&options,
+                                end_ms] { return options.clock != nullptr && options.clock->ms_left() <= end_ms; },
+                     .taste = options.taste,
+                     .rules = options.rules,
+                     .throws_from = index,
+                     .throws_of = ROPE_SEARCHES});
+            });
         std::vector<Candidate> roped;
-        roped.reserve(ropes.plans.size());
-        for (Plan& plan : ropes.plans) {
-            roped.push_back({.plan = std::move(plan), .weapon = Weapon::NINJA_ROPE, .use = Use::ROPE, .moves = true});
+        for (const RopeTurns& ropes : searches) {
+            search.spent_elsewhere(ropes.tried, ropes.frames);
+            for (const Plan& plan : ropes.plans) {
+                roped.push_back({.plan = plan, .weapon = Weapon::NINJA_ROPE, .use = Use::ROPE, .moves = true});
+            }
         }
 
+        search.allow(static_cast<std::int64_t>(roped.size()) * MOST_REHEARSAL_FRAMES);
         search.judge_all(std::move(roped));
     }
 

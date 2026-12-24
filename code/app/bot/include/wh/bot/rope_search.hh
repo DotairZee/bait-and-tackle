@@ -21,6 +21,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace wh::bot {
@@ -71,6 +72,8 @@ struct RopeOptions {
     std::int64_t most_frames = 0;
     // Set from another thread, the search stops at its next move.
     const std::atomic<bool>* stop = nullptr;
+    // Asked at each move, if given: whether the search has had its time.
+    std::function<bool()> enough = {};
     Taste taste = {};
     // A turn that breaks one of these is left out, where the moment the
     // search starts from has a record (Moment::record). While they ask for a

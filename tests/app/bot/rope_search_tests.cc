@@ -199,6 +199,14 @@ TEST_CASE("the rope's search stops when told, and finds nothing for a team with 
     CHECK(none.tried == 0);
 }
 
+TEST_CASE("the rope's search ends once it has had its time", "[rope]") {
+    const LedgeMatch ledge;
+    const RopeTurns none =
+        rope_turns(ledge.moment(), ledge.match.turn, {.most_frames = TEST_BUDGET, .enough = [] { return true; }});
+    CHECK(none.plans.empty());
+    CHECK(none.frames == 0);
+}
+
 TEST_CASE("the rope's search fires from the rope at an enemy within reach, choosing the weapon mid-swing", "[rope]") {
     // In the test match an enemy stands 81 pixels from the turn's worm,
     // within a grenade's reach of the rope.
@@ -260,9 +268,12 @@ TEST_CASE(
     const Thought thought = think(from, ledge.match.turn, {.most_frames = TEST_BUDGET, .rope = true});
     REQUIRE_FALSE(thought.plan.steps.empty());
     // The rest of the search spends its whole budget, none of it taken by
-    // the rope's turns.
-    CHECK(thought.frames >= TEST_BUDGET + ropes.frames);
-    CHECK(thought.frames < TEST_BUDGET + ropes.frames + (std::int64_t{4} * MOST_REHEARSAL_FRAMES) + ROUND_END_FRAMES);
+    // the rope's turns. Six searches share the rope's frames out: each may
+    // end a rehearsal late, and its best turns are judged after.
+    constexpr std::int64_t SEARCHES = 6;
+    constexpr std::int64_t PAST_BUDGET = 4 + (SEARCHES * (1 + static_cast<std::int64_t>(ROPE_BEST)));
+    CHECK(thought.frames >= TEST_BUDGET + (TEST_BUDGET / ROPE_SHARE));
+    CHECK(thought.frames < TEST_BUDGET + ropes.frames + (PAST_BUDGET * MOST_REHEARSAL_FRAMES) + ROUND_END_FRAMES);
     const Rehearsed again = rehearse(from, thought.plan, ledge.match.turn);
     CHECK(again.checksum == thought.checksum);
     CHECK(again.after == thought.after);

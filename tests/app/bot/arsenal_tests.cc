@@ -16,6 +16,7 @@
 #include <wh/sim/checksum/match_checksum.hh>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -534,8 +535,12 @@ TEST_CASE("on many workers a turn is thought the same as on one", "[arsenal]") {
     const testing::BotMatch match;
     const Moment from = match.moment();
     constexpr std::size_t MANY = 4;
-    const Thought alone = think(from, match.turn, {.most_frames = TEST_BUDGET});
-    const Thought together = think(from, match.turn, {.most_frames = TEST_BUDGET, .workers = MANY});
+    // The rope's turns and the misses each plan is weighed with too.
+    const bool ends = GENERATE(false, true);
+    ThinkOptions options{.most_frames = TEST_BUDGET, .rope = ends, .misses = ends};
+    const Thought alone = think(from, match.turn, options);
+    options.workers = MANY;
+    const Thought together = think(from, match.turn, options);
     CHECK(together.plan.words == alone.plan.words);
     CHECK(together.value == alone.value);
     CHECK(together.checksum == alone.checksum);
