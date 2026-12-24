@@ -41,14 +41,17 @@ constexpr std::int32_t HANGS_MS = 3000;
 constexpr std::int32_t STING_LIFT = 3;
 constexpr std::int32_t STING_PUSH = 1;
 
-// One of a chain keeps the one ahead of it and the chain's first in the place of
-// a target, which a launched shot has none of.
-ObjectId kept_id(Fixed word) { return ObjectId{static_cast<std::uint32_t>(word.raw())}; }
+// All of a chain keep the frame its first was launched in, in the place of a
+// target, which a launched shot has none of. Not each other's ids: the
+// checksum is of these words, and the objects are numbered anew where an
+// instant replay puts the match back, which a recording played back does not.
+void name_chain(ProjectileBlock& first, std::uint32_t frame) {
+    first.launch.target_x = Fixed::from_raw(static_cast<std::int32_t>(frame));
+}
 
-Fixed kept_as(ObjectId id) { return Fixed::from_raw(static_cast<std::int32_t>(id.value)); }
-
-ObjectId first_of(ObjectId self, const ProjectileBlock& block) {
-    return block.fragments[chain_fragment::PLACE] == 0 ? self : kept_id(block.launch.target_y);
+bool of_one_chain(const ProjectileBlock& one, const ProjectileBlock& other) {
+    return fragments_of(one) == Fragments::CHAIN && fragments_of(other) == Fragments::CHAIN &&
+           one.launch.target_x == other.launch.target_x;
 }
 
 bool is_lit(const ProjectileBlock& block) { return block.shot.fuse_ms == LICK_FUSE_MS; }
@@ -69,9 +72,7 @@ void let_go_next(Projectile& projectile, MatchDelivery& delivery) {
     // Only the first is heard.
     next.fragments[fragment::SOUND] = 0;
     block.fragments[chain_fragment::LEFT] = 0;
-    LaunchParams launch = block.launch;
-    launch.target_x = kept_as(delivery.self());
-    launch.target_y = kept_as(first_of(delivery.self(), block));
+    const LaunchParams launch = block.launch;
     drop_projectile(delivery, find_registered(delivery.context().objects, 0, RegistryKind::LAUNCHER), next, launch);
 }
 
@@ -113,19 +114,18 @@ void hold_by_cord(EntityBlock& entity, const Projectile& ahead, std::int32_t log
     }
 }
 
-// Every stinger of the chain that starts with `first`: those that lie, and
+// Every stinger of the chain that `one` is of: those that lie, and
 // whether any is still on its way.
 struct Chain {
     std::vector<ObjectId> lying;
     bool on_its_way = false;
 };
 
-Chain chain_of(const MatchState& match, ObjectId first) {
+Chain chain_of(const MatchState& match, const ProjectileBlock& one) {
     Chain chain;
     for (const auto& node : match.objects) {
         const auto* const shot = std::get_if<Projectile>(&node.kind);
-        if (shot == nullptr || node.removed || fragments_of(shot->block) != Fragments::CHAIN ||
-            first_of(node.id, shot->block) != first) {
+        if (shot == nullptr || node.removed || !of_one_chain(one, shot->block)) {
             continue;
         }
 
@@ -206,11 +206,14 @@ ObjectId chain_ahead(const MatchState& match, const ProjectileBlock& block) {
         return NO_OBJECT;
     }
 
-    const ObjectId id = kept_id(block.launch.target_x);
-    const auto* const node = match.objects.find(id);
-    const auto* const shot = node != nullptr && !node->removed ? std::get_if<Projectile>(&node->kind) : nullptr;
-    // The cord parts where one sinks.
-    return shot != nullptr && shot->entity.block.drowned == 0 ? id : NO_OBJECT;
+    const auto ahead = std::ranges::find_if(match.objects, [&block](const auto& node) {
+        const auto* const shot = std::get_if<Projectile>(&node.kind);
+        // The cord parts where one sinks.
+        return shot != nullptr && !node.removed && shot->entity.block.drowned == 0 &&
+               of_one_chain(block, shot->block) &&
+               shot->block.fragments[chain_fragment::PLACE] == block.fragments[chain_fragment::PLACE] - 1;
+    });
+    return ahead != match.objects.end() ? ahead->id : NO_OBJECT;
 }
 
 bool chain_let_go(const ProjectileBlock& block) {
@@ -222,9 +225,12 @@ void chain_frame(Projectile& projectile, MatchDelivery& delivery) {
     ProjectileBlock& block = projectile.block;
     EntityBlock& entity = projectile.entity.block;
     const bool lick = is_lick_ball(block.shot);
-    if (block.dig_time == 0 && block.fragments[chain_fragment::PLACE] == 0 && lick) {
-        // Each lick takes its own share of a worm.
-        match.bt.licked = {};
+    if (block.dig_time == 0 && block.fragments[chain_fragment::PLACE] == 0) {
+        name_chain(block, match.data.frame.frame);
+        if (lick) {
+            // Each lick takes its own share of a worm.
+            match.bt.licked = {};
+        }
     }
 
     ++block.dig_time;
@@ -292,7 +298,7 @@ bool stinger_frame(Projectile& projectile, MatchDelivery& delivery) {
         return true;
     }
 
-    if (const Chain chain = chain_of(match, first_of(delivery.self(), block)); !chain.on_its_way) {
+    if (const Chain chain = chain_of(match, block); !chain.on_its_way) {
         sting_with(chain.lying, delivery);
     }
 

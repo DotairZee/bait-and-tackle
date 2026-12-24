@@ -238,6 +238,34 @@ TEST_CASE("the Tasty Worm Lick lets go six balls, each on a cord to the last", "
     CHECK(chain_ahead(field.state, field.block(balls[2])) == balls[1]);
 }
 
+TEST_CASE("a chain keeps nothing of how the match's objects are numbered, and knows its own from another",
+          "[wmd weapons][bt weapons]") {
+    // An instant replay numbers the objects anew, and a recording played back
+    // has none: what the shots keep goes into the checksum of both.
+    Field field = in_play();
+    Field later = in_play();
+    later.state.objects.remove(let_go(later, Weapon::DRONE, aimed(100, 60, 4, -4)));
+    for (Field* const each : {&field, &later}) {
+        frames(*each, let_go(*each, Weapon::WORM_STINGER, aimed(100, 60, 4, -4)), CHAIN_GAP_FRAMES + 1);
+    }
+
+    const std::vector<ObjectId> barbs = field.shots();
+    const std::vector<ObjectId> renumbered = later.shots();
+    REQUIRE(barbs.size() == 2);
+    REQUIRE(renumbered.size() == 2);
+    REQUIRE(barbs[1] != renumbered[1]);
+    CHECK(field.block(barbs[1]).launch.target_x == later.block(renumbered[1]).launch.target_x);
+    CHECK(field.block(barbs[1]).launch.target_y == later.block(renumbered[1]).launch.target_y);
+    CHECK(chain_ahead(later.state, later.block(renumbered[1])) == renumbered[0]);
+
+    // One launched in another frame is another chain.
+    ++field.state.data.frame.frame;
+    const ObjectId other = let_go(field, Weapon::WORM_STINGER, aimed(100, 60, 4, -4));
+    frames(field, other, CHAIN_GAP_FRAMES + 1);
+    CHECK(chain_ahead(field.state, field.block(field.shots().back())) == other);
+    CHECK(chain_ahead(field.state, field.block(barbs[1])) == barbs[0]);
+}
+
 TEST_CASE("a fast chain lets go the next before the cord is too short", "[wmd weapons][bt weapons]") {
     Field field = in_play();
     const ObjectId first = let_go(field, Weapon::WORM_STINGER, aimed(50, 60, 24, 0));
