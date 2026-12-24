@@ -7594,7 +7594,19 @@ TEST_CASE("a map of Auto's size in the lobby follows the teams players bring, an
     const auto on = [&](wh::game::LandscapeSize size) {
         valley.fitted = size;
         const auto file = wh::game::landscape_thm(valley, game.game.folder().root());
-        return hosting.run([&] { return ewa.client().map().file == file; });
+        // A drawn map goes in pieces, each some ten frames on its way, and its
+        // random seed says how many they are. A wait asks for 50 frames or
+        // more, so one for every four pieces is enough however slow they are.
+        constexpr std::size_t PIECES_A_WAIT = 4;
+        const std::size_t waits = 1 + (file.value().size() / (PIECES_A_WAIT * lobby::MAP_PIECE_SIZE));
+        const auto come = [&] { return ewa.client().map().file == file; };
+        for (std::size_t wait = 1; wait < waits; ++wait) {
+            if (hosting.run(come)) {
+                return true;
+            }
+        }
+
+        return hosting.run(come);
     };
     REQUIRE(on(wh::game::LandscapeSize::CLASSIC));
 
