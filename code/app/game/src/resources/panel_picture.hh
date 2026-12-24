@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <resources/picture_enlarger.hh>
+
 #include <wh/assets/pictures/palette_registry.hh>
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
+#include <wh/game/match/match_look.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/renderer/art/hud_art.hh>
 #include <wh/renderer/art/ui_palette.hh>
@@ -40,6 +43,13 @@ struct PanelPictureLook {
     std::int32_t line_height = 0;
 };
 
+// The view the panel is drawn on, in its pixels, and how large it is wanted.
+struct PanelRoom {
+    PanelSize size = PanelSize::SMALL;
+    std::int32_t width = 0;
+    std::int32_t height = 0;
+};
+
 // The weapon panel's picture in a match this machine plays, which WA keeps for
 // it (412 by 480), drawn as WA draws it while the panel is used (wh-controls'
 // PanelRedraw), and what a frame draws of the panel.
@@ -62,14 +72,21 @@ public:
                                                                                const controls::FocusStack& pointer,
                                                                                renderer::match_view::TextDriver& text);
 
-    // What the frame draws, the picture by `image`; none before the first
-    // follow.
-    [[nodiscard]] std::optional<renderer::match_view::WeaponPanelScene> scene(renderer::ImageId image) const;
+    // What the frame draws, the picture by `image`, as large as `room` wants
+    // it and has the space for, but never smaller than WA's; none before the
+    // first follow. The pointer moves over a larger panel as far as over
+    // WA's, by its cells, so the panel's own pixels stay WA's.
+    [[nodiscard]] std::optional<renderer::match_view::WeaponPanelScene> scene(renderer::ImageId image,
+                                                                              const PanelRoom& room);
 
     // The panel's slide target, which the teams' strips slide by.
     [[nodiscard]] std::int32_t slide_target() const { return slide_target_; }
 
+    // The picture as WA draws it.
     [[nodiscard]] const renderer::IndexedSurface& picture() const { return picture_; }
+
+    // The picture as the last scene shows it: larger, or WA's own.
+    [[nodiscard]] const renderer::IndexedSurface& shown_picture() const { return larger_ ? *larger_ : picture_; }
 
 private:
     [[nodiscard]] renderer::match_view::WeaponPanelPictureScene picture_scene(const sim::MatchState& match,
@@ -87,6 +104,12 @@ private:
     std::array<std::int32_t, controls::WeaponPanel::MAX_ALLIANCES> active_colours_{};
     std::array<bool, ids::ALL_WEAPON_COUNT> unusable_{};
     renderer::IndexedSurface picture_;
+    PictureEnlarger enlarger_;
+    // The picture drawn larger, in PictureEnlarger's sixteenths, none at WA's
+    // size; and whether WA's was redrawn since.
+    std::optional<renderer::IndexedSurface> larger_;
+    std::int32_t sixteenths_ = PictureEnlarger::WHOLE;
+    bool redrawn_ = false;
     std::optional<renderer::match_view::WeaponPanelScene> scene_;
     std::vector<std::int16_t> holders_;
     std::int32_t slide_target_ = 0;

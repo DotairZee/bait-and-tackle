@@ -213,6 +213,23 @@ bool flag(const toml::table& table, std::string_view path, bool fallback) {
     return fallback;
 }
 
+game::PanelSize panel_size(const toml::table& table, std::string_view path, game::PanelSize fallback) {
+    const std::string_view fallback_name = game::panel_size_name(fallback);
+    if (missing(table, path, fallback_name)) {
+        return fallback;
+    }
+
+    if (const std::optional<std::string> text = table.at_path(path).value_exact<std::string>()) {
+        const auto named = std::ranges::find(game::PANEL_SIZES, *text, &game::panel_size_name);
+        if (named != game::PANEL_SIZES.end()) {
+            return *named;
+        }
+    }
+
+    spdlog::warn("settings: {} should be \"small\", \"medium\" or \"large\"; using {}", path, fallback_name);
+    return fallback;
+}
+
 Settings::UI::Scale scale(const toml::table& table, std::string_view path, Settings::UI::Scale fallback) {
     const std::string_view fallback_name = Settings::UI::name(fallback);
     if (missing(table, path, fallback_name)) {
@@ -420,6 +437,7 @@ Settings Settings::load(const std::filesystem::path& file) {
     settings.match.see_through_tags = flag(table, "match.see_through_tags", look.see_through_tags);
     settings.match.replay_info = flag(table, "match.replay_info", look.replay_info);
     settings.match.drop_shadow = flag(table, "match.drop_shadow", look.drop_shadow);
+    settings.match.weapon_panel = panel_size(table, "match.weapon_panel", look.weapon_panel);
     settings.match.energy_bars = flag(table, "match.energy_bars", look.energy_bars);
     settings.match.chat.open_lines = chat_lines(table, "match.chat_lines", SCREEN_CHAT_LINES, look.chat.open_lines);
     settings.match.chat.history_lines =
@@ -489,6 +507,7 @@ std::expected<void, std::string> Settings::save(const std::filesystem::path& fil
                 {"see_through_tags", match.see_through_tags},
                 {"replay_info", match.replay_info},
                 {"drop_shadow", match.drop_shadow},
+                {"weapon_panel", game::panel_size_name(match.weapon_panel)},
                 {"energy_bars", match.energy_bars},
                 {"chat_lines", match.chat.open_lines},
                 {"pinned_chat_lines", match.chat.history_lines},

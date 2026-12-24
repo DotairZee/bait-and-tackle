@@ -814,14 +814,14 @@ constexpr std::int32_t PLAYED_HEIGHT = 480;
 
 // How a match is played here and shown: with `bindings`, with `heard` the
 // one sound in the game's files, `width` by `height`, with the player's
-// `look`.
+// `look`, whose weapon panel is WA's size unless it says otherwise.
 struct PlayedHereOptions {
     wh::controls::BindingSet bindings = wh::controls::default_bindings();
     std::optional<EffectSample> heard{};
     wh::sim::setup::BtChoice bt{};
     std::int32_t width = PLAYED_WIDTH;
     std::int32_t height = PLAYED_HEIGHT;
-    wh::game::MatchLook look{};
+    wh::game::MatchLook look{.weapon_panel = wh::game::PanelSize::SMALL};
 };
 
 // A match Match setup chose, played here with a gamepad connected and shown,
@@ -987,6 +987,27 @@ constexpr std::uint64_t CHOOSING_MS = 3500;
 constexpr std::uint64_t SLIDE_MS = 500;
 
 }  // namespace
+
+TEST_CASE("the player's look says how large a match's weapon panel is", "[game]") {
+    PlayedHere played({.width = 1920, .height = 1080, .look = {.weapon_panel = wh::game::PanelSize::LARGE}});
+    static_cast<void>(played.play_until(TURN_STARTED_MS));
+    played.press(wh::controls::GamepadButton::NORTH);
+    // The picture WA's size is twice as large each way.
+    std::size_t large = 0;
+    for (const std::uint64_t slid_in = played.now + SLIDE_MS; played.now < slid_in;
+         played.now += FrameClock::FRAME_MS) {
+        // Moved over its cells, the pointer has the picture sent again.
+        played.devices.apply(wh::controls::PointerMotion{.dx = 2, .dy = 2});
+        played.match.advance(played.now, played.devices);
+        const auto frame = played.match.frame();
+        for (const wh::renderer::gpu::Texture& texture : wh::game::testing::ops_of(frame.drawn).textures) {
+            CHECK_FALSE((texture.width == PANEL_WIDTH && texture.height == PANEL_HEIGHT));
+            large += texture.width == 2 * PANEL_WIDTH && texture.height == 2 * PANEL_HEIGHT ? 1U : 0U;
+        }
+    }
+
+    CHECK(large > 0);
+}
 
 TEST_CASE("this machine's weapon panel, opened on its turn, is drawn on the match's frames", "[game]") {
     constexpr std::int32_t POINTER_STEP = 2;

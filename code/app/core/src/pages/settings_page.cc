@@ -88,6 +88,10 @@ constexpr std::string_view TAGS_ACTION = "settings:match:see-through-tags:";
 constexpr std::string_view REPLAY_INFO_ACTION = "settings:match:replay-info:";
 constexpr std::string_view DROP_SHADOW_ACTION = "settings:match:drop-shadow:";
 
+// The Match section's weapon panel stepper's action, before the size:
+// "settings:match:weapon-panel:medium".
+constexpr std::string_view PANEL_SIZE_ACTION = "settings:match:weapon-panel:";
+
 // The Match section's B&T weapons stepper's action, before "on" or "off".
 constexpr std::string_view NEW_GAMES_BT_ACTION = "settings:new-games:bt-weapons:";
 
@@ -135,6 +139,10 @@ std::optional<bool> switched(std::string_view action, std::string_view named) {
 
 std::string detail_action(std::int32_t detail) { return std::format("{}{}", DETAIL_ACTION, detail); }
 
+std::string panel_size_action(game::PanelSize size) {
+    return std::format("{}{}", PANEL_SIZE_ACTION, game::panel_size_name(size));
+}
+
 std::string screen_action(std::string_view name) { return std::format("{}{}", SCREEN_ACTION, name); }
 
 std::string renderer_action(std::string_view choice) { return std::format("{}{}", RENDERER_ACTION, choice); }
@@ -152,6 +160,13 @@ std::string driver_text(std::string_view driver) {
     return std::string(named != nullptr ? named->shown : driver);
 }
 
+std::string in_capitals(std::string text) {
+    std::ranges::transform(text, text.begin(), [](char letter) {
+        return letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter;
+    });
+    return text;
+}
+
 // What the Renderer stepper shows of `choice`, the CPU or a driver, in
 // capitals as the other steppers show their words; SDL alone before the
 // app knows its driver.
@@ -164,11 +179,7 @@ std::string renderer_text(std::string_view choice) {
         return "SDL";
     }
 
-    std::string text = std::format("SDL {}", driver_text(choice));
-    std::ranges::transform(text, text.begin(), [](char letter) {
-        return letter >= 'a' && letter <= 'z' ? static_cast<char>(letter - 'a' + 'A') : letter;
-    });
-    return text;
+    return in_capitals(std::format("SDL {}", driver_text(choice)));
 }
 
 std::string ui_scale_action(Settings::UI::Scale scale) {
@@ -224,6 +235,14 @@ rmlui::PageValues settings_values(const Settings& settings) {
     values.emplace("see_through_tags", settings.match.see_through_tags);
     values.emplace("replay_info", settings.match.replay_info);
     values.emplace("drop_shadow", settings.match.drop_shadow);
+
+    const auto& sizes = game::PANEL_SIZES;
+    const auto size = static_cast<std::size_t>(std::ranges::find(sizes, settings.match.weapon_panel) - sizes.begin());
+    const bool largest = size + 1 == sizes.size();
+    values.emplace("weapon_panel", in_capitals(std::string(game::panel_size_name(settings.match.weapon_panel))));
+    values.emplace("weapon_panel_less", size == 0 ? std::string() : panel_size_action(sizes.at(size - 1)));
+    values.emplace("weapon_panel_more", largest ? std::string() : panel_size_action(sizes.at(size + 1)));
+    values.emplace("weapon_panel_next", panel_size_action(sizes.at(largest ? 0 : size + 1)));
     values.emplace("new_games_bt", settings.new_games.bt_weapons);
     values.emplace("cpu_draws", settings.window.backend == game::DrawBackend::CPU);
     return values;
@@ -446,6 +465,17 @@ std::optional<game::MatchLook> look_chosen(std::string_view action, const game::
 
     if (const auto shadow = switched(action, DROP_SHADOW_ACTION)) {
         look.drop_shadow = *shadow;
+        return look;
+    }
+
+    if (action.starts_with(PANEL_SIZE_ACTION)) {
+        const auto& sizes = game::PANEL_SIZES;
+        const auto size = std::ranges::find(sizes, action.substr(PANEL_SIZE_ACTION.size()), &game::panel_size_name);
+        if (size == sizes.end()) {
+            return std::nullopt;
+        }
+
+        look.weapon_panel = *size;
         return look;
     }
 

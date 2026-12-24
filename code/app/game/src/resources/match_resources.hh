@@ -87,8 +87,9 @@ public:
     [[nodiscard]] std::optional<renderer::match_view::WeaponPanelError> follow_panel(
         const sim::MatchState& match, controls::WeaponPanel& panel, const controls::FocusStack& pointer);
 
-    // What the frame draws of the weapon panel; none before it was followed.
-    [[nodiscard]] std::optional<renderer::match_view::WeaponPanelScene> panel_scene() const;
+    // What the frame draws of the weapon panel in `room` (PanelPicture::scene);
+    // none before it was followed.
+    [[nodiscard]] std::optional<renderer::match_view::WeaponPanelScene> panel_scene(const PanelRoom& room);
 
     // The panel's slide target, which the teams' strips slide by.
     [[nodiscard]] std::int32_t panel_slide_target() const { return panel_.slide_target(); }

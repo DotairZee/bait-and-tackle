@@ -4,6 +4,7 @@
 #include <resources/art_pictures.hh>
 #include <resources/match_language.hh>
 #include <resources/match_resources.hh>
+#include <resources/panel_picture.hh>
 #include <world/chat_panel.hh>
 #include <world/draw_layers.hh>
 #include <world/world_raster.hh>
@@ -399,18 +400,23 @@ WorldFrame MatchWorld::frame(const sim::MatchState& match, const FrameTimes& tim
     camera_.x = shown.x;
     camera_.y = shown.y;
 
+    // The panel stands on the view of the frame before, as the match view
+    // places it.
+    const PanelRoom panel_room{.size = look_.weapon_panel,
+                               .width = hud.width,
+                               .height = last_view_height_ != 0 ? last_view_height_ : hud.height};
     match_view::FrameInput input{
         .look = {},
         .labels = {.tags_left_off = tags_left_off_, .tags_see_through = look_.see_through_tags},
         .drawn_part = times.toward_next,
         .camera = camera_,
         .cursor = cursor_,
-        .weapon_panel = resources_.panel_scene(),
+        .weapon_panel = resources_.panel_scene(panel_room),
         .climb_key = climb_key_};
     std::ranges::copy(resources_.art().ui, input.look.palette.begin());
     input.look.view_width = hud.width;
     input.look.view_height = hud.height;
-    input.look.last_view_height = last_view_height_ != 0 ? last_view_height_ : hud.height;
+    input.look.last_view_height = panel_room.height;
     input.look.between_steps = times.toward_next;
     input.look.frames_shown = times.ticks + times.frame_count_offset;
     input.look.time_shown = times.time;

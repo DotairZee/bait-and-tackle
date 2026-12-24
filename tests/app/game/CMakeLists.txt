@@ -38,6 +38,7 @@ add_executable(wh-app-game-tests
     resources/match_language_tests.cc
     resources/match_resources_tests.cc
     resources/panel_picture_tests.cc
+    resources/picture_enlarger_tests.cc
     resources/team_pictures_tests.cc
     rounds/online_match_tests.cc
     rounds/recording_name_tests.cc

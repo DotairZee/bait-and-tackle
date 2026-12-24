@@ -683,7 +683,8 @@ TEST_CASE("in Settings > Match the arrows move between its controls, and never r
 
     // The detail level, at the most, steps down only, as Enter goes round to
     // none; the tags and the new games' B&T weapons, off, to on only, the
-    // replay info and the drop shadow, on, to off only.
+    // replay info and the drop shadow, on, to off only; and the weapon
+    // panel's size, medium, either way.
     SettingsArrows::check(
         "section:match",
         {{{}, {"settings:match:detail:0"}},
@@ -698,8 +699,11 @@ TEST_CASE("in Settings > Match the arrows move between its controls, and never r
          {{Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:drop-shadow:off"}},
          {{Key::DOWN, Key::DOWN, Key::DOWN, Key::LEFT},
           {"settings:match:drop-shadow:off", "settings:match:drop-shadow:off"}},
-         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:new-games:bt-weapons:on"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:match:weapon-panel:large"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::LEFT},
+          {"settings:match:weapon-panel:small", "settings:match:weapon-panel:large"}},
          {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:new-games:bt-weapons:on"}},
+         {{Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN, Key::DOWN}, {"settings:new-games:bt-weapons:on"}},
          {{Key::DOWN, Key::DOWN, Key::UP}, {"settings:match:see-through-tags:on"}}});
 }
 

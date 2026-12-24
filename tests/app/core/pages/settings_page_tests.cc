@@ -49,6 +49,7 @@ using Volume = Settings::Sound::Volume;
 using Scale = Settings::UI::Scale;
 using wh::game::DrawBackend;
 using wh::game::MatchLook;
+using wh::game::PanelSize;
 using wh::rmlui::PageValue;
 using wh::rmlui::PageValues;
 using wh::testing::TempFolder;
@@ -59,38 +60,43 @@ TEST_CASE(
     "modern loading screen, half the sound, off in the background, and a match with all its detail, solid tags and "
     "replay info",
     "[app]") {
-    CHECK(settings_values(Settings{}) == PageValues{{"game_folder", std::string()},
-                                                    {"has_game_folder", false},
-                                                    {"game_missing", false},
-                                                    {"fullscreen", false},
-                                                    {"vsync", true},
-                                                    {"modern_loading", true},
-                                                    {"player_name", std::string()},
-                                                    {"name_length", std::string("15")},
-                                                    {"wormnet_name", std::string("Worm")},
-                                                    {"wormnet_differs", true},
-                                                    {"full_volume", std::string("100")},
-                                                    {"volume_step", std::string("5")},
-                                                    {"ui_audio", std::string("50")},
-                                                    {"ui_music", std::string("50")},
-                                                    {"game_volume", std::string("50")},
-                                                    {"game_music", std::string("75")},
-                                                    {"ui_scale", std::string("AUTOMATIC")},
-                                                    {"ui_scale_less", std::string()},
-                                                    {"ui_scale_more", std::string("settings:ui-scale:1x")},
-                                                    {"ui_scale_next", std::string("settings:ui-scale:1x")},
-                                                    {"in_background", false},
-                                                    {"update_check", true},
-                                                    {"update_automatic", false},
-                                                    {"detail", std::string("5")},
-                                                    {"detail_less", std::string("settings:match:detail:4")},
-                                                    {"detail_more", std::string()},
-                                                    {"detail_next", std::string("settings:match:detail:0")},
-                                                    {"see_through_tags", false},
-                                                    {"replay_info", true},
-                                                    {"drop_shadow", true},
-                                                    {"new_games_bt", false},
-                                                    {"cpu_draws", false}});
+    CHECK(settings_values(Settings{}) ==
+          PageValues{{"game_folder", std::string()},
+                     {"has_game_folder", false},
+                     {"game_missing", false},
+                     {"fullscreen", false},
+                     {"vsync", true},
+                     {"modern_loading", true},
+                     {"player_name", std::string()},
+                     {"name_length", std::string("15")},
+                     {"wormnet_name", std::string("Worm")},
+                     {"wormnet_differs", true},
+                     {"full_volume", std::string("100")},
+                     {"volume_step", std::string("5")},
+                     {"ui_audio", std::string("50")},
+                     {"ui_music", std::string("50")},
+                     {"game_volume", std::string("50")},
+                     {"game_music", std::string("75")},
+                     {"ui_scale", std::string("AUTOMATIC")},
+                     {"ui_scale_less", std::string()},
+                     {"ui_scale_more", std::string("settings:ui-scale:1x")},
+                     {"ui_scale_next", std::string("settings:ui-scale:1x")},
+                     {"in_background", false},
+                     {"update_check", true},
+                     {"update_automatic", false},
+                     {"detail", std::string("5")},
+                     {"detail_less", std::string("settings:match:detail:4")},
+                     {"detail_more", std::string()},
+                     {"detail_next", std::string("settings:match:detail:0")},
+                     {"see_through_tags", false},
+                     {"replay_info", true},
+                     {"drop_shadow", true},
+                     {"weapon_panel", std::string("MEDIUM")},
+                     {"weapon_panel_less", std::string("settings:match:weapon-panel:small")},
+                     {"weapon_panel_more", std::string("settings:match:weapon-panel:large")},
+                     {"weapon_panel_next", std::string("settings:match:weapon-panel:large")},
+                     {"new_games_bt", false},
+                     {"cpu_draws", false}});
 }
 
 TEST_CASE("the General section shows the game folder, and says when the game's files aren't in it", "[app]") {
@@ -387,9 +393,29 @@ TEST_CASE("each of the Match section's steppers asks for the look with its own s
         std::pair("settings:match:replay-info:off", now),
         std::pair("settings:match:drop-shadow:off",
                   MatchLook{.detail = 2, .see_through_tags = true, .replay_info = false, .drop_shadow = false}),
-        std::pair("settings:match:drop-shadow:on", now));
+        std::pair("settings:match:drop-shadow:on", now),
+        std::pair(
+            "settings:match:weapon-panel:large",
+            MatchLook{.detail = 2, .see_through_tags = true, .replay_info = false, .weapon_panel = PanelSize::LARGE}),
+        std::pair("settings:match:weapon-panel:medium", now));
     CAPTURE(action);
     CHECK(look_chosen(action, now) == wanted);
+}
+
+TEST_CASE("the weapon panel's stepper stops at either end, and goes round from large to small", "[app]") {
+    Settings settings;
+    settings.match.weapon_panel = PanelSize::SMALL;
+    PageValues values = settings_values(settings);
+    CHECK(values.at("weapon_panel") == PageValue{std::string("SMALL")});
+    CHECK(values.at("weapon_panel_less") == PageValue{std::string()});
+    CHECK(values.at("weapon_panel_more") == PageValue{std::string("settings:match:weapon-panel:medium")});
+
+    settings.match.weapon_panel = PanelSize::LARGE;
+    values = settings_values(settings);
+    CHECK(values.at("weapon_panel") == PageValue{std::string("LARGE")});
+    CHECK(values.at("weapon_panel_less") == PageValue{std::string("settings:match:weapon-panel:medium")});
+    CHECK(values.at("weapon_panel_more") == PageValue{std::string()});
+    CHECK(values.at("weapon_panel_next") == PageValue{std::string("settings:match:weapon-panel:small")});
 }
 
 TEST_CASE("each step of the Match section's detail asks for the level it names", "[app]") {
@@ -408,7 +434,8 @@ TEST_CASE("no other action, and no detail level out of range, is a look", "[app]
         "settings:match:detail:6", "settings:match:detail:-1", "settings:match:detail:", "settings:match:detail:2x",
         "settings:match:detail", "settings:match:tags:on",
         "settings:match:see-through-tags:", "settings:match:see-through-tags:ON", "settings:match:replay-info:yes",
-        "settings:match:drop-shadow:", "settings:match:", "settings:ui-scale:2x", "match:rules", "");
+        "settings:match:drop-shadow:", "settings:match:weapon-panel:", "settings:match:weapon-panel:huge",
+        "settings:match:", "settings:ui-scale:2x", "match:rules", "");
     CAPTURE(action);
     CHECK_FALSE(look_chosen(action, MatchLook{}));
 }
@@ -488,7 +515,7 @@ TEST_CASE(
     "[app]") {
     const auto [file_name, controls] =
         GENERATE(std::pair("settings-sound.rml", Settings::Sound::VOLUMES.size() + 1),
-                 std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{5}),
+                 std::pair("settings-display.rml", std::size_t{6}), std::pair("settings-match.rml", std::size_t{6}),
                  std::pair("settings-general.rml", std::size_t{10}));
     CAPTURE(file_name);
     const auto base = wh::sdl::base_folder();

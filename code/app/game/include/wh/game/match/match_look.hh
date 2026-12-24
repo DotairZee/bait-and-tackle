@@ -3,9 +3,35 @@
 
 #include <wh/controls/engine/chat_setup.hh>
 
+#include <array>
 #include <cstdint>
+#include <string_view>
 
 namespace wh::game {
+
+// How large a match's weapon panel is drawn: WA's own size, half as large
+// again, and twice as large, each as far as the screen has room for it.
+enum class PanelSize : std::uint8_t {
+    SMALL,
+    MEDIUM,
+    LARGE,
+};
+
+inline constexpr std::array PANEL_SIZES{PanelSize::SMALL, PanelSize::MEDIUM, PanelSize::LARGE};
+
+// The size's name, as the settings keep it.
+[[nodiscard]] constexpr std::string_view panel_size_name(PanelSize size) {
+    switch (size) {
+    case PanelSize::SMALL:
+        return "small";
+    case PanelSize::MEDIUM:
+        return "medium";
+    case PanelSize::LARGE:
+        return "large";
+    }
+
+    return {};
+}
 
 // How a match is drawn, as the player sets it: WA's display options, with WA's
 // own defaults, and the drop shadow, on at first. They change what is shown and
@@ -36,6 +62,7 @@ struct MatchLook {
     // The land and the things in the world cast a darker copy of themselves
     // on the sky and the scenery behind them.
     bool drop_shadow = true;
+    PanelSize weapon_panel = PanelSize::MEDIUM;
     // The chat's lines, open and with the history, and whether the history
     // is pinned (Options\ChatLines, PinnedChatLines and ChatPinned), which
     // Ctrl with the arrows and Ctrl with PageDown or PageUp change. Out of

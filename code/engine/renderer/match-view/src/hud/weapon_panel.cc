@@ -16,8 +16,6 @@ using math::wrapping_sub;
 constexpr std::int32_t PANEL_KEY = 2;
 constexpr std::int32_t POINTER_KEY = 1;
 constexpr std::int32_t SLIDE_MARGIN = 30;
-constexpr std::int32_t PANEL_LEFT_INSET = 12;
-constexpr std::int32_t PANEL_RAISE = 24;
 constexpr std::int32_t CURSOR_GAP = 2;
 constexpr std::int32_t CURSOR_RAISE = 14;
 constexpr std::int32_t CURSOR_PHASE = 0xA000;
@@ -52,9 +50,10 @@ void draw_weapon_panel(const WeaponPanelScene& panel, renderer::DrawList& list) 
     const std::int32_t still_out =
         scaled(whole(wrapping_add(panel.width, SLIDE_MARGIN)), wrapping_sub(Fixed::ONE_RAW, panel.slide));
     const std::int32_t y =
-        whole(wrapping_sub(wrapping_sub(half_height, wrapping_sub(panel.height, 1) / 2), PANEL_RAISE));
+        whole(wrapping_sub(wrapping_sub(half_height, wrapping_sub(panel.height, 1) / 2), WEAPON_PANEL_FROM_BOTTOM));
     const std::int32_t x = wrapping_add(
-        whole(wrapping_sub(wrapping_sub(half_width, wrapping_sub(panel.width, 1) / 2), PANEL_LEFT_INSET)), still_out);
+        whole(wrapping_sub(wrapping_sub(half_width, wrapping_sub(panel.width, 1) / 2), WEAPON_PANEL_FROM_RIGHT)),
+        still_out);
     static_cast<void>(list.push(renderer::ScreenImage{.key = renderer::SortKey{PANEL_KEY},
                                                       .x = Fixed::from_raw(x),
                                                       .y = Fixed::from_raw(y),

@@ -5397,6 +5397,20 @@ TEST_CASE("the Match section's steppers change how a match is drawn, and it is s
     CHECK_FALSE(app.settings().match.drop_shadow);
     CHECK(app.take_settings_changed());
 
+    // Then the weapon panel's size, medium out of the box: Right is large, and
+    // a press goes round to small.
+    for (const auto& [scancode, keycode] :
+         {std::pair(SDL_SCANCODE_DOWN, SDLK_DOWN), std::pair(SDL_SCANCODE_RIGHT, SDLK_RIGHT)}) {
+        press(scancode, keycode);
+        app.handle_events();
+    }
+
+    CHECK(app.settings().match.weapon_panel == wh::game::PanelSize::LARGE);
+    press(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    app.handle_events();
+    CHECK(app.settings().match.weapon_panel == wh::game::PanelSize::SMALL);
+    CHECK(app.take_settings_changed());
+
     // And the new games' B&T weapons, off out of the box: turned on, Match
     // setup's next match has them at once, and turned off it has not.
     CHECK_FALSE(AppAccess::menu_choices(app).bt_weapons);

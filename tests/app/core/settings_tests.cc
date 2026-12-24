@@ -77,6 +77,7 @@ TEST_CASE(
                       .replay_info = true,
                       .energy_bars = false,
                       .drop_shadow = false,
+                      .weapon_panel = wh::game::PanelSize::LARGE,
                       .chat = {.open_lines = 12, .history_lines = 4, .history = true}};
 
     REQUIRE(settings.save(file).has_value());
@@ -84,7 +85,7 @@ TEST_CASE(
           "[game]\nfolder = \"\"\n\n"
           "[hosting]\nwormnat2 = false\n\n"
           "[match]\nchat_lines = 12\nchat_pinned = true\ndetail = 3\ndrop_shadow = false\nenergy_bars = false\n"
-          "pinned_chat_lines = 4\nreplay_info = true\nsee_through_tags = false\n\n"
+          "pinned_chat_lines = 4\nreplay_info = true\nsee_through_tags = false\nweapon_panel = \"large\"\n\n"
           "[new_games]\nbt_weapons = true\n\n"
           "[player]\nname = \"Skipper\"\n\n"
           "[sound]\ngame_music = 60\ngame_volume = 20\nin_background = true\nui_audio = 40\nui_music = 30\n\n"
@@ -366,11 +367,11 @@ TEST_CASE("a match's look is WA's defaults with the drop shadow on, also when mi
     const std::filesystem::path file = temp.root() / FILE_NAME;
     const wh::game::MatchLook defaults;
     const CapturedLogs logs;
-    const auto [text, warnings] =
-        GENERATE(std::pair("", 0U), std::pair("[match]\n", 0U),
-                 std::pair("[match]\ndetail = 2.0\nsee_through_tags = 0\nreplay_info = \"no\"\ndrop_shadow = 1\n"
-                           "energy_bars = 0\nchat_lines = 10.0\npinned_chat_lines = \"7\"\nchat_pinned = 1\n",
-                           8U));
+    const auto [text, warnings] = GENERATE(
+        std::pair("", 0U), std::pair("[match]\n", 0U),
+        std::pair("[match]\ndetail = 2.0\nsee_through_tags = 0\nreplay_info = \"no\"\ndrop_shadow = 1\n"
+                  "energy_bars = 0\nchat_lines = 10.0\npinned_chat_lines = \"7\"\nchat_pinned = 1\nweapon_panel = 2\n",
+                  9U));
     CAPTURE(text);
     write(file, text);
     CHECK(Settings::load(file).match == defaults);
@@ -386,6 +387,20 @@ TEST_CASE("a settings file that still names a computer player loads as any other
     write(file, "[match]\ncomputer_player = \"wa\"\n");
     CHECK(Settings::load(file) == Settings{});
     CHECK(logs.warnings().empty());
+}
+
+TEST_CASE("the weapon panel's size loads by its name, and any other text is medium", "[app]") {
+    using wh::game::PanelSize;
+    const TempFolder temp("wh-app-core-tests");
+    const std::filesystem::path file = temp.root() / FILE_NAME;
+    const CapturedLogs logs;
+    const auto [text, loaded, warnings] =
+        GENERATE(std::tuple("small", PanelSize::SMALL, 0U), std::tuple("medium", PanelSize::MEDIUM, 0U),
+                 std::tuple("large", PanelSize::LARGE, 0U), std::tuple("Large", PanelSize::MEDIUM, 1U));
+    CAPTURE(text);
+    write(file, std::format("[match]\nweapon_panel = \"{}\"\n", text));
+    CHECK(Settings::load(file).match.weapon_panel == loaded);
+    CHECK(logs.warnings().size() == warnings);
 }
 
 TEST_CASE("the detail level loads from 0 to the most, and out of range takes the most", "[app]") {

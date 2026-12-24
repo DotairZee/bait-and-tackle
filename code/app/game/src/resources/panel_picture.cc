@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <resources/panel_picture.hh>
 
+#include <resources/picture_enlarger.hh>
+
 #include <wh/assets/pictures/palette_registry.hh>
 #include <wh/assets/pictures/rgb.hh>
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
+#include <wh/game/match/match_look.hh>
 #include <wh/game/schemes/bt_weapons.hh>
 #include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
@@ -14,6 +17,7 @@
 #include <wh/renderer/match_view/hud/weapon_panel_picture.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
 #include <wh/renderer/raster/image_view.hh>
+#include <wh/renderer/raster/indexed_surface.hh>
 #include <wh/sim/state/match_state.hh>
 #include <wh/sim/state/weapon_stock.hh>
 
@@ -26,6 +30,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -50,6 +55,27 @@ constexpr std::string_view BENCH_NAME = "Crafting";
 // The panel's colours start at the UI colours' second.
 constexpr std::size_t FIRST_PANEL_COLOUR = 1;
 constexpr std::size_t PALETTE_SIZE = 256;
+
+// Each of PANEL_SIZES in PictureEnlarger's sixteenths.
+constexpr std::array<std::int32_t, PANEL_SIZES.size()> SIZE_SIXTEENTHS{16, 24, 32};
+constexpr std::int32_t MOST_SIXTEENTHS = SIZE_SIXTEENTHS.back();
+
+// The panel's `width` by `height` pixels as large as `room` wants them, less
+// where its view hasn't the space, but never less than WA's size.
+std::int32_t sixteenths_for(std::int32_t width, std::int32_t height, const PanelRoom& room) {
+    const auto most = [](std::int32_t space, std::int32_t side) {
+        return side > 0 ? (space * PictureEnlarger::WHOLE) / side : MOST_SIXTEENTHS;
+    };
+    const std::int32_t wanted = SIZE_SIXTEENTHS.at(std::to_underlying(room.size));
+    const std::int32_t fits = std::min(most(room.width - match_view::WEAPON_PANEL_FROM_RIGHT, width),
+                                       most(room.height - match_view::WEAPON_PANEL_FROM_BOTTOM, height));
+    return std::max(std::min(wanted, fits), PictureEnlarger::WHOLE);
+}
+
+// A place in the panel, 16.16, on the panel drawn larger.
+std::int32_t place_on_larger(std::int32_t place, std::int32_t sixteenths) {
+    return static_cast<std::int32_t>(std::int64_t{place} * sixteenths / PictureEnlarger::WHOLE);
+}
 
 std::optional<renderer::ImageView> view_if_there(const std::optional<assets::Image>& image) {
     if (!image) {
@@ -105,7 +131,8 @@ PanelPicture::PanelPicture(const PanelPictureLook& look)
     : ui_(look.ui)
     , weapon_names_(look.weapon_names)
     , line_height_(look.line_height)
-    , picture_(PICTURE_WIDTH, PICTURE_HEIGHT) {
+    , picture_(PICTURE_WIDTH, PICTURE_HEIGHT)
+    , enlarger_(look.sprites) {
     labels_.front() = look.util_label;
     std::ranges::copy(FUNCTION_KEYS, std::next(labels_.begin()));
     labels_.back() = BT_ROWS_LABEL;
@@ -192,6 +219,7 @@ std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::Matc
     std::optional<match_view::WeaponPanelError> refused;
     const std::vector<controls::PanelRedraw> redraws = panel.take_redraws();
     if (!redraws.empty()) {
+        redrawn_ = true;
         match_view::WeaponPanelPictureScene scene = picture_scene(match, panel);
         const auto keep = [&refused](const std::expected<void, match_view::WeaponPanelError>& drawn) {
             if (!drawn && !refused) {
@@ -251,13 +279,34 @@ std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::Matc
     return refused;
 }
 
-std::optional<match_view::WeaponPanelScene> PanelPicture::scene(renderer::ImageId image) const {
+std::optional<match_view::WeaponPanelScene> PanelPicture::scene(renderer::ImageId image, const PanelRoom& room) {
     if (!scene_) {
         return std::nullopt;
     }
 
     match_view::WeaponPanelScene shown = *scene_;
     shown.image = image;
+    const std::int32_t sixteenths = sixteenths_for(shown.width, shown.height, room);
+    const bool changed = std::exchange(redrawn_, false) || sixteenths != sixteenths_;
+    sixteenths_ = sixteenths;
+    if (sixteenths == PictureEnlarger::WHOLE) {
+        larger_.reset();
+        return shown;
+    }
+
+    if (!larger_) {
+        larger_.emplace(PictureEnlarger::side(PICTURE_WIDTH, MOST_SIXTEENTHS),
+                        PictureEnlarger::side(PICTURE_HEIGHT, MOST_SIXTEENTHS));
+    }
+
+    if (changed) {
+        enlarger_.draw(picture_, shown.width, shown.height, sixteenths, *larger_);
+    }
+
+    shown.width = PictureEnlarger::side(shown.width, sixteenths);
+    shown.height = PictureEnlarger::side(shown.height, sixteenths);
+    shown.cursor_x = place_on_larger(shown.cursor_x, sixteenths);
+    shown.cursor_y = place_on_larger(shown.cursor_y, sixteenths);
     return shown;
 }
 

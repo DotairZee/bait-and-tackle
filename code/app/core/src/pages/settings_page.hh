@@ -45,7 +45,9 @@ inline constexpr std::string_view RESET_ABOUT = "reset";
 // actions as the scale's, `detail_less`, `detail_more` and `detail_next`;
 // `see_through_tags`, `replay_info` and `drop_shadow`, whether they are on;
 // `cpu_draws`, whether the CPU draws the worlds, which has no drop shadow;
-// and `new_games_bt`, whether every new game starts with Bait & Tackle's
+// `weapon_panel`, the size of its weapon panel, with its stepper's actions as
+// the scale's, `weapon_panel_less`, `weapon_panel_more` and
+// `weapon_panel_next`; and `new_games_bt`, whether every new game starts with Bait & Tackle's
 // weapons.
 [[nodiscard]] rmlui::PageValues settings_values(const Settings& settings);
 

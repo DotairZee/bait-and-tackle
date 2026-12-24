@@ -116,6 +116,8 @@ add_library(wh-app-game STATIC
     src/resources/panel_icon.hh
     src/resources/panel_picture.cc
     src/resources/panel_picture.hh
+    src/resources/picture_enlarger.cc
+    src/resources/picture_enlarger.hh
     src/resources/team_pictures.cc
     src/resources/team_pictures.hh
     src/rounds/online_play.cc

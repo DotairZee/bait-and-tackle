@@ -325,8 +325,8 @@ std::optional<match_view::WeaponPanelError> MatchResources::follow_panel(const s
     return panel_.follow(match, panel, pointer, fonts_);
 }
 
-std::optional<match_view::WeaponPanelScene> MatchResources::panel_scene() const {
-    return panel_.scene(art_picture_id(ArtPicture::WEAPON_PANEL));
+std::optional<match_view::WeaponPanelScene> MatchResources::panel_scene(const PanelRoom& room) {
+    return panel_.scene(art_picture_id(ArtPicture::WEAPON_PANEL), room);
 }
 
 void MatchResources::show_chat(const controls::ChatLine& chat, const sim::SettingsBlock& settings, std::int32_t width,
@@ -341,7 +341,7 @@ std::optional<renderer::ImageView> MatchResources::find(renderer::ImageId image)
     }
 
     if (image == art_picture_id(ArtPicture::WEAPON_PANEL)) {
-        return panel_.picture().view();
+        return panel_.shown_picture().view();
     }
 
     if (image == art_picture_id(ArtPicture::PAUSE_MENU)) {

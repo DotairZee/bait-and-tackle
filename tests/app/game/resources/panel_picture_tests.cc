@@ -5,9 +5,12 @@
 #include <wh/assets/text/language.hh>
 #include <wh/controls/focus/focus_stack.hh>
 #include <wh/controls/panel/weapon_panel.hh>
+#include <wh/game/match/match_look.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/math/fixed.hh>
 #include <wh/renderer/art/ui_palette.hh>
+#include <wh/renderer/list/image_id.hh>
+#include <wh/renderer/match_view/hud/weapon_panel.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
 #include <wh/renderer/raster/indexed_surface.hh>
 #include <wh/sim/state/match_state.hh>
@@ -173,4 +176,82 @@ TEST_CASE("a Bait & Tackle match's panel labels its own rows and names its weapo
     // Its name with its delay, and its count, from Bait & Tackle's stock.
     CHECK(std::ranges::contains(text.drawn, "Boomerang(1)"));
     CHECK(std::ranges::contains(text.drawn, "x2"));
+}
+
+TEST_CASE("the weapon panel is shown as large as is wanted, its pointer at the same place on it", "[game]") {
+    using wh::game::PanelSize;
+    OpenPanel open;
+    PanelPicture picture({.ui = open.resources->art().ui,
+                          .sprites = &open.resources->art().banks.sprites,
+                          .art = &open.resources->art().panel,
+                          .util_label = "Util",
+                          .weapon_names = open.resources->language().weapon_names(),
+                          .line_height = open.resources->panel_line_height()});
+    constexpr wh::renderer::ImageId IMAGE{7};
+    CHECK_FALSE(picture.scene(IMAGE, {.size = PanelSize::LARGE, .width = 1920, .height = 1080}));
+
+    NoText text;
+    REQUIRE_FALSE(picture.follow(open.match.built->state, open.panel, open.pointer, text));
+    const std::int32_t width = open.panel.width();
+    const std::int32_t height = open.panel.height();
+    // What is shown on a view of this height; nothing is no size at all.
+    const auto scene = [&picture](PanelSize size, std::int32_t view_height) {
+        return picture.scene(IMAGE, {.size = size, .width = 1920, .height = view_height})
+            .value_or(wh::renderer::match_view::WeaponPanelScene{});
+    };
+
+    const auto small = scene(PanelSize::SMALL, 1080);
+    CHECK(small.width == width);
+    CHECK(small.height == height);
+    CHECK(small.cursor_x == open.panel.cursor_x());
+    CHECK(&picture.shown_picture() == &picture.picture());
+
+    const auto large = scene(PanelSize::LARGE, 1080);
+    CHECK(large.image == IMAGE);
+    CHECK(large.width == 2 * width);
+    CHECK(large.height == 2 * height);
+    CHECK(large.cursor_x == 2 * open.panel.cursor_x());
+    CHECK(large.cursor_y == 2 * open.panel.cursor_y());
+    for (std::int32_t y = 0; y < large.height; ++y) {
+        for (std::int32_t x = 0; x < large.width; ++x) {
+            REQUIRE(picture.shown_picture().at(x, y) == picture.picture().at(x / 2, y / 2));
+        }
+    }
+
+    const auto medium = scene(PanelSize::MEDIUM, 1080);
+    CHECK(medium.width == width * 3 / 2);
+    CHECK(medium.height == height * 3 / 2);
+
+    // A view too low for a large panel shows one that just fits it, and one
+    // too low for WA's own shows WA's.
+    const std::int32_t low = (height * 5 / 4) + wh::renderer::match_view::WEAPON_PANEL_FROM_BOTTOM;
+    const auto fitted = scene(PanelSize::LARGE, low);
+    CHECK(fitted.height > height);
+    CHECK(fitted.height <= height * 5 / 4);
+    const auto cramped = scene(PanelSize::LARGE, height);
+    CHECK(cramped.height == height);
+}
+
+TEST_CASE("a larger weapon panel shows what was redrawn of it", "[game]") {
+    using wh::game::PanelSize;
+    OpenPanel open;
+    wh::renderer::UiPalette colours{};
+    std::iota(colours.begin(), colours.end(), 1);
+    PanelPicture picture({.ui = colours,
+                          .sprites = &open.resources->art().banks.sprites,
+                          .art = &open.resources->art().panel,
+                          .util_label = "Util",
+                          .weapon_names = open.resources->language().weapon_names(),
+                          .line_height = open.resources->panel_line_height()});
+    NoText text;
+    const wh::game::PanelRoom room{.size = PanelSize::LARGE, .width = 1920, .height = 1080};
+    REQUIRE_FALSE(picture.follow(open.match.built->state, open.panel, open.pointer, text));
+    REQUIRE(picture.scene(wh::renderer::ImageId{7}, room));
+    const std::vector<std::uint8_t> before(picture.shown_picture().pixels().begin(),
+                                           picture.shown_picture().pixels().end());
+
+    open.panel.point_at({.column = 0, .row = 0});
+    REQUIRE_FALSE(picture.follow(open.match.built->state, open.panel, open.pointer, text));
+    REQUIRE(picture.scene(wh::renderer::ImageId{7}, room));
+    CHECK_FALSE(std::ranges::equal(before, picture.shown_picture().pixels()));
 }

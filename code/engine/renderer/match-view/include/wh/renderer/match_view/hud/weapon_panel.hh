@@ -13,6 +13,10 @@
 
 namespace wh::renderer::match_view {
 
+// Slid in, the panel stands this far from the screen's right side and bottom.
+inline constexpr std::int32_t WEAPON_PANEL_FROM_RIGHT = 12;
+inline constexpr std::int32_t WEAPON_PANEL_FROM_BOTTOM = 24;
+
 struct WeaponPanelScene {
     // The panel, when it is set: how far it has slid in (16.16; zero draws
     // nothing) and its picture's size.

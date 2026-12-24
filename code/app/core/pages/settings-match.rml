@@ -5,13 +5,14 @@
 </head>
 <!--
 How a match is drawn, from the data model "settings" (made by the app,
-pages/settings_page.cc), on five steppers. The detail level's: Left and
+pages/settings_page.cc), on six steppers. The detail level's: Left and
 Right step to the level under and over it, but at either end, and a press
 to the next one, from the most round to none. The name tags', the replay
 info's and the drop shadow's: Left asks for off and Right for on, each but
 at its own end, and a press for the other; a note by the drop shadow's says
-when the CPU draws the worlds, which then have none. The last, in the same
-way, starts every new game with Bait & Tackle's weapons. The card on the right
+when the CPU draws the worlds, which then have none. The weapons panel's
+steps through its sizes as the detail level's does. The last, as the tags',
+starts every new game with Bait & Tackle's weapons. The card on the right
 tells about the lit stepper, which sets `about` as it takes the focus. The
 page opens with the focus on the detail level's.
 -->
@@ -23,7 +24,7 @@ page opens with the focus on the detail level's.
 </div>
 <div class="window-drop beside-card" data-model="settings">
 <div class="window-face">
-<div class="window-head"><div class="window-title">Match</div><div class="note">5 settings</div></div>
+<div class="window-head"><div class="window-title">Match</div><div class="note">6 settings</div></div>
 <div class="well">
 <div class="setting" focus-lights="">
 <div class="setting-text">Detail</div>
@@ -61,6 +62,14 @@ page opens with the focus on the detail level's.
 </div>
 </div>
 <div class="setting" focus-lights="">
+<div class="setting-text">Weapons panel</div>
+<div id="weapon-panel" class="face stepper" focus-shows="settings.about=weapon-panel" data-attr-action="weapon_panel_next" data-attr-step-left="weapon_panel_less" data-attr-step-right="weapon_panel_more">
+<div class="step-arrow" data-class-end="weapon_panel_less == ''" data-attr-action="weapon_panel_less" data-attr-sound="weapon_panel_less == '' ? 'refused' : 'click'">‹</div>
+<div class="step-value">{{ weapon_panel }}</div>
+<div class="step-arrow" data-class-end="weapon_panel_more == ''" data-attr-action="weapon_panel_more" data-attr-sound="weapon_panel_more == '' ? 'refused' : 'click'">›</div>
+</div>
+</div>
+<div class="setting" focus-lights="">
 <div class="setting-text">B&amp;T weapons in new games</div>
 <div id="new-games-bt" class="face stepper" focus-shows="settings.about=new-games-bt" data-attr-action="new_games_bt ? 'settings:new-games:bt-weapons:off' : 'settings:new-games:bt-weapons:on'" data-attr-step-left="new_games_bt ? 'settings:new-games:bt-weapons:off' : ''" data-attr-step-right="new_games_bt ? '' : 'settings:new-games:bt-weapons:on'">
 <div class="step-arrow" data-class-end="!new_games_bt" data-attr-action="new_games_bt ? 'settings:new-games:bt-weapons:off' : ''" data-attr-sound="new_games_bt ? 'click' : 'refused'">‹</div>
@@ -89,6 +98,10 @@ page opens with the focus on the detail level's.
 <div data-if="about == 'drop-shadow'">
 <div class="about-title">Drop shadow</div>
 <div class="about-text">The land, the worms and everything else in the world cast a shadow on the sky and the scenery behind them. Only an SDL renderer draws it, chosen in Display; the CPU draws a match the way Worms Armageddon does.</div>
+</div>
+<div data-if="about == 'weapon-panel'">
+<div class="about-title">Weapons panel</div>
+<div class="about-text">How large the weapons panel is in a match. Small is Worms Armageddon's own size, Medium half as large again, and Large twice as large, as far as the screen has room.</div>
 </div>
 <div data-if="about == 'new-games-bt'">
 <div class="about-title">B&amp;T weapons in new games</div>
