@@ -315,7 +315,7 @@ constexpr std::array<Scheme, BT_SCHEMES.size()> SCHEMES{{
      .bt = FULL_HOUSE_BT,
      .sudden_death = {.start = SuddenDeathStart::SOFT_TIME, .turns = 0, .water_by_round = true}},
     {.name = "B&T: Lucky Dip",
-     .about = "Next to nothing in hand, a crate every turn, and any weapon in the game might be in it.",
+     .about = "Next to nothing in hand, a crate every turn, and nearly any weapon in the game might be in it.",
      .rules = {.weapon_crates = 100},
      .wa = LUCKY_DIP_WA,
      .super = {},
