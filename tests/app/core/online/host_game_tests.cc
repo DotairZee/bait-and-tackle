@@ -1661,6 +1661,30 @@ TEST_CASE(
     CHECK(game.step_scheme(hosting.builtins, StepWay::UP, files, own, hosting.ui) == passed);
     CHECK(rules_come({}));
 
+    // One of B&T's own brings its vehicles too. What the host changes on it is
+    // kept past it, and the rest is as it was.
+    const auto step_to = [&](std::string_view wanted, StepWay way) {
+        const std::string line = std::format("the game Ola's game plays by the scheme {}", wanted);
+        const auto before = logged(hosting.logs, line);
+        do {
+            CHECK(game.step_scheme(hosting.builtins, way, {}, own, hosting.ui).empty());
+        } while (logged(hosting.logs, line) == before);
+    };
+    step_to("B&T: Motor Pool", StepWay::UP);
+    CHECK(rules_come(wh::match_setup::bt_rules_bytes(wh::game::bt_scheme_choice(wh::game::BtScheme::MOTOR_POOL))));
+    game.switch_crafting({.on = true}, hosting.ui);
+    step_to("B&T: Overboard", StepWay::UP);
+    CHECK(rules_come(wh::match_setup::bt_rules_bytes(wh::game::bt_scheme_choice(wh::game::BtScheme::OVERBOARD))));
+    step_to("B&T: Tackle Box", StepWay::DOWN);
+    step_to("Blast Zone", StepWay::DOWN);
+    wh::sim::setup::BtChoice kept;
+    kept.on = true;
+    kept.weapons = false;
+    kept.crafting.on = true;
+    CHECK(rules_come(wh::match_setup::bt_rules_bytes(kept)));
+    game.switch_crafting({}, hosting.ui);
+    CHECK(rules_come({}));
+
     // Match setup's, with the weapons of one game alone.
     wh::game::WeaponGames games;
     games.turn_only(wh::game::WormsGame::WORMS);

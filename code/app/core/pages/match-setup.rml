@@ -367,7 +367,8 @@ between rounds, End the match ends it, as B or Esc lights it.
 <div class="help" data-if="about == 'vehicle-kind'">Which kinds the match has.</div>
 <div class="help" data-if="about == 'vehicles-usual'">3 vehicles and 2 guns at the start, and now and then another by parachute.</div>
 <div class="help" data-if="about == 'vehicles-done'">The window closes, and the match has them as you set them.</div>
-<div class="help" data-if="about == 'scheme'">The scheme the match plays by: one of the game's, or one you saved. Changing it sets every option below to its own.</div>
+<div id="scheme-about" class="help" data-if="about == 'scheme' &amp;&amp; scheme_about != ''">{{ scheme_about }}</div>
+<div class="help" data-if="about == 'scheme' &amp;&amp; scheme_about == ''">The scheme the match plays by: one of the game's, or one you saved. Changing it sets every option below to its own.</div>
 <!-- The quick options' lines, Turn time to Placing worms, are the lobby's (lobby.rml) word for word: keep the two alike. -->
 <div class="help" data-if="about == 'turn-time'">How long each turn lasts.</div>
 <div class="help" data-if="about == 'round-time'">How long the match plays before sudden death starts.</div>

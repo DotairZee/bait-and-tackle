@@ -31,7 +31,6 @@
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/game/schemes/user_schemes.hh>
 #include <wh/game/schemes/weapon_games.hh>
-#include <wh/game/schemes/worms2_modes.hh>
 #include <wh/game/teams/own_grave.hh>
 #include <wh/game/teams/random_names.hh>
 #include <wh/game/teams/team_slots.hh>
@@ -433,6 +432,47 @@ sim::setup::BtChoice MatchChoices::bt_choice() const {
             .vehicles = vehicles};
 }
 
+void MatchChoices::follow_scheme() {
+    const std::optional<sim::setup::BtChoice> brought = scheme.brought_rules();
+    // One of B&T's own schemes brings all of its rules. Any other leaves what
+    // starts sudden death, the workbench and the vehicles as the player has them.
+    if (brought && scheme.bt_scheme()) {
+        if (!rules_before_scheme) {
+            rules_before_scheme = {.sudden_death = sudden_death, .crafting = crafting, .vehicles = vehicles};
+        }
+
+        sudden_death = brought->sudden_death;
+        crafting = brought->crafting;
+        vehicles = brought->vehicles;
+    } else if (const auto kept = std::exchange(rules_before_scheme, std::nullopt)) {
+        sudden_death = kept->sudden_death;
+        crafting = kept->crafting;
+        vehicles = kept->vehicles;
+    }
+
+    // A scheme that brings Bait & Tackle's weapons turns them on with its own
+    // stock and versions, and one that doesn't takes them back to what they were,
+    // so stepping past the first to the second changes nothing.
+    if (brought) {
+        if (!bt_before_mode) {
+            bt_before_mode = {.weapons = bt_weapons, .rows = bt_rows, .versions = bt_versions};
+        }
+
+        bt_weapons = brought->on;
+        bt_rows = brought->rows.value_or(bt_rows);
+        bt_versions = brought->versions;
+        bt_counts = brought->counts;
+        return;
+    }
+
+    bt_counts = {};
+    if (const auto kept = std::exchange(bt_before_mode, std::nullopt)) {
+        bt_weapons = kept->weapons;
+        bt_rows = kept->rows;
+        bt_versions = kept->versions;
+    }
+}
+
 void MatchChoices::turn_bt_weapons(bool on) {
     if (bt_before_mode) {
         bt_before_mode->weapons = on;
@@ -766,6 +806,10 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     if (vehicles_window_) {
         if (const auto after = vehicles_after(choices_.vehicles, action)) {
             choices_.vehicles = *after;
+            if (choices_.rules_before_scheme) {
+                choices_.rules_before_scheme->vehicles = *after;
+            }
+
             show_vehicles(ui, choices_.vehicles, true);
         }
 
@@ -818,6 +862,10 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
         // The lobby's window has the same rows, for the game hosted.
         if (menu_.page() == menu::MenuPage::SCHEME_RULES) {
             choices_.sudden_death = stepped(choices_.sudden_death, *step);
+            if (choices_.rules_before_scheme) {
+                choices_.rules_before_scheme->sudden_death = choices_.sudden_death;
+            }
+
             show_scheme_rules(ui, choices_.scheme, rules_group_, choices_.sudden_death);
         }
 
@@ -832,6 +880,10 @@ ScreenRequest MenuScreen::apply_action(std::string_view action, rmlui::UI& ui) {
     }
 
     if (change_crafting(choices_.crafting, action)) {
+        if (choices_.rules_before_scheme) {
+            choices_.rules_before_scheme->crafting = choices_.crafting;
+        }
+
         show_crafting_options(ui, choices_.crafting);
         return ScreenRequest::NONE;
     }
@@ -1967,33 +2019,10 @@ std::vector<std::string> MenuScreen::step_scheme(const assets::BuiltinSchemes& b
                                                  std::span<const game::UserScheme> files, rmlui::UI& ui) {
     std::vector<std::string> passed = choices_.scheme.step(builtins, scheme_way_, files);
     show_match_setup(ui, choices_.scheme);
-    // One of Worms 2's modes turns Bait & Tackle's weapons on with its stock of
-    // the two Worms 2 had and Worms 2's version of WA's, and a scheme past the
-    // modes takes them back to what they were, so stepping through the modes to
-    // a scheme changes nothing.
-    if (const auto& mode = choices_.scheme.worms2_mode()) {
-        if (!choices_.bt_before_mode) {
-            choices_.bt_before_mode = {
-                .weapons = choices_.bt_weapons, .rows = choices_.bt_rows, .versions = choices_.bt_versions};
-        }
-
-        const sim::setup::BtChoice bt = game::worms2_mode_bt_choice(*mode);
-        choices_.bt_weapons = bt.on;
-        choices_.bt_rows = bt.rows.value_or(choices_.bt_rows);
-        choices_.bt_versions = bt.versions;
-        choices_.bt_counts = bt.counts;
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
-    } else if (const auto kept = std::exchange(choices_.bt_before_mode, std::nullopt)) {
-        choices_.bt_weapons = kept->weapons;
-        choices_.bt_rows = kept->rows;
-        choices_.bt_versions = kept->versions;
-        show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
-    }
-
-    if (!choices_.scheme.worms2_mode()) {
-        choices_.bt_counts = {};
-    }
-
+    choices_.follow_scheme();
+    show_bt_weapons(ui, choices_.bt_weapons, choices_.bt_rows, choices_.bt_versions, choices_.games);
+    show_crafting_options(ui, choices_.crafting);
+    show_vehicles(ui, choices_.vehicles, vehicles_window_);
     return passed;
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <wh/assets/game_files/scheme.hh>
+#include <wh/game/schemes/bt_schemes.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/game/schemes/worms2_modes.hh>
 #include <wh/match_setup/quick_options.hh>
@@ -104,7 +105,13 @@ TEST_CASE("stepping up goes through every offered built-in by its name and comes
 
     CHECK(names == std::vector<std::string>{"Intermediate", "Pro", "Tournament", "Classic", "Retro", "Artillery",
                                             "Sudden Sinking", "Strategic", "The Darkside", "Armageddon", "Blast Zone"});
-    // The Worms 2 modes come after the last built-in, then it goes round.
+    // B&T's own come after the last built-in, then the Worms 2 modes, then it
+    // goes round.
+    for (const wh::game::BtScheme own : wh::game::BT_SCHEMES) {
+        CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
+        CHECK(scheme.name() == wh::game::bt_scheme_name(own));
+        CHECK(scheme.bt_scheme() == own);
+    }
     for (const char* mode : {"Worms 2: Standard", "Worms 2: Original", "Worms 2: Director's Cut", "Worms 2: United",
                              "Worms 2: Tournament", "Beginner"}) {
         CHECK(scheme.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
@@ -423,7 +430,7 @@ TEST_CASE("stepping goes from a built-in to the modes to the files and back", "[
     CHECK(scheme.step(builtins, StepWay::DOWN, files).empty());
     CHECK(scheme.name() == "Beginner");
     for (const char* name : {"Zulu", "Alpha", "Worms 2: Tournament", "Worms 2: United", "Worms 2: Director's Cut",
-                             "Worms 2: Original", "Worms 2: Standard", "Blast Zone"}) {
+                             "Worms 2: Original", "Worms 2: Standard", "B&T: Lucky Dip"}) {
         CHECK(scheme.step(builtins, StepWay::DOWN, files).empty());
         CHECK(scheme.name() == name);
     }
@@ -466,4 +473,47 @@ TEST_CASE("a Worms 2 mode takes its bytes from newly read built-ins until a quic
     const MatchScheme stepped = scheme;
     scheme.read_builtin(builtins);
     CHECK(scheme == stepped);
+}
+
+TEST_CASE("one of B&T's schemes is ready made and brings its rules, until an edit makes it the player's own",
+          "[match-scheme]") {
+    const auto& builtins = wh::assets::test::made_builtin_schemes();
+    MatchScheme scheme(builtins);
+    CHECK(scheme.ready_made());
+    CHECK_FALSE(scheme.brought_rules());
+    while (scheme.bt_scheme() != wh::game::BtScheme::WORKSHOP) {
+        CHECK(scheme.step(builtins, StepWay::UP, {}).empty());
+    }
+
+    CHECK(scheme.builtin() == MatchScheme::CUSTOM);
+    CHECK(scheme.ready_made());
+    CHECK(scheme.brought_rules() == wh::game::bt_scheme_choice(wh::game::BtScheme::WORKSHOP));
+    const MatchScheme before = scheme;
+    scheme.read_builtin(builtins);
+    CHECK(scheme == before);
+
+    // A quick option stepped keeps the scheme's name, starred, and its rules.
+    scheme.step_quick_option(QuickOption::WINS, StepWay::UP, StepEnds::WRAP);
+    CHECK(scheme.name() == "B&T: Workshop *");
+    CHECK(scheme.brought_rules());
+    const MatchScheme stepped = scheme;
+    scheme.read_builtin(builtins);
+    CHECK(scheme == stepped);
+    MatchScheme down = scheme;
+    CHECK(down.step(builtins, StepWay::DOWN, {}).empty());
+    CHECK(down.name() == "B&T: Tackle Box");
+
+    scheme.switch_super_weapons();
+    CHECK_FALSE(scheme.bt_scheme());
+    CHECK_FALSE(scheme.ready_made());
+    CHECK_FALSE(scheme.brought_rules());
+}
+
+TEST_CASE("a Worms 2 mode brings its weapons' rules", "[match-scheme][worms2]") {
+    const auto& builtins = wh::assets::test::made_builtin_schemes();
+    MatchScheme scheme(builtins);
+    CHECK(scheme.step(builtins, StepWay::DOWN, {}).empty());
+    CHECK(scheme.step(builtins, StepWay::DOWN, {}).empty());
+    CHECK(scheme.brought_rules() == wh::game::worms2_mode_bt_choice(wh::game::Worms2Mode::TOURNAMENT));
+    CHECK(scheme.ready_made());
 }

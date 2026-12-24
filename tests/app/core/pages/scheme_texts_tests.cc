@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <pages/scheme_texts.hh>
 
+#include <wh/game/schemes/bt_schemes.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/rmlui/page_values.hh>
@@ -54,6 +55,7 @@ TEST_CASE("a scheme shows its name and its quick options as WA's lobby does", "[
     CHECK(beginner.step(wh::assets::test::made_builtin_schemes(), StepWay::DOWN, {}).empty());
     CHECK(scheme_values(beginner) == PageValues{{"scheme_name", std::string("Beginner")},
                                                 {"scheme_builtin", true},
+                                                {"scheme_about", std::string()},
                                                 {"turn_time", std::string("45 s")},
                                                 {"round_time", std::string("20 min")},
                                                 {"wins", std::string("2")},
@@ -81,6 +83,18 @@ TEST_CASE("a Worms 2 mode is shown as built in", "[app]") {
     CHECK(scheme_values(mode).at("scheme_builtin") == PageValue(true));
 }
 
+TEST_CASE("one of B&T's own schemes is shown as built in, with a line about it", "[app]") {
+    MatchScheme own(wh::assets::test::made_builtin_schemes());
+    while (!own.bt_scheme()) {
+        CHECK(own.step(wh::assets::test::made_builtin_schemes(), StepWay::UP, {}).empty());
+    }
+
+    CHECK(scheme_values(own).at("scheme_name") == PageValue(std::string("B&T: Tackle Box")));
+    CHECK(scheme_values(own).at("scheme_builtin") == PageValue(true));
+    CHECK(scheme_values(own).at("scheme_about") ==
+          PageValue(std::string(wh::game::bt_scheme_about(wh::game::BtScheme::TACKLE_BOX))));
+}
+
 TEST_CASE("an infinite turn and a round time in seconds read as such", "[app]") {
     MatchScheme scheme(wh::assets::test::made_builtin_schemes());
     for (int step = 0; step < 4; ++step) {
@@ -106,6 +120,7 @@ TEST_CASE("with no scheme to show, each of a scheme's values is empty", "[app]")
     const PageValues none = no_scheme_values();
     CHECK(none == PageValues{{"scheme_name", std::string()},
                              {"scheme_builtin", false},
+                             {"scheme_about", std::string()},
                              {"turn_time", std::string()},
                              {"round_time", std::string()},
                              {"wins", std::string()},

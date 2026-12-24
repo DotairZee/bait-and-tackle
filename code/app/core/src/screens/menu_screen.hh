@@ -101,9 +101,9 @@ struct MatchChoices {
     [[nodiscard]] game::MatchScheme match_scheme() const;
     [[nodiscard]] sim::setup::BtChoice bt_choice() const;
 
-    // What the weapons' three were before the scheme stepped onto one of Worms 2's
-    // modes, which brings its own: stepping off puts them back, unless the
-    // player changed them since.
+    // What the weapons' three were before the scheme stepped onto one that
+    // brings its own, B&T's or one of Worms 2's modes: stepping off puts them
+    // back, unless the player changed them since.
     struct BtBefore {
         bool weapons = false;
         BtWeaponRows rows{};
@@ -114,8 +114,25 @@ struct MatchChoices {
 
     std::optional<BtBefore> bt_before_mode;
 
-    // The next match has Bait & Tackle's weapons, or not; one of Worms 2's
-    // modes keeps its own, and the scheme stepped onto past it has this.
+    // What starts sudden death, the workbench and the vehicles before the scheme
+    // stepped onto one of B&T's own, which brings those too. What the player
+    // changes on it is changed here as well, so stepping off keeps it.
+    struct RulesBefore {
+        sim::SuddenDeathRule sudden_death{};
+        sim::CraftingSetup crafting{};
+        sim::VehicleSetup vehicles{};
+
+        bool operator==(const RulesBefore&) const = default;
+    };
+
+    std::optional<RulesBefore> rules_before_scheme;
+
+    // The rules the scheme brings laid over the choices, and what an earlier
+    // one brought taken back.
+    void follow_scheme();
+
+    // The next match has Bait & Tackle's weapons, or not; a scheme that brings
+    // its own keeps them, and the one stepped onto past it has this.
     void turn_bt_weapons(bool on);
 
     bool operator==(const MatchChoices&) const = default;

@@ -3,10 +3,12 @@
 
 #include <wh/assets/game_files/builtin_schemes.hh>
 #include <wh/assets/game_files/scheme.hh>
+#include <wh/game/schemes/bt_schemes.hh>
 #include <wh/game/schemes/worms2_modes.hh>
 #include <wh/match_setup/quick_options.hh>
 #include <wh/match_setup/scheme_rules.hh>
 #include <wh/match_setup/scheme_weapons.hh>
+#include <wh/sim/setup/bt_choice.hh>
 
 #include <array>
 #include <cstddef>
@@ -26,8 +28,8 @@ struct UserScheme;
 inline constexpr std::size_t MATCH_SCHEME_SIZE = 402;
 
 // The scheme the Match setup page chooses: one of WA's built-in schemes, its
-// quick options maybe stepped since, one of B&T's Worms 2 modes (built from
-// WA's Intermediate), one of the player's own scheme files,
+// quick options maybe stepped since, one of B&T's own or of its Worms 2 modes
+// (both built from WA's Intermediate), one of the player's own scheme files,
 // or a user-defined one once a rule or a weapon was edited.
 class MatchScheme {
 public:
@@ -56,6 +58,18 @@ public:
     // lobby has no number for it.
     [[nodiscard]] const std::optional<Worms2Mode>& worms2_mode() const { return worms2_mode_; }
 
+    // The scheme of B&T's own it is, until an edit or a save changes it; CUSTOM
+    // by its builtin() as the Worms 2 modes are.
+    [[nodiscard]] const std::optional<BtScheme>& bt_scheme() const { return bt_scheme_; }
+
+    // Whether the game made the scheme: a built-in, one of B&T's or a Worms 2
+    // mode, and none of the player's.
+    [[nodiscard]] bool ready_made() const { return builtin_ != CUSTOM || worms2_mode_ || bt_scheme_; }
+
+    // The Bait & Tackle rules the scheme brings with it: one of B&T's its whole
+    // choice, a Worms 2 mode its weapons, and any other none.
+    [[nodiscard]] std::optional<sim::setup::BtChoice> brought_rules() const;
+
     // The built-in scheme's number, 1 to 17, as WA counts them, or CUSTOM.
     [[nodiscard]] std::int32_t builtin() const { return builtin_; }
 
@@ -81,8 +95,8 @@ public:
     [[nodiscard]] std::uint8_t quick_option(match_setup::QuickOption option) const;
 
     // The next of the schemes the page offers up or down, going round: the
-    // built-ins, as the game's `builtins` have them, the five Worms 2 modes
-    // built from the game's Intermediate, then `files`; its bytes
+    // built-ins, as the game's `builtins` have them, B&T's own schemes and the
+    // Worms 2 modes, built from the game's Intermediate, then `files`; its bytes
     // as WA loads it, so the quick options and edits made before go. A file
     // that can't be read is passed over. From a CUSTOM scheme that is no
     // file of `files` up is the first and down the last. The names of the
@@ -90,8 +104,8 @@ public:
     [[nodiscard]] std::vector<std::string> step(const assets::BuiltinSchemes& builtins, match_setup::StepWay way,
                                                 std::span<const UserScheme> files);
     // A built-in whose quick options weren't stepped takes its bytes from
-    // the game's `builtins`, as a game newly chosen has it, and a Worms 2
-    // mode likewise its bytes made from them; any other scheme stays as it
+    // the game's `builtins`, as a game newly chosen has it, and B&T's own and
+    // the Worms 2 modes likewise their bytes made from them; any other scheme stays as it
     // is.
     void read_builtin(const assets::BuiltinSchemes& builtins);
     // A step of a quick option, changed or not, marks the scheme changed as
@@ -126,6 +140,9 @@ public:
 private:
     void load(const assets::BuiltinSchemes& builtins, std::int32_t builtin);
     void load_worms2(const assets::BuiltinSchemes& builtins, Worms2Mode mode);
+    void load_bt(const assets::BuiltinSchemes& builtins, BtScheme scheme);
+    // Named by nothing, before a scheme is loaded.
+    void forget_name();
     // An edit makes it CUSTOM, and no longer its file's.
     void make_custom();
     // Marked stepped: named anew the first time.
@@ -140,6 +157,7 @@ private:
     std::optional<std::string> file_;
     std::optional<std::string> named_file_;
     std::optional<Worms2Mode> worms2_mode_;
+    std::optional<BtScheme> bt_scheme_;
     std::array<std::uint8_t, MATCH_SCHEME_SIZE> bytes_{};
 };
 

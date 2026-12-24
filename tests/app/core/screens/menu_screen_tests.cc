@@ -2863,6 +2863,57 @@ TEST_CASE("the scheme's stepper goes on past the built-ins through the player's 
     CHECK(screen.choices().bt_rows == wh::game::worms2_mode_bt_rows(wh::game::Worms2Mode::TOURNAMENT));
 }
 
+TEST_CASE(
+    "one of B&T's schemes brings its weapons, workbench, vehicles and sudden death, and stepping off puts back "
+    "the player's, with what they changed on it",
+    "[app]") {
+    if (!gpu_available()) {
+        SKIP("no video driver or GPU device");
+    }
+
+    const HiddenWindow window = hidden_window();
+    UI ui = must(UI::create(window.device, window.swapchain));
+    load_fonts(ui);
+    MenuScreen screen = must(menu_screen(ui, must(base_folder())));
+    CHECK(screen.apply_action("game:play", ui) == ScreenRequest::NONE);
+    const auto step_to = [&](std::optional<wh::game::BtScheme> wanted, std::string_view action) {
+        do {
+            CHECK(screen.apply_action(action, ui) == ScreenRequest::STEP_SCHEME);
+            CHECK(screen.step_scheme(wh::assets::test::made_builtin_schemes(), {}, ui).empty());
+        } while (screen.choices().scheme.bt_scheme() != wanted);
+    };
+    const wh::sim::setup::BtChoice own = screen.choices().bt_choice();
+    for (const wh::game::BtScheme scheme : wh::game::BT_SCHEMES) {
+        step_to(scheme, "scheme:pick:up");
+        CHECK(screen.choices().bt_choice() == wh::game::bt_scheme_choice(scheme));
+    }
+
+    // Past the last of them.
+    step_to(std::nullopt, "scheme:pick:up");
+    CHECK(screen.choices().scheme.worms2_mode() == wh::game::Worms2Mode::STANDARD);
+    CHECK(screen.choices().vehicles == own.vehicles);
+    CHECK(screen.choices().crafting == own.crafting);
+    CHECK(screen.choices().sudden_death == own.sudden_death);
+
+    // What the player changes on one stays on past it, and what they leave
+    // goes back.
+    step_to(wh::game::BtScheme::MOTOR_POOL, "scheme:pick:down");
+    CHECK(screen.apply_action("match:crafting", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("match:rules", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("rules:group:sudden-death", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("sudden-death:start:up", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_input(KeyChanged{.key = Key::ESCAPE, .down = true}, ui));
+    const wh::sim::SuddenDeathRule starts = screen.choices().sudden_death;
+    CHECK(starts != own.sudden_death);
+    step_to(wh::game::BtScheme::WORKSHOP, "scheme:pick:down");
+    CHECK(screen.choices().sudden_death == wh::sim::SuddenDeathRule{});
+    step_to(std::nullopt, "scheme:pick:down");
+    CHECK(screen.choices().crafting.on);
+    CHECK(screen.choices().sudden_death == starts);
+    CHECK(screen.choices().vehicles == own.vehicles);
+    CHECK_FALSE(screen.choices().bt_weapons);
+}
+
 TEST_CASE("Match setup reads every value it names, whichever stepper is lit, and starts on the scheme it was given",
           "[app]") {
     if (!gpu_available()) {

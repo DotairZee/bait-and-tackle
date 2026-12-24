@@ -268,6 +268,9 @@ private:
     // The lobby's scheme is scheme_, and its Bait & Tackle rules `choice`'s:
     // WA's where it has none of the weapons and WA's sudden death.
     void send_scheme();
+    // The Bait & Tackle rules the scheme just stepped onto brings, or what they
+    // were before, with `own` weapons where those were on.
+    void follow_scheme(const sim::setup::BtChoice& own);
     void set_bt_choice(sim::setup::BtChoice choice);
     void close();
     // Logs each player the lobby turned away, and what a toast says of the
@@ -291,9 +294,13 @@ private:
     std::unique_ptr<wormnet::HostedLobby> lobby_;
     std::string name_;
     // The scheme the host chose, which names it, and whether Bait & Tackle's
-    // weapons were on before it stepped onto one of Worms 2's modes.
+    // weapons were on before it stepped onto one that brings its own.
     game::MatchScheme scheme_;
     std::optional<bool> bt_before_mode_;
+    // What starts sudden death, the workbench and the vehicles before it stepped
+    // onto one of B&T's schemes, which brings those too, with what the host
+    // changed since.
+    std::optional<sim::setup::BtChoice> rules_before_scheme_;
     // The Bait & Tackle's weapons its lobby opens with, until it has.
     std::optional<sim::setup::BtChoice> bt_at_opening_;
     // The seed picked for the lobby's map as the host chose it.

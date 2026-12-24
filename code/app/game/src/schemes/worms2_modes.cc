@@ -15,6 +15,8 @@
 #include <string_view>
 #include <utility>
 
+#include "schemes/scheme_stock.hh"
+
 namespace wh::game {
 
 namespace {
@@ -23,11 +25,9 @@ using assets::SchemeSuperWeapon;
 using assets::SchemeWeapon;
 
 constexpr std::size_t MODE_COUNT = WORMS2_MODES.size();
-
 // The bytes of a weapon: its ammo, power, delay and crates.
 constexpr std::size_t WEAPON_SIZE = 4;
-// A weapon's power 2 is 100 %.
-constexpr std::uint8_t FULL_POWER = 2;
+
 // The mine fuse's byte for a random fuse.
 constexpr std::uint8_t RANDOM_FUSE = 4;
 
@@ -51,15 +51,8 @@ constexpr std::array<Rules, MODE_COUNT> RULES{{
     {.round_minutes = 10, .turn_seconds = 30, .mine_fuse = 0, .dud_mines = false, .crate_chance = 0},
 }};
 
-// What a mode gives a weapon: its stock (10 is infinite), its delay in turns
-// and its crate weight, as WA's bar has it: Worms 2's 0 to 10 halved, rounded
-// up, to WA's 0 to 5.
-struct Stock {
-    std::uint8_t ammo = 0;
-    std::uint8_t delay = 0;
-    std::uint8_t crates = 0;
-};
-
+// What a mode gives a weapon. Its crate weight is as WA's bar has it: Worms 2's
+// 0 to 10 halved, rounded up, to WA's 0 to 5.
 template <typename Weapon>
 struct Row {
     Weapon weapon;
@@ -128,18 +121,6 @@ constexpr std::array<sim::BtCounts, MODE_COUNT> COUNTS{{
     {3, 2, 3, 6, 20},
 }};
 
-void set_weapon(match_setup::SchemeBytes body, std::size_t first, std::size_t weapon, const Stock& stock) {
-    const std::size_t at = first + (WEAPON_SIZE * weapon);
-    body[at + std::to_underlying(match_setup::WeaponValue::AMMO)] = stock.ammo;
-    body[at + std::to_underlying(match_setup::WeaponValue::POWER)] = FULL_POWER;
-    body[at + std::to_underlying(match_setup::WeaponValue::DELAY)] = stock.delay;
-    body[at + std::to_underlying(match_setup::WeaponValue::CRATES)] = stock.crates;
-}
-
-void set_rule(match_setup::SchemeBytes body, match_setup::SchemeRule rule, std::uint8_t value) {
-    body[match_setup::rule_offset(rule)] = value;
-}
-
 }  // namespace
 
 std::array<sim::BtWeaponRow, sim::BT_WEAPON_COUNT> worms2_mode_bt_rows(Worms2Mode mode) {
@@ -184,12 +165,7 @@ std::array<std::uint8_t, assets::SCHEME_BODY_SIZE> worms2_mode_scheme(Worms2Mode
 
     // Every weapon of the window and every super weapon reads 0 but the ones
     // the mode has.
-    for (std::size_t weapon = 0; weapon < match_setup::WINDOW_WEAPON_COUNT; ++weapon) {
-        set_weapon(bytes, assets::SCHEME_WEAPONS_OFFSET, weapon, {});
-    }
-    for (std::size_t weapon = 0; weapon < assets::SCHEME_SUPER_WEAPON_COUNT; ++weapon) {
-        set_weapon(bytes, assets::SCHEME_SUPER_WEAPONS_OFFSET, weapon, {});
-    }
+    clear_stock(bytes);
     // Worms 2 has none of the utilities after the window's weapons, from the
     // Jet Pack on: none in stock and none in crates. Their power bytes stay
     // as they are (the Jet Pack's is its fuel).
@@ -201,13 +177,13 @@ std::array<std::uint8_t, assets::SCHEME_BODY_SIZE> worms2_mode_scheme(Worms2Mode
     }
 
     for (const auto& row : WEAPONS) {
-        set_weapon(bytes, assets::SCHEME_WEAPONS_OFFSET, std::to_underlying(row.weapon), row.modes.at(index));
+        set_stock(bytes, row.weapon, row.modes.at(index));
     }
 
     bool super = false;
     for (const auto& row : SUPER_WEAPONS) {
         const Stock& stock = row.modes.at(index);
-        set_weapon(bytes, assets::SCHEME_SUPER_WEAPONS_OFFSET, std::to_underlying(row.weapon), stock);
+        set_stock(bytes, row.weapon, stock);
         super = super || stock.ammo > 0 || stock.crates > 0;
     }
 

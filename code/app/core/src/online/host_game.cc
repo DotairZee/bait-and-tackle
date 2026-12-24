@@ -16,7 +16,6 @@
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/rounds/online_round.hh>
 #include <wh/game/schemes/match_scheme.hh>
-#include <wh/game/schemes/worms2_modes.hh>
 #include <wh/match_setup/bt_rules.hh>
 #include <wh/match_setup/live_request.hh>
 #include <wh/match_setup/quick_options.hh>
@@ -151,6 +150,7 @@ void HostGame::open(std::string_view player, const std::filesystem::path& game_f
     options.lobby = lobby_start(*schemes_, sdl::random_bits());
     scheme_ = game::MatchScheme(builtins);
     bt_before_mode_.reset();
+    rules_before_scheme_.reset();
     bt_at_opening_.reset();
     map_seed_ = picked_seed(options.lobby.map, game_folder, random);
     // A new game has no map file made yet: WORMHEAD keeps no
@@ -425,30 +425,48 @@ std::vector<std::string> HostGame::step_scheme(const assets::BuiltinSchemes& bui
 
     std::vector<std::string> passed = scheme_.step(builtins, way, files);
     send_scheme();
-    // What starts sudden death is the lobby's own, whatever the scheme, and
-    // so are crafting and the vehicles.
+    follow_scheme(own);
+    show(ui);
+    return passed;
+}
+
+void HostGame::follow_scheme(const sim::setup::BtChoice& own) {
     const sim::setup::BtChoice now = lobby_->bt_choice();
-    if (scheme_.worms2_mode()) {
+    const std::optional<sim::setup::BtChoice> brought = scheme_.brought_rules();
+    if (!brought && !bt_before_mode_) {
+        return;
+    }
+
+    // What starts sudden death is the lobby's own, whatever the scheme, and so
+    // are crafting and the vehicles; but one of B&T's schemes brings them, until
+    // the host steps past it.
+    sim::setup::BtChoice kept = now;
+    if (brought && scheme_.bt_scheme()) {
+        kept = *brought;
+        if (!rules_before_scheme_) {
+            rules_before_scheme_ = now;
+        }
+    } else if (const auto before = std::exchange(rules_before_scheme_, std::nullopt)) {
+        kept = *before;
+    }
+
+    sim::setup::BtChoice choice;
+    if (brought) {
         if (!bt_before_mode_) {
             bt_before_mode_ = now.on && now.weapons;
         }
 
-        sim::setup::BtChoice choice = game::worms2_mode_bt_choice(*scheme_.worms2_mode());
-        choice.sudden_death = now.sudden_death;
-        choice.crafting = now.crafting;
-        choice.vehicles = now.vehicles;
-        set_bt_choice(choice);
-    } else if (const auto on = std::exchange(bt_before_mode_, std::nullopt)) {
-        sim::setup::BtChoice choice = *on ? own : sim::setup::BtChoice{};
-        choice.weapons = *on;
-        choice.sudden_death = now.sudden_death;
-        choice.crafting = now.crafting;
-        choice.vehicles = now.vehicles;
-        set_bt_choice(choice);
+        choice = *brought;
+    } else {
+        const bool on = std::exchange(bt_before_mode_, std::nullopt).value_or(false);
+        choice = on ? own : sim::setup::BtChoice{};
+        choice.weapons = on;
     }
 
-    show(ui);
-    return passed;
+    choice.sudden_death = kept.sudden_death;
+    choice.crafting = kept.crafting;
+    choice.vehicles = kept.vehicles;
+    set_bt_choice(choice);
 }
 
 void HostGame::play_match_setup(const game::MatchScheme& scheme, const sim::setup::BtChoice& choice, rmlui::UI& ui) {
@@ -457,7 +475,8 @@ void HostGame::play_match_setup(const game::MatchScheme& scheme, const sim::setu
     }
 
     scheme_ = scheme;
-    bt_before_mode_ = scheme_.worms2_mode() ? std::optional(false) : std::nullopt;
+    bt_before_mode_ = scheme_.brought_rules() ? std::optional(false) : std::nullopt;
+    rules_before_scheme_ = scheme_.bt_scheme() ? std::optional(sim::setup::BtChoice{}) : std::nullopt;
     send_scheme();
     sim::setup::BtChoice rules = choice;
     rules.weapons = rules.on && rules.weapons;
@@ -472,10 +491,8 @@ void HostGame::switch_bt_weapons(const sim::setup::BtChoice& choice, rmlui::UI& 
 
     const sim::setup::BtChoice now = lobby_->bt_choice();
     const bool on = !(now.on && now.weapons);
-    // One of Worms 2's modes has its own stock of them.
-    sim::setup::BtChoice rules = !on                     ? sim::setup::BtChoice{}
-                                 : scheme_.worms2_mode() ? game::worms2_mode_bt_choice(*scheme_.worms2_mode())
-                                                         : choice;
+    // A scheme of B&T's and one of Worms 2's modes have their own stock of them.
+    sim::setup::BtChoice rules = on ? scheme_.brought_rules().value_or(choice) : sim::setup::BtChoice{};
     rules.weapons = on;
     rules.sudden_death = now.sudden_death;
     rules.crafting = now.crafting;
@@ -492,6 +509,10 @@ void HostGame::step_sudden_death(const SuddenDeathStep& step, rmlui::UI& ui) {
     sim::setup::BtChoice rules = lobby_->bt_choice();
     rules.weapons = rules.on && rules.weapons;
     rules.sudden_death = stepped(rules.sudden_death, step);
+    if (rules_before_scheme_) {
+        rules_before_scheme_->sudden_death = rules.sudden_death;
+    }
+
     spdlog::info("the game {} starts sudden death by: {}", name_, sudden_death_text(rules.sudden_death));
     play_by(rules, ui);
 }
@@ -512,6 +533,10 @@ void HostGame::switch_crafting(const sim::CraftingSetup& crafting, rmlui::UI& ui
     const bool on = !rules.crafting.on;
     rules.crafting = on ? crafting : sim::CraftingSetup{};
     rules.crafting.on = on;
+    if (rules_before_scheme_) {
+        rules_before_scheme_->crafting = rules.crafting;
+    }
+
     spdlog::info("the game {} plays {} crafting", name_, on ? "with" : "without");
     play_by(rules, ui);
 }
@@ -529,6 +554,10 @@ void HostGame::change_vehicles(std::string_view action, rmlui::UI& ui) {
 
     rules.weapons = rules.on && rules.weapons;
     rules.vehicles = *after;
+    if (rules_before_scheme_) {
+        rules_before_scheme_->vehicles = rules.vehicles;
+    }
+
     spdlog::info("the game {} has on its map: {}", name_, vehicles_text(rules.vehicles));
     play_by(rules, ui);
 }

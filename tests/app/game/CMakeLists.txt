@@ -43,6 +43,7 @@ add_executable(wh-app-game-tests
     rounds/online_match_tests.cc
     rounds/recording_name_tests.cc
     schemes/bt_weapons_tests.cc
+    schemes/bt_schemes_tests.cc
     schemes/match_scheme_tests.cc
     schemes/user_schemes_tests.cc
     schemes/weapon_games_tests.cc

@@ -29,6 +29,7 @@ add_library(wh-app-game STATIC
     include/wh/game/rounds/online_round.hh
     include/wh/game/rounds/played_round.hh
     include/wh/game/rounds/recording_name.hh
+    include/wh/game/schemes/bt_schemes.hh
     include/wh/game/schemes/bt_weapons.hh
     include/wh/game/schemes/match_scheme.hh
     include/wh/game/schemes/user_schemes.hh
@@ -125,8 +126,11 @@ add_library(wh-app-game STATIC
     src/rounds/recording_name.cc
     src/rounds/round_log.cc
     src/rounds/round_log.hh
+    src/schemes/bt_schemes.cc
     src/schemes/bt_weapons.cc
     src/schemes/match_scheme.cc
+    src/schemes/scheme_stock.cc
+    src/schemes/scheme_stock.hh
     src/schemes/user_schemes.cc
     src/schemes/weapon_games.cc
     src/schemes/weapon_icons.cc
