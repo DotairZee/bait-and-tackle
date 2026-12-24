@@ -32,13 +32,14 @@ public:
     // Whether a step could not be done and the plan stopped there.
     [[nodiscard]] bool stopped() const { return stopped_; }
 
-    // Whether every step is done and the hands rest: no key still to let up,
+    // Whether every step is done and the hands rest, but for the finger a WATCH
+    // step keeps on the fire key: no key still to let up,
     // no gap after a key still to wait out. The steps of a plan that follows
     // start in a copy of the match taken now as they would in this one; the
     // arrow keys a last KEYS step left down stay down in the copy's devices,
     // and the next hands find them there.
     [[nodiscard]] bool idle() const {
-        return done() && wait_ == 0 && pending_up_ == Key::NONE && held_ == Key::NONE && !button_down_;
+        return done() && wait_ == 0 && pending_up_ == Key::NONE && held_ == Key::NONE && !button_down_ && !fire_down_;
     }
 
     // The step the hands are at.
@@ -55,6 +56,8 @@ private:
     void pick_from_panel(const controls::WeaponPanel& panel, Weapon weapon, controls::Devices& devices);
     // A frame of a DRIVE step: whether the step is over.
     bool drive(const sim::MatchState& state, const Step& step, controls::Devices& devices);
+    // A frame of the watch a WATCH step began.
+    void watch_walkers(const sim::MatchState& state, controls::Devices& devices);
     void next();
     void stop();
 
@@ -76,6 +79,15 @@ private:
     // the looks since it got anywhere.
     std::int32_t driven_x_ = 0;
     std::int32_t blocked_ = 0;
+    // The watch a WATCH step began: the most setting the walkers off has been
+    // worth, the frames until the key goes down once it is time, and whether
+    // it is pressed until they are gone (SetOff::roped).
+    std::optional<Step> watch_;
+    std::int64_t best_ = 0;
+    std::int32_t watched_ = 0;
+    std::optional<std::int32_t> due_;
+    bool firing_ = false;
+    bool fire_down_ = false;
     bool stopped_ = false;
 };
 

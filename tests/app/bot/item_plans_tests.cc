@@ -85,7 +85,9 @@ TEST_CASE("every use but those that need a crate or a rope's catch has plans, ea
         {Weapon::SUPER_BANANA, Use::CHARGED},
         {Weapon::HOMING_MISSILE, Use::HOMING},
         {Weapon::UZI, Use::SHOT},
+        {Weapon::SHEEP_LAUNCHER, Use::CHARGED},
         {Weapon::DYNAMITE, Use::PLACED},
+        {Weapon::SHEEP, Use::PLACED},
         {Weapon::SUPER_SHEEP, Use::FLIER},
         {Weapon::AIR_STRIKE, Use::TARGETED},
         {Weapon::FIRE_PUNCH, Use::IN_PLACE},
@@ -107,6 +109,20 @@ TEST_CASE("every use but those that need a crate or a rope's catch has plans, ea
         REQUIRE(chosen != plan.steps.end());
         CHECK(chosen->weapon == weapon);
     }
+}
+
+TEST_CASE("a walker the fire key sets off is watched in some plans, and what only its fuse sets off in none",
+          "[plans]") {
+    const testing::BotMatch match;
+    const wh::sim::MatchState& state = match.live->state();
+    const auto watching = [&](Weapon weapon) {
+        const std::vector<Plan> plans = coarse_plans(weapon, use_of(state, weapon), state, match.turn);
+        return std::ranges::count_if(
+            plans, [](const Plan& plan) { return std::ranges::contains(plan.steps, Do::WATCH, &Step::what); });
+    };
+    CHECK(watching(Weapon::SHEEP) > 0);
+    CHECK(watching(Weapon::SHEEP_LAUNCHER) > 0);
+    CHECK(watching(Weapon::DYNAMITE) == 0);
 }
 
 TEST_CASE("a weapon that picks a worm is clicked on one, and a strike beside it too", "[plans]") {

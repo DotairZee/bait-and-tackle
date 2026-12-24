@@ -18,8 +18,6 @@ namespace wh::bot {
 
 namespace {
 
-constexpr std::int64_t ENEMY_POINT = 10;
-constexpr std::int64_t ENEMY_KILLED = 400;
 constexpr std::int64_t SIDE_GONE = 3000;
 constexpr std::int64_t HUNDREDTHS = 100;
 

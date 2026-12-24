@@ -68,6 +68,9 @@ enum class Do : std::uint8_t {
     KEYS,         // the arrow keys in mask `b` (ARROW_LEFT...) down for `a` frames: a key the next KEYS step
                   // wants too stays down, and the next step starts at once; `key`, if any, is tapped as the
                   // step starts (down its first frame, up its second)
+    WATCH,        // the team's walkers watched from now on, through the steps after this one and once they are done,
+                  // with the fire key ready (walkers.hh): it sets them off as what that would do, once worth `a`
+                  // or more, starts to fall, `b` frames late; the next step starts at once
     DRIVE,        // the vehicle the worm is in driven or flown to (`a`, `b`), or its drill steered there as it
                   // bores: until it is within `within` pixels, and the plan ends if `frames` pass first; with
                   // `within` 0, for all of `frames`, or until the drill stops
@@ -114,6 +117,7 @@ struct Place {
 [[nodiscard]] Step keys(std::int32_t arrows, std::int32_t frames, Key tapped = Key::NONE);
 [[nodiscard]] Step wait_for(WormState state, std::int32_t frames);
 [[nodiscard]] Step wait_for_shot(std::int32_t frames);
+[[nodiscard]] Step watch(std::int32_t least);
 
 // The frames given a weapon's next shot of the turn, at most: a worm the last
 // one knocked away has come to rest by then.

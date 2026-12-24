@@ -64,6 +64,7 @@ constexpr std::array WAIT_TUNING{-15, 15};
 constexpr std::array POINT_TUNING{-20, -8, 8, 20};  // pixels
 constexpr std::array FUSE_TUNING{-1, 1};
 constexpr std::array DRIVE_TUNING{-12, 12};  // pixels
+constexpr std::array WATCH_TUNING{-150, 150};  // what setting a walker off is worth at least
 constexpr std::int32_t SHORTEST_FUSE = 1;
 constexpr std::int32_t LONGEST_FUSE = 5;
 // A plan's frames are at least one, so the budget always runs down.
@@ -336,6 +337,13 @@ std::vector<Plan> neighbours(const Plan& plan) {
             for (const std::int32_t pixels : DRIVE_TUNING) {
                 moved.a = step.a + pixels;
                 near.push_back(changed(plan, index, moved, std::format("stop {:+}", pixels)));
+            }
+
+            break;
+        case Do::WATCH:
+            for (const std::int32_t worth : WATCH_TUNING) {
+                moved.a = std::max(step.a + worth, 1);
+                near.push_back(changed(plan, index, moved, std::format("set off worth {:+}", worth)));
             }
 
             break;
@@ -1758,11 +1766,19 @@ void retreat(const Moment& from, Turn turn, Search& search, const ThinkOptions& 
             whole_way.steps.insert(whole_way.steps.end(), spot.steps.begin(), spot.steps.end());
             whole_way.steps.insert(whole_way.steps.end(), after.begin(), after.end());
             whole_way.words = std::format("{}; then to cover, {}{}", attack.candidate.plan.words, spot.words, words);
-            retreats.push_back({.plan = {},
-                                .weapon = attack.candidate.weapon,
-                                .use = attack.candidate.use,
-                                .at = std::make_shared<const Spot>(std::move(whole_way)),
-                                .cost = attack.candidate.cost});
+            Candidate leaving{.plan = {},
+                              .weapon = attack.candidate.weapon,
+                              .use = attack.candidate.use,
+                              .cost = attack.candidate.cost};
+            // Nothing watched the walker on the way to the spot: the hands may
+            // set it off before the worm is there, so all of it is played.
+            if (std::ranges::contains(played, Do::WATCH, &Step::what)) {
+                leaving.plan = {.steps = std::move(whole_way.steps), .words = std::move(whole_way.words)};
+            } else {
+                leaving.at = std::make_shared<const Spot>(std::move(whole_way));
+            }
+
+            retreats.push_back(std::move(leaving));
             done.insert(key_of(whole(retreats.back())));
         };
         for (const Spot* const spot : picked_spots(found.spots, RETREAT_PLACES, RETREAT_SPACING, cover)) {

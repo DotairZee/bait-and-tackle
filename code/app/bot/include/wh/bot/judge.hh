@@ -109,6 +109,10 @@ struct Taste {
 // and sentry guns left on the land, and a Sentry Gun or Black Hole Grenade
 // that leaves one threatening the enemy is no wasted attack.
 inline constexpr std::int64_t SPENT_VALUE = 40;
+// What each point of health the enemy teams lose earns, and each of their
+// worms killed.
+inline constexpr std::int64_t ENEMY_POINT = 10;
+inline constexpr std::int64_t ENEMY_KILLED = 400;
 // What each point of the team's own health, and each of its worms, lost
 // costs it, and as much for a team allied with it: a side wins and loses as
 // one, its allies' worms its own.

@@ -4,6 +4,7 @@
 
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/vehicle_plans.hh>
+#include <wh/bot/walkers.hh>
 #include <wh/controls/events/key_event.hh>
 #include <wh/controls/events/pointer_button_event.hh>
 #include <wh/controls/events/pointer_motion.hh>
@@ -17,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -66,6 +68,8 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
         started_ = true;
         arrows_ = arrows_down(devices);
     }
+
+    watch_walkers(state, devices);
 
     if (pending_up_ != Key::NONE) {
         key(devices, pending_up_, false);
@@ -302,6 +306,12 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
         }
 
         return;
+    case Do::WATCH:
+        watch_ = step;
+        best_ = 0;
+        watched_ = 0;
+        next();
+        return;
     case Do::DRIVE:
         if (drive(state, step, devices)) {
             next();
@@ -309,6 +319,57 @@ void Hands::act(const wh::sim::MatchState& state, wh::controls::MatchInput& inpu
 
         return;
     }
+}
+
+void Hands::watch_walkers(const sim::MatchState& state, controls::Devices& devices) {
+    // What setting them off is worth has started to fall once it is less than
+    // this many hundredths of its most.
+    constexpr std::int64_t FALLEN = 90;
+    constexpr std::int64_t HUNDREDTHS = 100;
+    // The longer they run the less is enough, down to a hit worth having.
+    constexpr std::int32_t PATIENT_FRAMES = 600;
+    constexpr std::int32_t LEAST_WORTH = 100;
+    if (fire_down_) {
+        key(devices, Key::SPACE, false);
+        fire_down_ = false;
+        return;
+    }
+
+    // A step of the plan's own has the key down.
+    if (!watch_ || devices.down(Key::SPACE)) {
+        return;
+    }
+
+    const std::optional<SetOff> now = set_off_now(state, turn_.team);
+    if (!now) {
+        due_.reset();
+        firing_ = false;
+        return;
+    }
+
+    if (!due_ && !firing_) {
+        best_ = std::max(best_, now->value);
+        const std::int64_t enough = std::max<std::int64_t>(
+            watch_->a - (std::int64_t{watch_->a} * watched_ / PATIENT_FRAMES), std::min(watch_->a, LEAST_WORTH));
+        ++watched_;
+        if (best_ < enough || now->value * HUNDREDTHS >= best_ * FALLEN) {
+            return;
+        }
+
+        due_ = watch_->b;
+    }
+
+    if (due_ && *due_ > 0) {
+        --*due_;
+        return;
+    }
+
+    // Another let go after it is watched afresh.
+    due_.reset();
+    best_ = 0;
+    firing_ = now->roped;
+    key(devices, Key::SPACE, true);
+    fire_down_ = true;
 }
 
 bool Hands::drive(const sim::MatchState& state, const Step& step, controls::Devices& devices) {

@@ -14,11 +14,13 @@ namespace wh::bot {
 
 // How far off a level's hands go: the spread of a bell curve, in units of the
 // aim (AIM_STEP is a frame of an aim key), hundredths of a frame of the fire
-// key, and hundredths of a pixel of the pointer.
+// key, hundredths of a pixel of the pointer, and hundredths of a frame a
+// watched walker is set off late.
 struct Spread {
     std::int32_t aim = 0;
     std::int32_t power = 0;
     std::int32_t point = 0;
+    std::int32_t late = 0;
 };
 
 // Expert's hands never go off; Hard's only so little that a far shot misses

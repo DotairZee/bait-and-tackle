@@ -4,6 +4,7 @@
 
 #include <wh/bot/match_facts.hh>
 #include <wh/bot/position.hh>
+#include <wh/bot/walkers.hh>
 #include <wh/ids/weapon.hh>
 #include <wh/sim/state/weapon_def.hh>
 #include <wh/sim/state/worm.hh>
@@ -29,7 +30,7 @@ namespace {
 // An aimed shot charged by the fire key: the launchers and the thrown
 // bombs, with a fuse for those that take one, after `before` (a homing
 // weapon's target), and the fire key again `again` frames after the shot for
-// those it sets off (the Super Banana Bomb, the launched sheep).
+// those it sets off (the Super Banana Bomb).
 std::vector<Plan> charged_plans(Weapon weapon, std::span<const std::int32_t> fuses, std::span<const std::int32_t> again,
                                 std::int32_t aim_step, std::span<const std::int32_t> powers,
                                 const std::vector<Step>& before = {}, std::string_view before_words = {}) {
@@ -88,14 +89,49 @@ std::vector<Plan> shot_plans(Weapon weapon, std::int32_t shots, std::int32_t aim
     return plans;
 }
 
+// What setting off a walker is to be worth at least (Do::WATCH), as
+// judge_turn() counts it: a good hit, or a worm killed or several hit.
+constexpr std::array WATCHED_WORTH{300, 600};
+
+// `plan` with its walker watched and set off once worth `least`.
+void watched(Plan& plan, std::int32_t least) {
+    plan.steps.push_back(watch(least));
+    plan.words += std::format(", set off once worth {}", least);
+}
+
+// The Sheep Launcher: the fire key again `again` frames after the shot, or,
+// where that is 0, the sheep watched as it runs once it has landed.
+std::vector<Plan> launched_plans(std::span<const std::int32_t> again, std::int32_t aim_step,
+                                 std::span<const std::int32_t> powers) {
+    std::vector<Plan> plans = charged_plans(Weapon::SHEEP_LAUNCHER, std::array{3}, again, aim_step, powers);
+    for (Plan& plan : plans) {
+        if (plan.steps.back().what == Do::HOLD) {
+            watched(plan, WATCHED_WORTH.front());
+        }
+    }
+
+    return plans;
+}
+
 // A weapon set down beside the worm after a walk (Dynamite, the sheep, the
-// Mole Bomb, the walkers), set off with the fire key after a while or left
-// to go, and a walk back.
+// Mole Bomb, the walkers), and a walk back: set off with the fire key after a
+// while, or once a walker is where that does the most, or left to go.
 std::vector<Plan> placed_plans(Weapon weapon) {
+    struct SetOff {
+        std::int32_t after = 0;  // frames until the fire key; 0 is left to go
+        std::int32_t worth = 0;  // or, not 0, watched until that is worth this much
+    };
+
+    const std::vector<SetOff> goes = set_off_running(weapon)
+                                         ? std::vector<SetOff>{{.after = 40},
+                                                               {.after = 90},
+                                                               {.worth = WATCHED_WORTH[0]},
+                                                               {.worth = WATCHED_WORTH[1]}}
+                                         : std::vector<SetOff>{{}, {.after = 40}, {.after = 90}, {.after = 150}};
     std::vector<Plan> plans;
     for (const std::int32_t way : {-1, 1}) {
         for (const std::int32_t walk : {0, 25, 60}) {
-            for (const std::int32_t after : {0, 40, 90, 150}) {
+            for (const auto [after, worth] : goes) {
                 for (const std::int32_t back : {50, 120}) {
                     Plan plan{.steps = {select(weapon), face(way)},
                               .words = std::format("walk {} {} frames, drop", way_name(way), walk)};
@@ -105,7 +141,9 @@ std::vector<Plan> placed_plans(Weapon weapon) {
 
                     plan.steps.push_back(wait(10));
                     plan.steps.push_back(tap(Key::SPACE));
-                    if (after > 0) {
+                    if (worth > 0) {
+                        watched(plan, worth);
+                    } else if (after > 0) {
                         plan.steps.push_back(wait(after));
                         plan.steps.push_back(tap(Key::SPACE));
                         plan.words += std::format(", set off after {}", after);
@@ -566,12 +604,15 @@ std::vector<Plan> plans_for(Weapon weapon, Use use, const wh::sim::MatchState& s
         worm != nullptr ? Place{.x = worm->entity.block.x.whole(), .y = worm->entity.block.y.whole()} : Place{};
     const wh::sim::WeaponDef& def = wh::sim::weapon_def(state.setup, weapon);
     const bool thrown = wh::sim::aimed_type(def) == wh::sim::AimedType::THROWN;
-    // The weapons the fire key sets off once they are out.
-    const bool set_off = weapon == Weapon::SUPER_BANANA || weapon == Weapon::SHEEP_LAUNCHER;
     constexpr std::array ALL_POWERS{6, 12, 18, 24, 30, 36, 44};
     switch (use) {
     case Use::CHARGED:
-        if (set_off) {
+        if (weapon == Weapon::SHEEP_LAUNCHER) {
+            return launched_plans(std::array{0, 30, 60}, 15, ALL_POWERS);
+        }
+
+        // The fire key sets it off once it is out.
+        if (weapon == Weapon::SUPER_BANANA) {
             return charged_plans(weapon, std::array{3}, std::array{0, 30, 60}, 15, ALL_POWERS);
         }
 
@@ -629,7 +670,11 @@ std::vector<Plan> coarse_plans(Weapon weapon, Use use, const sim::MatchState& st
     constexpr std::array COARSE_POWERS{12, 24, 36, 44};
     switch (use) {
     case Use::CHARGED:
-        if (weapon == Weapon::SUPER_BANANA || weapon == Weapon::SHEEP_LAUNCHER) {
+        if (weapon == Weapon::SHEEP_LAUNCHER) {
+            return launched_plans(std::array{0, 40}, COARSE_AIM, COARSE_POWERS);
+        }
+
+        if (weapon == Weapon::SUPER_BANANA) {
             return charged_plans(weapon, std::array{3}, std::array{0, 40}, COARSE_AIM, COARSE_POWERS);
         }
 

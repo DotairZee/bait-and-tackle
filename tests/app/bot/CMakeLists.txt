@@ -22,6 +22,7 @@ add_executable(wh-app-bot-tests
     rules_tests.cc
     turn_record_tests.cc
     vehicle_plans_tests.cc
+    walkers_tests.cc
     way_field_tests.cc
 )
 # The sim's own headers: a test sets a crate down as the match does.

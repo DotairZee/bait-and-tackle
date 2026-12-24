@@ -5,6 +5,8 @@
 #include <wh/bot/rehearsal.hh>
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdlib>
 
 namespace wh::bot {
 
@@ -47,11 +49,11 @@ std::int32_t whole(std::int32_t hundredths) {
 Spread spread_of(Difficulty difficulty) {
     switch (difficulty) {
     case Difficulty::EASY:
-        return {.aim = 3 * AIM_STEP, .power = 250, .point = 2500};
+        return {.aim = 3 * AIM_STEP, .power = 250, .point = 2500, .late = 2500};
     case Difficulty::MEDIUM:
-        return {.aim = AIM_STEP * 5 / 4, .power = 100, .point = 1000};
+        return {.aim = AIM_STEP * 5 / 4, .power = 100, .point = 1000, .late = 1200};
     case Difficulty::HARD:
-        return {.aim = AIM_STEP * 2 / 5, .power = 35, .point = 300};
+        return {.aim = AIM_STEP * 2 / 5, .power = 35, .point = 300, .late = 500};
     case Difficulty::EXPERT:
         break;
     }
@@ -87,6 +89,8 @@ Plan missed(const Plan& plan, const Spread& spread, std::uint32_t draw) {
             step.a += bell.off(spread.aim);
         } else if (step.what == Do::HOLD && step.key == Key::SPACE) {
             step.a = std::max(step.a + whole(bell.off(spread.power)), 1);
+        } else if (step.what == Do::WATCH) {
+            step.b += std::abs(whole(bell.off(spread.late)));
         } else if (step.what == Do::DRIVE) {
             step.a += whole(bell.off(spread.point));
         } else if (step.what == Do::POINT) {

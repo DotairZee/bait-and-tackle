@@ -62,6 +62,20 @@ TEST_CASE("a miss changes a shot's aim, power and point, either way, and nothing
     CHECK(missed(strike, spread, 1).steps[1].a != POINT_X);
 }
 
+TEST_CASE("a watched walker is set off late by hands that miss, never early", "[misses]") {
+    const Plan sheep{.steps = {select(Weapon::SHEEP), tap(Key::SPACE), watch(300)}, .words = "sheep"};
+    std::int32_t late = 0;
+    for (std::uint32_t draw = 1; draw <= 40; ++draw) {
+        const Step step = missed(sheep, spread_of(Difficulty::MEDIUM), draw).steps[2];
+        CHECK(step.a == 300);
+        CHECK(step.b >= 0);
+        late += step.b;
+        CHECK(missed(sheep, spread_of(Difficulty::EXPERT), draw).steps[2].b == 0);
+    }
+
+    CHECK(late > 0);
+}
+
 TEST_CASE("the rope's throws and a teleport's place stay as they were planned", "[misses]") {
     const Spread spread{.aim = 4 * AIM_STEP, .power = 400, .point = 4000};
     const Plan roped{.steps = {select(Weapon::NINJA_ROPE), aim(AIM_LEVEL), hold(Key::SPACE, POWER),
