@@ -6,7 +6,7 @@
 //
 //   wh-bot-proof --game-dir DIR [--item NAME] [--seed N] [--teams N] [--alliances SIDES] [--worms N] [--most-turns N]
 //                [--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope TEAMS] [--think N] [--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1]
-//                [--rules NAME] [--scheme NAME] [--land SIZE] [--vehicles N] [--on-foot TEAMS]
+//                [--rules NAME] [--scheme NAME] [--bt-scheme NAME] [--land SIZE] [--vehicles N] [--on-foot TEAMS]
 //
 // With --arsenal the teams named by their numbers (12 for the first and the
 // second) play a real match on Intermediate as it is: each turn wh-bot's
@@ -50,6 +50,11 @@
 // With --vehicles N the match is a Bait & Tackle match with N vehicles and N
 // mounted guns on the map; the arsenal teams named by --on-foot leave them be.
 //
+// With --bt-scheme the match is played by one of Bait & Tackle's own schemes
+// (wh::game::BtScheme): tackle-box, workshop, motor-pool, overboard,
+// menagerie, slow-burn, full-house or lucky-dip. Where it has the workbench the
+// arsenal teams use theirs as the app's bot does.
+//
 // With --land the match is on a land the Map editor's generator makes, of the
 // size named: small, classic, large, huge, giant, wide or tall.
 //
@@ -84,6 +89,7 @@
 #include <wh/assets/text/language.hh>
 #include <wh/bot/arsenal.hh>
 #include <wh/bot/choice.hh>
+#include <wh/bot/crafting.hh>
 #include <wh/bot/hands.hh>
 #include <wh/bot/item_plans.hh>
 #include <wh/bot/lull.hh>
@@ -111,6 +117,8 @@
 #include <wh/game/match/frame_clock.hh>
 #include <wh/game/match/match.hh>
 #include <wh/game/rounds/online_round.hh>
+#include <wh/game/schemes/bt_schemes.hh>
+#include <wh/game/schemes/bt_weapons.hh>
 #include <wh/game/schemes/match_scheme.hh>
 #include <wh/ids/teams.hh>
 #include <wh/ids/weapon.hh>
@@ -461,10 +469,15 @@ std::string still_moving(const wh::sim::MatchState& state) {
     return words;
 }
 
-// The name ITEMS gives `weapon`.
+// The name ITEMS gives `weapon`, or Bait & Tackle's own name for a kind of its
+// own that no drill names.
 std::string_view item_name(Weapon weapon) {
     const auto found = std::ranges::find(ITEMS, weapon, &ItemName::weapon);
-    return found == ITEMS.end() ? std::string_view("nothing") : found->name;
+    if (found != ITEMS.end()) {
+        return found->name;
+    }
+
+    return wh::ids::bt_weapon(weapon) ? wh::game::bt_weapon_name(weapon) : std::string_view("nothing");
 }
 
 // One end of a connection inside this program: what it sends, its peer
@@ -756,6 +769,24 @@ wh::game::MatchScheme community_scheme(const wh::assets::BuiltinSchemes& builtin
     return {wh::game::MatchScheme::CUSTOM, false, bytes};
 }
 
+// The names --bt-scheme takes.
+constexpr std::array<std::pair<std::string_view, wh::game::BtScheme>, wh::game::BT_SCHEMES.size()> BT_SCHEME_NAMES{{
+    {"tackle-box", wh::game::BtScheme::TACKLE_BOX},
+    {"workshop", wh::game::BtScheme::WORKSHOP},
+    {"motor-pool", wh::game::BtScheme::MOTOR_POOL},
+    {"overboard", wh::game::BtScheme::OVERBOARD},
+    {"menagerie", wh::game::BtScheme::MENAGERIE},
+    {"slow-burn", wh::game::BtScheme::SLOW_BURN},
+    {"full-house", wh::game::BtScheme::FULL_HOUSE},
+    {"lucky-dip", wh::game::BtScheme::LUCKY_DIP},
+}};
+
+// One of Bait & Tackle's own schemes, WA's half of it.
+wh::game::MatchScheme own_scheme(const wh::assets::BuiltinSchemes& builtins, wh::game::BtScheme scheme) {
+    const wh::game::MatchScheme intermediate(builtins);
+    return {wh::game::MatchScheme::CUSTOM, false, wh::game::bt_scheme_bytes(scheme, intermediate.bytes())};
+}
+
 // The map `seed` rolls, with a cavern's roof for the rope.
 wh::game::MatchMapSource cavern_map(std::uint32_t seed) {
     wh::assets::MapHeader header = wh::game::map_header(wh::game::seeded_map(seed)).value();
@@ -898,6 +929,8 @@ int main(int argc, char** argv) {
     // is played on, those rules' own unless --scheme says.
     std::optional<wh::bot::SchemeRules> rules;
     std::optional<wh::bot::SchemeRules> settings;
+    // The scheme of Bait & Tackle's own the match is played by.
+    std::optional<wh::game::BtScheme> bt_scheme;
     // The size of land --land names.
     std::optional<wh::game::LandscapeSize> land;
     std::size_t workers = 1;
@@ -930,6 +963,9 @@ int main(int argc, char** argv) {
             const auto kind = wh::tools::value_named(wh::tools::SCHEME_RULES, value);
             understood = understood && kind.has_value();
             (args[index] == "--rules" ? rules : settings) = kind;
+        } else if (args[index] == "--bt-scheme") {
+            bt_scheme = wh::tools::value_named(BT_SCHEME_NAMES, value);
+            understood = understood && bt_scheme.has_value();
         } else if (args[index] == "--land") {
             land = wh::tools::value_named(LANDS, value);
             understood = understood && land.has_value();
@@ -995,7 +1031,8 @@ int main(int argc, char** argv) {
                      "[--trace N] [--online 1] [--bt 1] [--arsenal TEAMS] [--replies TEAMS] [--rope "
                      "TEAMS] [--think N] "
                      "[--display-hz N] [--difficulty NAMES] [--personality NAMES] [--misses 1] [--rules NAME] "
-                     "[--scheme NAME] [--land SIZE] [--vehicles N] [--on-foot TEAMS] [--training N | --mission N]");
+                     "[--scheme NAME] [--bt-scheme NAME] [--land SIZE] [--vehicles N] [--on-foot TEAMS] [--training N "
+                     "| --mission N]");
         return 2;
     }
 
@@ -1016,9 +1053,10 @@ int main(int argc, char** argv) {
     const wh::bot::RuleSet asked = wh::bot::rules_of(played);
     RuledTurns ruled;
     const bool roofed = played == wh::bot::SchemeRules::SHOPPER || played == wh::bot::SchemeRules::ROPER;
-    const wh::game::MatchScheme scheme = played != wh::bot::SchemeRules::NONE ? community_scheme(*builtins, played)
-                                         : any_arsenal                        ? wh::game::MatchScheme(*builtins)
-                                                                              : drill_scheme(*builtins, item.weapon);
+    const wh::game::MatchScheme scheme = bt_scheme                              ? own_scheme(*builtins, *bt_scheme)
+                                         : played != wh::bot::SchemeRules::NONE ? community_scheme(*builtins, played)
+                                         : any_arsenal                          ? wh::game::MatchScheme(*builtins)
+                                                                                : drill_scheme(*builtins, item.weapon);
     // Over a network, the two machines' ends of their connection, which the
     // matches hold until they end.
     std::array<PipeEnd, ONLINE_MACHINES> ends;
@@ -1089,9 +1127,13 @@ int main(int argc, char** argv) {
                                        .teams = {},
                                        .map = std::move(*map),
                                        .rolling_seed = seed * SEED_SPREAD,
-                                       .bt = bt_choice(bt || vehicles > 0, item.weapon, !any_arsenal)};
-        choices.bt.vehicles.vehicles = static_cast<std::int32_t>(vehicles);
-        choices.bt.vehicles.guns = static_cast<std::int32_t>(vehicles);
+                                       .bt = bt_scheme ? wh::game::bt_scheme_choice(*bt_scheme)
+                                                       : bt_choice(bt || vehicles > 0, item.weapon, !any_arsenal)};
+        if (!bt_scheme) {
+            choices.bt.vehicles.vehicles = static_cast<std::int32_t>(vehicles);
+            choices.bt.vehicles.guns = static_cast<std::int32_t>(vehicles);
+        }
+
         for (std::uint32_t team = 0; team < teams; ++team) {
             wh::assets::Team saved;
             saved.name = wh::assets::make_team_name(bot_name(team));
@@ -1211,6 +1253,20 @@ int main(int argc, char** argv) {
                          making ? "makes" : "can't make", item.name);
             machine.ordered = true;
             return;
+        }
+
+        if (match.state().setup.bt.crafting.on && !machine.ordered && turn.team < arsenal.size() &&
+            arsenal.at(turn.team) && plays_here(match.state(), turn.team) && !app_bot(machine, turn.team)) {
+            const auto order =
+                wh::bot::craft_choice(match.state(), turn.team, difficulties.at(turn.team - 1),
+                                      personalities.at(turn.team - 1), wh::sim::match_checksum(match.state()));
+            if (order && match.craft(*order) == wh::sim::CraftRefusal::NONE) {
+                std::println("turn {} (team {}): the bench {} {}", turns + 1, turn.team,
+                             order->action == wh::sim::CraftAction::MAKE ? "makes" : "breaks down",
+                             item_name(order->weapon));
+                machine.ordered = true;
+                return;
+            }
         }
 
         machine.ordered = false;
