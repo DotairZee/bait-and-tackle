@@ -40,21 +40,18 @@ std::uint32_t row_word(const CollisionMask& mask, std::int32_t row, std::int32_t
 // the mask's width zero: a word of the mask drawn `start` pixels left, which
 // is what a collision shape keeps as its 32 pre-shifted copies.
 std::uint32_t shifted_word(const CollisionMask& mask, std::int32_t row, std::int32_t start) {
-    std::uint32_t value = 0;
-
-    for (std::int32_t bit = 0; bit < 32; ++bit) {
-        const std::int32_t column = start + bit;
-        if (column < 0 || column >= mask.width) {
-            continue;
-        }
-
-        const std::size_t at = static_cast<std::size_t>(row) * mask.stride + static_cast<std::size_t>(column / 8);
-        if (at < mask.rows.size() && ((mask.rows[at] >> (column % 8)) & 1) != 0) {
-            value |= 1u << bit;
-        }
+    constexpr std::int32_t BITS = 32;
+    if (start <= -BITS || start >= mask.width) {
+        return 0;
     }
 
-    return value;
+    // The two whole words the 32 bits lie in; the one before the row is empty.
+    const std::int32_t word = start >> 5;
+    const std::uint64_t low = word < 0 ? 0 : row_word(mask, row, word);
+    const std::uint64_t high = row_word(mask, row, word + 1);
+    const auto value = static_cast<std::uint32_t>(((high << BITS) | low) >> (start & (BITS - 1)));
+    const std::int32_t left = mask.width - start;
+    return left >= BITS ? value : value & ((1U << left) - 1);
 }
 
 // The overlap test: `overlay` (an entity mask drawn `shift` pixels
@@ -76,8 +73,9 @@ bool overlap_walk(const CollisionMask& base, const CollisionMask& overlay, std::
     const std::int32_t aligned_right = (clip_right + 31) & ~31;
     for (std::int32_t row = clip_top; row < clip_bottom; ++row) {
         for (std::int32_t column = aligned_left; column < aligned_right; column += 32) {
-            const std::uint32_t mine = shifted_word(overlay, row - y, column - x - shift);
-            if ((mine & row_word(base, row, column >> 5)) != 0) {
+            // Mostly air, which no shape meets.
+            const std::uint32_t there = row_word(base, row, column >> 5);
+            if (there != 0 && (shifted_word(overlay, row - y, column - x - shift) & there) != 0) {
                 return true;
             }
         }

@@ -10,8 +10,10 @@
 #include <support/test_world.hh>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -116,6 +118,48 @@ TEST_CASE("the rows a mask holds no bytes for are empty", "[collision]") {
     world.state.setup.shapes[7] = shape;
     CHECK_FALSE(shapes_overlap(world.state, 7, 5, 0, LANDSCAPE_SHAPE, 0, 0));
     CHECK(shapes_overlap(world.state, 7, 5, 1, LANDSCAPE_SHAPE, 0, 0));
+}
+
+TEST_CASE("a shape of any width overlaps the landscape where a pixel of each meets, however they lie", "[collision]") {
+    // Shapes of less than a word, of a word, and of a little more than one
+    // and two, their pixels scattered.
+    const std::int32_t width = GENERATE(1, 7, 31, 32, 33, 40, 64, 70);
+    constexpr std::int32_t HEIGHT = 2;
+    constexpr std::int32_t LAND_WIDTH = 150;
+    constexpr std::uint32_t WIDE_SHAPE = 7;
+    TestWorld world;
+    CollisionShape shape = testing::solid_shape(width, HEIGHT);
+    shape.mask = empty_mask(width, HEIGHT);
+    CollisionMask& land = world.state.landscape.mask;
+    land = empty_mask(LAND_WIDTH, HEIGHT);
+    const auto scatter = [](CollisionMask& mask, std::int32_t step) {
+        for (std::int32_t y = 0; y < mask.height; ++y) {
+            for (std::int32_t x = y; x < mask.width; x += step) {
+                testing::fill(mask, x, y, x + 1, y + 1);
+            }
+        }
+    };
+    scatter(shape.mask, 5);
+    scatter(land, 23);
+    world.state.setup.shapes[WIDE_SHAPE] = shape;
+
+    const auto solid = [](const CollisionMask& mask, std::int32_t x, std::int32_t y) {
+        return x >= 0 && x < mask.width && y >= 0 && y < mask.height &&
+               ((mask.rows.at((static_cast<std::size_t>(y) * mask.stride) + static_cast<std::size_t>(x / 8)) >>
+                 (x % 8)) &
+                1) != 0;
+    };
+    for (std::int32_t left = -width - 1; left <= LAND_WIDTH + 1; ++left) {
+        bool meets = false;
+        for (std::int32_t y = 0; y < HEIGHT; ++y) {
+            for (std::int32_t x = 0; x < width; ++x) {
+                meets = meets || (solid(shape.mask, x, y) && solid(land, left + x, y));
+            }
+        }
+
+        CAPTURE(width, left);
+        CHECK(shapes_overlap(world.state, WIDE_SHAPE, left + shape.hot_x, shape.hot_y, LANDSCAPE_SHAPE, 0, 0) == meets);
+    }
 }
 
 TEST_CASE("nothing is in the way of an entity the match does not know", "[collision]") {
