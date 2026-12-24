@@ -56,6 +56,13 @@ void add_parts(PartCounts& parts, const PartCounts& more) {
                            [](std::int32_t one, std::int32_t other) { return math::wrapping_add(one, other); });
 }
 
+// The alliance has one more of what its bench made.
+void hand_over(MatchState& match, std::uint32_t team, Weapon made) {
+    std::int32_t& held = ammo_count(match, static_cast<std::size_t>(alliance_of(match, team)), made);
+    // A crate may have made it endless meanwhile.
+    held = held < 0 ? held : math::wrapping_add(held, 1);
+}
+
 }  // namespace
 
 const CraftingBench* bench_of(const MatchState& match, std::int32_t team) {
@@ -154,12 +161,18 @@ void take_craft_order(MatchState& match, const CraftOrder& order) {
         return;
     }
 
-    bench.used = 1;
+    const bool waits = match.setup.bt.crafting.pace == CraftingPace::WAIT_A_TURN;
+    bench.used = waits ? 1 : 0;
 
     if (order.action == CraftAction::MAKE) {
         const PartCounts cost = recipe_of(order.weapon).value_or(PartCounts{});
         std::ranges::transform(bench.parts, cost, bench.parts.begin(), std::minus{});
-        bench.making = order.weapon;
+        if (waits) {
+            bench.making = order.weapon;
+        } else {
+            hand_over(match, team, order.weapon);
+        }
+
         return;
     }
 
@@ -178,9 +191,7 @@ Weapon open_bench(MatchState& match, std::uint32_t team) {
     bench.making = Weapon::NONE;
 
     if (made != Weapon::NONE) {
-        std::int32_t& held = ammo_count(match, static_cast<std::size_t>(alliance_of(match, team)), made);
-        // A crate may have made it endless meanwhile.
-        held = held < 0 ? held : math::wrapping_add(held, 1);
+        hand_over(match, team, made);
     }
 
     return made;

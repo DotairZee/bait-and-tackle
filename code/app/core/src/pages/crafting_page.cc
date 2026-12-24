@@ -91,6 +91,7 @@ std::string craft_note(sim::CraftRefusal refusal) {
         return "The team is out of the match";
     // The status line says when it is free again.
     case sim::CraftRefusal::BENCH_USED:
+    case sim::CraftRefusal::ORDER_WAITS:
     case sim::CraftRefusal::NONE_LEFT:
     case sim::CraftRefusal::NONE:
         break;
@@ -108,6 +109,7 @@ std::string dismantle_note(sim::CraftRefusal refusal) {
     case sim::CraftRefusal::OFF:
     case sim::CraftRefusal::NO_RECIPE:
     case sim::CraftRefusal::BENCH_USED:
+    case sim::CraftRefusal::ORDER_WAITS:
     case sim::CraftRefusal::TOO_FEW_PARTS:
     case sim::CraftRefusal::NONE:
         break;
@@ -150,6 +152,10 @@ std::size_t alliance_of(const sim::MatchState& match, std::int32_t team) {
 }
 
 std::string status(const BenchShown& shown, const sim::CraftingBench& bench) {
+    if (shown.match.setup.bt.crafting.pace == sim::CraftingPace::SAME_TURN) {
+        return "The bench makes or dismantles as often as your parts allow.";
+    }
+
     if (bench.making != Weapon::NONE) {
         return std::format("Making: {}. You have it when your next turn starts.", name_of(shown, bench.making));
     }

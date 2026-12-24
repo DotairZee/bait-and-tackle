@@ -38,8 +38,10 @@ enum class CraftRefusal : std::uint8_t {
     NO_RECIPE,   // the weapon is never made, or this match can't use it
     BENCH_USED,  // the alliance used its bench since its last turn began
     TOO_FEW_PARTS,
-    ENDLESS,    // it has all of them it could want, and none to spare
-    NONE_LEFT,  // none to break down
+    ENDLESS,      // it has all of them it could want, and none to spare
+    NONE_LEFT,    // none to break down
+    ORDER_WAITS,  // the bench hasn't taken its last order yet: never the match's
+                  // own answer, but the engine's that keeps the order
 };
 
 // Whatever the order's number.

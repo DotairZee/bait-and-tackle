@@ -9050,11 +9050,14 @@ TEST_CASE("the scheme's Weapons page turns crafting on and chooses its parts, wh
 
     // Crafting alone is Bait & Tackle's rules without its weapons.
     CHECK(screen.apply_action("match:crafting", ui) == ScreenRequest::NONE);
+    CHECK(screen.apply_action("match:crafting-pace", ui) == ScreenRequest::NONE);
     CHECK(screen.apply_action("match:starting-parts", ui) == ScreenRequest::NONE);
     CHECK(screen.apply_action("match:part-crates", ui) == ScreenRequest::NONE);
     CHECK(screen.apply_action("match:part-crates", ui) == ScreenRequest::NONE);
-    const wh::sim::CraftingSetup chosen{
-        .on = true, .starting_parts = wh::sim::PartSupply::LOTS, .part_crates = wh::sim::PartSupply::NONE};
+    const wh::sim::CraftingSetup chosen{.on = true,
+                                        .starting_parts = wh::sim::PartSupply::LOTS,
+                                        .part_crates = wh::sim::PartSupply::NONE,
+                                        .pace = wh::sim::CraftingPace::SAME_TURN};
     CHECK(screen.choices().crafting == chosen);
     CHECK(screen.choices().bt_choice().on);
     CHECK_FALSE(screen.choices().bt_choice().weapons);

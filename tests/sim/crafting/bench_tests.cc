@@ -91,6 +91,31 @@ TEST_CASE("a weapon broken down goes and its parts come at once", "[crafting]") 
     CHECK(shop.refusal(CraftAction::MAKE, Weapon::BAZOOKA) == CraftRefusal::NONE);
 }
 
+TEST_CASE("where nothing waits, a weapon comes at once and the bench takes as many orders as the parts allow",
+          "[crafting]") {
+    Workshop shop;
+    shop.state.setup.bt.crafting.pace = CraftingPace::SAME_TURN;
+    shop.order(CraftAction::MAKE, Weapon::BAZOOKA_PIE);
+    CHECK(shop.bench(0).parts == PartCounts{4, 2, 2, 2});
+    CHECK(shop.bench(0).making == Weapon::NONE);
+    CHECK(shop.bench(0).used == 0);
+    CHECK(ammo_count(shop.state, 0, Weapon::BAZOOKA_PIE) == 1);
+    CHECK(shop.refusal(CraftAction::MAKE, Weapon::BAZOOKA_PIE) == CraftRefusal::TOO_FEW_PARTS);
+
+    // What it breaks down goes into the next at once.
+    ammo_count(shop.state, 0, Weapon::HOLY_GRENADE) = 1;
+    shop.order(CraftAction::BREAK_DOWN, Weapon::HOLY_GRENADE);
+    CHECK(shop.bench(0).parts == PartCounts{12, 6, 2, 2});
+    shop.order(CraftAction::MAKE, Weapon::BAZOOKA_PIE);
+    CHECK(ammo_count(shop.state, 0, Weapon::BAZOOKA_PIE) == 2);
+    CHECK(shop.bench(0).parts == PartCounts{8, 2, 2, 2});
+    CHECK(shop.bench(0).next_order == 3);
+
+    // The turn's start brings nothing more.
+    CHECK(open_bench(shop.state, 1) == Weapon::NONE);
+    CHECK(ammo_count(shop.state, 0, Weapon::BAZOOKA_PIE) == 2);
+}
+
 TEST_CASE("an order is taken once, however often it comes and whenever its copy does", "[crafting]") {
     Workshop shop;
     const CraftOrder order{.team = 1, .action = CraftAction::MAKE, .weapon = Weapon::PROD, .number = 0};

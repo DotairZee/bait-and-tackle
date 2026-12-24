@@ -18,9 +18,9 @@ The team weapons' tiles are off while Team weapons is off, and Y, X and the
 footer's More and Less go while one is lit. The two switches turn the team
 weapons and the super weapons on and off, and the third Bait & Tackle's own
 weapons, for the match rather than the scheme. Under them Crafting is the
-match's too, and while it is on, `crafting_on`, the parts each team starts
-with and how often crates of parts fall; `lit_crafting` says one of the three
-is lit. While the Bait & Tackle weapons are on, `bt_on`, the
+match's too, and while it is on, `crafting_on`, whether what a team makes
+waits a turn (`crafting_waits`), the parts each team starts with and how often
+crates of parts fall; `lit_crafting` says one of the four is lit. While the Bait & Tackle weapons are on, `bt_on`, the
 Bait & Tackle weapons' tiles show after the super weapons' (ids "bt-0" to
 "bt-51", their icons while `bt_icons` says the app has them): their Ammo and
 Delay and Crates are the match's and step as the others do, and Power, which
@@ -63,6 +63,7 @@ page opens on the first tile.
 </div>
 <div class="weapon-switches">
 <div id="crafting" class="face switch-face" action="match:crafting"><div class="switch-name">Crafting</div><div class="switch-value">{{ crafting }}</div></div>
+<div id="crafting-pace" class="face switch-face" action="match:crafting-pace" data-if="crafting_on"><div class="switch-name">Crafting speed</div><div class="switch-value">{{ crafting_pace }}</div></div>
 <div id="starting-parts" class="face switch-face" action="match:starting-parts" data-if="crafting_on"><div class="switch-name">Starting parts</div><div class="switch-value">{{ starting_parts }}</div></div>
 <div id="part-crates" class="face switch-face" action="match:part-crates" data-if="crafting_on"><div class="switch-name">Part crates</div><div class="switch-value">{{ part_crates }}</div></div>
 </div>
@@ -153,6 +154,8 @@ page opens on the first tile.
 <div class="help" data-if="about == 'super-weapons'">Turns the super weapons on or off.</div>
 <div class="help" data-if="about == 'bt-weapons'">Adds 24 weapons from the other Worms games, in rows of their own on the weapon panel. Settings, Match can turn them on for every new game. The match's recordings are .BTgame files, which only Bait &amp; Tackle plays.</div>
 <div class="help" data-if="about == 'crafting'">Teams break weapons down for parts and make others from them: C on the weapon panel.</div>
+<div class="help" data-if="about == 'crafting-pace' &amp;&amp; crafting_waits">A team crafts or dismantles one thing a turn. What it makes, and the parts it gets, are ready on its next turn.</div>
+<div class="help" data-if="about == 'crafting-pace' &amp;&amp; !crafting_waits">A team crafts and dismantles as often as its parts allow. What it makes, and the parts it gets, are ready at once.</div>
 <div class="help" data-if="about == 'starting-parts'">How many parts each team starts with.</div>
 <div class="help" data-if="about == 'part-crates'">How often a crate of parts falls after a turn, besides the scheme's own crates.</div>
 <div class="help" data-if="lit_version">Whether the weapon plays as WA's or as Worms 2's in this match.</div>
@@ -162,7 +165,7 @@ page opens on the first tile.
 <div class="hint" data-if="about == 'team-weapons' || about == 'super-weapons' || about == 'bt-weapons' || about == 'crafting'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div class="hint" data-if="lit_only != ''"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>On or off</div></div>
 <div class="hint pressable" alternate="" data-attr-action="lit_only" sound="click" data-if="lit_only != ''"><div class="glyph round pad-only">X</div><div class="glyph key-only">F6</div><div>Only this game</div></div>
-<div class="hint" data-if="about == 'starting-parts' || about == 'part-crates'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change</div></div>
+<div class="hint" data-if="about == 'crafting-pace' || about == 'starting-parts' || about == 'part-crates'"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>Change</div></div>
 <div class="hint" data-if="lit_version"><div class="glyph round pad-only">A</div><div class="glyph key-only">Enter</div><div>WA or Worms 2</div></div>
 <div class="hint" data-if="about == 'weapon-show'"><div class="glyph">‹ ›</div><div>Value</div></div>
 <div class="hint pad-only" data-if="about != 'weapon-show'"><div class="glyph">RS</div><div>Value</div></div>

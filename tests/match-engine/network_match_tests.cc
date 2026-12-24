@@ -13,6 +13,7 @@
 #include <wh/sim/checksum/match_checksum.hh>
 #include <wh/sim/messages/sync_command.hh>
 #include <wh/sim/state/manager.hh>
+#include <wh/sim/state/weapon_stock.hh>
 
 #include <support/synthetic_match.hh>
 
@@ -1215,6 +1216,57 @@ TEST_CASE("a player whose turn it isn't crafts through the player whose turn it 
         CHECK(std::ranges::count(kept, sim::MessageId::CRAFT_ORDER, &sim::Command::id) == 2);
         CHECK(std::ranges::count(kept, sim::MessageId::CRAFT_REQUEST, &sim::Command::id) == 0);
     }
+}
+
+TEST_CASE("where what a bench makes comes at once, a player out of turn has each of its orders taken once",
+          "[network][crafting]") {
+    Pair pair([](sim::MatchState& match) {
+        with_crafting(match);
+        match.setup.bt.crafting.pace = sim::CraftingPace::SAME_TURN;
+    });
+    for (int frame = 0; frame < 5000 && pair.client.engine->match().transient.active_teams.remote == 0; ++frame) {
+        pair.frame();
+    }
+
+    REQUIRE(pair.client.engine->match().transient.active_teams.remote > 0);
+
+    // As often as it can the client orders another, whose first is on its way.
+    constexpr std::int32_t PIES = 3;
+    std::int32_t given = 0;
+    std::int32_t refused = 0;
+    for (int frame = 0; frame < 500 && bench_of(pair.client, 2).next_order < PIES; ++frame) {
+        if (given < PIES) {
+            const sim::CraftRefusal refusal =
+                pair.client.engine->request_craft(make_order(2, sim::Weapon::BAZOOKA_PIE));
+            given += refusal == sim::CraftRefusal::NONE ? 1 : 0;
+            refused += refusal == sim::CraftRefusal::ORDER_WAITS ? 1 : 0;
+        }
+
+        pair.frame();
+    }
+
+    CHECK(given == PIES);
+    CHECK(refused > 0);
+    for (int frame = 0; frame < 500; ++frame) {
+        pair.frame();
+    }
+
+    for (const Machine* const machine : {&pair.host, &pair.client}) {
+        const sim::MatchState& match = machine->engine->match();
+        const auto alliance = static_cast<std::size_t>(match.settings.roster[1].alliance);
+        CHECK(bench_of(*machine, 2).next_order == PIES);
+        CHECK(sim::stock_count(match, alliance, sim::Weapon::BAZOOKA_PIE) == PIES);
+    }
+
+    std::size_t compared = 0;
+    for (const auto& [frame, checksum] : pair.host.checksums) {
+        if (const auto other = pair.client.checksums.find(frame); other != pair.client.checksums.end()) {
+            CHECK(other->second == checksum);
+            ++compared;
+        }
+    }
+
+    CHECK(compared > 0);
 }
 
 TEST_CASE("an order that comes while no team is in play waits on every machine for the next turn",

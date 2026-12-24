@@ -618,9 +618,10 @@ std::vector<std::string> not_ready(std::span<const wormnet::LobbyPlayer> players
     return names;
 }
 
-// The parts a match with crafting gives, in the footer's words.
+// The pace and the parts of a match with crafting, in the footer's words.
 std::string crafting_parts(const sim::CraftingSetup& crafting) {
-    return crafting.on ? std::format("Starting parts: {}. Part crates: {}.", part_supply_name(crafting.starting_parts),
+    return crafting.on ? std::format("Crafting speed: {}. Starting parts: {}. Part crates: {}.",
+                                     crafting_pace_name(crafting.pace), part_supply_name(crafting.starting_parts),
                                      part_supply_name(crafting.part_crates))
                        : std::string();
 }

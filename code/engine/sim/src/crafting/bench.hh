@@ -16,7 +16,8 @@ void lay_out_benches(MatchState& match);
 
 // The order is carried out, unless something stands in its way: what a weapon
 // is made of leaves the bench at once and the weapon comes at the alliance's
-// next turn; a weapon broken down goes and its parts come at once.
+// next turn, or at once by the match's pace (CraftingPace); a weapon broken
+// down goes and its parts come at once.
 void take_craft_order(MatchState& match, const CraftOrder& order);
 
 // The team's turn starts: its alliance has what its bench was making, and may

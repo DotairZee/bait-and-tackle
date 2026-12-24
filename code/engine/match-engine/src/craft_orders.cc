@@ -34,11 +34,22 @@ sim::CraftRefusal Engine::request_craft(sim::CraftOrder order) {
 
     const sim::CraftRefusal refusal = sim::craft_refusal(match_, order);
     if (refusal == sim::CraftRefusal::NONE) {
+        if (match_.setup.bt.crafting.pace == sim::CraftingPace::SAME_TURN && order_waits(order.team)) {
+            return sim::CraftRefusal::ORDER_WAITS;
+        }
+
         order.number = sim::bench_of(match_, order.team)->next_order;
         keep_order(order, true);
     }
 
     return refusal;
+}
+
+bool Engine::order_waits(std::int32_t team) const {
+    const sim::CraftingBench* const bench = sim::bench_of(match_, team);
+    return bench != nullptr && std::ranges::any_of(waiting_orders_, [&](const WaitingOrder& waiting) {
+               return sim::bench_of(match_, waiting.order.team) == bench;
+           });
 }
 
 void Engine::keep_order(const sim::CraftOrder& order, bool unsent) {

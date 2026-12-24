@@ -444,7 +444,9 @@ Nothing of this reaches a WA.exe player or host.
   plays WA's match, B&T players and WA.exe's together.
 
 - **Crafting** is one of the rules, with or without the weapons: whether the
-  match has it, the parts each alliance starts with and how often a crate of
+  match has it, whether a bench takes one order a turn and what comes of it
+  waits for the team's next turn, or it takes any number and what comes of them
+  is there at once, the parts each alliance starts with and how often a crate of
   parts falls. Its orders are match commands. A team may give one in another's
   turn, so a machine whose player has no turn sends its order as a request, and
   the machine that has the turn puts it in the turn's commands. Every machine,

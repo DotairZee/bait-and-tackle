@@ -36,6 +36,19 @@ enum class PartSupply : std::uint8_t {
 
 inline constexpr std::size_t PART_SUPPLIES = 4;
 
+// When a bench is used, and when what it gives comes.
+enum class CraftingPace : std::uint8_t {
+    // One weapon made or broken down a turn, as W.M.D has it: a weapon made
+    // comes at the alliance's next turn, and there is nothing more to do with
+    // the parts of one broken down until then.
+    WAIT_A_TURN,
+    // As often as the parts allow, a weapon made to be used at once and the
+    // parts of one broken down to be spent at once.
+    SAME_TURN,
+};
+
+inline constexpr std::size_t CRAFTING_PACES = 2;
+
 // The orders a bench numbers before it starts again: a byte's worth.
 inline constexpr std::int32_t ORDER_NUMBERS = 256;
 
@@ -44,6 +57,7 @@ struct CraftingSetup {
     bool on = false;
     PartSupply starting_parts = PartSupply::SOME;
     PartSupply part_crates = PartSupply::SOME;
+    CraftingPace pace = CraftingPace::WAIT_A_TURN;
 
     friend bool operator==(const CraftingSetup&, const CraftingSetup&) = default;
 };
@@ -51,10 +65,11 @@ struct CraftingSetup {
 // One alliance's bench.
 struct CraftingBench {
     PartCounts parts{};
-    // The weapon being made, which the alliance has at its next turn.
+    // The weapon being made, which the alliance has at its next turn; always
+    // NONE in a match whose weapons come at once.
     ids::Weapon making = ids::Weapon::NONE;
-    // Whether the bench was used since the alliance's last turn began: it
-    // makes or breaks down one weapon a turn.
+    // Whether the bench was used since the alliance's last turn began, where
+    // it makes or breaks down one weapon a turn; elsewhere always 0.
     std::int32_t used = 0;
     // The number the bench's next order bears, 0 to 255 and round again.
     std::int32_t next_order = 0;

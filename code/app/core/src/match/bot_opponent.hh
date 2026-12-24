@@ -62,16 +62,23 @@ private:
     void read_bot_keys(controls::MatchInput& input, bool bots);
 
     // As a turn of a team the bot plays starts, in a match with crafting on,
-    // that team's order to its bench (bot::craft_choice).
-    void use_bench(game::Match& match, const bot::Turn& turn);
+    // that team's orders to its bench (bot::craft_choice). True while the
+    // player waits for what they bring: where a weapon made comes at once, it
+    // thinks its turn through with that weapon in hand.
+    [[nodiscard]] bool use_bench(game::Match& match, const bot::Turn& turn, std::uint64_t now_ms);
 
     std::unique_ptr<bot::Player> player_;
     // The player's bindings, kept while the match reads the bot's keys with
     // WA's own.
     std::optional<controls::BindingSet> players_bindings_;
     bool bot_turn_ = false;
-    // The team and worm whose turn the bench was last used for.
+    // The team and worm whose turn the bench was last used for, the orders it
+    // may still get in that turn, the number of the one it hasn't taken yet,
+    // and when the player waits for that no longer.
     bot::Turn crafted_for_;
+    std::int32_t orders_left_ = 0;
+    std::optional<std::int32_t> order_given_;
+    std::uint64_t bench_until_ms_ = 0;
     // Each team's level and personality, as the bot's options have them.
     bot::PlayerOptions options_;
     // The player's team that played last, by its number in the match; 0

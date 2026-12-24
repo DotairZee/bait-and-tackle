@@ -212,10 +212,15 @@ public:
     // An order of one of this machine's teams to its bench, its turn or not
     // (Bait & Tackle's crafting). It goes into a coming step: this machine's
     // next, or over a network the next of the machine whose team is in play,
-    // which this one asks for it. A team has one order waiting at a time, the
-    // last it gave. Whether the bench takes it as the match stands; none
-    // waits otherwise, nor while the instant replay plays.
+    // which this one asks for it. A team has one order waiting at a time: the
+    // last it gave where the bench takes one a turn, and where it takes more
+    // the first, the others refused until the bench has it, so that none is
+    // lost. Whether the bench takes it as the match stands; none waits
+    // otherwise, nor while the instant replay plays.
     sim::CraftRefusal request_craft(sim::CraftOrder order);
+
+    // Whether an order of the team's alliance waits for its bench to take it.
+    [[nodiscard]] bool order_waits(std::int32_t team) const;
 
     // The lines dispatched since the last take, which the front end shows:
     // this machine's as the engine takes them, or over a network as it sends

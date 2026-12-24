@@ -19,6 +19,8 @@
 #include <wh/game/match/match.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/sdl/random.hh>
+#include <wh/sim/crafting/craft_order.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <algorithm>
@@ -26,12 +28,15 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <tuple>
 #include <utility>
 
 namespace wh::app {
 
 namespace {
+
+// How long a turn's orders to the bench may hold the player up: the steps
+// that take them come within it but when a player's machine lags.
+constexpr std::uint64_t MOST_BENCH_MS = 1000;
 
 // Whether team `team` of `state` is one the player at this machine plays,
 // or the bot in the player's place: in an offline match every team but WA's
@@ -84,7 +89,7 @@ controls::Devices& BotOpponent::keys(game::Match& match, const BotTeams& teams, 
         options_ = *options;
     }
 
-    use_bench(match, bot::turn_of(match.state()));
+    const bool at_bench = use_bench(match, bot::turn_of(match.state()), now_ms);
     read_bot_keys(*input, player_->plays(bot::turn_of(match.state()).team));
 
     controls::Devices& bot = player_->devices();
@@ -94,13 +99,13 @@ controls::Devices& BotOpponent::keys(game::Match& match, const BotTeams& teams, 
     // same.
     window.captured = true;
     bot.set_window(window);
-    const bool turn = player_->act({.state = match.state(),
-                                    .input = *input,
-                                    .devices = bot,
-                                    .now_ms = now_ms,
-                                    .timing = match.timing_phase(),
-                                    .online = online},
-                                   *input);
+    const bool turn = at_bench || player_->act({.state = match.state(),
+                                                .input = *input,
+                                                .devices = bot,
+                                                .now_ms = now_ms,
+                                                .timing = match.timing_phase(),
+                                                .online = online},
+                                               *input);
     // What the player pressed while the bot played is not theirs to play.
     if (!turn && bot_turn_) {
         own.resync_keyboard();
@@ -124,23 +129,50 @@ controls::Devices& BotOpponent::keys(game::Match& match, const BotTeams& teams, 
     return bot;
 }
 
-void BotOpponent::use_bench(game::Match& match, const bot::Turn& turn) {
+bool BotOpponent::use_bench(game::Match& match, const bot::Turn& turn, std::uint64_t now_ms) {
+    const sim::MatchState& state = match.state();
+    const sim::CraftingSetup& crafting = state.setup.bt.crafting;
     // Between turns no team has one, so two turns running of a lone worm's
     // are two.
-    if (turn.team == crafted_for_.team && turn.worm == crafted_for_.worm) {
-        return;
+    if (turn.team != crafted_for_.team || turn.worm != crafted_for_.worm) {
+        crafted_for_ = turn;
+        order_given_.reset();
+        orders_left_ = crafting.on && player_->plays(turn.team) ? bot::most_orders(crafting.pace) : 0;
+        bench_until_ms_ = now_ms + MOST_BENCH_MS;
     }
 
-    crafted_for_ = turn;
-    if (!match.state().setup.bt.crafting.on || !player_->plays(turn.team)) {
-        return;
+    const sim::CraftingBench* const bench = sim::bench_of(state, static_cast<std::int32_t>(turn.team));
+    if (bench == nullptr || now_ms >= bench_until_ms_) {
+        orders_left_ = 0;
+        return false;
     }
 
+    if (order_given_ == bench->next_order) {
+        return true;
+    }
+
+    order_given_.reset();
+    if (orders_left_ == 0) {
+        return false;
+    }
+
+    --orders_left_;
     const std::size_t team = turn.team - 1;
-    if (const auto order = bot::craft_choice(match.state(), turn.team, options_.difficulties.at(team),
-                                             options_.personalities.at(team), sdl::random_bits())) {
-        std::ignore = match.craft(*order);
+    const auto order = bot::craft_choice(state, turn.team, options_.difficulties.at(team),
+                                         options_.personalities.at(team), sdl::random_bits());
+    const std::int32_t number = bench->next_order;
+    if (!order || match.craft(*order) != sim::CraftRefusal::NONE) {
+        orders_left_ = 0;
+        return false;
     }
+
+    // What is made comes at a later turn, so this one needn't wait for it.
+    if (crafting.pace == sim::CraftingPace::WAIT_A_TURN) {
+        return false;
+    }
+
+    order_given_ = number;
+    return true;
 }
 
 void BotOpponent::read_bot_keys(controls::MatchInput& input, bool bots) {
@@ -158,6 +190,8 @@ void BotOpponent::stop() {
     players_bindings_.reset();
     bot_turn_ = false;
     crafted_for_ = {};
+    orders_left_ = 0;
+    order_given_.reset();
     own_team_ = 0;
 }
 

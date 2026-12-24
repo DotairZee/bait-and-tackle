@@ -12,6 +12,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -51,6 +52,18 @@ constexpr std::int32_t FIRST_AMOUNT = 67;
     }
 
     return value;
+}
+
+// The number of `alliance`'s bench's next order, which each order it takes
+// moves on; none in a match without crafting.
+[[nodiscard]] std::optional<std::int32_t> orders_taken(const sim::MatchState& match, std::int32_t alliance) {
+    const auto& benches = match.bt.crafting.benches;
+    const auto at = static_cast<std::size_t>(alliance);
+    if (!match.setup.bt.crafting.on || alliance < 0 || at >= benches.size()) {
+        return std::nullopt;
+    }
+
+    return benches[at].next_order;
 }
 
 }  // namespace
@@ -559,6 +572,12 @@ void WeaponPanel::update(const sim::MatchState& match, std::int32_t player, bool
 
     if (!open_) {
         return;
+    }
+
+    // A bench's order may have changed the stock in the middle of a turn.
+    if (const std::optional<std::int32_t> orders = orders_taken(match, alliance()); orders != orders_seen_) {
+        orders_seen_ = orders;
+        stale_ = true;
     }
 
     if (stale_) {

@@ -323,7 +323,10 @@ TEST_CASE("the round has crafting as the host chose it on every machine, with or
     CHECK_FALSE(game.hosted.bt_choice().on);
     CHECK_FALSE(game.joined.bt_choice().on);
     wh::sim::setup::BtChoice rules{.on = true, .weapons = false};
-    rules.crafting = {.on = true, .starting_parts = wh::sim::PartSupply::FEW, .part_crates = wh::sim::PartSupply::LOTS};
+    rules.crafting = {.on = true,
+                      .starting_parts = wh::sim::PartSupply::FEW,
+                      .part_crates = wh::sim::PartSupply::LOTS,
+                      .pace = wh::sim::CraftingPace::SAME_TURN};
     game.hosted.set_bt_rules(wh::match_setup::bt_rules_bytes(rules));
     CHECK(game.hosted.bt_choice().crafting == rules.crafting);
     CHECK_FALSE(game.hosted.bt_choice().weapons);

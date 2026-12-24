@@ -5,6 +5,7 @@
 #include <match/bot_opponent.hh>
 
 #include <wh/assets/game_files/team.hh>
+#include <wh/bot/crafting.hh>
 #include <wh/bot/player.hh>
 #include <wh/controls/actions/action.hh>
 #include <wh/controls/actions/action_reader.hh>
@@ -20,6 +21,9 @@
 #include <wh/game/match/match.hh>
 #include <wh/game/match/match_teams.hh>
 #include <wh/game/schemes/match_scheme.hh>
+#include <wh/sim/crafting/craft_order.hh>
+#include <wh/sim/setup/bt_choice.hh>
+#include <wh/sim/state/crafting.hh>
 
 #include <support/builtin_schemes_program.hh>
 #include <support/installed_schemes.hh>
@@ -28,6 +32,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 
@@ -62,12 +68,14 @@ MatchTeams two_teams() {
 // An offline match of `teams` on `game`'s folder, the player's keys read
 // with `bindings`.
 Match started(const wh::match_setup::test::SyntheticGame& game, const MatchTeams& teams,
-              const wh::controls::BindingSet& bindings = wh::controls::default_bindings()) {
+              const wh::controls::BindingSet& bindings = wh::controls::default_bindings(),
+              const wh::sim::setup::BtChoice& bt = {}) {
     wh::testing::install_match_files(game);
     return Match::start({.scheme = wh::game::MatchScheme(wh::assets::test::made_builtin_schemes()),
                          .teams = teams,
                          .map = wh::game::seeded_map(MAP_SEED),
-                         .rolling_seed = 1},
+                         .rolling_seed = 1,
+                         .bt = bt},
                         game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()), bindings)
         .value();
 }
@@ -75,8 +83,9 @@ Match started(const wh::match_setup::test::SyntheticGame& game, const MatchTeams
 // An offline match of `teams` on a game folder the test writes, shown.
 struct Offline {
     explicit Offline(const MatchTeams& teams,
-                     const wh::controls::BindingSet& bindings = wh::controls::default_bindings())
-        : match(started(game, teams, bindings)) {
+                     const wh::controls::BindingSet& bindings = wh::controls::default_bindings(),
+                     const wh::sim::setup::BtChoice& bt = {})
+        : match(started(game, teams, bindings, bt)) {
         REQUIRE(match.show(SHOWN_WIDTH, SHOWN_HEIGHT, {}));
     }
 
@@ -233,6 +242,46 @@ TEST_CASE("on the bot's turn the match reads the bot's keys, and the player's Es
     }
 
     CHECK(again);
+}
+
+TEST_CASE("an Expert team orders its bench once a turn, or as often as it may where what it makes comes at once",
+          "[bot-opponent][crafting]") {
+    using wh::sim::CraftingPace;
+    for (const CraftingPace pace : {CraftingPace::WAIT_A_TURN, CraftingPace::SAME_TURN}) {
+        CAPTURE(pace);
+        MatchTeams teams = two_teams();
+        for (std::size_t team = 0; team < 2; ++team) {
+            teams.step_player(team, TO_BOT);
+            teams.step_bot_level(team, wh::match_setup::StepWay::UP);
+            teams.step_bot_level(team, wh::match_setup::StepWay::UP);
+        }
+
+        Offline offline(
+            teams, wh::controls::default_bindings(),
+            {.on = true, .crafting = {.on = true, .starting_parts = wh::sim::PartSupply::LOTS, .pace = pace}});
+        BotOpponent bot;
+        Devices own;
+        std::uint64_t now = 0;
+        const auto orders = [&] {
+            const wh::sim::MatchState& state = offline.match.state();
+            return std::max(wh::sim::bench_of(state, 1)->next_order, wh::sim::bench_of(state, 2)->next_order);
+        };
+        const auto play_frame = [&] {
+            offline.match.advance(now, bot.keys(offline.match, wh::app::bot_teams(teams), own, now));
+            now += FRAME_MS;
+        };
+        for (std::int32_t frame = 0; frame < MOST_FRAMES && orders() == 0; ++frame) {
+            play_frame();
+        }
+
+        // Longer than the player waits for its bench, and shorter than a turn.
+        constexpr std::int32_t A_WHILE = 100;
+        for (std::int32_t frame = 0; frame < A_WHILE; ++frame) {
+            play_frame();
+        }
+
+        CHECK(orders() == wh::bot::most_orders(pace));
+    }
 }
 
 TEST_CASE("on the bot's turn the player's second button shows their weapons, shut once the turn is theirs again",

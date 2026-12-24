@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // wh::bot -- what a bot's team has its bench do in a match with crafting on:
 // make a weapon it would play, or break down one it wouldn't. It is no part
-// of the thought of a turn: once a turn, from the match as it stands.
+// of the thought of a turn: it comes before it, from the match as it stands,
+// once a turn or, where what the bench makes comes at once, a few times.
 #pragma once
 
 #include <wh/bot/judge.hh>
 #include <wh/bot/match_facts.hh>
 #include <wh/sim/crafting/craft_order.hh>
+#include <wh/sim/state/crafting.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <cstdint>
@@ -29,8 +31,13 @@ struct CraftChance {
 // RECKLESS team's strongest. 0 for what the bot never plays.
 [[nodiscard]] std::int32_t craft_worth(sim::Weapon weapon, Personality personality);
 
-// The order `team` (from 1) gives its bench this turn; none for a turn it
-// gives none. `luck` is any random bits: they decide whether it uses its bench at
+// How many orders at most a team gives its bench in one turn by the match's
+// pace: the one the bench takes, or a few, so that a bot doesn't spend all it
+// has the turn it gets it.
+[[nodiscard]] std::int32_t most_orders(sim::CraftingPace pace);
+
+// The order `team` (from 1) gives its bench next; none when it
+// gives none, or no more this turn. `luck` is any random bits: they decide whether it uses its bench at
 // all, and on Easy and Medium which of the things it could make it makes,
 // where on Hard and Expert it makes the one worth the most.
 [[nodiscard]] std::optional<sim::CraftOrder> craft_choice(const sim::MatchState& state, std::uint32_t team,

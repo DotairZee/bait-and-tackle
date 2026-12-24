@@ -284,6 +284,8 @@ private:
     std::vector<PanelRedraw> redraws_;
     bool pick_asked_ = false;
     bool close_asked_ = false;
+    // The next order of the shown alliance's bench as the grid was built.
+    std::optional<std::int32_t> orders_seen_;
     bool crafting_ = false;
     bool bench_asked_ = false;
 };

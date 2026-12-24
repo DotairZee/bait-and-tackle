@@ -102,6 +102,11 @@ TEST_CASE("a team breaks down only what it never plays, and only when it makes n
     CHECK(wh::sim::craft_refusal(state, given) == CraftRefusal::NONE);
 }
 
+TEST_CASE("a team orders once a turn, or a few times where what its bench makes comes at once", "[crafting]") {
+    CHECK(wh::bot::most_orders(wh::sim::CraftingPace::WAIT_A_TURN) == 1);
+    CHECK(wh::bot::most_orders(wh::sim::CraftingPace::SAME_TURN) > 1);
+}
+
 TEST_CASE("a weaker team leaves its bench alone more often", "[crafting]") {
     const testing::BotMatch match = crafting_match(wh::sim::PartSupply::LOTS);
     const wh::sim::MatchState& state = match.live->state();

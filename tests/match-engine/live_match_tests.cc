@@ -11,6 +11,7 @@
 #include <wh/sim/match_observer.hh>
 #include <wh/sim/messages/sync_command.hh>
 #include <wh/sim/state/manager.hh>
+#include <wh/sim/state/weapon_stock.hh>
 #include <wh/sim/state/worm.hh>
 
 #include <support/synthetic_match.hh>
@@ -1141,6 +1142,37 @@ TEST_CASE("R with the turn's snapshot kept reloads it at the next frame, with no
     CHECK(live.frame(input) == 1);
     CHECK(reloaded == std::vector<bool>{true});
     CHECK(live.unported().empty());
+}
+
+TEST_CASE(
+    "where what a bench makes comes at once, it takes an order a step, and refuses a second before it has the first",
+    "[live][crafting]") {
+    Start start = two_teams();
+    start.state.setup.bt.on = true;
+    start.state.setup.bt.crafting = {.on = true, .pace = sim::CraftingPace::SAME_TURN};
+    for (sim::CraftingBench& bench : start.state.bt.crafting.benches) {
+        bench.parts = {9, 9, 9, 9};
+    }
+
+    Run run;
+    NoInput input;
+    Engine live(std::move(start.state), start.checksum, run.options());
+    live.frame(input);
+    CHECK_FALSE(live.order_waits(2));
+    CHECK_FALSE(live.order_waits(0));
+    const sim::CraftOrder order{.team = 2, .action = sim::CraftAction::MAKE, .weapon = sim::Weapon::BAZOOKA_PIE};
+    CHECK(live.request_craft(order) == sim::CraftRefusal::NONE);
+    CHECK(live.order_waits(2));
+    CHECK_FALSE(live.order_waits(1));
+    CHECK(live.request_craft(order) == sim::CraftRefusal::ORDER_WAITS);
+    live.frame(input);
+    CHECK_FALSE(live.order_waits(2));
+    CHECK(sim::stock_count(live.match(), 1, sim::Weapon::BAZOOKA_PIE) == 1);
+    CHECK(live.request_craft(order) == sim::CraftRefusal::NONE);
+    live.frame(input);
+    CHECK(sim::stock_count(live.match(), 1, sim::Weapon::BAZOOKA_PIE) == 2);
+    CHECK(sim::bench_of(live.match(), 2)->next_order == 2);
+    CHECK(live.request_craft(order) == sim::CraftRefusal::TOO_FEW_PARTS);
 }
 
 TEST_CASE("a bench's order goes out with the next step and is recorded; the instant replay takes none",

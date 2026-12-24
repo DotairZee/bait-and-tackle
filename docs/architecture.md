@@ -193,7 +193,8 @@ What must stay true:
   buttons and move the pointer, which the match reads as a player's, so a
   match it plays is recorded as a player's match. The one command it gives the
   match itself is its team's order to the crafting bench, in a match with
-  crafting on: it chooses one (`crafting.hh`) as its turn starts, and
+  crafting on: it chooses one (`crafting.hh`) as its turn starts, or a few
+  where the bench takes more than one a turn, and
   `wh-app-core` hands it to the match as it does the player's own from the
   crafting page. It stays plain C++ over the engine, so a tool and the app both
   use it.

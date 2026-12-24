@@ -30,9 +30,11 @@ namespace setup = sim::setup;
 // version in W.M.D, 1 for that one, then crafting: a byte for whether it is on,
 // and version 7's two. Version 9 ends with the vehicles: a byte each for how
 // many vehicles and mounted guns stand on the map and for the chance of one
-// from the sky, and two for the kinds left out, a bit each. Bytes of version 1 or 2 have no crates: they read as 0,
-// so no kind comes in a crate, as when they were made. Every number is least
-// significant byte first.
+// from the sky, and two for the kinds left out, a bit each. Version 10 ends
+// with crafting's pace, a CraftingPace: the versions before it all waited a
+// turn. Bytes of version 1 or 2 have no crates: they read as 0, so no kind
+// comes in a crate, as when they were made. Every number is least significant
+// byte first.
 constexpr std::array<std::uint8_t, 4> MARK{'B', '&', 'T', 0};
 constexpr std::uint8_t FIRST_VERSION = 1;
 constexpr std::uint8_t ROWS_VERSION = 2;
@@ -43,7 +45,8 @@ constexpr std::uint8_t COUNTED_VERSION = 6;
 constexpr std::uint8_t CRAFTING_VERSION = 7;
 constexpr std::uint8_t WMD_VERSION = 8;
 constexpr std::uint8_t VEHICLES_VERSION = 9;
-constexpr std::uint8_t VERSION = VEHICLES_VERSION;
+constexpr std::uint8_t PACE_VERSION = 10;
+constexpr std::uint8_t VERSION = PACE_VERSION;
 constexpr std::size_t FIRST_KINDS = 8;
 constexpr std::size_t WMD_VERSIONS = sim::VERSIONED_WEAPONS.size() - sim::WORMS2_VERSIONS;
 constexpr std::size_t FIRST_SIZE = MARK.size() + 1 + 1 + 4;
@@ -177,6 +180,13 @@ sim::CraftingSetup crafting_of(std::span<const std::uint8_t> bytes, std::size_t 
     return {.on = true, .starting_parts = supply_of(bytes[at]), .part_crates = supply_of(bytes[at + 1])};
 }
 
+// Crafting's pace at `at`: a turn's wait where the bytes end first, and for
+// one no version writes.
+sim::CraftingPace pace_of(std::span<const std::uint8_t> bytes, std::size_t at) {
+    return bytes.size() > at && bytes[at] < sim::CRAFTING_PACES ? static_cast<sim::CraftingPace>(bytes[at])
+                                                                : sim::CraftingPace::WAIT_A_TURN;
+}
+
 // The vehicles at `at`, no more than a match may have; none where the bytes
 // end first.
 sim::VehicleSetup vehicles_of(std::span<const std::uint8_t> bytes, std::size_t at) {
@@ -228,6 +238,7 @@ std::vector<std::uint8_t> bt_rules_bytes(const setup::BtChoice& choice) {
     bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.drop_percent));
     bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.left_out));
     bytes.push_back(static_cast<std::uint8_t>(choice.vehicles.left_out >> 8));
+    bytes.push_back(choice.crafting.on ? static_cast<std::uint8_t>(choice.crafting.pace) : std::uint8_t{0});
     return bytes;
 }
 
@@ -279,6 +290,10 @@ setup::BtChoice bt_choice_of(std::span<const std::uint8_t> bytes) {
 
         if (version >= VEHICLES_VERSION) {
             choice.vehicles = vehicles_of(bytes, at + 1 + CRAFTING_SIZE);
+        }
+
+        if (version >= PACE_VERSION && choice.crafting.on) {
+            choice.crafting.pace = pace_of(bytes, at + 1 + CRAFTING_SIZE + VEHICLES_SIZE);
         }
     }
 

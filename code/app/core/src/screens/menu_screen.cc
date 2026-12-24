@@ -272,7 +272,8 @@ SetupWindow window_of(std::string_view control) {
 bool changes_match(std::string_view action) {
     if (scheme_step(action) || team_step(action) || scheme_window_action(action) || action == NEW_MAP_ACTION ||
         action == BT_WEAPONS_ACTION || bt_version_chosen(action) || action == CRAFTING_ACTION ||
-        action == STARTING_PARTS_ACTION || action == PART_CRATES_ACTION || action == OPEN_VEHICLES_ACTION) {
+        action == CRAFTING_PACE_ACTION || action == STARTING_PARTS_ACTION || action == PART_CRATES_ACTION ||
+        action == OPEN_VEHICLES_ACTION) {
         return true;
     }
 

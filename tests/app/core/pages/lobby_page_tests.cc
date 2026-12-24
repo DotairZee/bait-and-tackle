@@ -709,7 +709,8 @@ TEST_CASE("the Crafting row says whether the game has it and how many parts, and
     CHECK(text(lobby_values(lobby), "crafting_action") == "lobby:crafting");
     lobby.crafting = {.on = true, .part_crates = wh::sim::PartSupply::FEW};
     CHECK(text(lobby_values(lobby), "crafting") == "On");
-    CHECK(text(lobby_values(lobby), "crafting_parts") == "Starting parts: Some. Part crates: Few.");
+    CHECK(text(lobby_values(lobby), "crafting_parts") ==
+          "Crafting speed: Wait a turn. Starting parts: Some. Part crates: Few.");
     CHECK(text(lobby_values(shown(HostedStatus::LISTING)), "crafting_action").empty());
 
     lobby.side = joined_at(Step::LOBBY);

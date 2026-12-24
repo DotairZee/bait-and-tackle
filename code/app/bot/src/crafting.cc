@@ -150,6 +150,11 @@ CraftChance craft_chance(Difficulty difficulty) {
     return {.make = 100, .break_down = 70};
 }
 
+std::int32_t most_orders(sim::CraftingPace pace) {
+    constexpr std::int32_t MOST_AT_ONCE = 4;
+    return pace == sim::CraftingPace::SAME_TURN ? MOST_AT_ONCE : 1;
+}
+
 Weapon tool_held(const sim::MatchState& state, std::uint32_t team, Weapon tool) {
     if (!state.setup.bt.crafting.on) {
         return tool;

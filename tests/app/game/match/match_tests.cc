@@ -55,6 +55,7 @@
 #include <wh/sim/state/team.hh>
 #include <wh/sim/state/vehicle.hh>
 #include <wh/sim/state/vehicle_kind.hh>
+#include <wh/sim/state/weapon_stock.hh>
 #include <wh/sim/state/worm.hh>
 #include <wh/sound/match_sound.hh>
 #include <wh/sound/sound_rate.hh>
@@ -1510,6 +1511,70 @@ std::optional<std::size_t> played_back(const SyntheticGame& game, const wh::game
 }
 
 }  // namespace
+
+TEST_CASE("a match's recording plays its crafting back as it was, whether what is made waits a turn or not",
+          "[game][crafting]") {
+    using wh::sim::CraftAction;
+    using wh::sim::CraftingPace;
+    using wh::sim::CraftRefusal;
+    using wh::sim::Weapon;
+    for (const CraftingPace pace : {CraftingPace::WAIT_A_TURN, CraftingPace::SAME_TURN}) {
+        CAPTURE(pace);
+        const bool at_once = pace == CraftingPace::SAME_TURN;
+        SyntheticGame game;
+        wh::testing::install_match_files(game);
+        LocalChoices chosen = ending_soon();
+        chosen.bt = {.on = true, .crafting = {.on = true, .starting_parts = wh::sim::PartSupply::LOTS, .pace = pace}};
+        auto match =
+            Match::start(chosen, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                         wh::controls::default_bindings())
+                .value();
+        Devices devices;
+        std::uint64_t now = 0;
+        const auto play_for = [&](std::uint64_t span) {
+            for (const std::uint64_t until = now + span; now < until; now += FrameClock::FRAME_MS) {
+                match.advance(now, devices);
+            }
+        };
+        const auto craft = [&](CraftAction action, Weapon weapon) {
+            const CraftRefusal refusal = match.craft({.team = 1, .action = action, .weapon = weapon});
+            constexpr std::uint64_t TAKEN_MS = 200;
+            play_for(TAKEN_MS);
+            return refusal;
+        };
+        play_for(CHOOSING_MS);
+        const auto alliance = static_cast<std::size_t>(match.state().settings.roster[0].alliance);
+        const CraftRefusal then = at_once ? CraftRefusal::NONE : CraftRefusal::BENCH_USED;
+        CHECK(craft(CraftAction::MAKE, Weapon::MEGA_PUNCH) == CraftRefusal::NONE);
+        CHECK(wh::sim::stock_count(match.state(), alliance, Weapon::MEGA_PUNCH) == (at_once ? 1 : 0));
+        // Made and broken down again, its parts go into another.
+        CHECK(craft(CraftAction::BREAK_DOWN, Weapon::MEGA_PUNCH) ==
+              (at_once ? CraftRefusal::NONE : CraftRefusal::NONE_LEFT));
+        CHECK(craft(CraftAction::MAKE, Weapon::BAZOOKA_PIE) == then);
+        const wh::sim::CraftingBench bench = *wh::sim::bench_of(match.state(), 1);
+        CHECK(bench.next_order == (at_once ? 3 : 1));
+        CHECK(bench.making == (at_once ? Weapon::NONE : Weapon::MEGA_PUNCH));
+
+        for (std::uint64_t frame = 0; frame < MOST_TIME_MS / FrameClock::FRAME_MS && !match.end(); ++frame) {
+            play_for(FrameClock::FRAME_MS);
+        }
+
+        REQUIRE(match.end().has_value());
+        REQUIRE(match.save_recording().has_value());
+        const auto saved = recordings(game);
+        REQUIRE(saved.size() == 1);
+        auto replay =
+            Match::load(saved[0].file, game.folder().root(), wh::testing::folder_builtin_schemes(game.folder().root()),
+                        wh::controls::default_bindings())
+                .value();
+        REQUIRE(play_to_end(replay).has_value());
+        CHECK(replay.steps() == match.steps());
+        CHECK(replay.state().setup.bt.crafting == chosen.bt.crafting);
+        CHECK(replay.state().bt.crafting == match.state().bt.crafting);
+        CHECK(replay.state().bt.inventories == match.state().bt.inventories);
+        CHECK(replay.checksum() == match.checksum());
+    }
+}
 
 TEST_CASE("a match the bot plays a team in is saved with the bot's mark after that team's name, and plays back",
           "[game]") {

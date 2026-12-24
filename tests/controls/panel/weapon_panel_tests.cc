@@ -782,6 +782,22 @@ TEST_CASE("a Bait & Tackle kind waiting out its delay cannot be chosen", "[bt we
     CHECK(panel.unusable(match.state, sim::Weapon::SENTRY_GUN));
 }
 
+TEST_CASE("the open panel shows what a bench's order changed at once", "[crafting]") {
+    InputMatch match;
+    match.state.setup.bt.on = true;
+    match.state.setup.bt.crafting.on = true;
+    WeaponPanel panel = built(match);
+    FocusStack stack;
+    panel.open_panel(stack);
+    panel.update(match.state, 0, false, 1);
+    stock(match, BAZOOKA, 1);
+    panel.update(match.state, 0, false, 1);
+    CHECK_FALSE(panel.grid().cells[0][0] == sim::Weapon::BAZOOKA);
+    ++match.state.bt.crafting.benches[0].next_order;
+    panel.update(match.state, 0, false, 1);
+    CHECK(panel.grid().cells[0][0] == sim::Weapon::BAZOOKA);
+}
+
 TEST_CASE("a match with crafting on has the bench's cell first of its own, in anyone's turn", "[crafting]") {
     InputMatch match;
     stock(match, BAZOOKA, 1);
