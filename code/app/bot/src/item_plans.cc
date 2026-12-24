@@ -117,17 +117,15 @@ std::vector<Plan> launched_plans(std::span<const std::int32_t> again, std::int32
 // Mole Bomb, the walkers), and a walk back: set off with the fire key after a
 // while, or once a walker is where that does the most, or left to go.
 std::vector<Plan> placed_plans(Weapon weapon) {
-    struct SetOff {
+    struct Go {
         std::int32_t after = 0;  // frames until the fire key; 0 is left to go
         std::int32_t worth = 0;  // or, not 0, watched until that is worth this much
     };
 
-    const std::vector<SetOff> goes = set_off_running(weapon)
-                                         ? std::vector<SetOff>{{.after = 40},
-                                                               {.after = 90},
-                                                               {.worth = WATCHED_WORTH[0]},
-                                                               {.worth = WATCHED_WORTH[1]}}
-                                         : std::vector<SetOff>{{}, {.after = 40}, {.after = 90}, {.after = 150}};
+    const std::vector<Go> goes =
+        set_off_running(weapon)
+            ? std::vector<Go>{{.after = 40}, {.after = 90}, {.worth = WATCHED_WORTH[0]}, {.worth = WATCHED_WORTH[1]}}
+            : std::vector<Go>{{}, {.after = 40}, {.after = 90}, {.after = 150}};
     std::vector<Plan> plans;
     for (const std::int32_t way : {-1, 1}) {
         for (const std::int32_t walk : {0, 25, 60}) {
