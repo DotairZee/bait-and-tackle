@@ -676,7 +676,7 @@ TEST_CASE("in a Bait & Tackle match its own kinds alone open the panel, for the 
     CHECK(between.input.panel().open());
 }
 
-TEST_CASE("with crafting on, the panel's crafting key or a pick of the bench's cell asks for the bench", "[crafting]") {
+TEST_CASE("with crafting on, the panel's crafting key shows its crafting tab, and a pick there orders", "[crafting]") {
     InputMatch match = choosing();
     match.state.setup.bt.on = true;
     match.state.setup.bt.crafting.on = true;
@@ -688,14 +688,28 @@ TEST_CASE("with crafting on, the panel's crafting key or a pick of the bench's c
     REQUIRE(match.input.panel().open());
     static_cast<void>(match.input.take_cues());
     CHECK(stroke(match, Key::C).empty());
-    CHECK(match.input.panel().take_bench());
+    match.input.frame(match.state, match.devices, {});
     CHECK(match.input.panel().open());
+    CHECK(match.input.panel().tab() == PanelTab::CRAFTING);
     CHECK(match.input.take_cues() == std::vector{PanelCue::TAKEN});
 
-    REQUIRE(match.input.panel().grid().bench);
-    match.input.panel().point_at(match.input.panel().grid().bench.value());
+    // The bench has no parts to craft with, but a bazooka to dismantle.
+    match.input.panel().point_at({.column = 1, .row = CraftingTab::BUTTON_ROW});
     CHECK(stroke(match, Key::RETURN).empty());
-    CHECK(match.input.panel().take_bench());
+    CHECK(match.input.take_cues() == std::vector{PanelCue::TAKEN});
+    CHECK(match.input.panel().take_order() ==
+          sim::CraftOrder{.team = 1, .action = sim::CraftAction::BREAK_DOWN, .weapon = sim::Weapon::BAZOOKA});
+    match.input.panel().point_at({.column = 0, .row = CraftingTab::BUTTON_ROW});
+    CHECK(click(match, MouseButton::LEFT).empty());
+    CHECK(match.input.take_cues() == std::vector{PanelCue::REFUSED});
+    CHECK(match.input.panel().open());
+
+    // A tab clicked chooses no weapon.
+    match.input.panel().point_at({.column = 0, .row = CraftingTab::TAB_ROW});
+    CHECK(click(match, MouseButton::LEFT).empty());
+    match.input.frame(match.state, match.devices, {});
+    CHECK(match.input.panel().tab() == PanelTab::WEAPONS);
+    CHECK(match.input.panel().open());
 }
 
 TEST_CASE("with crafting on, the panel opens for a team with no weapons at all", "[crafting]") {
@@ -715,5 +729,6 @@ TEST_CASE("with crafting on, the panel opens for a team with no weapons at all",
 TEST_CASE("with crafting off, the panel's crafting key does nothing", "[crafting]") {
     InputMatch match = own_panel_open();
     CHECK(stroke(match, Key::C).empty());
-    CHECK_FALSE(match.input.panel().take_bench());
+    CHECK(match.input.panel().tab() == PanelTab::WEAPONS);
+    CHECK(match.input.take_cues().empty());
 }

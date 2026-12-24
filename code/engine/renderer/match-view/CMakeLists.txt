@@ -21,9 +21,11 @@ add_library(wh-renderer-match-view STATIC
     include/wh/renderer/match_view/hud/chat_history.hh
     include/wh/renderer/match_view/hud/chat_layout.hh
     include/wh/renderer/match_view/hud/chat_panel.hh
+    include/wh/renderer/match_view/hud/crafting_panel_picture.hh
     include/wh/renderer/match_view/hud/hud_binding.hh
     include/wh/renderer/match_view/hud/hud_slides.hh
     include/wh/renderer/match_view/hud/menu_view.hh
+    include/wh/renderer/match_view/hud/panel_pages.hh
     include/wh/renderer/match_view/hud/pause_menu.hh
     include/wh/renderer/match_view/hud/phone.hh
     include/wh/renderer/match_view/hud/players_sidebar.hh
@@ -78,9 +80,12 @@ add_library(wh-renderer-match-view STATIC
     src/hud/chat_band.cc
     src/hud/chat_history.cc
     src/hud/chat_panel.cc
+    src/hud/crafting_panel_picture.cc
     src/hud/hud_binding.cc
     src/hud/hud_slides.cc
     src/hud/menu_view.cc
+    src/hud/panel_parts.cc
+    src/hud/panel_parts.hh
     src/hud/pause_menu.cc
     src/hud/phone.cc
     src/hud/players_sidebar.cc

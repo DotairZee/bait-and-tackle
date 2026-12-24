@@ -1211,32 +1211,56 @@ TEST_CASE("looking around, the player's second button opens a panel of the team'
     CHECK_FALSE(played.match.looks_at_weapons());
 }
 
-TEST_CASE("the weapon panel's crafting key and the look around's bench ask for the player's bench",
-          "[game][crafting]") {
-    PlayedHere played({.bt = {.on = true, .crafting = {.on = true}}});
+TEST_CASE("the weapon panel's crafting tab orders from the team's bench by the gamepad", "[game][crafting]") {
+    using wh::controls::GamepadButton;
+    PlayedHere played({.bt = {.on = true, .crafting = {.on = true, .starting_parts = wh::sim::PartSupply::LOTS}}});
     static_cast<void>(played.play_until(CHOOSING_MS));
-    // The key opens it from the panel alone.
-    played.press(wh::controls::Key::C);
-    CHECK_FALSE(played.match.take_bench().has_value());
-    played.press(wh::controls::GamepadButton::NORTH);
+    played.press(GamepadButton::NORTH);
     REQUIRE(played.play_until(played.now + SLIDE_MS).drawn > 0);
-    played.press(wh::controls::Key::C);
-    // It is the second team's turn.
-    CHECK(played.match.take_bench() == 2);
-    CHECK_FALSE(played.match.take_bench().has_value());
-    played.press(wh::controls::GamepadButton::RIGHT_SHOULDER);
-    CHECK(played.match.take_bench() == 2);
-    played.press(wh::controls::GamepadButton::NORTH);
-    static_cast<void>(played.play_until(played.now + SLIDE_MS));
+    // The tab is a picture of its own, which stays as it is drawn once.
+    played.press(GamepadButton::RIGHT_SHOULDER);
+    CHECK(played.play_until(played.now + FrameClock::FRAME_MS).sent == 1);
+    CHECK(played.play_until(played.now + SLIDE_MS).sent == 0);
 
-    // Looking around, only while its own panel shows.
+    // The Bazooka, the kind crafted after it, and its button; it is the second
+    // team's turn.
+    played.press(GamepadButton::SOUTH);
+    played.press(GamepadButton::DPAD_RIGHT);
+    played.press(GamepadButton::SOUTH);
+    CHECK(wh::sim::bench_of(played.match.state(), 2)->making == wh::sim::Weapon::NONE);
+    played.press(GamepadButton::SOUTH);
+    static_cast<void>(played.play_until(played.now + SLIDE_MS));
+    CHECK(wh::sim::bench_of(played.match.state(), 2)->making == wh::sim::Weapon::BAZOOKA_PIE);
+    CHECK(wh::sim::bench_of(played.match.state(), 1)->making == wh::sim::Weapon::NONE);
+}
+
+TEST_CASE(
+    "looking around, the crafting tab orders from the player's own bench by the gamepad, which shuts the panel too",
+    "[game][crafting]") {
+    using wh::controls::GamepadButton;
+    PlayedHere played({.bt = {.on = true, .crafting = {.on = true, .starting_parts = wh::sim::PartSupply::LOTS}}});
     Devices own;
-    played.match.ask_bench();
-    CHECK_FALSE(played.match.take_bench().has_value());
+    static_cast<void>(played.play_until(CHOOSING_MS));
+    own.apply(wh::controls::GamepadEvent{.gamepad = 0, .connected = true});
+    const auto press = [&](GamepadButton button) {
+        own.apply(wh::controls::GamepadButtonEvent{.gamepad = 0, .button = button, .down = true});
+        static_cast<void>(look_until(played, own, 1, played.now + FrameClock::FRAME_MS));
+        own.apply(wh::controls::GamepadButtonEvent{.gamepad = 0, .button = button, .down = false});
+        static_cast<void>(look_until(played, own, 1, played.now + FrameClock::FRAME_MS));
+    };
     look_press(played, own, wh::controls::MouseButton::RIGHT);
     REQUIRE(played.match.looks_at_weapons());
-    played.match.ask_bench();
-    CHECK(played.match.take_bench() == 1);
+    press(GamepadButton::RIGHT_SHOULDER);
+    press(GamepadButton::SOUTH);
+    press(GamepadButton::DPAD_RIGHT);
+    press(GamepadButton::SOUTH);
+    press(GamepadButton::SOUTH);
+    static_cast<void>(look_until(played, own, 1, played.now + SLIDE_MS));
+    CHECK(wh::sim::bench_of(played.match.state(), 1)->making == wh::sim::Weapon::BAZOOKA_PIE);
+    CHECK(wh::sim::bench_of(played.match.state(), 2)->making == wh::sim::Weapon::NONE);
+    CHECK(played.match.looks_at_weapons());
+    press(GamepadButton::EAST);
+    CHECK_FALSE(played.match.looks_at_weapons());
 }
 
 TEST_CASE("the bench takes a team's order as the match plays on, and refuses what it can't make", "[game][crafting]") {
@@ -1251,7 +1275,6 @@ TEST_CASE("the bench takes a team's order as the match plays on, and refuses wha
     static_cast<void>(played.play_until(played.now + SLIDE_MS));
     CHECK(wh::sim::bench_of(played.match.state(), 1)->making == wh::sim::Weapon::MEGA_PUNCH);
     CHECK(wh::sim::bench_of(played.match.state(), 2)->making == wh::sim::Weapon::NONE);
-    CHECK(played.match.weapon_name(wh::sim::Weapon::MEGA_PUNCH) == "Mega Punch");
 
     // A match without crafting has no bench.
     PlayedHere wa;

@@ -39,7 +39,6 @@
 #include <wh/filesystem/game_folder.hh>
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/frame_clock.hh>
-#include <wh/game/menu/menu_icon.hh>
 #include <wh/game/replays/replay_facts.hh>
 #include <wh/game/world/draw_backend.hh>
 #include <wh/ids/weapon.hh>
@@ -85,11 +84,11 @@
 #include <wh/sim/state/settings_block.hh>
 #include <wh/sound/match_sound.hh>
 #include <wh/sound/volume.hh>
-#include <wh/utils/windows_1252.hh>
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -109,30 +108,6 @@
 namespace wh::game {
 
 namespace {
-
-// The team whose orders go to the bench of alliance `alliance` from this
-// machine: one of the player's own in it, or without one, as where the panel
-// shows another alliance's weapons, the first of the player's own. 0 for
-// none.
-std::int32_t bench_team(const sim::MatchState& match, std::int32_t alliance) {
-    std::int32_t first = 0;
-    const std::size_t count = std::min<std::size_t>(match.settings.team_count, match.settings.roster.size());
-    for (std::size_t team = 0; team < count; ++team) {
-        const sim::RosterTeam& entry = match.settings.roster.at(team);
-        if (match.setup.network ? entry.player != match.settings.local_player : entry.player < 0) {
-            continue;
-        }
-
-        const auto number = static_cast<std::int32_t>(team) + 1;
-        if (static_cast<std::uint8_t>(entry.alliance) == alliance) {
-            return number;
-        }
-
-        first = first == 0 ? number : first;
-    }
-
-    return first;
-}
 
 namespace wagame = protocol::wagame;
 
@@ -620,6 +595,17 @@ struct Match::Playing {
 
     // The chat lines the engine dispatched since the last frame, shown.
     void show_chat_lines();
+
+    // The bench order given on `panel`'s crafting tab, to the engine, and
+    // whether an order of its team's waits for its step.
+    void order_from(controls::WeaponPanel& panel) {
+        if (const auto order = panel.take_order()) {
+            engine.request_craft(*order);
+        }
+
+        panel.set_order_waits(engine.order_waits(panel.crafting_tab().team()));
+    }
+
     // A recording's engine frames of a displayed frame: as run_frames runs
     // them, or played fast.
     void playback_frames();
@@ -695,8 +681,12 @@ struct Match::Playing {
 
     // The player's look around while another's keys play (look_around): a
     // weapon panel of its own, which nothing above takes the pointer from,
-    // and the pointer's buttons as the player's own pointer reads them.
+    // and the panel's keys and the pointer's buttons as the player's own turn
+    // reads them.
     struct Look {
+        explicit Look(const controls::BindingSet& bindings) : reader(controls::EdgeModel::WA, bindings) {}
+
+        controls::ActionReader reader;
         controls::WeaponPanel panel;
         controls::FocusStack focus;
         controls::Pointer pointer;
@@ -1492,7 +1482,13 @@ void Match::look_around(controls::Devices& own, std::int32_t team, std::uint64_t
     controls::MatchInput& input = playing.keys->input;
     const std::int32_t player = input.player(match);
     if (!playing.looking) {
-        playing.looking.emplace();
+        playing.looking.emplace(playing.bindings_kept);
+        for (const auto button : {controls::PointerButton::PRIMARY, controls::PointerButton::SECONDARY,
+                                  controls::PointerButton::TERTIARY}) {
+            const auto own_controls = input.pointer().controls(button);
+            playing.looking->pointer.set_controls(button, {own_controls.begin(), own_controls.end()});
+        }
+
         playing.looking->panel.start(match, player, false, playing.resources->panel_line_height());
         playing.looking->now_ms = now_ms;
     }
@@ -1514,9 +1510,15 @@ void Match::look_around(controls::Devices& own, std::int32_t team, std::uint64_t
     if (panel.open()) {
         panel.push_motion(math::wrapping_mul(reading.motion.dx, math::Fixed::ONE_RAW),
                           math::wrapping_mul(reading.motion.dy, math::Fixed::ONE_RAW));
-        if (reading.buttons.has(controls::PointerButton::PRIMARY) && panel.on_bench()) {
-            look.pointer.consume(own, controls::PointerButtons::from_bits(LOOK_FIRST_BUTTON));
-            panel.ask_bench();
+        panel.apply_motion();
+        look.pointer.consume(own, controls::PointerButtons::from_bits(LOOK_FIRST_BUTTON));
+        const controls::PanelPresses presses = controls::read_panel(look.reader, own, panel.crafting());
+        if (const auto cue = panel.press(match, presses, reading.buttons.has(controls::PointerButton::PRIMARY))) {
+            hear_panel(std::array{*cue}, playing.heard.sound);
+        }
+
+        if (look.reader.pressed(own, controls::Action::PANEL_CLOSE)) {
+            panel.close(look.focus);
         }
     } else if (reading.motion.dx != 0 || reading.motion.dy != 0) {
         playing.world->pan_camera(reading.motion.dx, reading.motion.dy);
@@ -1540,60 +1542,7 @@ void Match::stop_looking() {
     playing.looking.reset();
 }
 
-void Match::ask_bench() {
-    if (!looks_at_weapons()) {
-        return;
-    }
-
-    if (auto& looking = playing_->looking; looking && looking->panel.crafting()) {
-        looking->panel.ask_bench();
-    }
-}
-
-std::optional<std::int32_t> Match::take_bench() {
-    Playing& playing = *playing_;
-    if (!playing.keys) {
-        return std::nullopt;
-    }
-
-    controls::WeaponPanel& panel = playing.keys->input.panel();
-    std::optional<std::int32_t> alliance;
-    if (panel.take_bench()) {
-        alliance = panel.alliance();
-    }
-
-    if (playing.looking && playing.looking->panel.take_bench()) {
-        alliance = playing.looking->panel.alliance();
-    }
-
-    if (!alliance) {
-        return std::nullopt;
-    }
-
-    return bench_team(playing.engine.match(), *alliance);
-}
-
 sim::CraftRefusal Match::craft(const sim::CraftOrder& order) { return playing_->engine.request_craft(order); }
-
-std::string Match::weapon_name(ids::Weapon weapon) const {
-    if (!playing_->resources) {
-        return {};
-    }
-
-    const std::span<const std::string_view> names = playing_->resources->language().weapon_names();
-    const std::size_t at = ids::weapon_index(weapon);
-    if (at >= names.size()) {
-        return {};
-    }
-
-    std::vector<std::uint8_t> bytes(names[at].size());
-    std::ranges::transform(names[at], bytes.begin(), [](char letter) { return static_cast<std::uint8_t>(letter); });
-    return utils::utf8_from_windows_1252(bytes);
-}
-
-std::optional<MenuIcon> Match::weapon_icon(ids::Weapon weapon) const {
-    return playing_->resources ? playing_->resources->weapon_icon(weapon) : std::nullopt;
-}
 
 bool Match::looks_at_weapons() const { return playing_->looking && playing_->looking->panel.open(); }
 
@@ -1670,6 +1619,11 @@ void Match::advance(std::uint64_t now_ms, controls::Devices& devices) {
 
     playing.engine.display_frame(static_cast<std::int32_t>(taken));
     playing.show_chat_lines();
+    playing.order_from(playing.keys->input.panel());
+    if (playing.looking) {
+        playing.order_from(playing.looking->panel);
+    }
+
     // What the frame's keys and steps did to the weapon panel, followed as the
     // frame is drawn: a minimized frame, which draws nothing, follows none.
     if (playing.world) {

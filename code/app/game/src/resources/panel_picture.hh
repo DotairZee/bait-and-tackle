@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <resources/crafting_picture.hh>
 #include <resources/picture_enlarger.hh>
 
 #include <wh/assets/pictures/palette_registry.hh>
@@ -11,6 +12,7 @@
 #include <wh/renderer/art/hud_art.hh>
 #include <wh/renderer/art/ui_palette.hh>
 #include <wh/renderer/list/image_id.hh>
+#include <wh/renderer/match_view/hud/crafting_panel_picture.hh>
 #include <wh/renderer/match_view/hud/weapon_panel.hh>
 #include <wh/renderer/match_view/hud/weapon_panel_picture.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
@@ -52,7 +54,9 @@ struct PanelRoom {
 
 // The weapon panel's picture in a match this machine plays, which WA keeps for
 // it (412 by 480), drawn as WA draws it while the panel is used (wh-controls'
-// PanelRedraw), and what a frame draws of the panel.
+// PanelRedraw), and what a frame draws of the panel. In a match with crafting on
+// it has the crafting tab's picture while the panel shows that, drawn anew
+// whenever something in it is another.
 class PanelPicture {
 public:
     explicit PanelPicture(const PanelPictureLook& look);
@@ -89,6 +93,15 @@ public:
     [[nodiscard]] const renderer::IndexedSurface& shown_picture() const { return larger_ ? *larger_ : picture_; }
 
 private:
+    // The alliances' colours into active_colours_, and how many there are.
+    [[nodiscard]] std::size_t find_alliance_colours(const sim::MatchState& match, const controls::WeaponPanel& panel);
+    // What WA redrew of its picture, drawn.
+    [[nodiscard]] std::optional<renderer::match_view::WeaponPanelError> redraw(
+        const sim::MatchState& match, const controls::WeaponPanel& panel,
+        std::span<const controls::PanelRedraw> redraws, renderer::match_view::TextDriver& text);
+    // The crafting tab, drawn where it is another than the last.
+    [[nodiscard]] std::optional<renderer::match_view::WeaponPanelError> draw_crafting(
+        const sim::MatchState& match, const controls::WeaponPanel& panel, renderer::match_view::TextDriver& text);
     [[nodiscard]] renderer::match_view::WeaponPanelPictureScene picture_scene(const sim::MatchState& match,
                                                                               const controls::WeaponPanel& panel);
 
@@ -97,6 +110,12 @@ private:
     // Each group's label, Bait & Tackle's rows' last.
     std::array<std::string_view, PANEL_GROUP_COUNT + 1> labels_{};
     std::vector<renderer::match_view::WeaponIcons> icons_;
+    // With crafting on, the two utilities' too that WA has no icon for.
+    std::vector<renderer::match_view::WeaponIcons> crafting_icons_;
+    std::array<std::optional<renderer::ImageView>, renderer::CRAFTING_PART_COUNT> parts_{};
+    PanelPages pages_{};
+    // The crafting tab as it is drawn, while it is what is.
+    std::optional<renderer::match_view::CraftingPanelScene> crafting_;
     std::span<const std::string_view> weapon_names_;
     std::int32_t line_height_ = 0;
     // Each alliance's colour number: its last team's roster byte.

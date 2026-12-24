@@ -164,8 +164,8 @@ enum class Action : std::uint8_t {
     ZOOM_IN,
     ZOOM_OUT,
     MOVE_VIEW,
-    // A front end's own way from the open weapon panel to the crafting bench,
-    // read only in a match with crafting on.
+    // A front end's own: the open weapon panel's other tab, its weapons or its
+    // crafting, read only in a match with crafting on.
     PANEL_CRAFTING,
     // The worm into the vehicle beside it, or out of its own: read only in a
     // match with vehicles or mounted guns.

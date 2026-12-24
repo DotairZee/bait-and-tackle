@@ -16,6 +16,7 @@
 #include <wh/renderer/art/match_sprites.hh>
 #include <wh/renderer/driver/sprite_set.hh>
 
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -35,8 +36,12 @@ struct BtSpriteFile {
 // bt.dir's panel icons: lo\<name>.img and hi\<name>.img, as the game's.
 [[nodiscard]] std::span<const WeaponIcon> bt_weapon_icons();
 
-// The crafting bench's icon, by the same names.
-inline constexpr std::string_view BENCH_ICON = "crafting";
+// The crafting tab's: its two icons, by the same names, and the parts' pictures,
+// hi\<name>.img, by sim::CraftingPart.
+inline constexpr std::string_view DOUBLE_TIME_ICON = "doubletime";
+inline constexpr std::string_view CRATE_SHOWER_ICON = "crateshower";
+inline constexpr std::array<std::string_view, CRAFTING_PART_COUNT> PART_PICTURES{"part-scrap", "part-tape", "part-fuse",
+                                                                                 "part-cog"};
 
 // A record's palette, every colour replaced by the bank's nearest. The .spr
 // and the 8-bit .img records keep their colour count at byte 10 and the

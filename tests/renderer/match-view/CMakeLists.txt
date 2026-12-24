@@ -16,6 +16,7 @@ add_executable(wh-renderer-match-view-tests
     hud/chat_history_tests.cc
     hud/chat_layout_tests.cc
     hud/chat_panel_tests.cc
+    hud/crafting_panel_picture_tests.cc
     hud/hud_binding_tests.cc
     hud/hud_slides_tests.cc
     hud/menu_view_tests.cc

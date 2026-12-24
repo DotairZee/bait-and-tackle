@@ -540,44 +540,58 @@ TEST_CASE("the columns beside WA's rows stand off from them, and light no row's 
     CHECK(std::ranges::any_of(panel.text.drawn, [](const Call& call) { return call.font == 7; }));
 }
 
-TEST_CASE("the crafting bench's cell shows its icon and its name, never greyed out", "[weapon-panel][crafting]") {
+TEST_CASE("with crafting on, the pages' tabs stand above the grid, the shown one lit and the one pointed at framed",
+          "[weapon-panel][crafting]") {
+    using wh::renderer::match_view::PanelPage;
     Fixture panel;
-    panel.scene.bench = wh::renderer::match_view::PanelCellAt{.column = 1, .row = 1};
-    panel.look.bench = panel.icons[1];
-    panel.scene.own_alliance = false;
-    panel.scene.hovered_name = "Crafting";
+    constexpr std::int32_t TABS_HEIGHT = 29;
+    constexpr std::int32_t TAB_WIDTH = 88;
+    const std::array pages{
+        PanelPage{.name = "Weapons", .tab = {.width = TAB_WIDTH, .height = TABS_HEIGHT}, .shown = true},
+        PanelPage{.name = "Crafting", .tab = {.left = TAB_WIDTH, .width = TAB_WIDTH, .height = TABS_HEIGHT}}};
+    panel.scene.pages = pages;
+    panel.scene.grid_top = TABS_HEIGHT;
+    panel.scene.height += TABS_HEIGHT;
     REQUIRE(panel.draw().has_value());
-    // A cell right and one down of the first icon, at (33, 4).
-    constexpr std::int32_t LEFT = 33 + 29;
-    constexpr std::int32_t TOP = 4 + 29;
-    CHECK(panel.at(LEFT, TOP) == PLAIN_INK);
-    CHECK(panel.at(LEFT + 1, TOP) == PLAIN_INK);
+    const auto drawn_in = [&panel](std::int32_t font) {
+        std::vector<std::string> lines;
+        for (const Call& call : panel.text.drawn) {
+            if (call.font == font && call.y < TABS_HEIGHT) {
+                lines.push_back(call.text);
+            }
+        }
 
-    const wh::renderer::match_view::PanelCellAt at = panel.scene.bench.value();
-    REQUIRE(
-        wh::renderer::match_view::draw_weapon_panel_cell(panel.scene, panel.look, panel.picture, panel.text, at, true)
-            .has_value());
-    CHECK(panel.at(LEFT, TOP) == HOVERED_INK);
-    CHECK(panel.at(LEFT - 1, TOP) == UTILITY_COLOUR);
+        return lines;
+    };
+    CHECK(drawn_in(15) == std::vector<std::string>{"Weapons"});
+    CHECK(drawn_in(16) == std::vector<std::string>{"Crafting"});
+    // The first icon, at (33, 4) in WA's, is below them.
+    CHECK(panel.at(33, 4 + TABS_HEIGHT) == PLAIN_INK);
+    // The grid's lines start below them.
+    CHECK(panel.at(30, 15) == BACKDROP);
+    CHECK(panel.at(30, 15 + TABS_HEIGHT) == GRID_COLOUR);
+    // The line under the tabs is open below the shown one.
+    CHECK(panel.at(TAB_WIDTH / 2, TABS_HEIGHT + 1) == BACKDROP);
+    CHECK(panel.at(TAB_WIDTH + (TAB_WIDTH / 2), TABS_HEIGHT + 1) == GRID_COLOUR);
+
+    constexpr wh::renderer::match_view::PanelCellAt SECOND{.column = 1, .row = 17};
+    const auto draw_tab = [&](bool hovered) {
+        return wh::renderer::match_view::draw_weapon_panel_cell(panel.scene, panel.look, panel.picture, panel.text,
+                                                                SECOND, hovered);
+    };
+    CHECK(panel.at(TAB_WIDTH + 3, 10) == BACKDROP);
+    REQUIRE(draw_tab(true).has_value());
+    CHECK(panel.at(TAB_WIDTH + 3, 10) == HOVERED_COLOUR);
+    CHECK(panel.at(3, 10) == BACKDROP);
+    REQUIRE(draw_tab(false).has_value());
+    CHECK(panel.at(TAB_WIDTH + 3, 10) == BACKDROP);
+    // A tab names nothing on the panel's last line.
     panel.text.drawn.clear();
-    REQUIRE(
-        wh::renderer::match_view::draw_weapon_panel_name_line(panel.scene, panel.look, panel.picture, panel.text, at)
-            .has_value());
-    REQUIRE(panel.text.drawn.size() == 1);
-    CHECK(panel.text.drawn[0].text == "Crafting");
-
-    // Without its icon the cell stays empty; a font the driver lacks is
-    // refused, as for a weapon's cell.
-    panel.look.bench = {};
-    CHECK(
-        wh::renderer::match_view::draw_weapon_panel_cell(panel.scene, panel.look, panel.picture, panel.text, at, false)
-            .has_value());
-    panel.text.missing_font = panel.text.drawn.back().font;
-    CHECK_FALSE(
-        wh::renderer::match_view::draw_weapon_panel_cell(panel.scene, panel.look, panel.picture, panel.text, at, false)
-            .has_value());
-    panel.text.missing_font = 15;
-    CHECK_FALSE(
-        wh::renderer::match_view::draw_weapon_panel_name_line(panel.scene, panel.look, panel.picture, panel.text, at)
-            .has_value());
+    REQUIRE(wh::renderer::match_view::draw_weapon_panel_name_line(panel.scene, panel.look, panel.picture, panel.text,
+                                                                  SECOND)
+                .has_value());
+    CHECK(panel.text.drawn.empty());
+    panel.text.missing_font = 16;
+    CHECK(draw_tab(true) == std::unexpected(WeaponPanelError::TEXT_NO_FONT));
+    CHECK(panel.draw() == std::unexpected(WeaponPanelError::TEXT_NO_FONT));
 }

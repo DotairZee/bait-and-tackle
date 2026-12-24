@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -698,9 +699,9 @@ TEST_CASE("every kind there is fits a screen 480 lines high", "[bt weapons]") {
         return panel;
     };
 
-    constexpr auto KINDS = static_cast<std::int32_t>(wh::ids::BT_WEAPON_COUNT + wh::ids::CRAFTED_WEAPON_COUNT) + 1;
+    constexpr auto KINDS = static_cast<std::int32_t>(wh::ids::BT_WEAPON_COUNT + wh::ids::CRAFTED_WEAPON_COUNT);
     const auto own_cells = [](const WeaponGrid& grid) {
-        std::int32_t cells = grid.bench ? 1 : 0;
+        std::int32_t cells = 0;
         for (const auto& row : grid.cells) {
             cells += static_cast<std::int32_t>(std::ranges::count_if(row, wh::ids::bt_weapon));
         }
@@ -798,34 +799,265 @@ TEST_CASE("the open panel shows what a bench's order changed at once", "[craftin
     CHECK(panel.grid().cells[0][0] == sim::Weapon::BAZOOKA);
 }
 
-TEST_CASE("a match with crafting on has the bench's cell first of its own, in anyone's turn", "[crafting]") {
+TEST_CASE("a match with crafting on has two tabs above the weapons, and one with it off none", "[crafting]") {
     InputMatch match;
     stock(match, BAZOOKA, 1);
     match.state.setup.bt.on = true;
-    CHECK_FALSE(built(match).grid().bench);
-    CHECK_FALSE(built(match).crafting());
+    const WeaponPanel plain = built(match);
+    CHECK_FALSE(plain.crafting());
+    CHECK(plain.tab() == PanelTab::WEAPONS);
     match.state.setup.bt.crafting.on = true;
-    match.state.bt.inventories[0].counts[wh::ids::bt_weapon_index(sim::Weapon::MEGA_PUNCH)] = 1;
     WeaponPanel panel = built(match);
     CHECK(panel.crafting());
-    REQUIRE(panel.grid().row_count == 2);
-    CHECK(panel.grid().bench == PanelCell{.column = 0, .row = 1});
-    CHECK(panel.grid().cells[1][0] == sim::Weapon::NONE);
-    CHECK(panel.grid().cells[1][1] == sim::Weapon::MEGA_PUNCH);
-    // The cursor steps onto it, and past it to the weapon made.
+    CHECK(panel.height() == plain.height() + CraftingTab::TABS_HEIGHT);
+    CHECK(panel.grid().cells[0][0] == BAZOOKA);
+
+    // The cursor steps up onto them, along them and down again.
     panel.point_at({.column = 0, .row = 0});
-    CHECK_FALSE(panel.on_bench());
-    panel.step(0, 1);
-    CHECK(panel.on_bench());
-    panel.step(1, 0);
-    CHECK_FALSE(panel.on_bench());
-    CHECK(panel.hovered_weapon() == sim::Weapon::MEGA_PUNCH);
+    CHECK(panel.hovered_weapon() == BAZOOKA);
     panel.step(0, -1);
-    CHECK(panel.hovered_weapon() == sim::Weapon::BAZOOKA);
-    CHECK_FALSE(panel.take_bench());
-    panel.ask_bench();
-    CHECK(panel.take_bench());
-    CHECK_FALSE(panel.take_bench());
+    CHECK(panel.hovered_cell() == PanelCell{.column = 0, .row = CraftingTab::TAB_ROW});
+    CHECK(panel.hovered_weapon() == sim::Weapon::NONE);
+    panel.step(1, 0);
+    panel.step(1, 0);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 1, .row = CraftingTab::TAB_ROW});
+    // Drawn anew, the panel leaves it there.
+    panel.rebuild(match.state, 0, false);
+    CHECK(panel.hovered_cell() == PanelCell{.column = 1, .row = CraftingTab::TAB_ROW});
+    panel.step(0, 1);
+    CHECK(panel.hovered_weapon() == BAZOOKA);
+}
+
+namespace {
+
+// A crafting match's panel, open and up to date.
+struct CraftingPanel : InputMatch {
+    explicit CraftingPanel(std::int32_t teams = 1) : InputMatch(teams) {
+        state.setup.bt.on = true;
+        state.setup.bt.crafting.on = true;
+        for (sim::CraftingBench& bench : state.bt.crafting.benches) {
+            bench.parts = {20, 20, 20, 20};
+        }
+
+        // Its team has a worm to play, which most weapons ask for.
+        state.data.teams.teams[0].active_worm = 1;
+        stock(*this, BAZOOKA, 1);
+        panel = built(*this);
+        panel.open_panel(stack);
+        update();
+    }
+
+    void update() { panel.update(state, 0, false, 1); }
+
+    std::optional<PanelCue> press(const PanelPresses& presses, bool clicked = false) {
+        const std::optional<PanelCue> cue = panel.press(state, presses, clicked);
+        update();
+        return cue;
+    }
+
+    std::optional<PanelCue> click(PanelCell cell) {
+        panel.point_at(cell);
+        return press({}, true);
+    }
+
+    [[nodiscard]] PanelCell cell_of(sim::Weapon kind) const {
+        const std::vector<sim::Weapon>& bases = panel.crafting_tab().bases();
+        const auto at = static_cast<std::int32_t>(std::ranges::find(bases, kind) - bases.begin());
+        return {.column = at % CraftingTab::COLUMNS, .row = at / CraftingTab::COLUMNS};
+    }
+
+    WeaponPanel panel;
+    FocusStack stack;
+};
+
+constexpr PanelPresses OTHER_TAB{.crafting = true};
+constexpr PanelPresses PICK{.pick = true};
+constexpr PanelCell WEAPONS_TAB{.column = 0, .row = CraftingTab::TAB_ROW};
+constexpr PanelCell THE_CRAFTING_TAB{.column = 1, .row = CraftingTab::TAB_ROW};
+constexpr PanelCell CRAFT_BUTTON{.column = 0, .row = CraftingTab::BUTTON_ROW};
+constexpr PanelCell DISMANTLE_BUTTON{.column = 1, .row = CraftingTab::BUTTON_ROW};
+
+}  // namespace
+
+TEST_CASE("the crafting key and a click on a tab show the other tab, and the panel opens on the weapons",
+          "[crafting]") {
+    CraftingPanel match;
+    CHECK(match.press({}) == std::nullopt);
+    CHECK(match.press(OTHER_TAB) == PanelCue::TAKEN);
+    REQUIRE(match.panel.tab() == PanelTab::CRAFTING);
+    CHECK(match.panel.width() == match.panel.crafting_tab().width());
+    CHECK(match.panel.height() == match.panel.crafting_tab().height());
+    CHECK(match.panel.hovered_cell() == match.panel.crafting_tab().base_cell());
+    CHECK(match.panel.hovered_weapon() == sim::Weapon::NONE);
+    CHECK(match.press(OTHER_TAB) == PanelCue::TAKEN);
+    CHECK(match.panel.tab() == PanelTab::WEAPONS);
+    CHECK(match.panel.hovered_weapon() == BAZOOKA);
+
+    // By the pointer, which stays on the tab it clicked.
+    CHECK(match.click(THE_CRAFTING_TAB) == PanelCue::TAKEN);
+    REQUIRE(match.panel.tab() == PanelTab::CRAFTING);
+    CHECK(match.panel.hovered_cell() == THE_CRAFTING_TAB);
+    CHECK(match.click(WEAPONS_TAB) == PanelCue::TAKEN);
+    CHECK(match.panel.tab() == PanelTab::WEAPONS);
+    CHECK(match.panel.hovered_cell() == WEAPONS_TAB);
+    // A weapon there is the match's to choose, as ever.
+    CHECK(match.click({.column = 0, .row = 0}) == std::nullopt);
+
+    // Shut on the crafting tab, or as it was asked for, it opens on the other.
+    for (const bool shown : {true, false}) {
+        CAPTURE(shown);
+        REQUIRE(match.panel.press(match.state, OTHER_TAB, false).has_value());
+        if (shown) {
+            match.update();
+        }
+
+        match.panel.close(match.stack);
+        match.panel.open_panel(match.stack);
+        match.update();
+        CHECK(match.panel.tab() == PanelTab::WEAPONS);
+        CHECK(match.panel.hovered_weapon() == BAZOOKA);
+    }
+}
+
+TEST_CASE("with crafting off no press shows another tab", "[crafting]") {
+    InputMatch match;
+    stock(match, BAZOOKA, 1);
+    match.state.setup.bt.on = true;
+    WeaponPanel panel = built(match);
+    CHECK(panel.press(match.state, OTHER_TAB, false) == std::nullopt);
+    CHECK(panel.press(match.state, PICK, true) == std::nullopt);
+    panel.update(match.state, 0, false, 1);
+    CHECK(panel.tab() == PanelTab::WEAPONS);
+}
+
+TEST_CASE("a click on the crafting tab chooses a weapon, one of its family, and gives the order", "[crafting]") {
+    CraftingPanel match;
+    match.press(OTHER_TAB);
+    const CraftingTab& tab = match.panel.crafting_tab();
+    CHECK(match.click(match.cell_of(sim::Weapon::SHOTGUN)) == PanelCue::TAKEN);
+    CHECK(tab.chosen() == sim::Weapon::SHOTGUN);
+    CHECK(match.click({.column = 2, .row = CraftingTab::FAMILY_ROW}) == PanelCue::TAKEN);
+    CHECK(tab.chosen() == sim::Weapon::LASER_SHOTGUN);
+    CHECK(tab.base_cell() == match.cell_of(sim::Weapon::SHOTGUN));
+    // The pointer stays where it clicked.
+    CHECK(match.panel.hovered_cell() == PanelCell{.column = 2, .row = CraftingTab::FAMILY_ROW});
+
+    // It has none to dismantle; it is made, and until that order is answered
+    // no other is taken.
+    CHECK(match.click(DISMANTLE_BUTTON) == PanelCue::REFUSED);
+    CHECK_FALSE(match.panel.take_order().has_value());
+    CHECK_FALSE(match.panel.order_waits());
+    CHECK(match.click(CRAFT_BUTTON) == PanelCue::TAKEN);
+    CHECK(match.panel.order_waits());
+    CHECK(match.click(CRAFT_BUTTON) == PanelCue::REFUSED);
+    CHECK(match.panel.take_order() ==
+          sim::CraftOrder{.team = 1, .action = sim::CraftAction::MAKE, .weapon = sim::Weapon::LASER_SHOTGUN});
+    CHECK_FALSE(match.panel.take_order().has_value());
+    match.panel.set_order_waits(true);
+    CHECK(match.click(CRAFT_BUTTON) == PanelCue::REFUSED);
+    match.panel.set_order_waits(false);
+    CHECK_FALSE(match.panel.order_waits());
+
+    CHECK(match.click(match.cell_of(BAZOOKA)) == PanelCue::TAKEN);
+    CHECK(match.click(DISMANTLE_BUTTON) == PanelCue::TAKEN);
+    CHECK(match.panel.take_order() ==
+          sim::CraftOrder{.team = 1, .action = sim::CraftAction::BREAK_DOWN, .weapon = BAZOOKA});
+    // An order not taken is dropped as the panel opens again.
+    CHECK(match.click(CRAFT_BUTTON) == PanelCue::TAKEN);
+    match.panel.close(match.stack);
+    match.panel.open_panel(match.stack);
+    CHECK_FALSE(match.panel.take_order().has_value());
+}
+
+TEST_CASE("a click between the crafting tab's cells or on a part is refused", "[crafting]") {
+    CraftingPanel match;
+    match.press(OTHER_TAB);
+    CHECK(match.click({.column = CraftingTab::TABS, .row = CraftingTab::TAB_ROW}) == PanelCue::REFUSED);
+    match.panel.push_motion(0, 1000 * PIXEL);
+    match.panel.apply_motion();
+    match.panel.push_motion(1000 * PIXEL, 0);
+    match.panel.apply_motion();
+    REQUIRE(match.panel.hovered_cell() == CraftingTab::NO_CELL);
+    CHECK(match.press({}, true) == PanelCue::REFUSED);
+    // There the cursor stays as the tab is drawn anew, and a step finds the chosen.
+    match.panel.rebuild(match.state, 0, false);
+    CHECK(match.panel.hovered_cell() == CraftingTab::NO_CELL);
+    match.panel.step(1, 0);
+    CHECK(match.panel.hovered_cell() == match.panel.crafting_tab().base_cell());
+}
+
+TEST_CASE("a control's pick on the crafting tab goes on to what is chosen next", "[crafting]") {
+    CraftingPanel match;
+    match.press(OTHER_TAB);
+    // A weapon with others crafted after it, to those.
+    match.panel.point_at(match.cell_of(sim::Weapon::SHOTGUN));
+    CHECK(match.press(PICK) == PanelCue::TAKEN);
+    CHECK(match.panel.hovered_cell() == PanelCell{.column = 0, .row = CraftingTab::FAMILY_ROW});
+    CHECK(match.press({.columns = 1}) == std::nullopt);
+    CHECK(match.press(PICK) == PanelCue::TAKEN);
+    CHECK(match.panel.crafting_tab().chosen() == sim::Weapon::TRIPLE_BARREL_SHOTGUN);
+    CHECK(match.panel.hovered_cell() == CRAFT_BUTTON);
+    CHECK(match.press(PICK) == PanelCue::TAKEN);
+    CHECK(match.panel.take_order().has_value());
+
+    // Another to its buttons at once: the one the bench can do, or the first.
+    match.panel.point_at(match.cell_of(BAZOOKA));
+    CHECK(match.press(PICK) == PanelCue::TAKEN);
+    CHECK(match.panel.hovered_cell().row == CraftingTab::FAMILY_ROW);
+    match.panel.point_at(match.cell_of(GRENADE));
+    CHECK(match.press(PICK) == PanelCue::TAKEN);
+    CHECK(match.panel.hovered_cell() == CRAFT_BUTTON);
+    match.state.bt.crafting.benches[0].parts = {};
+    stock(match, GRENADE, 1);
+    match.panel.point_at(match.cell_of(GRENADE));
+    CHECK(match.press(PICK) == PanelCue::TAKEN);
+    CHECK(match.panel.hovered_cell() == DISMANTLE_BUTTON);
+    match.state.data.teams.inventories[0].counts[static_cast<std::size_t>(GRENADE)] = 0;
+    match.panel.point_at(match.cell_of(GRENADE));
+    CHECK(match.press(PICK) == PanelCue::TAKEN);
+    CHECK(match.panel.hovered_cell() == CRAFT_BUTTON);
+}
+
+TEST_CASE("a player with no team in a crafting match has a panel with no weapons", "[crafting]") {
+    CraftingPanel match;
+    constexpr std::int32_t NO_TEAMS_PLAYER = 5;
+    match.panel.start(match.state, NO_TEAMS_PLAYER, false, LINE_HEIGHT);
+    match.panel.set_team(match.state, 0);
+    match.panel.open_panel(match.stack);
+    match.panel.update(match.state, NO_TEAMS_PLAYER, false, 1);
+    CHECK(match.panel.tab() == PanelTab::WEAPONS);
+    CHECK(match.panel.hovered_weapon() == sim::Weapon::NONE);
+}
+
+TEST_CASE("the crafting tab shows the alliance picked in its row, and the cursor keeps its place there", "[crafting]") {
+    CraftingPanel match(2);
+    match.state.settings.roster[1].player = 0;
+    match.panel.start(match.state, 0, false, LINE_HEIGHT);
+    match.panel.set_team(match.state, 1);
+    match.panel.open_panel(match.stack);
+    match.update();
+    REQUIRE(match.panel.multiple_alliances());
+    match.press(OTHER_TAB);
+    CHECK(match.panel.alliance_under_cursor() == -2);
+    CHECK(match.panel.crafting_tab().team() == 1);
+    match.panel.point_at({.column = 1, .row = CraftingTab::ALLIANCE_ROW});
+    CHECK(match.panel.alliance_under_cursor() == 1);
+    // The match's to answer, as on the weapons' tab.
+    CHECK(match.press({}, true) == std::nullopt);
+    match.panel.show_alliance(1);
+    match.panel.mark_stale();
+    match.update();
+    CHECK(match.panel.tab() == PanelTab::CRAFTING);
+    CHECK(match.panel.crafting_tab().team() == 2);
+    CHECK(match.panel.alliance_under_cursor() == 1);
+
+    // A line that moves up from under the cursor takes it along: here under a
+    // roof, where the bench makes none of the match's weapons.
+    stock(match, GRENADE, 1, 1);
+    match.state.setup.has_border = true;
+    match.panel.point_at(CRAFT_BUTTON);
+    match.panel.rebuild(match.state, 0, false);
+    CHECK(match.panel.hovered_cell() == CRAFT_BUTTON);
 }
 
 TEST_CASE("the panel has no cell for a vehicle's or a mounted gun's own weapon", "[bt weapons][vehicles]") {

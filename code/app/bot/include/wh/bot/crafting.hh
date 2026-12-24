@@ -36,10 +36,10 @@ struct CraftChance {
 // has the turn it gets it.
 [[nodiscard]] std::int32_t most_orders(sim::CraftingPace pace);
 
-// The order `team` (from 1) gives its bench next; none when it
-// gives none, or no more this turn. `luck` is any random bits: they decide whether it uses its bench at
-// all, and on Easy and Medium which of the things it could make it makes,
-// where on Hard and Expert it makes the one worth the most.
+// The order `team` (from 1) gives its bench next; none when it gives none, or
+// no more this turn. `luck` is any random bits: they decide whether it uses its
+// bench at all, and on Easy and Medium which of the things it could make it
+// makes, where on Hard and Expert it makes the one worth the most.
 [[nodiscard]] std::optional<sim::CraftOrder> craft_choice(const sim::MatchState& state, std::uint32_t team,
                                                           Difficulty difficulty, Personality personality,
                                                           std::uint32_t luck);

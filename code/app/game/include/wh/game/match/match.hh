@@ -8,7 +8,6 @@
 #include <wh/game/maps/match_map.hh>
 #include <wh/game/match/match_look.hh>
 #include <wh/game/match/match_teams.hh>
-#include <wh/game/menu/menu_icon.hh>
 #include <wh/game/missions/lesson_results.hh>
 #include <wh/game/rounds/offline_round.hh>
 #include <wh/game/rounds/online_round.hh>
@@ -283,32 +282,20 @@ public:
     // played here with keys that aren't the player's (the bot's): the
     // player's own pointer, in `own`, does what WA.exe's does on another's
     // turn. Its moves pan the camera, and its second button opens and shuts
-    // a panel of team `team`'s alliance's weapons, which its moves go over
-    // and which chooses nothing. Each frame it lasts, before advance(), at
-    // `now_ms`.
+    // a panel of team `team`'s alliance's weapons, which its moves and the
+    // panel's keys go over and which chooses nothing. Its crafting tab, in a
+    // match with crafting on, orders as in the player's own turn. Each frame it
+    // lasts, before advance(), at `now_ms`.
     void look_around(controls::Devices& own, std::int32_t team, std::uint64_t now_ms);
     // The look around is over: its panel shut at once.
     void stop_looking();
     // Whether the look around's panel is open.
     [[nodiscard]] bool looks_at_weapons() const;
 
-    // The look around's panel leads to the crafting bench, as its bench cell
-    // pressed does: a key of the player's that does it. Nothing while that
-    // panel is shut, or in a match without crafting.
-    void ask_bench();
-    // The team whose bench this machine's player asked to see, from the
-    // weapon panel or the look around's, since the last take: one of the
-    // player's own, 1-based. None in a match without crafting.
-    [[nodiscard]] std::optional<std::int32_t> take_bench();
     // An order to a bench of one of this machine's teams, its turn or not,
     // which goes into a coming step (match_engine::Engine::request_craft), and
     // whether the bench takes it.
     sim::CraftRefusal craft(const sim::CraftOrder& order);
-    // A weapon as the match's panel shows it: its name, in UTF-8, and its lit
-    // icon, see-through where the panel is black. Empty, and none, for a kind
-    // the match has no name or art for.
-    [[nodiscard]] std::string weapon_name(ids::Weapon weapon) const;
-    [[nodiscard]] std::optional<MenuIcon> weapon_icon(ids::Weapon weapon) const;
 
     // The match as it is now. Every frame of ops must reach the GPU, which
     // keeps the pictures the next one reads. No ops while not shown.

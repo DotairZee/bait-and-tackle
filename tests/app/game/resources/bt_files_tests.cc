@@ -110,10 +110,17 @@ TEST_CASE("the bt.dir the app ships holds every sprite, icon and sound of its we
         CHECK(sprites.kind(sprite) != wh::renderer::SpriteKind::NONE);
     }
 
-    for (std::size_t index = 0; index < wh::ids::BT_WEAPON_COUNT; ++index) {
-        const auto weapon = static_cast<wh::ids::Weapon>(wh::ids::WEAPON_COUNT + index);
+    // Those the panel has of the game's own art too, for a match with crafting
+    // on, which the crafting tab shows with all the others it can make.
+    std::vector<const wh::renderer::WeaponIconPictures*> icons{&panel->crafting.double_time,
+                                                               &panel->crafting.crate_shower};
+    for (std::size_t index = 0; index < wh::ids::BT_WEAPON_COUNT + wh::ids::CRAFTED_WEAPON_COUNT; ++index) {
+        icons.push_back(&panel->weapons.at(wh::ids::WEAPON_COUNT + index));
+    }
+
+    for (std::size_t index = 0; index < icons.size(); ++index) {
         CAPTURE(index);
-        const auto& icon = panel->weapons.at(wh::ids::weapon_index(weapon));
+        const wh::renderer::WeaponIconPictures& icon = *icons.at(index);
         REQUIRE(icon.low.has_value());
         REQUIRE(icon.high.has_value());
         // Black behind the weapon, as behind the game's: on a square of
@@ -122,6 +129,12 @@ TEST_CASE("the bt.dir the app ships holds every sprite, icon and sound of its we
         CHECK(icon.high.value().pixel(0, 0) == black);
         CHECK(count_in_cell(icon.low.value(), black) >= LEAST_BLACK);
         CHECK(count_in_cell(icon.high.value(), black) >= LEAST_BLACK);
+    }
+
+    for (const auto& part : panel->parts) {
+        REQUIRE(part.has_value());
+        CHECK(part.value().width == 24);
+        CHECK(part.value().height == 24);
     }
 
     const auto files = bt_sound_files(bt.value());

@@ -55,11 +55,11 @@ constexpr std::int32_t FIRST_AMOUNT = 67;
 }
 
 // The number of `alliance`'s bench's next order, which each order it takes
-// moves on; none in a match without crafting.
+// moves on; none in a match without crafting, or with no alliance (-1).
 [[nodiscard]] std::optional<std::int32_t> orders_taken(const sim::MatchState& match, std::int32_t alliance) {
     const auto& benches = match.bt.crafting.benches;
     const auto at = static_cast<std::size_t>(alliance);
-    if (!match.setup.bt.crafting.on || alliance < 0 || at >= benches.size()) {
+    if (!match.setup.bt.crafting.on || at >= benches.size()) {
         return std::nullopt;
     }
 
@@ -117,7 +117,22 @@ std::int32_t WeaponPanel::active_alliance(std::int32_t index) const {
                                                                           : -1;
 }
 
+std::int32_t WeaponPanel::below() const {
+    constexpr std::int32_t UNDER_ALLIANCES = 27;
+    constexpr std::int32_t UNDER_EDGE = 6;
+    return multiple_alliances_ ? UNDER_ALLIANCES : UNDER_EDGE;
+}
+
 PanelCell WeaponPanel::cell_at(std::int32_t x, std::int32_t y) const {
+    if (tab_ == PanelTab::CRAFTING) {
+        return crafting_tab_.cell_at(x, y);
+    }
+
+    // The tabs above the grid, the last with the rest of the row.
+    if (crafting_ && y < grid_y_) {
+        return {.column = bounded(x / CraftingTab::tab_box(0).width, CraftingTab::TABS), .row = CraftingTab::TAB_ROW};
+    }
+
     if (multiple_alliances_ && y >= height_ - ALLIANCE_ROW_HEIGHT) {
         constexpr std::int32_t WA_TABS = 6;
         return {.column = bounded((x - grid_x_ + TABS_LEFT) / tab_pitch(), std::max(active_count_, WA_TABS)),
@@ -136,6 +151,10 @@ std::array<std::int32_t, 2> WeaponPanel::cell_center(PanelCell cell) const {
 }
 
 std::int32_t WeaponPanel::alliance_under_cursor() const {
+    if (tab_ == PanelTab::CRAFTING) {
+        return hovered_cell_.row == ALLIANCE_ROW ? hovered_cell_.column : -2;
+    }
+
     if (grid_.column_count <= 0 || grid_.row_count <= 0) {
         return -2;
     }
@@ -154,7 +173,7 @@ WeaponPanel::Hovered WeaponPanel::hovered() const {
     }
 
     const PanelCell cell = cell_at(high(cursor_x_), high(cursor_y_));
-    if (multiple_alliances_ && cell.row == ALLIANCE_ROW) {
+    if ((multiple_alliances_ && cell.row == ALLIANCE_ROW) || cell.row == CraftingTab::TAB_ROW) {
         return {};
     }
 
@@ -250,6 +269,11 @@ void WeaponPanel::open_panel(FocusStack& pointer_stack) {
     open_ = true;
     pick_asked_ = false;
     close_asked_ = false;
+    order_.reset();
+
+    if (tab_wanted_ != PanelTab::WEAPONS) {
+        show_tab(PanelTab::WEAPONS, true);
+    }
 
     if (!place_.held()) {
         place_ = pointer_stack.acquire(PANEL_PRIORITY);
@@ -315,7 +339,10 @@ void WeaponPanel::move_cursor(std::int32_t x, std::int32_t y) {
 }
 
 void WeaponPanel::point_at(PanelCell cell) {
-    if (multiple_alliances_ && cell.row == ALLIANCE_ROW) {
+    if (tab_ == PanelTab::CRAFTING || cell.row == CraftingTab::TAB_ROW) {
+        const PanelBox box = crafting_tab_.box_of(cell);
+        move_cursor(to_fixed(box.middle_x()), to_fixed(box.middle_y()));
+    } else if (multiple_alliances_ && cell.row == ALLIANCE_ROW) {
         const std::int32_t x = grid_x_ - TABS_LEFT + (tab_pitch() * cell.column) + (tab_pitch() / 2);
         move_cursor(to_fixed(x), to_fixed(height_ - (ALLIANCE_ROW_HEIGHT / 2)));
     } else {
@@ -327,9 +354,18 @@ void WeaponPanel::point_at(PanelCell cell) {
 }
 
 void WeaponPanel::step(std::int32_t columns, std::int32_t rows) {
+    if (tab_ == PanelTab::CRAFTING) {
+        point_at(crafting_tab_.stepped(hovered_cell_, columns, rows));
+        return;
+    }
+
     // The rows the cursor goes through, and the cells filled in each.
     std::vector<std::int32_t> order;
-    order.reserve(static_cast<std::size_t>(grid_.row_count) + 1);
+    order.reserve(static_cast<std::size_t>(grid_.row_count) + 2);
+
+    if (crafting_) {
+        order.push_back(CraftingTab::TAB_ROW);
+    }
 
     for (std::int32_t row = 0; row < grid_.row_count; ++row) {
         order.push_back(row);
@@ -342,9 +378,10 @@ void WeaponPanel::step(std::int32_t columns, std::int32_t rows) {
     // The columns filled in a row, from the left.
     const auto filled = [this](std::int32_t row) {
         std::vector<std::int32_t> columns_filled;
-        const std::int32_t count = row == ALLIANCE_ROW ? active_count_ : grid_.column_count;
+        const bool tabs = row == CraftingTab::TAB_ROW;
+        const std::int32_t count = tabs ? CraftingTab::TABS : row == ALLIANCE_ROW ? active_count_ : grid_.column_count;
         for (std::int32_t column = 0; column < count; ++column) {
-            if (row == ALLIANCE_ROW || grid_.bench == PanelCell{.column = column, .row = row} ||
+            if (tabs || row == ALLIANCE_ROW ||
                 grid_.cells[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)] != sim::Weapon::NONE) {
                 columns_filled.push_back(column);
             }
@@ -359,8 +396,8 @@ void WeaponPanel::step(std::int32_t columns, std::int32_t rows) {
 
     const auto at = std::ranges::find(order, hovered_cell_.row);
     const bool on_cell = at != order.end();
-    const auto index = static_cast<std::int32_t>(on_cell ? at - order.begin() : 0);
     const auto last = static_cast<std::int32_t>(order.size()) - 1;
+    const auto index = static_cast<std::int32_t>(on_cell ? at - order.begin() : 0);
     const std::int32_t row = order[static_cast<std::size_t>(std::clamp(index + (on_cell ? rows : 0), 0, last))];
     const std::vector<std::int32_t> stops = filled(row);
     if (!on_cell || stops.empty()) {
@@ -406,30 +443,140 @@ void WeaponPanel::place_own_kinds(std::span<const sim::Weapon> own, std::int32_t
 
     for (std::int32_t index = 0; index < count; ++index) {
         const PanelCell cell{.column = grid_.own_column + (index % across), .row = first_row + (index / across)};
-        const sim::Weapon weapon = own[static_cast<std::size_t>(index)];
-        grid_.cells[static_cast<std::size_t>(cell.row)][static_cast<std::size_t>(cell.column)] = weapon;
-        // Only the bench is no weapon.
-        if (weapon == sim::Weapon::NONE) {
-            grid_.bench = cell;
-        }
+        grid_.cells[static_cast<std::size_t>(cell.row)][static_cast<std::size_t>(cell.column)] =
+            own[static_cast<std::size_t>(index)];
     }
+}
+
+void WeaponPanel::show_tab(PanelTab tab, bool into) {
+    tab_wanted_ = tab;
+    into_tab_ = into;
+    stale_ = true;
+}
+
+void WeaponPanel::enter_tab() {
+    if (!into_tab_) {
+        point_at({.column = static_cast<std::int32_t>(tab_), .row = CraftingTab::TAB_ROW});
+    } else {
+        point_at(tab_ == PanelTab::CRAFTING ? crafting_tab_.base_cell() : PanelCell{.column = 0, .row = 0});
+    }
+}
+
+void WeaponPanel::rebuild_crafting(const sim::MatchState& match, std::int32_t player) {
+    const bool entered = std::exchange(tab_, PanelTab::CRAFTING) != PanelTab::CRAFTING;
+    const PanelCell was = hovered_cell_;
+    grid_ = WeaponGrid{};
+    crafting_tab_.lay_out(match, player, alliance(),
+                          {.line_height = line_height_,
+                           .below = below(),
+                           .alliances = multiple_alliances_ ? active_count_ : 0,
+                           .alliance_pitch = tab_pitch()});
+    width_ = crafting_tab_.width();
+    height_ = crafting_tab_.height();
+    redraws_.assign(1, GridRedrawn{});
+    hovered_cell_ = CraftingTab::NO_CELL;
+
+    if (entered) {
+        enter_tab();
+    } else if (const PanelBox box = crafting_tab_.box_of(was); box != PanelBox{}) {
+        // A weapon more or less in the grid may have moved it.
+        const bool there = box.holds(high(cursor_x_), high(cursor_y_));
+        move_cursor(there ? cursor_x_ : to_fixed(box.middle_x()), there ? cursor_y_ : to_fixed(box.middle_y()));
+    } else {
+        move_cursor(cursor_x_, cursor_y_);
+    }
+}
+
+sim::CraftOrder WeaponPanel::order_of(std::int32_t button) const {
+    return {.team = crafting_tab_.team(),
+            .action = button == 0 ? sim::CraftAction::MAKE : sim::CraftAction::BREAK_DOWN,
+            .weapon = crafting_tab_.chosen()};
+}
+
+PanelCue WeaponPanel::pick_crafting(const sim::MatchState& match, bool steps) {
+    const PanelCell cell = hovered_cell_;
+    const auto takes = [&](std::int32_t button) {
+        return !order_waits() && sim::craft_refusal(match, order_of(button)) == sim::CraftRefusal::NONE;
+    };
+    if (cell == CraftingTab::NO_CELL || cell.row == CraftingTab::TAB_ROW) {
+        return PanelCue::REFUSED;
+    }
+
+    if (cell.row == CraftingTab::BUTTON_ROW) {
+        if (!takes(cell.column)) {
+            return PanelCue::REFUSED;
+        }
+
+        order_ = order_of(cell.column);
+        return PanelCue::TAKEN;
+    }
+
+    if (cell.row == CraftingTab::FAMILY_ROW) {
+        crafting_tab_.choose_kind(static_cast<std::size_t>(cell.column));
+    } else {
+        crafting_tab_.choose_base(match, (static_cast<std::size_t>(cell.row) * std::size_t{CraftingTab::COLUMNS}) +
+                                             static_cast<std::size_t>(cell.column));
+    }
+
+    if (steps) {
+        const bool more = cell.row != CraftingTab::FAMILY_ROW && crafting_tab_.family().size() > 1;
+        point_at(more ? PanelCell{.column = 0, .row = CraftingTab::FAMILY_ROW}
+                      : PanelCell{.column = !takes(0) && takes(1) ? 1 : 0, .row = CraftingTab::BUTTON_ROW});
+    }
+
+    return PanelCue::TAKEN;
+}
+
+std::optional<PanelCue> WeaponPanel::press(const sim::MatchState& match, const PanelPresses& presses, bool clicked) {
+    if (presses.columns != 0 || presses.rows != 0) {
+        step(presses.columns, presses.rows);
+    }
+
+    if (!crafting_) {
+        return std::nullopt;
+    }
+
+    if (presses.crafting) {
+        show_tab(tab_ == PanelTab::CRAFTING ? PanelTab::WEAPONS : PanelTab::CRAFTING, true);
+        return PanelCue::TAKEN;
+    }
+
+    if (!clicked && !presses.pick) {
+        return std::nullopt;
+    }
+
+    if (hovered_cell_.row == CraftingTab::TAB_ROW && hovered_cell_.column < CraftingTab::TABS) {
+        show_tab(static_cast<PanelTab>(hovered_cell_.column), false);
+        return PanelCue::TAKEN;
+    }
+
+    if (tab_ != PanelTab::CRAFTING || hovered_cell_.row == ALLIANCE_ROW) {
+        return std::nullopt;
+    }
+
+    return pick_crafting(match, !clicked);
 }
 
 // The grid and the cursor; the drawing is the front end's.
 void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, bool playback) {
+    if (tab_wanted_ == PanelTab::CRAFTING) {
+        rebuild_crafting(match, player);
+        return;
+    }
+
+    const bool entered = std::exchange(tab_, PanelTab::WEAPONS) != PanelTab::WEAPONS;
     const Hovered before = hovered();
     const PanelCell was = hovered_cell_;
     const bool was_beside = grid_.beside(was.column);
     const bool on_alliance_row = alliance_under_cursor() >= -1;
     const std::int32_t alliance_row_offset = on_alliance_row ? to_fixed(ALLIANCE_ROW_HEIGHT - height_) + cursor_y_ : 0;
     const std::int32_t shown = alliance();
+    const bool on_tabs = hovered_cell_.row == CraftingTab::TAB_ROW;
     grid_x_ = GRID_LEFT;
-    grid_y_ = GRID_TOP;
+    grid_y_ = crafting_ ? CraftingTab::TABS_HEIGHT : GRID_TOP;
     grid_ = WeaponGrid{};
     std::int32_t rows = 0;
     std::int32_t columns = WeaponGrid::COLUMNS;
-    // The alliances' row, or the edge.
-    const std::int32_t below = multiple_alliances_ ? 27 : 6;
     const sim::Settings& settings = match.settings;
 
     if ((playback && player == sim::SPECTATOR_PLAYER) || player_in_alliance(match, player, shown)) {
@@ -451,13 +598,8 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
             }
         }
 
-        // A Bait & Tackle match's own kinds, in kind order after the bench's
-        // cell.
+        // A Bait & Tackle match's own kinds, in kind order.
         std::vector<sim::Weapon> own;
-        if (crafting_) {
-            own.push_back(sim::Weapon::NONE);
-        }
-
         if (match.setup.bt.on) {
             for (std::size_t index = 0; index < ids::BT_KIND_COUNT; ++index) {
                 const sim::Weapon weapon = sim::weapon_kind(static_cast<std::int32_t>(ids::WEAPON_COUNT + index));
@@ -473,13 +615,13 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
             }
         }
 
-        place_own_kinds(own, (MOST_HEIGHT - grid_y_ - line_height_ - below) / CELL_SIZE, rows, columns);
+        place_own_kinds(own, (MOST_HEIGHT - grid_y_ - line_height_ - below()) / CELL_SIZE, rows, columns);
     }
 
     grid_.row_count = rows;
     grid_.column_count = columns;
     width_ = std::min(grid_x_ + (CELL_SIZE * columns) - 1, BUFFER_WIDTH);
-    height_ = std::min(grid_y_ + line_height_ + CELL_SIZE * rows + below, BUFFER_HEIGHT);
+    height_ = std::min(grid_y_ + line_height_ + CELL_SIZE * rows + below(), BUFFER_HEIGHT);
 
     // An alliance shown that is not a live group leaves every row empty.
     for (std::int32_t index = 0; index < active_count_; ++index) {
@@ -499,6 +641,16 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
     redraws_.assign(1, GridRedrawn{});
     hovered_cell_ = {.column = -1, .row = -1};
 
+    if (entered) {
+        enter_tab();
+        return;
+    }
+
+    if (on_tabs) {
+        move_cursor(cursor_x_, cursor_y_);
+        return;
+    }
+
     if (multiple_alliances_ && on_alliance_row) {
         cursor_y_ = to_fixed(height_ - ALLIANCE_ROW_HEIGHT) + alliance_row_offset;
         move_cursor(cursor_x_, cursor_y_);
@@ -509,8 +661,8 @@ void WeaponPanel::rebuild(const sim::MatchState& match, std::int32_t player, boo
     std::int32_t offset_x = to_fixed((high(cursor_x_) - grid_x_ + 2) % CELL_SIZE - 20);
     std::int32_t offset_y = to_fixed((high(cursor_y_) - grid_y_ - 3) % CELL_SIZE - 22);
 
-    if (high(cursor_y_) > CELL_SIZE * grid_.row_count) {
-        offset_y = cursor_y_ - grid_.row_count * to_fixed(CELL_SIZE) + to_fixed(5);
+    if (high(cursor_y_) - grid_y_ > CELL_SIZE * grid_.row_count) {
+        offset_y = cursor_y_ - to_fixed(grid_y_) - grid_.row_count * to_fixed(CELL_SIZE) + to_fixed(5);
     }
 
     std::int32_t column = 0;

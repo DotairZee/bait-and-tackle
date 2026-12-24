@@ -7,7 +7,6 @@
 #include <wh/assets/dir_archive.hh>
 #include <wh/game/menu/menu_icon.hh>
 #include <wh/ids/weapon.hh>
-#include <wh/sim/state/crafting.hh>
 
 #include <array>
 #include <optional>
@@ -29,11 +28,5 @@ using BtWeaponIcons = std::array<std::optional<MenuIcon>, ids::BT_KIND_COUNT>;
 
 // The same from bt.dir beside the program; none without one that reads.
 [[nodiscard]] BtWeaponIcons bt_weapon_icons();
-
-// Each crafting part's picture, by sim::CraftingPart, read as the icons are;
-// none without a bt.dir that has them.
-using PartIcons = std::array<std::optional<MenuIcon>, sim::CRAFTING_PARTS>;
-[[nodiscard]] PartIcons part_icons(const assets::DirArchive& bt);
-[[nodiscard]] PartIcons part_icons();
 
 }  // namespace wh::game

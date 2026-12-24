@@ -206,20 +206,6 @@ MatchResources::MatchResources(renderer::MatchArt&& art, const filesystem::GameF
 
 MatchResources::~MatchResources() = default;
 
-std::optional<MenuIcon> MatchResources::weapon_icon(ids::Weapon weapon) const {
-    const std::size_t at = ids::weapon_index(weapon);
-    if (at >= art_.panel.weapons.size()) {
-        return std::nullopt;
-    }
-
-    const auto& high = art_.panel.weapons[at].high;
-    if (!high) {
-        return std::nullopt;
-    }
-
-    return icon_of(*high, art_.banks.sprites);
-}
-
 std::expected<std::unique_ptr<MatchResources>, std::string> MatchResources::load(
     const filesystem::GameFolder& folder, std::string_view language, std::vector<std::uint8_t>&& land_dat,
     const sim::SettingsBlock& settings, std::int32_t width, const assets::LoadStep& step,

@@ -5,6 +5,7 @@
 #include <wh/assets/pictures/rgb.hh>
 #include <wh/assets/sprites/sprite.hh>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <format>
@@ -316,7 +317,11 @@ std::expected<void, SpriteLoadFailure> load_bt_art(const assets::DirArchive& bt,
         read_icon(panel.weapons.at(ids::weapon_index(icon.kind)), icon.name);
     }
 
-    read_icon(panel.bench, BENCH_ICON);
+    read_icon(panel.crafting.double_time, DOUBLE_TIME_ICON);
+    read_icon(panel.crafting.crate_shower, CRATE_SHOWER_ICON);
+    std::ranges::transform(PART_PICTURES, panel.parts.begin(), [&bt, &bank](std::string_view name) {
+        return nearest_picture(bt, std::format("hi\\{}.img", name), bank);
+    });
 
     return {};
 }

@@ -62,18 +62,3 @@ TEST_CASE("a Bait & Tackle weapon's tile icon is its hi picture from bt.dir, see
     CHECK_FALSE(icons.at(wh::ids::bt_weapon_index(Weapon::BLACK_HOLE_GRENADE)).has_value());
     CHECK_FALSE(icons.at(wh::ids::bt_weapon_index(Weapon::CLONED_SHEEP)).has_value());
 }
-
-TEST_CASE("each crafting part's picture is its own from bt.dir, and none where bt.dir lacks it", "[game][crafting]") {
-    constexpr Rgb BLACK{.red = 0, .green = 0, .blue = 0};
-    constexpr Rgb GOLD{.red = 0xE0, .green = 0xB0, .blue = 0x20};
-    const std::vector<StoredRecord> stored{
-        {.name = "hi\\part-cog.img", .record = image_record(2, 1, {BLACK, GOLD}, {2, 0})},
-    };
-    const auto bt = DirArchive::open(test_archive_bytes(stored));
-    REQUIRE(bt.has_value());
-
-    const wh::game::PartIcons parts = wh::game::part_icons(*bt);
-    CHECK(parts.at(static_cast<std::size_t>(wh::sim::CraftingPart::COG)) ==
-          std::optional(wh::game::MenuIcon{.width = 2, .height = 1, .rgba = {0xE0, 0xB0, 0x20, 0xFF, 0, 0, 0, 0}}));
-    CHECK_FALSE(parts.at(static_cast<std::size_t>(wh::sim::CraftingPart::SCRAP)).has_value());
-}

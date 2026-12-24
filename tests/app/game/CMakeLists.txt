@@ -35,6 +35,8 @@ add_executable(wh-app-game-tests
     resources/art_files_tests.cc
     resources/bt_files_tests.cc
     resources/art_pictures_tests.cc
+    resources/crafting_picture_tests.cc
+    resources/crafting_words_tests.cc
     resources/match_language_tests.cc
     resources/match_resources_tests.cc
     resources/panel_picture_tests.cc

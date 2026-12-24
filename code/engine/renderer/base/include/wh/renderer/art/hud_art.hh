@@ -38,11 +38,22 @@ struct WeaponIconPictures {
     std::optional<assets::Image> high{};
 };
 
+inline constexpr std::size_t CRAFTING_PART_COUNT = 4;
+
+// The icons of the two utilities the game has none for, which a bench makes and
+// dismantles as any other.
+struct CraftingIcons {
+    WeaponIconPictures double_time{};
+    WeaponIconPictures crate_shower{};
+};
+
 struct PanelArt {
     // By kind, Bait & Tackle's own (kinds 71 on) loaded only in its matches.
     std::array<WeaponIconPictures, ids::ALL_WEAPON_COUNT> weapons{};
-    // The crafting bench's, with Bait & Tackle's own.
-    WeaponIconPictures bench{};
+    // The crafting tab's, with Bait & Tackle's own: its two icons, and the
+    // parts' pictures, by sim::CraftingPart.
+    CraftingIcons crafting{};
+    std::array<std::optional<assets::Image>, CRAFTING_PART_COUNT> parts{};
     std::optional<assets::Image> wind_left{};   // windl.img
     std::optional<assets::Image> wind_right{};  // windr.img
     std::optional<assets::Image> stop_sign{};   // stopsign.img

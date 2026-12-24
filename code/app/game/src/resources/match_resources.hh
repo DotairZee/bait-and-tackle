@@ -94,10 +94,6 @@ public:
     // The panel's slide target, which the teams' strips slide by.
     [[nodiscard]] std::int32_t panel_slide_target() const { return panel_.slide_target(); }
 
-    // A weapon's lit icon in its own colours, see-through where the panel is
-    // black behind it; none the art lacks.
-    [[nodiscard]] std::optional<MenuIcon> weapon_icon(ids::Weapon weapon) const;
-
     // The Escape menu's pictures and choices, and its words in the match's
     // language.
     [[nodiscard]] renderer::match_view::PauseMenu& pause_menu() { return pause_menu_; }

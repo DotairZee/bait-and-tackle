@@ -57,8 +57,7 @@ BindingSet default_bindings() {
     add({Action::PANEL_DOWN}, {GamepadButton::DPAD_DOWN, stick_down});
     add({Action::PANEL_PICK}, {GamepadButton::SOUTH});
     add({Action::PANEL_CLOSE}, {GamepadButton::EAST});
-    // From the panel to the crafting bench, as W.M.D's right shoulder button
-    // changes the panel's tab.
+    // The panel's other tab, as W.M.D's right shoulder button.
     add({Action::PANEL_CRAFTING}, {Key::C, GamepadButton::RIGHT_SHOULDER});
     // Into a vehicle and out: the button is the pointer's too, which only
     // drags the view then.

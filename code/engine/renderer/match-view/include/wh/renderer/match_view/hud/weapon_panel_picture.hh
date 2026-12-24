@@ -10,11 +10,13 @@
 // cell of 29 pixels for each weapon with the weapon's icon in it, each row
 // labelled with its function key (or "Util"), grid lines and a double
 // border; with more than one alliance, a tab for each below the grid in the
-// alliance's colour. Where the panel is not this machine's own alliance's,
+// alliance's colour; and in a match with crafting on a tab for each of the
+// panel's pages above it (panel_pages.hh). Where the panel is not this machine's own alliance's,
 // a hatch of every other pixel greys it out.
 #pragma once
 
 #include <wh/ids/weapon.hh>
+#include <wh/renderer/match_view/hud/panel_pages.hh>
 #include <wh/renderer/match_view/text/text_image.hh>
 #include <wh/renderer/raster/image_view.hh>
 #include <wh/renderer/raster/indexed_surface.hh>
@@ -61,8 +63,6 @@ struct WeaponPanelLook {
     std::span<const std::string_view> group_labels{};
     // By weapon kind.
     std::span<const WeaponIcons> icons{};
-    // The crafting bench's.
-    WeaponIcons bench{};
     std::array<IndexShade, 256> shades{};
     // The scheme's answer for Select Worm's frame
     bool select_worm_super = false;
@@ -80,9 +80,10 @@ struct WeaponPanelPictureScene {
     // Each row's weapons, NONE for an empty cell.
     std::span<const std::array<ids::Weapon, 13>> cells{};
     std::span<const std::int32_t> row_groups{};
-    // The crafting bench's cell, in a match with crafting on. Its bench is
-    // open in anyone's turn, so it is never greyed out.
-    std::optional<PanelCellAt> bench{};
+    // The pages' tabs, which row 17 is, and the grid's top below them: none, and
+    // 0, without crafting.
+    std::span<const PanelPage> pages{};
+    std::int32_t grid_top = 0;
     // The alliances' tabs: shown with more than one, the shown one's index, and
     // each active alliance's colour number.
     bool multiple_alliances = false;

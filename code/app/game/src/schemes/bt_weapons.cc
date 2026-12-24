@@ -113,10 +113,6 @@ constexpr std::array<std::string_view, ids::BT_KIND_COUNT> BT_WEAPON_NAMES{
     "Dubstep Gun",
 };
 
-// The parts' pictures in bt.dir, by sim::CraftingPart.
-constexpr std::array<std::string_view, sim::CRAFTING_PARTS> PART_RECORDS{"part-scrap", "part-tape", "part-fuse",
-                                                                         "part-cog"};
-
 // The 8-bit picture's colours each take an index of a registry of their own,
 // past index 0, which the search skips.
 constexpr std::uint8_t FIRST_INDEX = 1;
@@ -156,17 +152,6 @@ BtWeaponIcons bt_weapon_icons(const assets::DirArchive& bt) {
     }
 
     return icons;
-}
-
-PartIcons part_icons(const assets::DirArchive& bt) {
-    PartIcons icons{};
-    std::ranges::transform(PART_RECORDS, icons.begin(), [&bt](std::string_view name) { return record_icon(bt, name); });
-    return icons;
-}
-
-PartIcons part_icons() {
-    const auto bt = open_bt_files();
-    return bt ? part_icons(*bt) : PartIcons{};
 }
 
 BtWeaponIcons bt_weapon_icons() {

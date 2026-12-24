@@ -54,6 +54,9 @@ add_library(wh-controls STATIC
     include/wh/controls/focus/focus_handle.hh
     include/wh/controls/focus/focus_stack.hh
     include/wh/controls/focus/focus_stacks.hh
+    include/wh/controls/panel/crafting_tab.hh
+    include/wh/controls/panel/panel_cell.hh
+    include/wh/controls/panel/panel_presses.hh
     include/wh/controls/panel/weapon_panel.hh
     include/wh/controls/profile/default_bindings.hh
     include/wh/controls/profile/wa_actions.hh
@@ -88,6 +91,8 @@ add_library(wh-controls STATIC
     src/engine/engine_keys.hh
     src/events/control_name.cc
     src/focus/focus_stack.cc
+    src/panel/crafting_tab.cc
+    src/panel/panel_presses.cc
     src/panel/weapon_panel.cc
     src/profile/default_bindings.cc
     src/profile/wa_actions.cc

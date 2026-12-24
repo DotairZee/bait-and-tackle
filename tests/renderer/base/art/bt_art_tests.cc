@@ -132,6 +132,22 @@ TEST_CASE("bt.dir's sprites and icons load in the bank's own colours, adding non
     CHECK_FALSE(panel->weapons.at(wh::ids::weapon_index(Weapon::BLACK_HOLE_GRENADE)).high.has_value());
 }
 
+TEST_CASE("bt.dir's crafting art loads beside the weapons', which keep none for the two utilities", "[bt art]") {
+    const auto bt = test_archive({{.name = "lo\\doubletime.img", .record = icon()},
+                                  {.name = "hi\\crateshower.img", .record = icon()},
+                                  {.name = "hi\\part-fuse.img", .record = icon()}});
+    PaletteRegistry bank = full_bank();
+    SpriteSet sprites;
+    const auto panel = std::make_unique<PanelArt>();
+    REQUIRE(wh::renderer::load_bt_art(bt, bank, sprites, *panel).has_value());
+    CHECK(panel->crafting.double_time.low.has_value());
+    CHECK_FALSE(panel->crafting.double_time.high.has_value());
+    CHECK(panel->crafting.crate_shower.high.has_value());
+    CHECK_FALSE(panel->weapons.at(wh::ids::weapon_index(Weapon::DOUBLE_TIME)).low.has_value());
+    CHECK_FALSE(panel->parts.at(0).has_value());
+    CHECK(panel->parts.at(2).has_value());
+}
+
 TEST_CASE("a bt.dir sprite that does not register stops the loading with its id and why", "[bt art]") {
     const auto panel = std::make_unique<PanelArt>();
     PaletteRegistry bank = full_bank();

@@ -41,7 +41,7 @@ public:
     [[nodiscard]] bool can_activate() override { return true; }
 
     [[nodiscard]] bool has_no_weapons() override {
-        // The panel leads to the crafting bench even so.
+        // The panel has its crafting tab even so.
         if (context_.panel.crafting()) {
             return false;
         }
@@ -210,22 +210,14 @@ std::optional<sim::Weapon> process_panel(ProduceContext& context, PanelSource& s
     // A front end's own panel: its keys move the lit cell and pick, and it
     // asks for picks of the cells it points at.
     if (context.own_panel) {
-        const auto pressed = [&context](Action action) { return context.pressed(action) ? 1 : 0; };
-        const std::int32_t columns = pressed(Action::PANEL_RIGHT) - pressed(Action::PANEL_LEFT);
-        const std::int32_t rows = pressed(Action::PANEL_DOWN) - pressed(Action::PANEL_UP);
-        if (columns != 0 || rows != 0) {
-            panel.step(columns, rows);
-        }
-
-        if (panel.crafting() && context.pressed(Action::PANEL_CRAFTING)) {
-            context.cues.push_back(PanelCue::TAKEN);
-            panel.ask_bench();
+        const PanelPresses presses = read_panel(context.reader, context.devices, panel.crafting());
+        const bool asked = panel.take_pick();
+        if (const std::optional<PanelCue> cue = panel.press(match, presses, picked || asked)) {
+            context.cues.push_back(*cue);
             return std::nullopt;
         }
 
-        const bool asked = panel.take_pick();
-        const bool key = context.pressed(Action::PANEL_PICK);
-        picked = picked || asked || key;
+        picked = picked || asked || presses.pick;
     }
 
     if (!picked) {
@@ -243,13 +235,6 @@ std::optional<sim::Weapon> process_panel(ProduceContext& context, PanelSource& s
 
         context.cues.push_back(PanelCue::TAKEN);
         panel.choose_alliance(alliance);
-        return std::nullopt;
-    }
-
-    // The bench opens in anyone's turn.
-    if (panel.on_bench()) {
-        context.cues.push_back(PanelCue::TAKEN);
-        panel.ask_bench();
         return std::nullopt;
     }
 

@@ -22,7 +22,7 @@ enum class Context : std::uint8_t {
     CHAT,    // the chat line and its scroll-back
     MENU,    // the pause menu and the window
     POINTER, // controls standing in for the pointer's buttons
-    CRAFTING, // the weapon panel's way to the bench, in a match with crafting on
+    CRAFTING, // the weapon panel's other tab, in a match with crafting on
 };
 
 inline constexpr std::size_t CONTEXT_COUNT = 11;

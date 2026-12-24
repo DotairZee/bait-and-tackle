@@ -153,7 +153,7 @@ page opens on the first tile.
 <div class="help" data-if="about == 'team-weapons'">Turns each team's own special weapon, the one its team file names, on or off.</div>
 <div class="help" data-if="about == 'super-weapons'">Turns the super weapons on or off.</div>
 <div class="help" data-if="about == 'bt-weapons'">Adds 24 weapons from the other Worms games, in rows of their own on the weapon panel. Settings, Match can turn them on for every new game. The match's recordings are .BTgame files, which only Bait &amp; Tackle plays.</div>
-<div class="help" data-if="about == 'crafting'">Teams break weapons down for parts and make others from them: C on the weapon panel.</div>
+<div class="help" data-if="about == 'crafting'">Teams break weapons down for parts and make others from them, on the weapon panel's Crafting tab.</div>
 <div class="help" data-if="about == 'crafting-pace' &amp;&amp; crafting_waits">A team crafts or dismantles one thing a turn. What it makes, and the parts it gets, are ready on its next turn.</div>
 <div class="help" data-if="about == 'crafting-pace' &amp;&amp; !crafting_waits">A team crafts and dismantles as often as its parts allow. What it makes, and the parts it gets, are ready at once.</div>
 <div class="help" data-if="about == 'starting-parts'">How many parts each team starts with.</div>

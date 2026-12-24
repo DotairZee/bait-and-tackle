@@ -9,14 +9,22 @@
 // in, five weapons a row in kind order, and below them a row of alliances
 // when this machine's player sees more than one. A Bait & Tackle match's own
 // kinds have a row or two below WA's, or columns beside them when they are
-// more, so that the panel is never too tall for the smallest screen. Positions are in the panel's
-// own pixels, 16.16 where WA.exe keeps them so; the panel's look (where it is
-// on screen, its slide, its highlight) is the front end's.
+// more, so that the panel is never too tall for the smallest screen. In a match
+// with crafting on two tabs stand above the grid, Weapons and Crafting, and the
+// second shows the crafting bench in the grid's place (CraftingTab).
+//
+// Positions are in the panel's own pixels, 16.16 where WA.exe keeps them so;
+// the panel's look (where it is on screen, its slide, its highlight) is the
+// front end's.
 #pragma once
 
 #include <wh/controls/focus/focus_handle.hh>
 #include <wh/controls/focus/focus_stack.hh>
+#include <wh/controls/panel/crafting_tab.hh>
+#include <wh/controls/panel/panel_cell.hh>
+#include <wh/controls/panel/panel_presses.hh>
 #include <wh/ids/teams.hh>
+#include <wh/sim/crafting/craft_order.hh>
 #include <wh/sim/state/match_state.hh>
 
 #include <array>
@@ -29,13 +37,6 @@
 #include <vector>
 
 namespace wh::controls {
-
-// A cell of the grid, or of the alliances' row (row 16).
-struct PanelCell {
-    std::int32_t column = 0;
-    std::int32_t row = 0;
-    friend bool operator==(const PanelCell&, const PanelCell&) = default;
-};
 
 struct WeaponGrid {
     // WA's columns, and with as many as eight more beside them for a Bait &
@@ -60,9 +61,6 @@ struct WeaponGrid {
     // Each row's function-key group, that of WA's columns when others stand
     // beside them.
     std::array<std::int32_t, MAX_ROWS> row_groups{};
-    // The crafting bench's cell, the first of the match's own, in a match with
-    // crafting on that this machine plays; its kind is NONE.
-    std::optional<PanelCell> bench{};
 
     // A column of the match's own kinds beside WA's rows.
     [[nodiscard]] bool beside(std::int32_t column) const { return own_column != 0 && column >= own_column; }
@@ -99,7 +97,7 @@ enum class PanelCue : std::uint8_t {
 
 class WeaponPanel {
 public:
-    static constexpr std::int32_t ALLIANCE_ROW = 16;
+    static constexpr std::int32_t ALLIANCE_ROW = CraftingTab::ALLIANCE_ROW;
     static constexpr std::int32_t CELL_SIZE = 29;
     static constexpr std::size_t MAX_ALLIANCES = ids::MOST_TEAMS;
 
@@ -138,8 +136,6 @@ public:
     [[nodiscard]] std::int32_t cursor_x() const { return cursor_x_; }
 
     [[nodiscard]] std::int32_t cursor_y() const { return cursor_y_; }
-
-    [[nodiscard]] PanelCell hovered_cell() const { return hovered_cell_; }
 
     [[nodiscard]] sim::Weapon hovered_weapon() const { return hovered_weapon_; }
 
@@ -180,11 +176,17 @@ public:
     [[nodiscard]] bool matches_own_alliance(const sim::MatchState& match) const;
 
     // Whether the match has crafting on and this machine plays it, so the
-    // panel leads to the bench too.
+    // panel has its two tabs.
     [[nodiscard]] bool crafting() const { return crafting_; }
 
-    // The cursor is on the crafting bench's cell.
-    [[nodiscard]] bool on_bench() const { return grid_.bench && hovered_cell_ == *grid_.bench; }
+    // The tab shown, Weapons each time the panel opens, and the crafting one as
+    // it was laid out when it was shown last.
+    [[nodiscard]] PanelTab tab() const { return tab_; }
+
+    [[nodiscard]] const CraftingTab& crafting_tab() const { return crafting_tab_; }
+
+    // The cell under the cursor; NO_CELL between two of the crafting tab's.
+    [[nodiscard]] PanelCell hovered_cell() const { return hovered_cell_; }
 
     // The weapon under the cursor cannot be chosen.
     [[nodiscard]] bool unusable(const sim::MatchState& match, sim::Weapon weapon) const;
@@ -232,10 +234,22 @@ public:
 
     [[nodiscard]] bool take_pick() { return std::exchange(pick_asked_, false); }
 
-    // The crafting bench picked, for the front end to show; taken once.
-    void ask_bench() { bench_asked_ = true; }
+    // What a front end's own panel's controls ask of it: its lit cell moved,
+    // the tab changed, and in a match with crafting on a pick, by them or with
+    // `clicked` by the pointer, of a tab or on the crafting tab. What to play
+    // for it; nothing where the pick is still to be answered.
+    [[nodiscard]] std::optional<PanelCue> press(const sim::MatchState& match, const PanelPresses& presses,
+                                                bool clicked);
 
-    [[nodiscard]] bool take_bench() { return std::exchange(bench_asked_, false); }
+    // The order a pick of one of the crafting tab's buttons gave, for the
+    // match; taken once.
+    [[nodiscard]] std::optional<sim::CraftOrder> take_order() { return std::exchange(order_, std::nullopt); }
+
+    // Whether an order is still on its way to the shown bench, which takes no
+    // other until then: the front end's, each frame.
+    void set_order_waits(bool waits) { order_waits_ = waits; }
+
+    [[nodiscard]] bool order_waits() const { return order_waits_ || order_.has_value(); }
 
     // The panel shut at its next turn, as the pointer's second button would:
     // a click off a front end's own panel. Taken and dropped as ask_pick.
@@ -253,10 +267,24 @@ public:
     friend bool operator==(const WeaponPanel&, const WeaponPanel&) = default;
 
 private:
-    // Puts a Bait & Tackle match's own kinds, the bench's NONE first, into the
-    // grid with WA's rows in it, and counts the rows and columns they add.
+    // Puts a Bait & Tackle match's own kinds into the grid with WA's rows in
+    // it, and counts the rows and columns they add.
     void place_own_kinds(std::span<const sim::Weapon> own, std::int32_t most_rows, std::int32_t& rows,
                          std::int32_t& columns);
+    // What the panel keeps under its last line: the alliances' row, or the edge.
+    [[nodiscard]] std::int32_t below() const;
+    // The other tab, shown at the panel's next refresh, with the cursor on its
+    // tab or, `into` it, on the first cell that matters there.
+    void show_tab(PanelTab tab, bool into);
+    // The crafting tab laid out, and the cursor kept where it was or, just
+    // shown, put on it.
+    void rebuild_crafting(const sim::MatchState& match, std::int32_t player);
+    // The cursor on the tab just shown.
+    void enter_tab();
+    // A pick on the crafting tab; one of a control's (`steps`) moves the
+    // cursor on to what is chosen next.
+    [[nodiscard]] PanelCue pick_crafting(const sim::MatchState& match, bool steps);
+    [[nodiscard]] sim::CraftOrder order_of(std::int32_t button) const;
 
     std::int32_t alliance_index_ = 0;
     std::array<std::int32_t, MAX_ALLIANCES> active_{};
@@ -287,7 +315,12 @@ private:
     // The next order of the shown alliance's bench as the grid was built.
     std::optional<std::int32_t> orders_seen_;
     bool crafting_ = false;
-    bool bench_asked_ = false;
+    PanelTab tab_ = PanelTab::WEAPONS;
+    PanelTab tab_wanted_ = PanelTab::WEAPONS;
+    bool into_tab_ = false;
+    CraftingTab crafting_tab_;
+    std::optional<sim::CraftOrder> order_;
+    bool order_waits_ = false;
 };
 
 }  // namespace wh::controls

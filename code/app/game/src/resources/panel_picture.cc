@@ -50,8 +50,6 @@ constexpr std::array<std::string_view, PANEL_GROUP_COUNT - 1> FUNCTION_KEYS{"F1"
                                                                             "F7", "F8", "F9", "F10", "F11", "F12"};
 // The label of a Bait & Tackle match's rows of its own weapons.
 constexpr std::string_view BT_ROWS_LABEL = "B&T";
-// The crafting bench's cell, named on the panel's last line.
-constexpr std::string_view BENCH_NAME = "Crafting";
 // The panel's colours start at the UI colours' second.
 constexpr std::size_t FIRST_PANEL_COLOUR = 1;
 constexpr std::size_t PALETTE_SIZE = 256;
@@ -137,10 +135,14 @@ PanelPicture::PanelPicture(const PanelPictureLook& look)
     std::ranges::copy(FUNCTION_KEYS, std::next(labels_.begin()));
     labels_.back() = BT_ROWS_LABEL;
     if (look.art != nullptr) {
-        look_.bench = {.plain = view_if_there(look.art->bench.low), .hovered = view_if_there(look.art->bench.high)};
-        for (const renderer::WeaponIconPictures& weapon : look.art->weapons) {
-            icons_.push_back({.plain = view_if_there(weapon.low), .hovered = view_if_there(weapon.high)});
-        }
+        const auto views = [](const renderer::WeaponIconPictures& icon) {
+            return match_view::WeaponIcons{.plain = view_if_there(icon.low), .hovered = view_if_there(icon.high)};
+        };
+        std::ranges::transform(look.art->weapons, std::back_inserter(icons_), views);
+        crafting_icons_ = icons_;
+        crafting_icons_.at(ids::weapon_index(ids::Weapon::DOUBLE_TIME)) = views(look.art->crafting.double_time);
+        crafting_icons_.at(ids::weapon_index(ids::Weapon::CRATE_SHOWER)) = views(look.art->crafting.crate_shower);
+        std::ranges::transform(look.art->parts, parts_.begin(), view_if_there);
     }
 
     look_.colours = std::span(ui_).subspan(FIRST_PANEL_COLOUR);
@@ -155,9 +157,7 @@ PanelPicture::PanelPicture(const PanelPictureLook& look)
     look_.shades = shades_of(look.sprites);
 }
 
-match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::MatchState& match,
-                                                                const controls::WeaponPanel& panel) {
-    look_.select_worm_super = match.setup.select_worm_super != 0;
+std::size_t PanelPicture::find_alliance_colours(const sim::MatchState& match, const controls::WeaponPanel& panel) {
     // Each alliance's colour number, its last team's.
     alliance_colours_.fill(-1);
     const sim::Settings& settings = match.settings;
@@ -178,6 +178,14 @@ match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::Match
                                         : -1;
     }
 
+    return active;
+}
+
+match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::MatchState& match,
+                                                                const controls::WeaponPanel& panel) {
+    look_.select_worm_super = match.setup.select_worm_super != 0;
+    const std::size_t active = find_alliance_colours(match, panel);
+    pages_ = panel_pages(controls::PanelTab::WEAPONS);
     const controls::WeaponGrid& grid = panel.grid();
     unusable_.fill(false);
     if (shown_alliance(match, panel)) {
@@ -200,9 +208,8 @@ match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::Match
             .own_column = grid.own_column,
             .cells = grid.cells,
             .row_groups = grid.row_groups,
-            .bench = grid.bench.transform([](const controls::PanelCell& cell) {
-                return match_view::PanelCellAt{.column = cell.column, .row = cell.row};
-            }),
+            .pages = std::span(pages_).first(panel.crafting() ? pages_.size() : 0),
+            .grid_top = panel.crafting() ? controls::CraftingTab::TABS_HEIGHT : 0,
             .multiple_alliances = panel.multiple_alliances(),
             .shown_alliance = panel.alliance_index(),
             .alliance_colours = std::span(active_colours_).first(active),
@@ -212,12 +219,26 @@ match_view::WeaponPanelPictureScene PanelPicture::picture_scene(const sim::Match
             .name_line_open = own};
 }
 
-std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::MatchState& match,
-                                                                 controls::WeaponPanel& panel,
-                                                                 const controls::FocusStack& pointer,
+std::optional<match_view::WeaponPanelError> PanelPicture::draw_crafting(const sim::MatchState& match,
+                                                                        const controls::WeaponPanel& panel,
+                                                                        match_view::TextDriver& text) {
+    const auto active = std::span(active_colours_).first(find_alliance_colours(match, panel));
+    match_view::CraftingPanelScene scene = crafting_scene(match, panel, weapon_names_, line_height_, active);
+    if (crafting_ == scene) {
+        return std::nullopt;
+    }
+
+    crafting_ = std::move(scene);
+    redrawn_ = true;
+    const auto drawn = match_view::draw_crafting_panel(*crafting_, look_, parts_, picture_, text);
+    return drawn ? std::nullopt : std::optional(drawn.error());
+}
+
+std::optional<match_view::WeaponPanelError> PanelPicture::redraw(const sim::MatchState& match,
+                                                                 const controls::WeaponPanel& panel,
+                                                                 std::span<const controls::PanelRedraw> redraws,
                                                                  match_view::TextDriver& text) {
     std::optional<match_view::WeaponPanelError> refused;
-    const std::vector<controls::PanelRedraw> redraws = panel.take_redraws();
     if (!redraws.empty()) {
         redrawn_ = true;
         match_view::WeaponPanelPictureScene scene = picture_scene(match, panel);
@@ -240,10 +261,6 @@ std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::Matc
                 const ids::Weapon weapon = weapon_at(panel.grid(), named);
                 const std::size_t at = ids::weapon_index(weapon);
                 scene.hovered_name = at < weapon_names_.size() ? weapon_names_[at] : bt_weapon_name(weapon);
-                if (panel.grid().bench == named) {
-                    scene.hovered_name = BENCH_NAME;
-                }
-
                 scene.hovered_delay = 0;
                 scene.hovered_count = 0;
                 if (const auto alliance = shown_alliance(match, panel); alliance && at < ids::ALL_WEAPON_COUNT) {
@@ -255,6 +272,23 @@ std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::Matc
                                                              {.column = named.column, .row = named.row}));
             }
         }
+    }
+
+    return refused;
+}
+
+std::optional<match_view::WeaponPanelError> PanelPicture::follow(const sim::MatchState& match,
+                                                                 controls::WeaponPanel& panel,
+                                                                 const controls::FocusStack& pointer,
+                                                                 match_view::TextDriver& text) {
+    const std::vector<controls::PanelRedraw> redraws = panel.take_redraws();
+    look_.icons = panel.crafting() ? crafting_icons_ : icons_;
+    std::optional<match_view::WeaponPanelError> refused;
+    if (panel.tab() == controls::PanelTab::CRAFTING) {
+        refused = draw_crafting(match, panel, text);
+    } else {
+        crafting_.reset();
+        refused = redraw(match, panel, redraws, text);
     }
 
     holders_.assign(pointer.holders().begin(), pointer.holders().end());

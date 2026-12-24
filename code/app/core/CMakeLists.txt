@@ -62,8 +62,6 @@ add_library(wh-app-core STATIC
     src/online/refusal_text.hh
     src/online/steam_invites.cc
     src/online/steam_invites.hh
-    src/overlays/crafting_bench.cc
-    src/overlays/crafting_bench.hh
     src/overlays/match_mark.cc
     src/overlays/match_mark.hh
     src/overlays/shown_page.cc
@@ -78,8 +76,6 @@ add_library(wh-app-core STATIC
     src/pages/controls_page.hh
     src/pages/crafting_options.cc
     src/pages/crafting_options.hh
-    src/pages/crafting_page.cc
-    src/pages/crafting_page.hh
     src/pages/crash_report_page.cc
     src/pages/crash_report_page.hh
     src/pages/field_text.cc
@@ -214,7 +210,7 @@ function(wh_app_files target)
                    ${folder}/pages/scheme-weapons.rml ${folder}/pages/join-game.rml
                    ${folder}/pages/host-game.rml ${folder}/pages/lobby.rml ${folder}/pages/training.rml
                    ${folder}/pages/missions.rml ${folder}/pages/single-player.rml
-                   ${folder}/pages/deathmatch.rml ${folder}/pages/crafting.rml ${folder}/pages/crafting.rcss
+                   ${folder}/pages/deathmatch.rml
                    ${folder}/pages/update-window.rml)
     wh_rmlui_copy(${target} art ${folder}/art/bt.dir)
 endfunction()

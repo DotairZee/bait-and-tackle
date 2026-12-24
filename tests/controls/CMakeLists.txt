@@ -26,6 +26,7 @@ add_executable(wh-controls-tests
     events/control_name_tests.cc
     events/control_tests.cc
     focus/focus_stack_tests.cc
+    panel/crafting_tab_tests.cc
     panel/weapon_panel_tests.cc
     profile/default_bindings_tests.cc
     profile/wa_actions_tests.cc
