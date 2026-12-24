@@ -38,13 +38,10 @@ std::uint32_t row_word(const CollisionMask& mask, std::int32_t row, std::int32_t
 
 // The 32 bits starting at bit `start` of an entity mask's row, bits outside
 // the mask's width zero: a word of the mask drawn `start` pixels left, which
-// is what a collision shape keeps as its 32 pre-shifted copies.
+// is what a collision shape keeps as its 32 pre-shifted copies. At least one
+// of the 32 lies in the mask's width.
 std::uint32_t shifted_word(const CollisionMask& mask, std::int32_t row, std::int32_t start) {
     constexpr std::int32_t BITS = 32;
-    if (start <= -BITS || start >= mask.width) {
-        return 0;
-    }
-
     // The two whole words the 32 bits lie in; the one before the row is empty.
     const std::int32_t word = start >> 5;
     const std::uint64_t low = word < 0 ? 0 : row_word(mask, row, word);
