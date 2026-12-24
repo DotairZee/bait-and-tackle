@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -729,6 +730,31 @@ public:
     // those: a turn that can hurt the enemy does, from any range. Where none
     // is, those that gain nothing cost IDLE_VALUE or STUCK_VALUE.
     [[nodiscard]] std::vector<Judged> finalists() const {
+        std::vector<Judged> all = candidates();
+        if (std::ranges::any_of(all, &Judged::reasonable)) {
+            std::erase_if(all, [](const Judged& one) { return !one.reasonable; });
+            std::ranges::for_each(all, [](Judged& one) { one.beside = 0; });
+        } else {
+            std::ranges::for_each(all, [](Judged& one) { one.value += one.beside; });
+        }
+
+        std::ranges::stable_sort(all, std::greater{}, &Judged::value);
+        return all;
+    }
+
+    // The plans finalists() leaves out for a reasonable attack, the best
+    // first: what the turn is for if every such attack would cost the team
+    // more than it gains once its misses are counted.
+    [[nodiscard]] std::vector<Judged> besides_attacks() const {
+        std::vector<Judged> others = candidates();
+        std::erase_if(others, [](const Judged& one) { return one.reasonable; });
+        std::ranges::for_each(others, [](Judged& one) { one.value += one.beside; });
+        std::ranges::stable_sort(others, std::greater{}, &Judged::value);
+        return others;
+    }
+
+    // What finalists() chooses from, each plan once.
+    [[nodiscard]] std::vector<Judged> candidates() const {
         std::vector<Judged> all;
         std::set<std::string> keys;
         const auto add = [&all, &keys](const Judged& one) {
@@ -755,14 +781,6 @@ public:
             add(*best_away_);
         }
 
-        if (std::ranges::any_of(all, &Judged::reasonable)) {
-            std::erase_if(all, [](const Judged& one) { return !one.reasonable; });
-            std::ranges::for_each(all, [](Judged& one) { one.beside = 0; });
-        } else {
-            std::ranges::for_each(all, [](Judged& one) { one.value += one.beside; });
-        }
-
-        std::ranges::stable_sort(all, std::greater{}, &Judged::value);
         return all;
     }
 
@@ -2180,6 +2198,13 @@ Thought quick_thought(const Moment& from, Turn turn, const ThinkOptions& options
     }
 
     guessed(from, turn, finalists, search, options);
+    if (!finalists.empty() && finalists.front().reasonable && finalists.front().value < 0) {
+        std::vector<Judged> others = search.besides_attacks();
+        guessed(from, turn, others, search, options);
+        std::ranges::move(others, std::back_inserter(finalists));
+        std::ranges::stable_sort(finalists, std::greater{}, &Judged::value);
+    }
+
     if (replies && !finalists.empty()) {
         return weighed(from, turn, search, std::move(finalists), options);
     }
