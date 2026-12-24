@@ -10,6 +10,9 @@
 #include <wh/bot/player.hh>
 #include <wh/bot/rehearsal.hh>
 #include <wh/bot/rules.hh>
+#include <wh/controls/devices/devices.hh>
+#include <wh/controls/events/input_event.hh>
+#include <wh/controls/events/key.hh>
 #include <wh/sim/checksum/match_checksum.hh>
 #include <wh/sim/state/manager.hh>
 #include <wh/sim/state/match_state.hh>
@@ -294,6 +297,25 @@ TEST_CASE("the player drops the turn it sat out once another starts, and thinks 
 
     ready.act(ready.live->state());
     CHECK(ready.player.thinking());
+}
+
+TEST_CASE("the keys a turn cut short held down are up as the next begins, and between turns", "[player]") {
+    ReadyPlayer ready(true);
+    wh::controls::Devices& devices = ready.player.devices();
+    const auto hold = [&devices] {
+        static_cast<void>(devices.apply(wh::controls::KeyEvent{.key = wh::controls::Key::LEFT, .down = true}));
+        REQUIRE(devices.down(wh::controls::Key::LEFT));
+    };
+    auto between = std::make_unique<wh::sim::MatchState>(ready.live->state());
+    between->objects.get<wh::sim::Manager>(between->objects.root()).turn.team = 0;
+
+    hold();
+    ready.player.sit_out(*between);
+    CHECK_FALSE(devices.down(wh::controls::Key::LEFT));
+
+    hold();
+    ready.act(ready.live->state());
+    CHECK_FALSE(devices.down(wh::controls::Key::LEFT));
 }
 
 TEST_CASE("a player dropped while it thinks stops thinking", "[player]") {

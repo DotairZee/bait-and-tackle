@@ -205,6 +205,7 @@ void Player::sit_out(const sim::MatchState& state) {
     if (turn.team != last_team_) {
         last_team_ = 0;
         playing_.reset();
+        let_go(devices_);
         stop_thinking();
     }
 }
@@ -237,6 +238,10 @@ bool Player::act(const Moment& now, controls::MatchInput& input) {
         last_team_ = turn.team;
         rethinks_ = 0;
         playing_.reset();
+        // A turn cut short, as by a worm hurt on its way to cover, leaves its
+        // keys down: the next turn's worm would walk by them while the bot
+        // thinks.
+        let_go(devices_);
         stop_thinking();
         if (turn.team != 0) {
             note_grudges(now.state, turn);
