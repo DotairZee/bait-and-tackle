@@ -10,6 +10,7 @@
 #include <support/test_world.hh>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -114,6 +115,65 @@ TEST_CASE("a run under a ledge starts below it", "[drop point]") {
     deep.solid(0, 0, 64, 20);
     const DropPoint bottom = deep.find(false).value();
     CHECK(bottom.y == Fixed::from_int(19 + 21));
+}
+
+TEST_CASE("on a map of any size each place clear of the ground is as likely, but for the runs down to the water",
+          "[drop point]") {
+    // The map's sizes about a dword's and a byte's edges, the ground scattered
+    // over it in blocks.
+    const std::int32_t width = GENERATE(64, 71, 96, 100, 129);
+    const std::int32_t height = GENERATE(64, 77, 128);
+    constexpr std::int32_t BOX_WIDTH = 24;
+    constexpr std::int32_t BOX_HEIGHT = 29;
+    Map map(64);
+    map.state.setup.map_width = width;
+    map.state.setup.map_height = height;
+    map.state.data.frame.water_level = height - 3;
+    map.state.landscape.mask = testing::empty_mask(width, height);
+    const auto ground = [&](std::int32_t x, std::int32_t y) { return (x / 5 * 7 + y / 4 * 11) % 97 == 3 || y > 50; };
+    for (std::int32_t y = 0; y < height; ++y) {
+        for (std::int32_t x = 0; x < width; ++x) {
+            if (ground(x, y)) {
+                map.solid(x, y, x + 1, y + 1);
+            }
+        }
+    }
+
+    const auto clear = [&](std::int32_t left, std::int32_t top) {
+        for (std::int32_t y = top; y < top + BOX_HEIGHT; ++y) {
+            for (std::int32_t x = left; x < left + BOX_WIDTH; ++x) {
+                if (ground(x, y)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    };
+    std::vector<std::pair<std::int32_t, std::int32_t>> places;
+    for (std::int32_t x = 0; x <= width - BOX_WIDTH; ++x) {
+        for (std::int32_t y = 0; y <= map.state.data.frame.water_level - BOX_HEIGHT; ++y) {
+            if (clear(x, y)) {
+                places.emplace_back(x, y);
+            }
+        }
+    }
+
+    REQUIRE_FALSE(places.empty());
+    constexpr std::uint32_t DRAWS = 40;
+    for (std::uint32_t seed = 1; seed <= DRAWS; ++seed) {
+        CAPTURE(width, height, seed);
+        map.state.data.random.match_random = seed;
+        const auto [x, y] = places.at(map.next_draw() % places.size());
+        std::int32_t bottom = y;
+        while (clear(x, bottom + 1)) {
+            ++bottom;
+        }
+
+        const DropPoint point = map.find(false).value();
+        CHECK(point.x == Fixed::from_int(12 + x));
+        CHECK(point.y == Fixed::from_int(19 + bottom));
+    }
 }
 
 TEST_CASE("a column free down to the water is no place, and nothing is drawn", "[drop point]") {

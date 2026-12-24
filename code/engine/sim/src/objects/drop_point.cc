@@ -14,6 +14,9 @@
 
 #include <wh/math/wrapping.hh>
 
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -63,6 +66,43 @@ std::uint32_t drawn_layers(const MatchState& match) {
     return layers;
 }
 
+constexpr std::int32_t DWORD_BITS = 32;
+
+// Each bit of a dword set where any of the `count` bits from it up is, those
+// past the dword in the high half of `pixels`.
+std::uint32_t any_of_next(std::uint64_t pixels, std::int32_t count) {
+    for (std::int32_t covered = 1; covered < count;) {
+        const std::int32_t step = std::min(covered, count - covered);
+        pixels |= pixels >> step;
+        covered += step;
+    }
+
+    return static_cast<std::uint32_t>(pixels);
+}
+
+// The lowest `count` bits of a dword, 1 or more, all from 32.
+std::uint32_t lowest_bits(std::int32_t count) { return count >= DWORD_BITS ? ~0U : (1U << count) - 1; }
+
+// A square of 8 by 8 bits, a byte a row, turned on its diagonal: bit `x` of
+// byte `y` goes to bit `y` of byte `x`. The halves, then the quarters, then
+// the single bits off the diagonal change places.
+std::uint64_t turned_square(std::uint64_t square) {
+    struct Swap {
+        std::int32_t distance = 0;
+        std::uint64_t bits = 0;
+    };
+
+    constexpr std::array<Swap, 3> SWAPS{{{.distance = 28, .bits = 0x00000000F0F0F0F0},
+                                         {.distance = 14, .bits = 0x0000CCCC0000CCCC},
+                                         {.distance = 7, .bits = 0x00AA00AA00AA00AA}}};
+    for (const Swap& swap : SWAPS) {
+        const std::uint64_t moved = (square ^ (square >> swap.distance)) & swap.bits;
+        square ^= moved ^ (moved << swap.distance);
+    }
+
+    return square;
+}
+
 // A one-bit picture as the picture keeps it: rows of whole
 // dwords, pixels from bit 0 of each byte.
 struct Picture {
@@ -74,17 +114,35 @@ struct Picture {
     Picture(std::int32_t picture_width, std::int32_t picture_height)
         : width(picture_width)
         , height(picture_height)
-        , stride((((static_cast<std::size_t>(picture_width) + 7) / 8) + 3) & ~std::size_t{3})
+        , stride(stride_of(picture_width))
         ,
         // A dword read past the last row stays inside.
         bytes((stride * static_cast<std::size_t>(picture_height)) + 32, 0) {}
 
     [[nodiscard]] std::size_t row(std::int32_t y) const { return static_cast<std::size_t>(y) * stride; }
 
+    // The rows' whole dwords, as WA.exe's pictures keep them.
+    [[nodiscard]] static std::size_t stride_of(std::int32_t picture_width) {
+        return (((static_cast<std::size_t>(picture_width) + 7) / 8) + 3) & ~std::size_t{3};
+    }
+
+    [[nodiscard]] bool real_stride() const { return stride == stride_of(width); }
+
     [[nodiscard]] std::uint32_t dword_at(std::size_t offset) const {
         return static_cast<std::uint32_t>(bytes[offset]) | (static_cast<std::uint32_t>(bytes[offset + 1]) << 8) |
                (static_cast<std::uint32_t>(bytes[offset + 2]) << 16) |
                (static_cast<std::uint32_t>(bytes[offset + 3]) << 24);
+    }
+
+    [[nodiscard]] std::uint64_t qword_at(std::size_t offset) const {
+        return static_cast<std::uint64_t>(dword_at(offset)) |
+               (static_cast<std::uint64_t>(dword_at(offset + sizeof(std::uint32_t))) << DWORD_BITS);
+    }
+
+    void set_dword(std::size_t offset, std::uint32_t value) {
+        for (std::size_t byte = 0; byte < sizeof value; ++byte) {
+            bytes[offset + byte] = static_cast<std::uint8_t>(value >> (byte * 8));
+        }
     }
 
     void set(std::int32_t x, std::int32_t y) {
@@ -124,8 +182,11 @@ Picture draw_solids(const MatchState& match, std::int32_t width, std::int32_t he
     const CollisionMask& mask = match.landscape.mask;
 
     // The mask is the map's size, or larger (checked by find_drop_point).
+    const auto whole_bytes = static_cast<std::size_t>(width / 8);
     for (std::int32_t y = 0; y < height; ++y) {
-        for (std::int32_t x = 0; x < width; ++x) {
+        const auto from = mask.rows.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(y) * mask.stride);
+        std::copy_n(from, whole_bytes, picture.bytes.begin() + static_cast<std::ptrdiff_t>(picture.row(y)));
+        for (std::int32_t x = width & ~7; x < width; ++x) {
             if (mask_bit(mask, x, y)) {
                 picture.set(x, y);
             }
@@ -160,6 +221,45 @@ Picture draw_solids(const MatchState& match, std::int32_t width, std::int32_t he
     return picture;
 }
 
+// turn() where both pictures' rows are their real strides apart: 32 columns
+// of a row at a time, and the squares of 8 by 8 turned whole. A turn's end
+// looks for a crate's place, and the bot plays thousands of them a turn.
+Picture turn_whole(const Picture& solids, std::int32_t rows, std::int32_t box_width) {
+    constexpr std::int32_t SQUARE = 8;
+    Picture turned(solids.height, solids.width);
+    std::array<std::uint32_t, SQUARE> meets{};
+    const std::int32_t places = solids.width - box_width + 1;
+
+    for (std::int32_t top = 0; top < rows; top += SQUARE) {
+        const std::int32_t deep = std::min(SQUARE, rows - top);
+        for (std::int32_t left = 0; left < places; left += DWORD_BITS) {
+            std::uint32_t any = 0;
+            for (std::int32_t row = 0; row < deep; ++row) {
+                const std::size_t at = solids.row(top + row) + static_cast<std::size_t>(left / 8);
+                const std::uint32_t met = any_of_next(solids.qword_at(at), box_width) & lowest_bits(places - left);
+                meets.at(static_cast<std::size_t>(row)) = met;
+                any |= met;
+            }
+
+            for (std::int32_t x = 0; x < DWORD_BITS && (any >> x) != 0; x += SQUARE) {
+                std::uint64_t square = 0;
+                for (std::int32_t row = 0; row < deep; ++row) {
+                    const std::uint64_t byte = (meets.at(static_cast<std::size_t>(row)) >> x) & 0xFFU;
+                    square |= byte << (row * SQUARE);
+                }
+
+                square = turned_square(square);
+                for (std::int32_t column = 0; square != 0; ++column, square >>= SQUARE) {
+                    turned.bytes[turned.row(left + x + column) + static_cast<std::size_t>(top / 8)] =
+                        static_cast<std::uint8_t>(square);
+                }
+            }
+        }
+    }
+
+    return turned;
+}
+
 // The picture on its side, a row per x, its bit y set when the box's top
 // row at (x, y) meets something. Rows from `rows` down stay clear. Unless
 // `by_strides`, the solids' rows are read `width / 8` bytes apart and the
@@ -171,6 +271,10 @@ Picture turn(const Picture& solids, std::int32_t rows, std::int32_t box_width, b
     if (!by_strides) {
         solid_stride = static_cast<std::size_t>(solids.width / 8);
         turned.stride = static_cast<std::size_t>(solids.height / 8);
+    }
+
+    if (solid_stride == solids.stride && turned.real_stride()) {
+        return turn_whole(solids, rows, box_width);
     }
 
     const std::uint32_t box_row = (1U << box_width) - 1;
@@ -202,6 +306,11 @@ public:
     // Each place the whole box is clear becomes a set bit, in place; then
     // a column clear down to the last row loses that run.
     void mark_free() {
+        if (places_.real_stride()) {
+            mark_free_whole();
+            return;
+        }
+
         const std::uint32_t box_column = (1U << box_.height) - 1;
 
         for (std::int32_t x = 0; x <= width_ - box_.width; ++x) {
@@ -219,6 +328,23 @@ public:
                     places_.bytes[at] |= bit;
                     ++count_;
                 }
+            }
+
+            drop_bottom_run(row);
+        }
+    }
+
+    // mark_free() where no row's bits are in the next: 32 places at a time.
+    void mark_free_whole() {
+        for (std::int32_t x = 0; x <= width_ - box_.width; ++x) {
+            const std::size_t row = places_.row(x);
+
+            for (std::int32_t y = 0; y <= last_; y += DWORD_BITS) {
+                const std::size_t at = row + static_cast<std::size_t>(y / 8);
+                const std::uint32_t asked = lowest_bits(last_ + 1 - y);
+                const std::uint32_t free = ~any_of_next(places_.qword_at(at), box_.height) & asked;
+                places_.set_dword(at, (places_.dword_at(at) & ~asked) | free);
+                count_ += static_cast<std::uint32_t>(std::popcount(free));
             }
 
             drop_bottom_run(row);
@@ -285,6 +411,14 @@ public:
 
             for (std::int32_t y = 0; y <= last_; ++y) {
                 const std::size_t at = row + static_cast<std::size_t>(y >> 3);
+                // A whole byte's places passed at once.
+                if (const auto here = static_cast<std::uint32_t>(std::popcount(places_.bytes[at]));
+                    (y & 7) == 0 && y + 7 <= last_ && here <= remaining) {
+                    remaining -= here;
+                    y += 7;
+                    continue;
+                }
+
                 if ((places_.bytes[at] & (1U << (y & 7))) == 0) {
                     continue;
                 }
