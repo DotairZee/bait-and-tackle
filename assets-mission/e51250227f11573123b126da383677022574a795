@@ -1,0 +1,12 @@
+[Mission]
+MissionNumber=2rm1_XPositio=11
+[CPUTeam1]
+TlliedGroup=2
+SoundBank="1"
+NumberOfWorms=4 
+[Teams]
+TeamsInMission=2
+[Humaition=5
+Ammo_Armageddon=
+[Enviroment]
+LandFile=[Missidata\

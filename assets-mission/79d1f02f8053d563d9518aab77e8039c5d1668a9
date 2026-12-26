@@ -1,0 +1,6 @@
+[Mission]
+MissionNumber=2
+[Teams]
+TeamsInMission=2
+[HumanTeam]
+NumberOfWorms=W

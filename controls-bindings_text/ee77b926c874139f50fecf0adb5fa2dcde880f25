@@ -1,0 +1,2 @@
+[match]
+walk_left=t,NoShift+Ctrl+NoAlt+Insert,G,Shift+Ctrl+Alt+V

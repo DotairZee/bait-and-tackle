@@ -1,0 +1,2 @@
+[match]
+jump =t,  Ctrl+NoAlt+Insert, Shift+Insert,Shift+Insert, Shift+Insert,Shift+Insert, Shift+Insert,Shift+Ctrl+Alt+t, Shift+Ctrl+I,N, Shift+Ctrl+NoAlt+I

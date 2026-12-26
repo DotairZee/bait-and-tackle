@@ -1,0 +1,18 @@
+[Mission]
+Miÿÿÿÿÿÿÿÿÿýÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿn]
+MissionNumber=1óõ¨–n~ningConon=0
+[Description]
+Name=-5
+[Options]
+TurnTime=20
+RoundTime=-99
+[Teams]
+TeamsInMission=2
+[HumanTmArmageddon=1
+[Enviroment]
+LandFile=data\land.dat
+Wind=-1
+FixedWind=-35
+Friction=96
+[Mission]
+MissionNumb 0x14e

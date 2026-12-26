@@ -1,0 +1,3 @@
+
+[match]
+jump =Return, Left,Ctrl+NoAlt+Insert,Alt+Insert,Ctrl+NoAlt+Insert,NoAlt+Insert,Shift+Insert,Insert

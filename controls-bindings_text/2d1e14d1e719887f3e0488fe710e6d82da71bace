@@ -1,0 +1,4 @@
+#eÝ>ys
+[match]
+jump =  Left, G,n, Left, Gamepad.LeftX-,NoAlt+t, Gamepad.LeftX-,NoAlt+Insert,Alt+Insert,  Gamepad.LeftX-,NoAlt+t, Gamepad.LeftX-,t, Alt+t, Gamepad.LeftX-,NoAlt+n, Left, Gamepad.LeftX-,NoAlt+t, NoAlt+Insert,  Gamepad.LeftX-,NoAlt+t, Gamepad.LeftX-,t,N,NoAlt+Shift+N, Left, Gamepad.LeftX-,NoAlt+t, NoShift+Ctrl+Alt+Insert, Alt+Insert,t,Alt+Insert, NoShift+Insert, Ctrl+NoAlt+I
+# mn_ -

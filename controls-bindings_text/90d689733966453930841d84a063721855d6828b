@@ -1,0 +1,2 @@
+[match]
+jump =t, G,NoAlt+Insert, Ctrl+NoAlt+Insert, Shift+Ctrl+NoAlt+I,Gamepad.LeftX-,NoAlt+Insert, Ctrl+NoAlt+Insert, NoShift+Ctrl+Insert, NoShift+Ctrl+NoAlt+Insert,Ctrl+NoAlt+Insert,NoShift+Ctrl+Alt+t, Shift+Ctrl+NoAlt+I

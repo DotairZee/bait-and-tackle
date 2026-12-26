@@ -1,0 +1,8 @@
+[Mission]
+MissionNumber=1
+WinningCondition=3
+[Desc_1
+[Enviroment]
+LandFile=dea0000000000000c0000
+[HumanTeam]
+NumberOfWorms=8[Mi

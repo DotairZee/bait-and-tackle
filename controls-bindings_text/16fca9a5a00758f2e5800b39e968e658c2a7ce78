@@ -1,0 +1,7 @@
+[menu]
+minimize=e
+pause_menu=e
+[cursor]
+direction_left=t
+shape_next=Right
+cursor_fast=E

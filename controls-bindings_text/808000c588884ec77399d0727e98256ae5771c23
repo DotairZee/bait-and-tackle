@@ -1,0 +1,18 @@
+
+[match]
+jump =h
+fire=S
+walk_left=t,Left
+[chat]
+text_paste = V
+[camera]
+camera_lock =e
+camera_scroll_lock= k
+[menu]
+pause_menu= E
+[cursor]
+direction_left=t
+shape_next = Right
+cursor_fast = Left, R
+[game]
+open_chat=K

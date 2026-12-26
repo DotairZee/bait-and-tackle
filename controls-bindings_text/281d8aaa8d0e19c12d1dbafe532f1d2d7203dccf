@@ -1,0 +1,4 @@
+[match]
+jump=n,r,h
+fire=S,t
+walk_left=t,G,t

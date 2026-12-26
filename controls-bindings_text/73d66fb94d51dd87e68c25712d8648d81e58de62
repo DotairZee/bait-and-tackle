@@ -1,0 +1,10 @@
+[menu]
+minimize =Escape
+[cursor]
+direction_left=t
+shape_next =Right
+cursor_fast = Left,R, Key#1E
+[match]
+jump= Return, KpEnter, t,Insert
+[chat]
+text_paste =o

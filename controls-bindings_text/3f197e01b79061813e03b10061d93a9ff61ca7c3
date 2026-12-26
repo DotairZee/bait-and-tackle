@@ -1,0 +1,15 @@
+# k
+[match]
+jump=V
+[camera]
+camera_lock = Home
+camera_scroll_lock =k
+[menu]
+minimize = Shift+e
+pause_menu=e
+[cursor]
+direction_left =t
+shape_next = t
+cursor_fast = L, G
+[game]
+open_chat= K

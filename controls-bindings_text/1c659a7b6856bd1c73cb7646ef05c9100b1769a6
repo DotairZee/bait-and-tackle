@@ -1,0 +1,3 @@
+[match]
+jump=n,r,Space,t
+walk_left=t,t, Gamepad.LeftX-,Ctrl+Alt+V

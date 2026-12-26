@@ -1,0 +1,8 @@
+[Mission]
+MissionNumber=1
+WinningCondition=1e
+[Event0008]
+TypeOfEve-nt=i17
+EventEnd=ÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿÿ2
+[Sequence0001]ypeOfEvent=15
+EventEnd=1

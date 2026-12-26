@@ -1,0 +1,4 @@
+ 
+[match]
+jump = L, Gamepad.RightTrigger+,Gamepad.RightTrigger+, Gamepad.RightTrigger+
+_c

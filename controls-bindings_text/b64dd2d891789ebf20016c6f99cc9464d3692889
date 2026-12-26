@@ -1,0 +1,14 @@
+[match]
+jump =Return,K,Left,Gamepad.LeftX-, Left
+[chat]
+text_paste =Shift+V
+[camera]
+camera_lock=r,r,n, r, KpEnter,e
+[menu]
+minimize=e
+[cursor]
+direction_left= Left
+shape_next =R
+cursor_fast=LeftShift,t,Gamepad.RightTrigger+
+[game]
+open_chat =Key#7E

@@ -1,0 +1,3 @@
+[match]
+jump=h
+fire=Gamepad.LeftX-,L,G,d

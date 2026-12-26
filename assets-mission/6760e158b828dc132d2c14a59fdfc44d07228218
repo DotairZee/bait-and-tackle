@@ -1,0 +1,8 @@
+[Mission]
+MissionNumber=1
+Winning=-99
+[Teams]
+TeamsInMission=2XPosition=10
+[CPUTeam1]rms=1
+TeamNameNumber=32
+Worm1_on

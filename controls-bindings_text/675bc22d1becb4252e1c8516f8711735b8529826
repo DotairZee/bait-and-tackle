@@ -1,0 +1,3 @@
+[match]
+jump=Return, Gamepad.LeftX-,NoAlt+Insert,NoAlt+Insert, NoShift+Ctrl+NoAlt+Insert,Ctrl+N, NoShift+Ctrl+Alt+Insert, Alt+Insert, NoShift+Ctrl+Alt+Insert, NoShift+Ctrl+NoAlt+Insert
+#-

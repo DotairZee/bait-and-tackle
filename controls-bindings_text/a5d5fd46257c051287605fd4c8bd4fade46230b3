@@ -1,0 +1,17 @@
+#s
+[match]
+jump = Gamepad.DpadLeft
+[chat]
+text_paste = t,Shift+C
+[camera]
+camera_lock = e
+camera_scroll_lock= S
+[menu]
+minimize = S
+pause_menu =Escape
+[cursor]
+direction_left =Left
+shape_next= t
+cursor_fast= L, Right,Gamepad.RightTrigger+
+[game]
+open_chat =E

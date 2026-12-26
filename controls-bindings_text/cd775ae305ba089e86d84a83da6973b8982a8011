@@ -1,0 +1,3 @@
+[match]
+jump= R,K,e, t
+walk_left=t,I,t, X, V
